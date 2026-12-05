@@ -96,31 +96,58 @@ const budgetSchema = (currency: Currency) =>
 
 type BudgetSchema = ReturnType<typeof budgetSchema>
 
+// What the dialog says when it makes a budget, and when it edits one.
+const copy = {
+  create: {
+    title: 'New budget',
+    action: 'Create budget',
+    pending: 'Creating…',
+    failed: 'Couldn’t create the budget.',
+  },
+  edit: {
+    title: 'Edit budget',
+    action: 'Save',
+    pending: 'Saving…',
+    failed: 'Couldn’t save the budget.',
+  },
+}
+
 // A native modal <dialog>, like NewTagDialog: showModal() gives the focus trap, Escape and focus return.
+// With a budget it edits that one, every field included.
 export function BudgetDialog({
   ref,
+  budget,
   currency,
   timeZone,
   onSaved,
 }: {
   ref: RefObject<HTMLDialogElement | null>
+  budget?: Budget
   currency: Currency
   // The user's, so this month matches the API's today.
   timeZone: string
   onSaved: (budget: Budget) => void
 }) {
   const tags = useQuery(tagQueries.list())
-  const saveBudget = useSaveBudget()
+  const saveBudget = useSaveBudget(budget?.id)
+  const says = copy[budget ? 'edit' : 'create']
   const [monthStart, monthEnd] = monthAround(todayIn(timeZone))
   const form = useForm<z.input<BudgetSchema>, unknown, z.output<BudgetSchema>>({
     resolver: zodResolver(budgetSchema(currency)),
     mode: 'onTouched',
-    defaultValues: {
-      tag_id: '',
-      amount: '',
-      starts_on: monthStart,
-      ends_on: monthEnd,
-    },
+    defaultValues: budget
+      ? {
+          tag_id: String(budget.tag.id),
+          amount: formatAmountInput(budget.amount),
+          starts_on: budget.starts_on,
+          ends_on: budget.ends_on,
+        }
+      : {
+          tag_id: '',
+          amount: '',
+          starts_on: monthStart,
+          ends_on: monthEnd,
+        },
   })
   const {
     register,
@@ -135,8 +162,9 @@ export function BudgetDialog({
     ['tag_id', 'amount', 'starts_on', 'ends_on'],
     {
       error: saveBudget.error,
-      // The only record create looks up is the tag, so a 404 is a tag deleted elsewhere: said on its field.
-      owns: [status.notFound],
+      // A tag deleted elsewhere is said on its field; any other 404 is the budget being edited, gone.
+      owns: isTagNotFound(saveBudget.error) ? [status.notFound] : [],
+      says: { [status.notFound]: 'This budget was deleted elsewhere.' },
     },
   )
   const titleId = useId()
@@ -181,7 +209,10 @@ export function BudgetDialog({
   // Nothing typed is wrong, so the dialog stays open with it for another try.
   const saveFailed =
     saveBudget.error !== null && isUnreachable(saveBudget.error)
-  const noTags = tags.data?.data.length === 0
+  // Editing needs none but its own tag, so only making one waits for a tag to exist.
+  const noTags = !budget && tags.data?.data.length === 0
+  // Its own tag stands in until the list loads, so the prefilled pick shows meanwhile.
+  const tagOptions = tags.data?.data ?? (budget ? [budget.tag] : [])
 
   return (
     <dialog
@@ -218,12 +249,10 @@ export function BudgetDialog({
           className="flex flex-col gap-4 p-7 max-md:p-5"
         >
           <h2 id={titleId} className={`${dialogTitleClass} mb-1`}>
-            New budget
+            {says.title}
           </h2>
           {saveFailed ? (
-            <RetryAlert onRetry={submit}>
-              Couldn’t create the budget.
-            </RetryAlert>
+            <RetryAlert onRetry={submit}>{says.failed}</RetryAlert>
           ) : tags.isError ? (
             <RetryAlert onRetry={() => void tags.refetch()}>
               Couldn’t load your tags.
@@ -245,7 +274,7 @@ export function BudgetDialog({
               {...register('tag_id')}
             >
               <option value="">Pick a tag</option>
-              {aToZ(tags.data?.data ?? []).map((tag) => (
+              {aToZ(tagOptions).map((tag) => (
                 <option key={tag.id} value={String(tag.id)}>
                   {tag.name}
                 </option>
@@ -328,10 +357,10 @@ export function BudgetDialog({
             </button>
             <SubmitButton
               pending={saving}
-              pendingLabel="Creating…"
+              pendingLabel={says.pending}
               className="min-h-11 px-[18px] text-sm"
             >
-              Create budget
+              {says.action}
             </SubmitButton>
           </div>
         </form>

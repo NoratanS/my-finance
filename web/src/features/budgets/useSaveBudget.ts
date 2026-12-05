@@ -1,22 +1,32 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { api, call, isTagNotFound } from '@/api/client'
+import { api, call, isNotFound, isTagNotFound } from '@/api/client'
 import type { components } from '@/api/schema'
 import { budgetQueries } from '@/features/budgets/budgetQueries'
 import { tagQueries } from '@/features/tags/tagQueries'
 
 type BudgetInput = components['schemas']['BudgetInput']
 
-export function useSaveBudget() {
+// Creates a budget, or with an id sets that one's fields.
+export function useSaveBudget(id?: number) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (budget: BudgetInput) =>
-      call(api.POST('/api/budgets', { body: budget })),
+      call(
+        id === undefined
+          ? api.POST('/api/budgets', { body: budget })
+          : api.PATCH('/api/budgets/{id}', {
+              params: { path: { id } },
+              body: budget,
+            }),
+      ),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: budgetQueries.all() }),
-    // The tag picked was deleted elsewhere: the list reloads without it.
+    // The tag picked was deleted elsewhere: the tags reload without it. The budget itself was: the list does.
     onError: (error) => {
       if (isTagNotFound(error))
         void queryClient.invalidateQueries({ queryKey: tagQueries.all() })
+      else if (isNotFound(error))
+        void queryClient.invalidateQueries({ queryKey: budgetQueries.all() })
     },
   })
 }

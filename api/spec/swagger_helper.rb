@@ -373,6 +373,18 @@ RSpec.configure do |config|
             },
             required: %w[ tag_id starts_on ends_on amount ]
           },
+          # Any of a budget's fields; only those sent change.
+          BudgetUpdate: {
+            type: :object,
+            properties: {
+              tag_id: { type: :integer },
+              starts_on: { type: :string, format: :date },
+              ends_on: { type: :string, format: :date },
+              amount: { type: :integer }
+            },
+            minProperties: 1,
+            additionalProperties: false
+          },
           BudgetList: {
             type: :object,
             properties: {

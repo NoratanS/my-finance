@@ -1,5 +1,6 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
-import { useId, useRef, useState } from 'react'
+import type { components } from '@/api/schema'
+import { type RefObject, useId, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import {
   primaryButtonClass,
@@ -14,7 +15,9 @@ import { useModal } from '@/components/ui/useModal'
 import { sessionQueries } from '@/features/auth/sessionQueries'
 import { BudgetCard, budgetCardClass } from '@/features/budgets/BudgetCard'
 import { BudgetDialog } from '@/features/budgets/BudgetDialog'
+import { DeleteBudgetDialog } from '@/features/budgets/DeleteBudgetDialog'
 import { budgetQueries } from '@/features/budgets/budgetQueries'
+import { useBudgetFocus } from '@/features/budgets/useBudgetFocus'
 import {
   type BudgetTiming,
   budgetTimingQuery,
@@ -24,6 +27,8 @@ import {
   timingOn,
 } from '@/features/budgets/budgetTimings'
 import { todayIn } from '@/lib/dates'
+
+type Budget = components['schemas']['Budget']
 
 // Two columns from 2×420 + 24 up, one below; the board's grid.
 const gridClass =
@@ -41,7 +46,7 @@ export function BudgetsPage() {
   // Never made one: the page explains budgets instead of offering segments.
   const none =
     counts !== undefined && counts.active + counts.past + counts.upcoming === 0
-  const newBudgetRef = useRef<HTMLDialogElement>(null)
+  const budgetDialogRef = useRef<HTMLDialogElement>(null)
   const newBudgetButton = useRef<HTMLButtonElement>(null)
   // A save from the empty state unmounts the button that opened the dialog; the header's takes focus once it mounts.
   const focusNewBudgetOnMount = useRef(false)
@@ -52,12 +57,32 @@ export function BudgetsPage() {
       button.focus()
     }
   }
-  const newBudget = useModal(newBudgetRef, 'new-budget')
-  // Mounted on first open, so only someone making a budget loads the tags.
+  // The empty state's own New budget, for when a delete leaves no budget at all.
+  const firstBudgetButton = useRef<HTMLButtonElement>(null)
+  const { focusSaved, startDelete, finishDelete } = useBudgetFocus(list, () => {
+    ;(newBudgetButton.current ?? firstBudgetButton.current)?.focus()
+  })
+  const budgetDialog = useModal(budgetDialogRef, 'budget')
+  // Mounted on first open, so only someone making or editing a budget loads the tags.
   const [dialogMounted, setDialogMounted] = useState(false)
-  const openNewBudget = () => {
-    newBudget.open(() => {
+  // The budget the dialog edits; none while it makes one.
+  const [editing, setEditing] = useState<Budget>()
+  const openBudgetDialog = (budget?: Budget) => {
+    budgetDialog.open(() => {
       setDialogMounted(true)
+      setEditing(budget)
+    })
+  }
+  const openNewBudget = () => {
+    openBudgetDialog()
+  }
+  const deleteRef = useRef<HTMLDialogElement>(null)
+  const deleteDialog = useModal(deleteRef, 'delete-budget')
+  const [deleting, setDeleting] = useState<Budget>()
+  const openDelete = (budget: Budget) => {
+    startDelete(budget)
+    deleteDialog.open(() => {
+      setDeleting(budget)
     })
   }
 
@@ -111,7 +136,7 @@ export function BudgetsPage() {
           </p>
         </div>
       ) : none ? (
-        <NoBudgets onNewBudget={openNewBudget} />
+        <NoBudgets buttonRef={firstBudgetButton} onNewBudget={openNewBudget} />
       ) : (
         <>
           <p className="-mt-3 mb-0 px-1 text-[13px] text-text-muted md:px-0">
@@ -130,6 +155,12 @@ export function BudgetsPage() {
                   budget={budget}
                   timing={timing}
                   currency={session.currency}
+                  onEdit={() => {
+                    openBudgetDialog(budget)
+                  }}
+                  onDelete={() => {
+                    openDelete(budget)
+                  }}
                 />
               ))}
             </div>
@@ -138,18 +169,32 @@ export function BudgetsPage() {
       )}
       {dialogMounted && (
         <BudgetDialog
-          key={newBudget.key}
-          ref={newBudgetRef}
+          key={budgetDialog.key}
+          ref={budgetDialogRef}
+          budget={editing}
           currency={session.currency}
           timeZone={session.time_zone}
           onSaved={(saved) => {
             // To the segment it landed in, so a saved budget never seems to vanish.
-            setSearchParams(
-              budgetTimingQuery(timingOn(saved, todayIn(session.time_zone))),
-            )
+            const landed = timingOn(saved, todayIn(session.time_zone))
+            setSearchParams(budgetTimingQuery(landed))
+            // An edit that moved segment takes its card along; focus follows it there.
+            if (editing) {
+              focusSaved(saved, landed)
+              return
+            }
             if (newBudgetButton.current) newBudgetButton.current.focus()
             else focusNewBudgetOnMount.current = true
           }}
+        />
+      )}
+      {deleting && (
+        <DeleteBudgetDialog
+          key={deleteDialog.key}
+          ref={deleteRef}
+          budget={deleting}
+          currency={session.currency}
+          onDeleted={finishDelete}
         />
       )}
     </>
@@ -186,7 +231,13 @@ function TimingSegments({
   )
 }
 
-function NoBudgets({ onNewBudget }: { onNewBudget: () => void }) {
+function NoBudgets({
+  buttonRef,
+  onNewBudget,
+}: {
+  buttonRef: RefObject<HTMLButtonElement | null>
+  onNewBudget: () => void
+}) {
   const titleId = useId()
   return (
     <section
@@ -201,6 +252,7 @@ function NoBudgets({ onNewBudget }: { onNewBudget: () => void }) {
         quarter.
       </p>
       <button
+        ref={buttonRef}
         type="button"
         onClick={onNewBudget}
         className={`${primaryButtonClass} mt-1 inline-flex min-h-11 items-center justify-center gap-2 px-5 text-sm`}

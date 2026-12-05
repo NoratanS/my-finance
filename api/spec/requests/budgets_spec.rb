@@ -124,6 +124,142 @@ RSpec.describe "Budgets", type: :request do
     end
   end
 
+  path "/api/budgets/{id}" do
+    parameter name: :id, in: :path, schema: { type: :integer }
+
+    patch "Changes one of the signed-in user's budgets; only the fields sent change, under the same rules as creating one" do
+      tags "Budgets"
+      operationId "updateBudget"
+      consumes "application/json"
+      produces "application/json", "application/problem+json"
+      parameter name: :budget, in: :body, schema: { "$ref" => "#/components/schemas/BudgetUpdate" }
+
+      response "200", "changed, with what its tag's expenses spent within its dates" do
+        schema "$ref" => "#/components/schemas/Budget"
+        let(:id) { 41 }
+        let(:budget) { { tag_id: 8, starts_on: "2026-11-01", ends_on: "2026-11-30", amount: 50_000 } }
+
+        before do
+          marta = create(:user, password: "correct horse battery")
+          groceries = create(:tag, id: 7, user: marta)
+          car = create(:tag, id: 8, user: marta, name: "Car", colour: "peach")
+          create(:budget, id: 41, user: marta, tag: groceries, starts_on: "2026-10-01", ends_on: "2026-10-31", amount: 120_000)
+          create(:transaction, user: marta, amount: 4_000, date: "2026-11-30", tags: [ car ])
+          sign_in_as marta, password: "correct horse battery"
+        end
+
+        run_test! do |response|
+          expect(response.parsed_body).to eq(
+            "id" => 41, "tag" => { "id" => 8, "name" => "Car", "colour" => "peach" },
+            "starts_on" => "2026-11-01", "ends_on" => "2026-11-30", "amount" => 50_000, "spent" => 4_000
+          )
+        end
+      end
+
+      response "422", "the tag already has a budget for exactly these dates" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:id) { 41 }
+        let(:budget) { { starts_on: "2026-11-01", ends_on: "2026-11-30" } }
+
+        before do
+          marta = create(:user, password: "correct horse battery")
+          groceries = create(:tag, user: marta, name: "Groceries")
+          create(:budget, id: 41, user: marta, tag: groceries, starts_on: "2026-10-01", ends_on: "2026-10-31")
+          create(:budget, user: marta, tag: groceries, starts_on: "2026-11-01", ends_on: "2026-11-30")
+          sign_in_as marta, password: "correct horse battery"
+        end
+
+        run_test! do |response|
+          expect([ response.parsed_body["errors"], Budget.find(41).starts_on.iso8601 ])
+            .to eq([ { "tag_id" => [ "Groceries already has a budget for exactly these dates." ] }, "2026-10-01" ])
+        end
+      end
+
+      response "400", "nothing sent, or a field of the wrong type" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:id) { 41 }
+        let(:budget) { {} }
+
+        before do
+          marta = create(:user, password: "correct horse battery")
+          create(:budget, id: 41, user: marta)
+          sign_in_as marta, password: "correct horse battery"
+        end
+
+        run_test!
+      end
+
+      response "404", "the budget is another user's" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:id) { 41 }
+        let(:budget) { { amount: 1 } }
+
+        before do
+          create(:budget, id: 41, amount: 120_000)
+          sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery"
+        end
+
+        run_test! do
+          expect(Budget.find(41).amount).to eq(120_000)
+        end
+      end
+
+      response "401", "no session" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:id) { 41 }
+        let(:budget) { { amount: 1 } }
+
+        run_test!
+      end
+    end
+
+    delete "Deletes one of the signed-in user's budgets; its transactions stay" do
+      tags "Budgets"
+      operationId "deleteBudget"
+      produces "application/problem+json"
+
+      response "204", "deleted, gone from the list, its transactions kept" do
+        let(:id) { 41 }
+
+        before do
+          travel_to Time.utc(2026, 10, 20, 12)
+          marta = create(:user, password: "correct horse battery")
+          groceries = create(:tag, user: marta)
+          create(:budget, id: 41, user: marta, tag: groceries, starts_on: "2026-10-01", ends_on: "2026-10-31")
+          create(:transaction, id: 501, user: marta, date: "2026-10-05", tags: [ groceries ])
+          sign_in_as marta, password: "correct horse battery"
+        end
+
+        run_test! do
+          get "/api/budgets"
+          expect([ response.parsed_body, Transaction.exists?(501) ])
+            .to eq([ { "data" => [], "meta" => { "timing" => "active", "counts" => { "active" => 0, "past" => 0, "upcoming" => 0 } } }, true ])
+        end
+      end
+
+      response "404", "another user's budget" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:id) { 41 }
+
+        before do
+          create(:budget, id: 41)
+          sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery"
+        end
+
+        run_test! do
+          expect(Budget.exists?(41)).to be(true)
+        end
+      end
+
+      response "401", "no session" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:id) { 41 }
+
+        run_test!
+      end
+    end
+  end
+
   describe "GET /api/budgets" do
     it "counts only expenses carrying the tag, both end dates included" do
       travel_to Time.utc(2026, 10, 20, 12)
@@ -352,6 +488,54 @@ RSpec.describe "Budgets", type: :request do
 
       expect([ response.status, response.media_type, response.parsed_body["type"], Budget.count ])
         .to eq([ 404, "application/problem+json", "tag-not-found", 0 ])
+    end
+  end
+
+  describe "PATCH /api/budgets/:id" do
+    it "changes only the limit when only the limit is sent" do
+      marta = create(:user, password: "correct horse battery")
+      groceries = create(:tag, user: marta)
+      budget = create(:budget, user: marta, tag: groceries, starts_on: "2026-10-01", ends_on: "2026-10-31", amount: 120_000)
+      sign_in_as marta, password: "correct horse battery"
+
+      patch "/api/budgets/#{budget.id}", params: { amount: 100_000 }, as: :json
+
+      expect([ response.status, response.parsed_body ])
+        .to match([ 200, include("tag" => include("id" => groceries.id), "starts_on" => "2026-10-01", "ends_on" => "2026-10-31", "amount" => 100_000) ])
+    end
+
+    it "refuses an end before the start it keeps" do
+      marta = create(:user, password: "correct horse battery")
+      budget = create(:budget, user: marta, starts_on: "2026-10-01", ends_on: "2026-10-31")
+      sign_in_as marta, password: "correct horse battery"
+
+      patch "/api/budgets/#{budget.id}", params: { ends_on: "2026-09-30" }, as: :json
+
+      expect([ response.status, response.parsed_body["errors"] ]).to eq([ 422, { "ends_on" => [ "can’t be before the start" ] } ])
+    end
+
+    it "refuses fields of the wrong type" do
+      marta = create(:user, password: "correct horse battery")
+      budget = create(:budget, user: marta, amount: 120_000)
+      sign_in_as marta, password: "correct horse battery"
+
+      statuses = [ { amount: "1200" }, { amount: nil }, { starts_on: "10/01/2026" }, { tag_id: nil } ].map do |fields|
+        patch "/api/budgets/#{budget.id}", params: fields, as: :json
+        response.status
+      end
+
+      expect([ statuses, budget.reload.amount ]).to eq([ [ 400 ] * 4, 120_000 ])
+    end
+
+    it "answers another user's tag as tag-not-found and keeps the budget's own" do
+      marta = create(:user, password: "correct horse battery")
+      groceries = create(:tag, user: marta)
+      budget = create(:budget, user: marta, tag: groceries)
+      sign_in_as marta, password: "correct horse battery"
+
+      patch "/api/budgets/#{budget.id}", params: { tag_id: create(:tag).id }, as: :json
+
+      expect([ response.status, response.parsed_body["type"], budget.reload.tag_id ]).to eq([ 404, "tag-not-found", groceries.id ])
     end
   end
 end

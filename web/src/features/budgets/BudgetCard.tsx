@@ -13,33 +13,66 @@ export const budgetCardClass =
   'flex min-w-0 flex-col gap-4 rounded-[24px] bg-surface p-[20px] md:py-[24px] md:pr-[24px] md:pl-[32px]'
 type Currency = components['schemas']['Currency']
 
+// 44 px pinned, as the board draws them: the 15px root would make size-11 41 px.
+const iconButtonClass =
+  'inline-flex size-[44px] press cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-text-muted hover:text-text'
+
+// A card's Edit button, so focus can move to it once its card shows.
+export const editButtonId = (budgetId: number) =>
+  `budget-${String(budgetId)}-edit`
+
 // Over means spent past the limit; at the limit exactly, nothing is left and nothing is over.
 export function BudgetCard({
   budget,
   timing,
   currency,
+  onEdit,
+  onDelete,
 }: {
   budget: Budget
   timing: BudgetTiming
   currency: Currency
+  onEdit: () => void
+  onDelete: () => void
 }) {
   const titleId = useId()
   const { tag, amount: limit, spent } = budget
   const over = spent > limit
   // A past budget's remainder is a result, not money still to spend.
   const remainder = over ? 'over' : timing === 'past' ? 'under' : 'left'
+  // Two budgets can share a tag, so the dates tell their buttons apart.
+  const dates = formatDateRange(budget.starts_on, budget.ends_on)
   return (
     <article aria-labelledby={titleId} className={budgetCardClass}>
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <h2
-          id={titleId}
-          className="m-0 flex min-w-0 items-center gap-2.5 text-[20px] leading-[1.2] font-[650] tracking-[-0.012em] break-words"
-        >
-          <TagDot colour={tag.colour} />
-          {tag.name}
-        </h2>
-        <div className="text-[13px] text-text-muted">
-          {formatDateRange(budget.starts_on, budget.ends_on)}
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2
+            id={titleId}
+            className="m-0 flex min-w-0 items-center gap-2.5 text-[20px] leading-[1.2] font-[650] tracking-[-0.012em] break-words"
+          >
+            <TagDot colour={tag.colour} />
+            {tag.name}
+          </h2>
+          <div className="text-[13px] text-text-muted">{dates}</div>
+        </div>
+        <div className="flex flex-none">
+          <button
+            id={editButtonId(budget.id)}
+            type="button"
+            aria-label={`Edit ${tag.name} budget, ${dates}`}
+            onClick={onEdit}
+            className={iconButtonClass}
+          >
+            {editIcon}
+          </button>
+          <button
+            type="button"
+            aria-label={`Delete ${tag.name} budget, ${dates}`}
+            onClick={onDelete}
+            className={iconButtonClass}
+          >
+            {deleteIcon}
+          </button>
         </div>
       </div>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 md:pr-2">
@@ -81,6 +114,38 @@ export function BudgetCard({
     </article>
   )
 }
+
+const editIcon = (
+  <svg
+    aria-hidden="true"
+    width="16"
+    height="16"
+    viewBox="0 0 16 16"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M11 2.5 13.5 5 5.5 13H3v-2.5l8-8Z" />
+  </svg>
+)
+
+const deleteIcon = (
+  <svg
+    aria-hidden="true"
+    width="16"
+    height="16"
+    viewBox="0 0 16 16"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.6 8.5h6.8l.6-8.5" />
+  </svg>
+)
 
 const warningIcon = (
   <svg

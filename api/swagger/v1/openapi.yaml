@@ -182,6 +182,91 @@ paths:
           application/json:
             schema:
               "$ref": "#/components/schemas/BudgetInput"
+  "/api/budgets/{id}":
+    parameters:
+    - name: id
+      in: path
+      schema:
+        type: integer
+      required: true
+    patch:
+      summary: Changes one of the signed-in user's budgets; only the fields sent change,
+        under the same rules as creating one
+      tags:
+      - Budgets
+      operationId: updateBudget
+      parameters: []
+      responses:
+        '200':
+          description: changed, with what its tag's expenses spent within its dates
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Budget"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Budget"
+        '422':
+          description: the tag already has a budget for exactly these dates
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '400':
+          description: nothing sent, or a field of the wrong type
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '404':
+          description: the budget is another user's
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: no session
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/BudgetUpdate"
+    delete:
+      summary: Deletes one of the signed-in user's budgets; its transactions stay
+      tags:
+      - Budgets
+      operationId: deleteBudget
+      responses:
+        '204':
+          description: deleted, gone from the list, its transactions kept
+        '404':
+          description: another user's budget
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: no session
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
   "/api/dashboard":
     get:
       summary: Shows the signed-in user's dashboard for a month
@@ -2327,6 +2412,21 @@ components:
       - starts_on
       - ends_on
       - amount
+    BudgetUpdate:
+      type: object
+      properties:
+        tag_id:
+          type: integer
+        starts_on:
+          type: string
+          format: date
+        ends_on:
+          type: string
+          format: date
+        amount:
+          type: integer
+      minProperties: 1
+      additionalProperties: false
     BudgetList:
       type: object
       properties:
