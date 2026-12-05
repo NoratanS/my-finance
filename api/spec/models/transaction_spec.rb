@@ -1,6 +1,29 @@
 require "rails_helper"
 
 RSpec.describe Transaction, type: :model do
+  describe "#save_with_tags!" do
+    # Two connections only see each other's committed rows, so this group writes for real and cleans up.
+    self.use_transactional_tests = false
+
+    after do
+      [ TransactionTag, described_class, Tag, User ].each(&:delete_all)
+    end
+
+    it "takes its tags before its row on an edit, so a merge of its tag that then locks the row is waited for, not deadlocked" do
+      marta = create(:user)
+      bills, utilities = create_list(:tag, 2, user: marta)
+      rent = create(:transaction, user: marta, amount: 1_000, tags: [ bills ])
+
+      refused = while_another_write(holds: ->(holder) { lock_tags(holder, bills, utilities) }, then_holds: ->(holder) { carry(holder, rent, bills, utilities) }) do
+        described_class.find(rent.id).save_with_tags!({ amount: 1_200 }, tag_ids: [ bills.id ])
+      rescue Tag::NotFound, ActiveRecord::Deadlocked => refused
+        refused.class
+      end
+
+      expect([ refused, rent.reload.amount, rent.tags ]).to eq([ Tag::NotFound, 1_000, [ utilities ] ])
+    end
+  end
+
   describe "#retag!" do
     # Two connections only see each other's committed rows, so this group writes for real and cleans up.
     self.use_transactional_tests = false
@@ -26,11 +49,11 @@ RSpec.describe Transaction, type: :model do
 
       outcome = while_another_write(holds: ->(holder) { holder.exec_query("DELETE FROM tags WHERE id = $1", "Delete", [ party.id ]) }) do
         described_class.find(transaction.id).retag!([ party.id ])
-      rescue described_class::TagNotFound, ActiveRecord::InvalidForeignKey => error
+      rescue Tag::NotFound, ActiveRecord::InvalidForeignKey => error
         error.class
       end
 
-      expect([ outcome, transaction.tags.reload ]).to eq([ described_class::TagNotFound, [] ])
+      expect([ outcome, transaction.tags.reload ]).to eq([ Tag::NotFound, [] ])
     end
 
     it "says the tag is gone when a merge folds it away while the write waits for it" do
@@ -40,11 +63,11 @@ RSpec.describe Transaction, type: :model do
 
       outcome = while_another_write(holds: ->(holder) { merge_away(holder, restaurant, into: eating_out) }) do
         described_class.find(transaction.id).retag!([ restaurant.id ])
-      rescue described_class::TagNotFound, ActiveRecord::InvalidForeignKey => error
+      rescue Tag::NotFound, ActiveRecord::InvalidForeignKey => error
         error.class
       end
 
-      expect([ outcome, transaction.tags.reload ]).to eq([ described_class::TagNotFound, [] ])
+      expect([ outcome, transaction.tags.reload ]).to eq([ Tag::NotFound, [] ])
     end
 
     it "refuses a 6th tag once the other write has committed, and keeps that write's 5" do
@@ -63,17 +86,6 @@ RSpec.describe Transaction, type: :model do
 
     def while_another_write_adds(tag, to:, &)
       while_another_write(holds: ->(holder) { lock_and_add(holder, tag, to) }, &)
-    end
-
-    # As Tag#merge_into! does once it has moved the links.
-    def merge_away(holder, tag, into:)
-      holder.select_values("SELECT id FROM tags WHERE id IN ($1, $2) ORDER BY id FOR UPDATE", "Lock", [ tag.id, into.id ])
-      holder.exec_query("DELETE FROM tags WHERE id = $1", "Delete", [ tag.id ])
-    end
-
-    def lock_and_add(holder, tag, transaction)
-      holder.select_value("SELECT id FROM transactions WHERE id = $1 FOR UPDATE", "Lock", [ transaction.id ])
-      holder.exec_query("INSERT INTO transaction_tags (transaction_id, tag_id, created_at) VALUES ($1, $2, now())", "Link", [ transaction.id, tag.id ])
     end
   end
 end

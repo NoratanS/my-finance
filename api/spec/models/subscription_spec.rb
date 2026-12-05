@@ -93,11 +93,6 @@ RSpec.describe Subscription, type: :model do
     def while_another_write_adds(tag, to:, &)
       while_another_write(holds: ->(holder) { lock_and_add(holder, tag, to) }, &)
     end
-
-    def lock_and_add(holder, tag, subscription)
-      holder.select_value("SELECT id FROM subscriptions WHERE id = $1 FOR UPDATE", "Lock", [ subscription.id ])
-      holder.exec_query("INSERT INTO subscription_tags (subscription_id, tag_id, created_at) VALUES ($1, $2, now())", "Link", [ subscription.id, tag.id ])
-    end
   end
 
   describe "#edit!" do
@@ -115,23 +110,11 @@ RSpec.describe Subscription, type: :model do
 
       refused = while_another_write(holds: ->(holder) { lock_tags(holder, bills, utilities) }, then_holds: ->(holder) { carry(holder, gym, bills, utilities) }) do
         described_class.find(gym.id).edit!({ price: 1_200 }, tag_ids: [ bills.id ])
-      rescue Transaction::TagNotFound, ActiveRecord::Deadlocked => refused
+      rescue Tag::NotFound, ActiveRecord::Deadlocked => refused
         refused.class
       end
 
-      expect([ refused, gym.reload.price, gym.tags ]).to eq([ Transaction::TagNotFound, 1_000, [ utilities ] ])
-    end
-
-    # A merge's first step: both tags locked in id order.
-    def lock_tags(holder, *tags)
-      holder.select_values("SELECT id FROM tags WHERE id = ANY($1::bigint[]) ORDER BY id FOR UPDATE", "Lock", [ "{#{tags.map(&:id).join(",")}}" ])
-    end
-
-    # Then, as Tag#move_subscriptions_to does: the subscription row locked and linked to the target, the source gone.
-    def carry(holder, subscription, source, target)
-      holder.select_value("SELECT id FROM subscriptions WHERE id = $1 FOR UPDATE", "Lock", [ subscription.id ])
-      holder.exec_query("INSERT INTO subscription_tags (subscription_id, tag_id, created_at) VALUES ($1, $2, now())", "Link", [ subscription.id, target.id ])
-      holder.exec_query("DELETE FROM tags WHERE id = $1", "Merge", [ source.id ])
+      expect([ refused, gym.reload.price, gym.tags ]).to eq([ Tag::NotFound, 1_000, [ utilities ] ])
     end
   end
 
@@ -170,12 +153,6 @@ RSpec.describe Subscription, type: :model do
       holder.select_values("SELECT id FROM tags WHERE id = ANY($1::bigint[]) ORDER BY id FOR UPDATE", "Lock", [ "{#{tags.map(&:id).join(",")}}" ])
       holder.select_value("SELECT id FROM transactions WHERE id = $1 FOR UPDATE", "Lock", [ charge.id ])
     end
-
-    def carry(holder, subscription, source, target)
-      holder.select_value("SELECT id FROM subscriptions WHERE id = $1 FOR UPDATE", "Lock", [ subscription.id ])
-      holder.exec_query("INSERT INTO subscription_tags (subscription_id, tag_id, created_at) VALUES ($1, $2, now())", "Link", [ subscription.id, target.id ])
-      holder.exec_query("DELETE FROM tags WHERE id = $1", "Merge", [ source.id ])
-    end
   end
 
   describe "#pay!" do
@@ -212,9 +189,9 @@ RSpec.describe Subscription, type: :model do
       bills, utilities = create_list(:tag, 2, user: marta)
       gym = create(:subscription, user: marta, next_charge_on: "2026-12-01", tags: [ bills ])
 
-      refused = while_another_write(holds: ->(holder) { merge_holding(holder, bills, utilities) }) { refusal_of { described_class.find(gym.id).pay!(Date.new(2026, 12, 1)) } }
+      refused = while_another_write(holds: ->(holder) { merge_away(holder, bills, into: utilities) }) { refusal_of { described_class.find(gym.id).pay!(Date.new(2026, 12, 1)) } }
 
-      expect([ refused, Transaction.count, gym.reload.next_charge_on.iso8601 ]).to eq([ Transaction::TagNotFound, 0, "2026-12-01" ])
+      expect([ refused, Transaction.count, gym.reload.next_charge_on.iso8601 ]).to eq([ Tag::NotFound, 0, "2026-12-01" ])
     end
 
     it "takes its tags in id order, as a merge does, so a merge holding the lower one never deadlocks against it" do
@@ -232,7 +209,7 @@ RSpec.describe Subscription, type: :model do
 
     def refusal_of
       yield
-    rescue SubscriptionPayment::AlreadyPaid, Transaction::TagNotFound => refused
+    rescue SubscriptionPayment::AlreadyPaid, Tag::NotFound => refused
       refused.class
     end
 
@@ -246,12 +223,6 @@ RSpec.describe Subscription, type: :model do
         VALUES ($1, $2, 'expense', 1000, '2026-12-01', 'Gym', now(), now()) RETURNING id
       SQL
       holder.exec_query("INSERT INTO transaction_tags (transaction_id, tag_id, created_at) VALUES ($1, $2, now())", "Link", [ payment, tag.id ]) if tag
-    end
-
-    # What Tag#merge_into! holds until it commits: both tags locked in id order, the source gone.
-    def merge_holding(holder, source, target)
-      holder.select_values("SELECT id FROM tags WHERE id IN ($1, $2) ORDER BY id FOR UPDATE", "Lock", [ source.id, target.id ])
-      holder.exec_query("DELETE FROM tags WHERE id = $1", "Merge", [ source.id ])
     end
   end
 end

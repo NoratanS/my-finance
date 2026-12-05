@@ -21,8 +21,7 @@ class SubscriptionPayment
   private
     # Tags, then the row, as Tag#merge_into! takes them, so a merge or delete waits for this payment or wins and leaves a tag missing.
     def lock_tags
-      wanted = @subscription.subscription_tags.pluck(:tag_id)
-      @subscription.user.tags.where(id: wanted).order(:id).lock("FOR KEY SHARE").ids.tap { raise Transaction::TagNotFound if it.size < wanted.size }
+      @subscription.user.tags.hold!(@subscription.subscription_tags.pluck(:tag_id))
     end
 
     # Read after the row lock, so a payment that went first is seen.

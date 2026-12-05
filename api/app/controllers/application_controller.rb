@@ -28,7 +28,7 @@ class ApplicationController < ActionController::API
   end
 
   # Its own type, so the form can tell a deleted tag from the transaction or budget it was saving.
-  rescue_from Transaction::TagNotFound, Budget::TagNotFound do
+  rescue_from Tag::NotFound do
     render_problem :not_found, "A tag was deleted elsewhere", type: "tag-not-found"
   end
 

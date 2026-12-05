@@ -25,3 +25,42 @@ M6-06 (a saved plan's tag ids "locked `FOR KEY SHARE`, so a foreign or gone id i
 
 ## Out of scope
 Group locks (M6-06 adds the one it needs). Changing the lock order or what a save refuses. `Tag#merge_into!`'s own `FOR UPDATE` locks.
+
+## Design note
+- **Approach.** `Tag.hold(ids)` / `Tag.hold!(ids)` class methods, called on `user.tags` (the association scopes them): `where(id:).order(:id).lock("FOR KEY SHARE").ids`, the bang refusing with `Tag::NotFound` when fewer come back than distinct ids asked. `hold` takes a relation too, so `destroy_with_charges!` keeps its subquery. A `Taggable` concern owns `MAX_TAGS`, `retag!` (hold!, row lock, relink!) and private `relink!` (diff-write the links, refuse past 5, reset `tags`); its link table is whatever `has_many :tags` goes `through:`. `Subscription#edit!` calls hold! and relink!; `SubscriptionPayment`, `Budget` (tag_id from `hold!([id])`), `BulkTagging` (`hold`) call the lock; `InsightSplitTags` raises `Tag::NotFound`; one `rescue_from Tag::NotFound`.
+- **Rejected.** A `TagLock` object (`TagLock.new(user).hold!`) — the slice's `user.tags.hold!` reads as the domain and needs no new noun. Each model naming its link association by hand — reflecting on `:tags` keeps one source. Moving every `Transaction::MAX_TAGS` caller — it resolves through the include, and request specs must pass unchanged while `insight.rb` is lane d's.
+- **Touches.** `tag, transaction, subscription, subscription_payment, budget, bulk_tagging, insight_split_tags, insight_result (comment)`, `concerns/taggable.rb`, `application_controller.rb`; `spec/support/tag_races.rb`; the five model specs.
+- **Tests.** Behaviour is fixed, so the existing race specs are the net (renamed error only); a `Tag.hold!` model spec for refusal and id order; `merge_away`/`lock_and_add` moved to `spec/support`. Every SQL lock statement stays the same (same mode, same order), so no new race spec is owed.
+- **Risks.** Budget now sets `tag_id`, not `tag`: `belongs_to`'s presence check loads the tag inside `update!`, under the lock, so `duplicate_message` still has it after a lost unique-index race — checked by the duplicate specs. `insight_result.rb` comment line conflicts with M6-05 (one line).
+
+## Verify
+api only (no `web/` change), checked after the rebase on `ai-experiment` (a87a15b).
+- ✅ `grep -rn 'FOR KEY SHARE' api/app` → one line, `Tag.hold` (tag.rb:27).
+- ✅ `grep -rn 'TagNotFound' api/app api/spec` → nothing; `Tag::NotFound` has the one `rescue_from` (404 `tag-not-found`).
+- ✅ `Taggable` (concerns/taggable.rb) holds `retag!`, `relink!` (lock-held diff write, the 5-tag refusal) and `MAX_TAGS`; `Transaction` keeps only `save_with_tags!`, `Subscription` `save_with_tags!`/`edit!`, both calling it. No copy left in either model.
+- ✅ `merge_away` and `lock_and_add` are defined once, in `spec/support/tag_races.rb` (`merge_holding` folded in; `lock_and_add` reads the link table from `has_many :tags, through:`).
+- ✅ `bin/openapi-drift`: "OpenAPI file and TS types match the specs"; `git diff ai-experiment -- api/spec/requests api/swagger` is empty.
+- ✅ 5 full api runs in a row, 554 examples, 0 failures each (seeds 22532, 45656, 10803, 5138, 29178); every race spec ran in each, and `transaction_spec.rb:12` did not flake.
+- ✅ `bin/rubocop`: 165 files, no offenses.
+
+### Review fix: transaction edit took the row before its tags
+- Red first: `transaction_spec.rb` "#save_with_tags! takes its tags before its row on an edit…": a merge holding both tags, then locking and carrying the row, got `ActiveRecord::Deadlocked`. Green after `Taggable#write_with_tags!` (hold!, then `lock!` once persisted, then the field write, then `relink!`), now used by both `save_with_tags!`. `lock_tags` and `carry` moved to `spec/support/tag_races.rb` too (third copy).
+- Audit of every tag write path, tags → row?
+  - ✅ `Transaction#save_with_tags!` create/PATCH: was row → tags on PATCH (the deadlock), now tags → row.
+  - ✅ `Subscription#save_with_tags!` (create only from the controller): was row → tags, now tags → row via the same path.
+  - ✅ `Taggable#retag!`: tags → row.
+  - ✅ `Subscription#edit!`: tags → row (M5-04).
+  - ✅ `Subscription#destroy_with_charges!`: tags → charges → row.
+  - ✅ `SubscriptionPayment#save!`: tags → subscription row → new transaction (holds its tags again, already held).
+  - ✅ `BulkTagging#add!`/`remove!`: tags → transaction rows, each in id order.
+  - ✅ `Budget#save_with_tag!`: tag → budget row.
+  - ✅ No other link writer: `Tag#merge_into!` is the other side; `Backup` only reads; record and tag deletes take no tag lock before the row.
+- After rebase on a87a15b (already current): 2 full api runs, 555 examples, 0 failures (seeds 61798, 10443); rubocop clean; openapi-drift clean; `spec/requests` unchanged.
+
+## Report
+```
+✅ One tag lock (user.tags.hold/hold!, Tag::NotFound) and one Taggable writer that holds tags before the row; the transaction-edit deadlock is fixed with a red-first race spec — branch X-04-one-tag-lock
+Verified: 7/7 criteria + write-path audit (9 paths, all tags → row) · api rspec ×5 then ×2 after the fix (555/0), rubocop, openapi-drift
+Commit title: refactor(tags): one tag lock and one tag-link writer for every record that carries tags
+Follow-ups: none
+```

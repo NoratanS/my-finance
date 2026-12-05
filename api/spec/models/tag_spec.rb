@@ -1,6 +1,33 @@
 require "rails_helper"
 
 RSpec.describe Tag, type: :model do
+  describe ".hold!" do
+    it "returns the user's tags asked for, in id order, once each" do
+      marta = create(:user)
+      bills, food = create_list(:tag, 2, user: marta)
+
+      expect(marta.tags.hold!([ food.id, bills.id, food.id ])).to eq([ bills.id, food.id ])
+    end
+
+    it "refuses when one is another user's" do
+      marta = create(:user)
+      bills = create(:tag, user: marta)
+      theirs = create(:tag)
+
+      expect { marta.tags.hold!([ bills.id, theirs.id ]) }.to raise_error(described_class::NotFound)
+    end
+  end
+
+  describe ".hold" do
+    it "returns only the user's tags among those asked for" do
+      marta = create(:user)
+      bills = create(:tag, user: marta)
+      theirs = create(:tag)
+
+      expect(marta.tags.hold([ theirs.id, bills.id ])).to eq([ bills.id ])
+    end
+  end
+
   describe "#merge_into!" do
     self.use_transactional_tests = false
 
@@ -13,12 +40,8 @@ RSpec.describe Tag, type: :model do
       restaurant, eating_out = create_list(:tag, 2, user: marta)
       create(:transaction, user: marta, tags: [ restaurant ])
       late = create(:transaction, user: marta)
-      retag = lambda do |holder|
-        holder.select_value("SELECT id FROM transactions WHERE id = $1 FOR UPDATE", "Lock", [ late.id ])
-        holder.exec_query("INSERT INTO transaction_tags (transaction_id, tag_id, created_at) VALUES ($1, $2, now())", "Link", [ late.id, restaurant.id ])
-      end
 
-      while_another_write(holds: retag) { described_class.find(restaurant.id).merge_into!(described_class.find(eating_out.id)) }
+      while_another_write(holds: ->(holder) { lock_and_add(holder, restaurant, late) }) { described_class.find(restaurant.id).merge_into!(described_class.find(eating_out.id)) }
 
       expect(late.tags.reload).to eq([ eating_out ])
     end
@@ -46,7 +69,7 @@ RSpec.describe Tag, type: :model do
 
       refused = while_another_write(holds: merge) do
         Subscription.find(gym.id).retag!([ restaurant.id ])
-      rescue Transaction::TagNotFound
+      rescue Tag::NotFound
         :tag_not_found
       end
 

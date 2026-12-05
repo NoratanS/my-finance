@@ -66,11 +66,11 @@ RSpec.describe Budget, type: :model do
 
       outcome = while_another_write(holds: ->(holder) { holder.exec_query("DELETE FROM tags WHERE id = $1", "Delete", [ party.id ]) }) do
         create_budget(marta, party)
-      rescue described_class::TagNotFound, ActiveRecord::InvalidForeignKey => error
+      rescue Tag::NotFound, ActiveRecord::InvalidForeignKey => error
         error.class
       end
 
-      expect([ outcome, described_class.count ]).to eq([ described_class::TagNotFound, 0 ])
+      expect([ outcome, described_class.count ]).to eq([ Tag::NotFound, 0 ])
     end
 
     it "says the tag is gone when a merge folds it away while the save waits for it" do
@@ -79,11 +79,11 @@ RSpec.describe Budget, type: :model do
 
       outcome = while_another_write(holds: ->(holder) { merge_away(holder, restaurant, into: eating_out) }) do
         create_budget(marta, restaurant)
-      rescue described_class::TagNotFound, ActiveRecord::InvalidForeignKey => error
+      rescue Tag::NotFound, ActiveRecord::InvalidForeignKey => error
         error.class
       end
 
-      expect([ outcome, described_class.count ]).to eq([ described_class::TagNotFound, 0 ])
+      expect([ outcome, described_class.count ]).to eq([ Tag::NotFound, 0 ])
     end
 
     it "refuses a duplicate that another save commits after the check, as the check would" do
@@ -101,12 +101,6 @@ RSpec.describe Budget, type: :model do
 
     def create_budget(user, tag)
       user.budgets.new.save_with_tag!(tag_id: tag.id, starts_on: Date.new(2026, 10, 1), ends_on: Date.new(2026, 10, 31), amount: 120_000)
-    end
-
-    # As Tag#merge_into! does once it has moved the links.
-    def merge_away(holder, tag, into:)
-      holder.select_values("SELECT id FROM tags WHERE id IN ($1, $2) ORDER BY id FOR UPDATE", "Lock", [ tag.id, into.id ])
-      holder.exec_query("DELETE FROM tags WHERE id = $1", "Delete", [ tag.id ])
     end
 
     def insert_october(holder, tag)

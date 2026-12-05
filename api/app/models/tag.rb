@@ -2,6 +2,9 @@
 class Tag < ApplicationRecord
   COLOURS = %w[ lavender mint sky peach rose butter lilac seafoam ].freeze
 
+  # An id sent is gone or another user's; the API answers it apart from a missing record.
+  class NotFound < StandardError; end
+
   belongs_to :user
   # None is No group.
   belongs_to :tag_group, optional: true
@@ -16,6 +19,19 @@ class Tag < ApplicationRecord
   include TagName
 
   validates :colour, inclusion: { in: COLOURS }, allow_nil: true
+
+  # Called on a user's tags (user.tags.hold(ids)); ids may be a subquery. Key-share locks in id order, as merge_into! takes
+  # them, before any row they go on: a delete or merge waits for the write, or wins and leaves the tag missing.
+  # Returns the ids it got, so one deleted or merged away meanwhile drops out.
+  def self.hold(ids)
+    where(id: ids).order(:id).lock("FOR KEY SHARE").ids
+  end
+
+  # As hold, but refuses when any asked for is gone or another user's.
+  def self.hold!(ids)
+    wanted = ids.uniq
+    hold(wanted).tap { raise NotFound if it.size < wanted.size }
+  end
 
   # Changes only what is given; a new name follows the name rule. Returns the tag with this month's totals.
   def edit!(**changes)
@@ -48,7 +64,7 @@ class Tag < ApplicationRecord
   end
 
   private
-    # Both tags in id order, as Transaction#retag! takes them: a link or budget save on either (which key-share locks it)
+    # Both tags in id order, as hold takes them: a link or budget save on either (which key-share locks it)
     # lands first or waits.
     def lock_with(target)
       raise ActiveRecord::RecordNotFound if self.class.where(id: [ id, target.id ]).order(:id).lock.ids.size < 2

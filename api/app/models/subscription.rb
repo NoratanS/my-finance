@@ -14,6 +14,8 @@ class Subscription < ApplicationRecord
   SQL
   STATUS_ORDER = %w[ active paused cancelled ].freeze
 
+  include Taggable
+
   belongs_to :user
   # The database cascades a deleted subscription or tag to its links.
   has_many :subscription_tags # rubocop:disable Rails/HasManyOrHasOneDependent
@@ -48,12 +50,9 @@ class Subscription < ApplicationRecord
     active? && next_charge_on.before?(Date.current)
   end
 
-  # In one DB transaction, so a refused tag set saves no field either. Returns it as the API renders it.
+  # Returns it as the API renders it.
   def save_with_tags!(attributes, tag_ids:)
-    transaction do
-      update!(attributes)
-      retag!(tag_ids)
-    end
+    write_with_tags!(tag_ids) { update!(attributes) }
     user.subscriptions.with_monthly_equivalent.find(id)
   end
 
@@ -62,9 +61,9 @@ class Subscription < ApplicationRecord
   # Returns it as the API renders it.
   def edit!(attributes, tag_ids:, seen_next_charge_on: nil)
     transaction do
-      wanted = owned_tag_ids(tag_ids.uniq) unless tag_ids.nil?
+      wanted = user.tags.hold!(tag_ids) unless tag_ids.nil?
       lock!
-      raise Changed if seen_next_charge_on && seen_next_charge_on != next_charge_on
+      refuse_if_moved(seen_next_charge_on)
       assign_edit(attributes)
       save!
       relink!(wanted) unless wanted.nil?
@@ -76,7 +75,7 @@ class Subscription < ApplicationRecord
   # this takes its tags and its charges (each in id order) before its row, and a merge in flight is waited for.
   def destroy_with_charges!
     transaction do
-      user.tags.where(id: subscription_tags.select(:tag_id)).order(:id).lock("FOR KEY SHARE").ids
+      user.tags.hold(subscription_tags.select(:tag_id))
       Transaction.where(subscription_id: id).order(:id).lock.ids
       lock!
       destroy!
@@ -89,45 +88,16 @@ class Subscription < ApplicationRecord
     user.subscriptions.with_monthly_equivalent.find(id)
   end
 
-  # Transaction#retag!'s lock-and-recount: the row lock makes a concurrent write wait, so the re-count sees its links too.
-  def retag!(tag_ids)
-    transaction do
-      wanted = owned_tag_ids(tag_ids.uniq)
-      lock!
-      relink!(wanted)
-    end
-    self
-  end
-
   private
+    # Read after the row lock, so a payment that went first is seen.
+    def refuse_if_moved(seen_next_charge_on)
+      raise Changed if seen_next_charge_on && seen_next_charge_on != next_charge_on
+    end
+
     # A next charge moved to another date re-anchors the day; the same date sent back, as the form sends every field,
     # keeps it (grilling 10).
     def assign_edit(attributes)
       assign_attributes(attributes)
       self.charge_day = next_charge_on.day if next_charge_on_changed? && next_charge_on
-    end
-
-    def relink!(wanted)
-      replace_links(wanted)
-      refuse_tags_over_limit
-      tags.reset
-    end
-
-    # Key-share locks before the row lock, as Transaction#owned_tag_ids takes them; only the user's own tags.
-    def owned_tag_ids(wanted)
-      user.tags.where(id: wanted).order(:id).lock("FOR KEY SHARE").ids.tap { raise Transaction::TagNotFound if it.size < wanted.size }
-    end
-
-    def replace_links(wanted)
-      current = subscription_tags.pluck(:tag_id)
-      subscription_tags.where(tag_id: current - wanted).delete_all
-      (wanted - current).each { subscription_tags.create!(tag_id: it) }
-    end
-
-    def refuse_tags_over_limit
-      return if subscription_tags.count <= Transaction::MAX_TAGS
-
-      errors.add(:tag_ids, "can’t be more than #{Transaction::MAX_TAGS}")
-      raise ActiveRecord::RecordInvalid, self
     end
 end

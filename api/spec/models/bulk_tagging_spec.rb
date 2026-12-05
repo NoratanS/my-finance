@@ -54,15 +54,4 @@ RSpec.describe BulkTagging, type: :model do
       expect(result.changed.map(&:id)).to eq([ salary.id ])
     end
   end
-
-  # As Tag#merge_into! does once it has moved the links.
-  def merge_away(holder, tag, into:)
-    holder.select_values("SELECT id FROM tags WHERE id IN ($1, $2) ORDER BY id FOR UPDATE", "Lock", [ tag.id, into.id ])
-    holder.exec_query("DELETE FROM tags WHERE id = $1", "Delete", [ tag.id ])
-  end
-
-  def lock_and_add(holder, tag, transaction)
-    holder.select_value("SELECT id FROM transactions WHERE id = $1 FOR UPDATE", "Lock", [ transaction.id ])
-    holder.exec_query("INSERT INTO transaction_tags (transaction_id, tag_id, created_at) VALUES ($1, $2, now())", "Link", [ transaction.id, tag.id ])
-  end
 end

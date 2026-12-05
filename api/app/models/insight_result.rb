@@ -17,7 +17,7 @@ class InsightResult
   SPLIT_TAG = Arel.sql("transaction_tags.tag_id")
   private_constant :AMOUNTS, :KINDS, :BUCKETS, :SPLIT_TAG
 
-  # Another user's or a gone tag or group is a 404 (Transaction::TagNotFound, TagGroup::NotFound) rather than an answer of nothing.
+  # Another user's or a gone tag or group is a 404 (Tag::NotFound, TagGroup::NotFound) rather than an answer of nothing.
   def initialize(user, insight)
     @user = user
     @insight = insight

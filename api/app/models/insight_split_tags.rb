@@ -1,6 +1,6 @@
 # The tags one Insight splits by ({id, name, colour}, A–Z the Polish way), read through its user, with the check that its
 # filter tags are the user's too, in one statement whichever the split. Another user's or a gone tag or group is a 404
-# (Transaction::TagNotFound, TagGroup::NotFound) rather than an answer of nothing.
+# (Tag::NotFound, TagGroup::NotFound) rather than an answer of nothing.
 class InsightSplitTags
   def initialize(user, insight)
     @user = user
@@ -31,7 +31,7 @@ class InsightSplitTags
     # The picked tags through the user, each row carrying how many filter tags are the user's; one missing is a 404.
     def picked_tags
       rows = in_polish_order(@user.tags.where(id: @insight.split_tag_ids)).pluck(owned_tag_count, :id, :name, :colour)
-      raise Transaction::TagNotFound if rows.size < @insight.split_tag_ids.size
+      raise Tag::NotFound if rows.size < @insight.split_tag_ids.size
 
       refuse_foreign_tags(rows.first.first)
       rows.map { |_, id, name, colour| { id:, name:, colour: } }
@@ -47,6 +47,6 @@ class InsightSplitTags
     end
 
     def refuse_foreign_tags(owned)
-      raise Transaction::TagNotFound if owned < @insight.tag_ids.size
+      raise Tag::NotFound if owned < @insight.tag_ids.size
     end
 end

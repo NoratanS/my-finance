@@ -1,8 +1,5 @@
 # GLOSSARY: Budget. The limit is `amount`, in minor units (ADR 0006); the UI calls it Limit.
 class Budget < ApplicationRecord
-  # The tag_id sent is gone or another user's; the API answers it apart from a missing budget.
-  class TagNotFound < StandardError; end
-
   belongs_to :user
   belongs_to :tag
 
@@ -31,7 +28,7 @@ class Budget < ApplicationRecord
   # Create and update alike. Returns the budget with what it spent.
   def save_with_tag!(attributes)
     transaction do
-      self.tag = owned_tag(attributes.fetch(:tag_id, tag_id))
+      self.tag_id = hold_tag(attributes.fetch(:tag_id, tag_id))
       update!(attributes.except(:tag_id))
     end
     user.budgets.with_spent.find(id)
@@ -46,8 +43,8 @@ class Budget < ApplicationRecord
   end
 
   private
-    # A key-share lock, as Transaction#owned_tag_ids takes: a delete or merge of the tag waits for this save, or wins and leaves it missing.
-    def owned_tag(id)
-      user.tags.lock("FOR KEY SHARE").find_by(id:) || raise(TagNotFound)
+    # Key-shares the tag: a delete or merge of it waits for this save, or wins and leaves it missing.
+    def hold_tag(id)
+      user.tags.hold!([ id ]).first
     end
 end
