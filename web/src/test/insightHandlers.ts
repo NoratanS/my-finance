@@ -16,6 +16,7 @@ type Answer = Partial<
     | 'periods'
     | 'series'
     | 'overlap_count'
+    | 'forecast_months'
   >
 > & {
   // One per period; one total period holding `total` unless given.
@@ -34,6 +35,7 @@ export function askedPlan(url: string): InsightPlan {
     split_tag_ids: params.getAll('split_tag_ids[]').map(Number),
     range: (params.get('range') ?? 'last_3_months') as InsightPlan['range'],
     interval: (params.get('interval') ?? 'total') as InsightPlan['interval'],
+    forecast: params.get('forecast') === 'true',
   }
 }
 
@@ -47,6 +49,13 @@ export function monthPeriods(month: string, count: number): Period[] {
     const to = isoDay(new Date(Date.UTC(year, first + index, 0)))
     return { key: from, from, to, forecast: false }
   })
+}
+
+// The three months after `month` ("2026-12") as forecast periods.
+export const forecastPeriods = (month: string): Period[] => {
+  const [year = 0, at = 1] = month.split('-').map(Number)
+  const next = isoDay(new Date(Date.UTC(year, at, 1))).slice(0, 7)
+  return monthPeriods(next, 3).map((period) => ({ ...period, forecast: true }))
 }
 
 // `count` days from `day` ("2026-08-01"), one period each.
@@ -80,7 +89,7 @@ export const insightOf = (plan: InsightPlan, answer: Answer = {}): Insight => {
     series: answer.series ?? [
       { kind: 'all', tag: null, total, amounts: answer.amounts ?? [total] },
     ],
-    forecast_months: null,
+    forecast_months: answer.forecast_months ?? null,
   }
 }
 

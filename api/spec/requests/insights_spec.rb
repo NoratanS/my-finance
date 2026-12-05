@@ -24,6 +24,9 @@ RSpec.describe "Insights", type: :request do
                 description: "The tag group to split by, only with split=group; another user's or a gone group is a 404 tag-group-not-found"
       parameter name: "split_tag_ids[]", in: :query, required: false, schema: { type: :array, items: { type: :integer }, minItems: 1, maxItems: Insight::MAX_SPLIT_TAGS },
                 description: "The 1–8 tags to split by, only with split=tags, each a series even at 0; another user's or a gone tag is a 404 tag-not-found"
+      parameter name: :forecast, in: :query, required: false, schema: { type: :string, enum: [ "true" ] },
+                description: "Only with interval=month, else a 400: adds the three months after this one, each series at the rounded average " \
+                             "of the full months before this one (up to three, none before the first transaction); totals stay the range's"
 
       response "200", "spend tagged Food over the last 3 months, as one total" do
         schema "$ref" => "#/components/schemas/Insight"
@@ -42,7 +45,7 @@ RSpec.describe "Insights", type: :request do
 
         run_test! do |response|
           expect(response.parsed_body).to eq(
-            "plan" => { "metric" => "spend", "tag_ids" => [ 7 ], "untagged" => false, "split" => "none", "group_id" => nil, "split_tag_ids" => [], "range" => "last_3_months", "interval" => "total" },
+            "plan" => { "metric" => "spend", "tag_ids" => [ 7 ], "untagged" => false, "split" => "none", "group_id" => nil, "split_tag_ids" => [], "range" => "last_3_months", "interval" => "total", "forecast" => false },
             "from" => "2026-08-01", "to" => "2026-10-31", "transaction_count" => 2, "total" => 295_000, "overlap_count" => 0,
             "periods" => [ { "key" => "total", "from" => "2026-08-01", "to" => "2026-10-31", "forecast" => false } ],
             "series" => [ { "kind" => "all", "tag" => nil, "total" => 295_000, "amounts" => [ 295_000 ] } ],
@@ -549,6 +552,125 @@ RSpec.describe "Insights", type: :request do
       answers = queries.map { get("/api/insight?#{it}") && [ response.status, response.parsed_body["type"] ] }
 
       expect(answers).to eq([ [ 400, "about:blank" ], [ 400, "about:blank" ], [ 404, "tag-not-found" ] ])
+    end
+  end
+
+  describe "GET /api/insight with a forecast" do
+    # Months as [amount, date] pairs, all expenses unless the kind is given.
+    def spends(user, rows) = rows.each { |amount, date, kind = "expense"| create(:transaction, user:, amount:, date:, kind:) }
+
+    # forecast_months, the forecast periods' keys, and each series' last three amounts.
+    def forecast_of(body) = [ body["forecast_months"], body["periods"].select { it["forecast"] }.pluck("key"), body["series"].map { it["amounts"].last(3) } ]
+
+    def forecast_for(user, **params)
+      sign_in_as user, password: "correct horse battery"
+      get "/api/insight", params: { interval: "month", forecast: "true", **params }
+      forecast_of(response.parsed_body)
+    end
+
+    it "averages the three full months before this one into each of the next three, leaving this month's partial out of it and the total alone" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      spends(marta, [ [ 90_000, "2026-09-10" ], [ 100_000, "2026-10-10" ], [ 110_000, "2026-11-10" ], [ 5_000, "2026-12-02" ], [ 999_900, "2026-11-11", "income" ] ])
+      sign_in_as marta, password: "correct horse battery"
+
+      get "/api/insight", params: { range: "last_6_months", interval: "month", forecast: "true" }
+
+      body = response.parsed_body
+      expect([ body["plan"]["forecast"], body.values_at("total", "transaction_count", "forecast_months"), body["periods"].map { it.values_at("key", "to", "forecast") }.last(4), body["series"].first.values_at("total", "amounts") ]).to eq([
+        true, [ 305_000, 4, 3 ], [ [ "2026-12-01", "2026-12-31", false ], [ "2027-01-01", "2027-01-31", true ], [ "2027-02-01", "2027-02-28", true ], [ "2027-03-01", "2027-03-31", true ] ],
+        [ 305_000, [ 0, 0, 90_000, 100_000, 110_000, 5_000, 100_000, 100_000, 100_000 ] ]
+      ])
+    end
+
+    it "counts a full month with nothing in it as zero, still dividing by three" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      spends(marta, [ [ 1, "2026-08-31" ], [ 90_000, "2026-09-10" ], [ 110_000, "2026-11-10" ] ])
+
+      expect(forecast_for(marta)).to eq([ 3, %w[ 2027-01-01 2027-02-01 2027-03-01 ], [ [ 66_667 ] * 3 ] ])
+    end
+
+    it "rounds to the nearest minor unit, half up" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta, ola = create_list(:user, 2, password: "correct horse battery")
+      spends(marta, [ [ 100_001, "2026-09-10" ], [ 100_001, "2026-10-10" ], [ 100_002, "2026-11-10" ] ])
+      spends(ola, [ [ 100_000, "2026-10-01" ], [ 100_001, "2026-11-30" ] ])
+
+      expect([ marta, ola ].map { forecast_for(it) }).to eq([ [ 3, %w[ 2027-01-01 2027-02-01 2027-03-01 ], [ [ 100_001 ] * 3 ] ], [ 2, %w[ 2027-01-01 2027-02-01 2027-03-01 ], [ [ 100_001 ] * 3 ] ] ])
+    end
+
+    it "averages only the full months since the first transaction, and forecasts nothing before one has passed" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta, ola = create_list(:user, 2, password: "correct horse battery")
+      spends(marta, [ [ 100_000, "2026-10-31" ], [ 110_000, "2026-11-01" ] ])
+      spends(ola, [ [ 7_000, "2026-12-01" ] ])
+
+      answers = [ marta, ola ].map { [ *forecast_for(it), response.parsed_body["periods"].size ] }
+
+      expect(answers).to eq([ [ 2, %w[ 2027-01-01 2027-02-01 2027-03-01 ], [ [ 105_000 ] * 3 ], 6 ], [ 0, [], [ [ 0, 0, 7_000 ] ], 3 ] ])
+    end
+
+    it "takes the same three months whatever the range, this month alone or all time" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      spends(marta, [ [ 50_000, "2026-03-15" ], [ 60_000, "2026-09-10" ], [ 60_000, "2026-10-10" ], [ 60_000, "2026-11-10" ], [ 2_000, "2026-12-01" ] ])
+
+      answers = %w[ this_month all_time ].map { [ *forecast_for(marta, range: it), response.parsed_body.values_at("total", "periods").then { |total, periods| [ total, periods.size ] } ] }
+
+      expect(answers).to eq([ [ 3, %w[ 2027-01-01 2027-02-01 2027-03-01 ], [ [ 60_000 ] * 3 ], [ 2_000, 4 ] ],
+                              [ 3, %w[ 2027-01-01 2027-02-01 2027-03-01 ], [ [ 60_000 ] * 3 ], [ 232_000, 13 ] ] ])
+    end
+
+    it "forecasts each series of a split, None of these included, from what carries its tag" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      lidl, biedronka = %w[ Lidl Biedronka ].map { create(:tag, user: marta, name: it) }
+      [ [ 30_000, "2026-09-10", [ lidl ] ], [ 60_000, "2026-11-10", [ lidl, biedronka ] ], [ 3_000, "2026-10-10", [] ], [ 1_000, "2026-12-01", [ lidl ] ] ]
+        .each { |amount, date, tags| create(:transaction, user: marta, amount:, date:, tags:) }
+
+      forecast = forecast_for(marta, split: "tags", "split_tag_ids[]" => [ lidl.id, biedronka.id ])
+
+      expect([ response.parsed_body["series"].map { it.values_at("kind", "total") }, forecast ]).to eq([
+        [ [ "tag", 61_000 ], [ "tag", 60_000 ], [ "rest", 3_000 ] ], [ 3, %w[ 2027-01-01 2027-02-01 2027-03-01 ], [ [ 30_000 ] * 3, [ 20_000 ] * 3, [ 1_000 ] * 3 ] ]
+      ])
+    end
+
+    it "keeps a row with nothing in range but a forecast, the rest included, so the rows add up to the unsplit forecast" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      shops = create(:tag_group, user: marta)
+      lidl, biedronka = %w[ Lidl Biedronka ].map { create(:tag, user: marta, name: it, tag_group: shops) }
+      [ [ 30_000, "2026-09-10", [ lidl ] ], [ 60_000, "2026-11-10", [ biedronka ] ], [ 3_000, "2026-10-10", [] ] ]
+        .each { |amount, date, tags| create(:transaction, user: marta, amount:, date:, tags:) }
+
+      split = [ forecast_for(marta, range: "this_month", split: "group", group_id: shops.id), response.parsed_body["series"].map { it.values_at("kind", "total") } ]
+
+      expect([ split.last, split.first, forecast_for(marta, range: "this_month").last.first.first ]).to eq([
+        [ [ "tag", 0 ], [ "tag", 0 ], [ "rest", 0 ] ], [ 3, %w[ 2027-01-01 2027-02-01 2027-03-01 ], [ [ 20_000 ] * 3, [ 10_000 ] * 3, [ 1_000 ] * 3 ] ], 31_000
+      ])
+    end
+
+    it "asks at most six statements, split over all time" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user)
+      shops = create(:tag_group, user: marta)
+      lidl = create(:tag, user: marta, tag_group: shops)
+      create(:transaction, user: marta, amount: 900, date: "2026-10-10", tags: [ lidl ])
+      plan = Insight.new(split: "group", group_id: shops.id, range: "all_time", interval: "month", forecast: true)
+
+      statements = count_queries { InsightResource.new(InsightResult.new(marta, plan)).serialize }
+
+      expect(statements).to be <= 6
+    end
+
+    it "refuses a forecast other than per month" do
+      sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery"
+
+      answers = [ "forecast=true", "forecast=true&interval=week", "forecast=false&interval=month" ]
+        .map { get("/api/insight?#{it}") && [ response.status, response.parsed_body["errors"]&.keys ] }
+
+      expect(answers).to eq([ [ 400, [ "forecast" ] ] ] * 3)
     end
   end
 end

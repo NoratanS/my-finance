@@ -158,6 +158,37 @@ test('the chart’s label names every value, as the board words it', () => {
   ).toBe('Monthly net: May 2026 50, June 2026 −120 PLN')
 })
 
+test('a forecast across the new year names both years in the chart’s label', () => {
+  const month = (from: string, to: string, forecast: boolean) => ({
+    key: from,
+    from,
+    to,
+    forecast,
+  })
+
+  expect(
+    chartLabel(
+      {
+        ...defaultPlan,
+        interval: 'month',
+        range: 'this_month',
+        forecast: true,
+      },
+      [],
+      [
+        month('2026-11-01', '2026-11-30', false),
+        month('2026-12-01', '2026-12-31', true),
+        month('2027-01-01', '2027-01-31', true),
+        month('2027-02-01', '2027-02-28', true),
+      ],
+      [series([5_000, 114_150, 114_150, 114_150])],
+      'PLN',
+    ),
+  ).toBe(
+    'Monthly spend: November 2026 50 PLN; forecast December 2026 to February 2027: 1 142 PLN each',
+  )
+})
+
 test('the caption names the months, then counts the transactions', () => {
   expect(insightCaption('2026-08-01', '2026-10-31', 41)).toBe(
     'August to October 2026 · 41 transactions',

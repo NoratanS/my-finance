@@ -6,6 +6,7 @@ import { sectionTitleClass } from '@/components/ui/textStyles'
 import { ColumnChart } from '@/features/insights/ColumnChart'
 import {
   chartLabel,
+  forecastNote,
   insightCaption,
   insightSubline,
   insightTitle,
@@ -97,14 +98,22 @@ function Answer({
   const rest = restName(plan, groups)
   const names = series.map((each) => seriesName(each, rest))
   const matched = insight.transaction_count > 0
-  // As one total keeps the figure, and its split rows; nothing matching draws nothing.
-  const overTime = plan.interval !== 'total' && matched
+  // A forecast with something in it: nothing in range and nothing ahead is the empty state, not a bare "Forecast".
+  const forecasting = periods.some(
+    (period, at) =>
+      period.forecast && series.some((each) => (each.amounts[at] ?? 0) !== 0),
+  )
+  // As one total keeps the figure, and its split rows; nothing matching draws nothing but a forecast from earlier months.
+  const overTime = plan.interval !== 'total' && (matched || forecasting)
   const split = plan.split !== 'none' && matched
   const note = splitNote(plan, tags, groups, {
     overlaps: insight.overlap_count,
     rest: series.some((each) => each.kind === 'rest'),
   })
-  const overCap = periods.length * series.length > chartCap
+  // The forecast's three months don't count, so turning it on never takes the chart away.
+  const overCap =
+    periods.filter((period) => !period.forecast).length * series.length >
+    chartCap
   const view = overCap ? 'table' : chosen
   return (
     <>
@@ -196,6 +205,11 @@ function Answer({
             format={format}
           />
         ))}
+      {overTime && forecastNote(insight.forecast_months) && (
+        <p className="m-0 text-[13px] text-text-muted">
+          {forecastNote(insight.forecast_months)}
+        </p>
+      )}
       {split && note && (
         <p className="m-0 flex items-start gap-2 border-t border-divider pt-4 text-[13px] text-text-muted">
           <svg

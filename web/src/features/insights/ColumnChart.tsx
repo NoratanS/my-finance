@@ -21,6 +21,8 @@ const percent = (share: number) => `${String(share * 100)}%`
 // The Main board's column chart: 150 px tall over a 1 px axis, the value above each column, and the zero line where the
 // scale puts it, so a net loss hangs below it. One series: columns 44% of their slot (at most 40 px). Split: each slot holds
 // a column per series side by side, on one scale, in the series' colours, under a legend (grilling 79).
+// Forecast columns (GLOSSARY Forecast) are a dashed outline in the series' colour with no fill, "Forecast" under their
+// slots, so they never differ by colour alone (grilling 34).
 // Its words are its label; the columns and legend are drawing only.
 export function ColumnChart({
   label,
@@ -43,6 +45,7 @@ export function ColumnChart({
     gridTemplateColumns: `repeat(${String(periods.length)}, minmax(0, 1fr))`,
   }
   const axis = columnAxis(periods, interval)
+  const ahead = periods.findIndex((period) => period.forecast)
   return (
     <div
       role="img"
@@ -88,6 +91,7 @@ export function ColumnChart({
                 zero={zero}
                 colour={colours[index]}
                 grouped={grouped}
+                forecast={period.forecast}
               />
             ))}
           </div>
@@ -110,6 +114,20 @@ export function ColumnChart({
           </span>
         ))}
       </div>
+      {ahead !== -1 && (
+        <div
+          aria-hidden="true"
+          className="grid text-center text-[12px] text-text-muted"
+          style={slots}
+        >
+          <span
+            className="border-t border-dashed border-white/22 pt-1"
+            style={{ gridColumn: `${String(ahead + 1)} / -1` }}
+          >
+            Forecast
+          </span>
+        </div>
+      )}
     </div>
   )
 }
@@ -122,12 +140,14 @@ function Column({
   zero,
   colour,
   grouped,
+  forecast,
 }: {
   value: number
   height: number
   zero: number
   colour: string | undefined
   grouped: boolean
+  forecast: boolean
 }) {
   const below = value < 0
   return (
@@ -135,9 +155,9 @@ function Column({
       className={`@container relative h-full flex-1 ${grouped ? 'max-w-[40px]' : ''}`}
     >
       <div
-        className={`absolute left-1/2 max-w-[40px] -translate-x-1/2 ${grouped ? 'w-full' : 'w-[44%]'} ${below ? 'rounded-b-[4px]' : 'rounded-t-[4px]'}`}
+        className={`absolute left-1/2 max-w-[40px] -translate-x-1/2 ${grouped ? 'w-full' : 'w-[44%]'} ${below ? 'rounded-b-[4px]' : 'rounded-t-[4px]'} ${forecast ? 'border-2 border-dashed' : ''}`}
         style={{
-          backgroundColor: colour,
+          ...(forecast ? { borderColor: colour } : { backgroundColor: colour }),
           height: percent(height),
           ...(below ? { top: percent(1 - zero) } : { bottom: percent(zero) }),
         }}

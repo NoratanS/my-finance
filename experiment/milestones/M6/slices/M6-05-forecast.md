@@ -37,3 +37,31 @@ Binding decisions: grilling 29–34.
 
 ## Out of scope
 Other forecast methods, and a forecast for other intervals.
+
+## Design note
+- **Approach.** `forecast` joins the `Insight` plan (default false, only `"true"` read, refused unless `interval=month`). `InsightResult` memoizes the first transaction's date (shared with All time), derives n = min(3, full months since it), and, when n > 0, runs one more statement: the same filters (`matching` takes its dates) over the n months before this one, `ROUND(SUM(…)::numeric / n)::bigint`, grouped by split tag through `split_rows`. `periods` gains 3 `forecast: true` months; each shown series' `amounts` gains its value 3 times; `total`s are untouched.
+- **Rejected.** `AVG` over grouped months (skips a month with no rows: Sep 900, Oct 0, Nov 1 100 must give 667); computing n in SQL (a second date subquery for nothing, the date is already loaded for All time).
+- **Touches.** api: `insight.rb`, `insight_result.rb`, swagger `InsightPlan`, specs, openapi. web: `insightAddress.ts` (forecast=true in the address, dropped off Per month), `PlanCard` (Forecast select + hint, reset in the Interval/Range handlers), `ColumnChart` (dashed, unfilled forecast columns, "Forecast" under their slots), `ResultTable` ("(forecast)" rows, Total from `series.total`), `ResultCard` (the note), `insightWords` (`chartLabel` tail, `forecastNote`), `insightHandlers`, `StarterQuestions` if it builds plans; `GLOSSARY.md`.
+- **Tests.** Request specs with time frozen 2026-12-05: 900/1 000/1 100 → 1 000 (December's 50 ignored); an empty October → 667; first in October → n 2; first this month → n 0 and no periods; half rounding at n 2; a split per series (rest included); This month and All time; a 400 per week; statements ≤ 6 for All time × split × forecast. Web: `InsightForecast.test.tsx` through the screen (select disabled/reset, columns, label, table rows, notes) and `insightWords` units.
+- **Risks.** Net rounds half away from zero (Postgres `ROUND`), matching `wholeUnits`; a split row with nothing in range shows when it has a forecast (review); forecast periods stay out of the chart cap (review).
+
+## Verify
+Lane d (rails :3014, vite :5184), verify-admin with Jul–Dec 2026 spend 980 · 1 040 · 1 120 · 1 010 · 1 230 · 50 (December partial).
+- ✅ Specs: the hand counts pass (900/1 000/1 100 → 1 000 with December ignored; an empty month → 66 667 over 3; first in October → n 2; first this month → n 0 and no periods; half up, at n 3 and n 2; a 400 per week, per total and for forecast=false; a split forecasts each series and the rest; This month and All time; ≤ 6 statements).
+- ✅ 1440: Spend · Per month · Last 6 months · +3 months shows 6 solid columns and 3 dashed ones labelled "Forecast", each 1 120 = (1 120 + 1 010 + 1 230) ÷ 3 by hand, and "Forecast: the average of the last 3 full months."; the address reads `?range=last_6_months&interval=month&forecast=true`.
+- ✅ Off Per month the Forecast select is disabled with "Forecast needs “Per month”."; Per month → +3 months → Per quarter resets it to No forecast, and back to Per month keeps No forecast.
+- ✅ Table: "Jan/Feb/Mar 2027 (forecast) 1 120,00 PLN", and Total 5 430,00 PLN equals the figure.
+- ✅ 834 and 390: 9 columns fit (scrollWidth equals the viewport); at 390 no value label shows (0 visible); the Forecast select wraps under Range and Interval on the phone.
+- ✅ Told apart by the dashed outline and the "Forecast" label; the aria-label ends "; forecast January to March 2027: 1 120 PLN each".
+- Console/network: clean (one aborted tags request from navigating mid-load).
+
+## Review
+- Fixed test-first: a split row with nothing in range but a forecast now shows (the rest too), and the split forecasts add up to the unsplit one (spec); nothing in range or ahead is the empty state with no bare "Forecast"; the forecast months don't count towards the chart cap (a 12 × 5 chart stays a chart). DECISIONS line updated. Net rounding stays as logged.
+
+## Report
+```
+✅ Per month insights forecast the next three months; review fixes in (split rows with a forecast kept, empty state, chart cap) — branch M6-05-forecast
+Verified: 6/6 criteria (1440, 834, 390) · rspec 564, vitest 503, rubocop, lint, typecheck, format, openapi-drift
+Commit title: feat(insights): forecast the next three months from the full months before this one
+Follow-ups: none
+```

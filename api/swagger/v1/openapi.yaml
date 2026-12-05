@@ -405,6 +405,17 @@ paths:
           maxItems: 8
         description: The 1–8 tags to split by, only with split=tags, each a series
           even at 0; another user's or a gone tag is a 404 tag-not-found
+      - name: forecast
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - 'true'
+        description: 'Only with interval=month, else a 400: adds the three months
+          after this one, each series at the rounded average of the full months before
+          this one (up to three, none before the first transaction); totals stay the
+          range''s'
       responses:
         '200':
           description: spend tagged Food over the last 3 months, as one total
@@ -2808,6 +2819,8 @@ components:
           "$ref": "#/components/schemas/InsightRange"
         interval:
           "$ref": "#/components/schemas/InsightInterval"
+        forecast:
+          type: boolean
       required:
       - metric
       - tag_ids
@@ -2817,6 +2830,7 @@ components:
       - split_tag_ids
       - range
       - interval
+      - forecast
       additionalProperties: false
     InsightPeriod:
       type: object

@@ -9,7 +9,7 @@ const headClass = 'px-3 py-3 text-left text-[13px] font-semibold'
 const cellClass = 'px-3 py-2.5'
 
 // The chart's full fallback: every period's exact amount and the total, a column per series (one "Amount" unsplit);
-// it scrolls inside its card if it must.
+// it scrolls inside its card if it must. Forecast months read "Jan 2027 (forecast)", and the total is the range's alone.
 export function ResultTable({
   caption,
   periods,
@@ -56,6 +56,7 @@ export function ResultTable({
                 className={`${cellClass} text-left font-normal whitespace-nowrap`}
               >
                 {periodLabel(period, interval, 'table')}
+                {period.forecast && ' (forecast)'}
               </th>
               {series.map((each) => (
                 <td key={each.tag?.id ?? each.kind} className={amountClass}>

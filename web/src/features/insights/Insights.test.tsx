@@ -88,6 +88,7 @@ test('the page asks the address’s plan and shows its one total', async () => {
       split_tag_ids: [],
       range: 'last_3_months',
       interval: 'total',
+      forecast: false,
     },
   ])
 })

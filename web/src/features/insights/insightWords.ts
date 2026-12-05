@@ -233,19 +233,31 @@ const monthName = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'UTC',
 })
 
-// "August to October 2026 · 41 transactions"; one month is named once, and across years each carries its own.
-export function insightCaption(from: string, to: string, count: number) {
+// "August to October 2026"; one month is named once, and across years each carries its own.
+function monthSpan(from: string, to: string) {
   const first = from.slice(0, 7)
   const last = to.slice(0, 7)
-  const months =
-    first === last
-      ? formatCalendarMonth(last)
-      : `${
-          first.slice(0, 4) === last.slice(0, 4)
-            ? monthName.format(new Date(`${first}-01T00:00:00Z`))
-            : formatCalendarMonth(first)
-        } to ${formatCalendarMonth(last)}`
-  return `${months} · ${countOf(count, 'transaction')}`
+  if (first === last) return formatCalendarMonth(last)
+  return `${
+    first.slice(0, 4) === last.slice(0, 4)
+      ? monthName.format(new Date(`${first}-01T00:00:00Z`))
+      : formatCalendarMonth(first)
+  } to ${formatCalendarMonth(last)}`
+}
+
+// "August to October 2026 · 41 transactions".
+export function insightCaption(from: string, to: string, count: number) {
+  return `${monthSpan(from, to)} · ${countOf(count, 'transaction')}`
+}
+
+// Under the chart: what the forecast averages, from the full months the API counted (grilling 31); nothing unasked.
+export function forecastNote(months: number | null) {
+  if (months === null) return undefined
+  if (months === 0) return 'Forecast needs one full month of history.'
+  if (months === 3) return 'Forecast: the average of the last 3 full months.'
+  return months === 1
+    ? 'Forecast averages the last full month.'
+    : `Forecast averages the last ${String(months)} full months.`
 }
 
 // What the figure covers, under it.
@@ -311,6 +323,7 @@ export function wholeUnits(minor: number) {
 
 // "Monthly spend tagged Groceries: May 2026 980, June 2026 1 040, … PLN", every value, as the Main board labels its chart;
 // split, each row named before its values: "Monthly spend by Shops: Lidl: August 2026 5, …; No Shops tag: … PLN".
+// A forecast follows, one value per series as each of its months holds the same: "; forecast January to March 2027: 1 141 PLN each".
 export function chartLabel(
   plan: Plan,
   tags: readonly NamedTag[],
@@ -326,11 +339,25 @@ export function chartLabel(
   const subject = `${adverb.charAt(0).toUpperCase()}${adverb.slice(1)} ${metricLabel(plan.metric).toLowerCase()}${taggedWords(plan, tags)}${group ? ` by ${group}` : ''}`
   const values = series.map((each) => {
     const named = each.kind === 'all' ? '' : `${seriesName(each, rest)}: `
-    const spoken = periods.map(
-      (period, at) =>
-        `${periodLabel(period, plan.interval, 'spoken')} ${wholeUnits(each.amounts[at] ?? 0)}`,
+    const spoken = periods.flatMap((period, at) =>
+      period.forecast
+        ? []
+        : [
+            `${periodLabel(period, plan.interval, 'spoken')} ${wholeUnits(each.amounts[at] ?? 0)}`,
+          ],
     )
     return `${named}${spoken.join(', ')}`
   })
-  return `${subject}: ${values.join('; ')} ${currency}`
+  const ahead = periods.findIndex((period) => period.forecast)
+  const last = periods.at(-1)
+  const forecast =
+    ahead === -1 || last === undefined
+      ? ''
+      : `; forecast ${monthSpan(periods[ahead]?.from ?? last.from, last.to)}: ${series
+          .map(
+            (each) =>
+              `${each.kind === 'all' ? '' : `${seriesName(each, rest)} `}${wholeUnits(each.amounts[ahead] ?? 0)}`,
+          )
+          .join(', ')} ${currency} each`
+  return `${subject}: ${values.join('; ')} ${currency}${forecast}`
 }

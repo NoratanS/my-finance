@@ -760,6 +760,7 @@ export interface components {
             split_tag_ids: number[];
             range: components["schemas"]["InsightRange"];
             interval: components["schemas"]["InsightInterval"];
+            forecast: boolean;
         };
         InsightPeriod: {
             key: string;
@@ -1271,6 +1272,8 @@ export interface operations {
                 group_id?: number;
                 /** @description The 1–8 tags to split by, only with split=tags, each a series even at 0; another user's or a gone tag is a 404 tag-not-found */
                 "split_tag_ids[]"?: number[];
+                /** @description Only with interval=month, else a 400: adds the three months after this one, each series at the rounded average of the full months before this one (up to three, none before the first transaction); totals stay the range's */
+                forecast?: "true";
             };
             header?: never;
             path?: never;

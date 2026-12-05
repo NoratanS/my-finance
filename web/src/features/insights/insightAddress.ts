@@ -19,6 +19,7 @@ export const defaultPlan: InsightPlan = {
   split_tag_ids: [],
   range: 'last_3_months',
   interval: 'total',
+  forecast: false,
 }
 
 const offered = <T extends string>(
@@ -51,7 +52,8 @@ export const splitTagLimit = 8
 
 // The plan the address holds; a value the page doesn't offer takes its default, and a tag or group not in
 // `tagIds`/`groupIds` (deleted, or another ledger's link) is dropped, so a stale link still runs: a split left
-// with no group or no tags is Nothing. Tags win over Untagged, Untagged over a split, and the range over an interval it doesn't offer.
+// with no group or no tags is Nothing. Tags win over Untagged, Untagged over a split, the range over an interval it doesn't offer,
+// and an interval other than Per month over a forecast.
 export function readPlan(
   params: URLSearchParams,
   tagIds: readonly number[],
@@ -81,6 +83,14 @@ export function readPlan(
     !untagged && params.get('split') === 'tags'
       ? knownIds(params, 'split_tag_ids', tagIds, splitTagLimit)
       : []
+  const interval = fitInterval(
+    range,
+    pick(
+      insightIntervals.map((each) => each.interval),
+      'interval',
+      defaultPlan.interval,
+    ),
+  )
   return {
     metric: pick(
       insightMetrics.map((each) => each.metric),
@@ -94,14 +104,8 @@ export function readPlan(
     group_id,
     split_tag_ids,
     range,
-    interval: fitInterval(
-      range,
-      pick(
-        insightIntervals.map((each) => each.interval),
-        'interval',
-        defaultPlan.interval,
-      ),
-    ),
+    interval,
+    forecast: interval === 'month' && params.get('forecast') === 'true',
   }
 }
 
@@ -115,6 +119,7 @@ function planEntries({
   split_tag_ids,
   range,
   interval,
+  forecast,
 }: InsightPlan) {
   return {
     ...(metric !== defaultPlan.metric && { metric }),
@@ -126,6 +131,7 @@ function planEntries({
       split_tag_ids.length > 0 && { split, split_tag_ids }),
     ...(range !== defaultPlan.range && { range }),
     ...(interval !== defaultPlan.interval && { interval }),
+    ...(forecast && { forecast: 'true' as const }),
   }
 }
 

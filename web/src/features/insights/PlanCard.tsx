@@ -19,6 +19,7 @@ import {
 import { TagFilterPicker } from '@/features/tags/TagFilterPicker'
 
 type Tag = components['schemas']['Tag']
+type Interval = components['schemas']['InsightInterval']
 type Group = { id: number; name: string }
 
 // On a phone the two selects share the row, each from its own width, shrinking only past it.
@@ -39,6 +40,11 @@ export function PlanCard({
 }) {
   const [draft, setDraft] = useState(plan)
   const hintId = useId()
+  const forecastHintId = useId()
+  // A forecast is of months only (GLOSSARY Forecast), so a draft leaving Per month drops it.
+  const fitForecast = (interval: Interval, forecast: boolean) =>
+    interval === 'month' && forecast
+  const forecastOff = draft.interval !== 'month'
 
   return (
     <section aria-label="Plan" className={`${insightCardClass} gap-1`}>
@@ -139,11 +145,15 @@ export function PlanCard({
                 (each) => each.range === event.target.value,
               )?.range
               if (range)
-                setDraft((latest) => ({
-                  ...latest,
-                  range,
-                  interval: fitInterval(range, latest.interval),
-                }))
+                setDraft((latest) => {
+                  const interval = fitInterval(range, latest.interval)
+                  return {
+                    ...latest,
+                    range,
+                    interval,
+                    forecast: fitForecast(interval, latest.forecast),
+                  }
+                })
             }}
             className={selectClass}
           >
@@ -160,7 +170,12 @@ export function PlanCard({
               const interval = intervalsFor(draft.range).find(
                 (each) => each.interval === event.target.value,
               )?.interval
-              if (interval) setDraft((latest) => ({ ...latest, interval }))
+              if (interval)
+                setDraft((latest) => ({
+                  ...latest,
+                  interval,
+                  forecast: fitForecast(interval, latest.forecast),
+                }))
             }}
             className={selectClass}
           >
@@ -170,6 +185,27 @@ export function PlanCard({
               </option>
             ))}
           </select>
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <select
+            aria-label="Forecast"
+            aria-describedby={forecastOff ? forecastHintId : undefined}
+            value={String(draft.forecast)}
+            disabled={forecastOff}
+            onChange={(event) => {
+              const forecast = event.target.value === 'true'
+              setDraft((latest) => ({ ...latest, forecast }))
+            }}
+            className={`${selectClass} disabled:cursor-not-allowed disabled:border-dashed disabled:border-divider disabled:bg-transparent disabled:text-text-muted disabled:opacity-60`}
+          >
+            <option value="false">No forecast</option>
+            <option value="true">+3 months</option>
+          </select>
+          {forecastOff && (
+            <span id={forecastHintId} className="text-[13px] text-text-muted">
+              Forecast needs “Per month”.
+            </span>
+          )}
         </div>
       </PlanRow>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-divider pt-3.5">

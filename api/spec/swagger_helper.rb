@@ -451,9 +451,11 @@ RSpec.configure do |config|
               # The tags split by, in the order picked; empty unless split is tags.
               split_tag_ids: { type: :array, items: { type: :integer } },
               range: { "$ref" => "#/components/schemas/InsightRange" },
-              interval: { "$ref" => "#/components/schemas/InsightInterval" }
+              interval: { "$ref" => "#/components/schemas/InsightInterval" },
+              # GLOSSARY: Forecast. Only with interval month.
+              forecast: { type: :boolean }
             },
-            required: %w[ metric tag_ids untagged split group_id split_tag_ids range interval ],
+            required: %w[ metric tag_ids untagged split group_id split_tag_ids range interval forecast ],
             additionalProperties: false
           },
           InsightPeriod: {
@@ -493,6 +495,7 @@ RSpec.configure do |config|
               overlap_count: { type: :integer },
               periods: { type: :array, items: { "$ref" => "#/components/schemas/InsightPeriod" } },
               series: { type: :array, items: { "$ref" => "#/components/schemas/InsightSeries" } },
+              # Null without a forecast; otherwise the full months averaged, 0 to 3; at 0 no forecast periods are added.
               forecast_months: { type: :integer, nullable: true }
             },
             required: %w[ plan from to transaction_count total overlap_count periods series forecast_months ],

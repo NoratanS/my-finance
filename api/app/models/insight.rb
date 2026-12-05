@@ -1,5 +1,6 @@
-# GLOSSARY: Insight. The plan of one question, as a value: what to sum, which transactions, split how, over which months, in which buckets.
-Insight = Data.define(:metric, :tag_ids, :untagged, :split, :group_id, :split_tag_ids, :range, :interval)
+# GLOSSARY: Insight. The plan of one question, as a value: what to sum, which transactions, split how, over which months, in which buckets,
+# and whether to forecast the next three.
+Insight = Data.define(:metric, :tag_ids, :untagged, :split, :group_id, :split_tag_ids, :range, :interval, :forecast)
 
 # A class body, not the define block, so the constants are Insight's rather than top-level.
 class Insight
@@ -13,7 +14,7 @@ class Insight
   SPLITS = %w[ none group tags ].freeze
   # As many as there are tag colours, so picked series can always differ.
   MAX_SPLIT_TAGS = Tag::COLOURS.size
-  DEFAULTS = { metric: "spend", tag_ids: [], untagged: false, split: "none", group_id: nil, split_tag_ids: [], range: "last_3_months", interval: "total" }.freeze
+  DEFAULTS = { metric: "spend", tag_ids: [], untagged: false, split: "none", group_id: nil, split_tag_ids: [], range: "last_3_months", interval: "total", forecast: false }.freeze
   # What each field may hold.
   VALID = {
     metric: ->(value) { METRICS.include?(value) },
@@ -23,7 +24,8 @@ class Insight
     group_id: ->(value) { value.nil? || (value.is_a?(Integer) && value.positive?) },
     split_tag_ids: ->(value) { ids?(value, MAX_SPLIT_TAGS) },
     range: ->(value) { RANGES.include?(value) },
-    interval: ->(value) { INTERVALS.include?(value) }
+    interval: ->(value) { INTERVALS.include?(value) },
+    forecast: ->(value) { [ true, false ].include?(value) }
   }.freeze
   private_constant :VALID
   # The calendar months each "last N" range covers, this one included.
@@ -56,15 +58,16 @@ class Insight
   end
 
   # Only "true" is sent; leaving it out is false.
-  def self.untagged_from(value) = value == "true" || raise(Unknown, :untagged)
-  private_class_method :ids_from, :id_from, :untagged_from, :ids?
+  def self.flag_from(value, name) = value == "true" || raise(Unknown, name)
+  private_class_method :ids_from, :id_from, :flag_from, :ids?
 
   # How each value that isn't a plain string is read from a query.
   READERS = {
     tag_ids: ->(values) { ids_from(values, :tag_ids, Transaction::MAX_TAGS) },
     group_id: ->(value) { id_from(value) },
     split_tag_ids: ->(values) { ids_from(values, :split_tag_ids, MAX_SPLIT_TAGS) },
-    untagged: ->(value) { untagged_from(value) }
+    untagged: ->(value) { flag_from(value, :untagged) },
+    forecast: ->(value) { flag_from(value, :forecast) }
   }.freeze
   private_constant :READERS
 
@@ -89,6 +92,20 @@ class Insight
     end
   end
 
+  # GLOSSARY: Forecast. The full months averaged: up to three before this one, none before the first transaction's month.
+  def forecast_months(first_date)
+    return 0 if first_date.nil?
+
+    this_month = Month.current
+    ((this_month.year - first_date.year) * 12 + this_month.month - first_date.month).clamp(0, 3)
+  end
+
+  # The dates of the `months` full months before this one, which the forecast averages.
+  def forecast_history(months) = (Month.current << months).first_day..(Month.current << 1).dates.end
+
+  # The three months after this one, each a whole period.
+  def forecast_periods = (1..3).map { (Month.current >> it).dates }.map { { key: it.begin, from: it.begin, to: it.end } }
+
   # Every bucket the range touches, in order: keyed by its start as date_trunc gives it, its from and to clipped to the range.
   def periods(dates)
     return [ { key: "total", from: dates.begin, to: dates.end } ] if interval == "total"
@@ -101,11 +118,16 @@ class Insight
   private
     # Each value is offered, but not together: tags with untagged could only match nothing, untagged split by tags
     # could only fill the rest row, a group or picked tags belong to their own split alone, and all time per day or per week could run
-    # to thousands of buckets.
+    # to thousands of buckets; a forecast is of months only.
     def refuse_mismatched(plan)
       raise Unknown, :untagged if plan[:untagged] && (plan[:tag_ids].any? || plan[:split] != "none")
       refuse_stray_split_fields(plan)
+      refuse_interval_mismatch(plan)
+    end
+
+    def refuse_interval_mismatch(plan)
       raise Unknown, :interval if plan[:range] == "all_time" && %w[ day week ].include?(plan[:interval])
+      raise Unknown, :forecast if plan[:forecast] && plan[:interval] != "month"
     end
 
     # Each split needs its own field, and has no other's.

@@ -15,13 +15,14 @@ RSpec.describe Insight do
   it "fills in the defaults when built from nothing" do
     plan = described_class.new
 
-    expect(plan.to_h).to eq(metric: "spend", tag_ids: [], untagged: false, split: "none", group_id: nil, split_tag_ids: [], range: "last_3_months", interval: "total")
+    expect(plan.to_h).to eq(metric: "spend", tag_ids: [], untagged: false, split: "none", group_id: nil, split_tag_ids: [], range: "last_3_months", interval: "total", forecast: false)
   end
 
   it "refuses a stored plan the page doesn't offer, whoever builds it" do
     plans = [ { metric: "profit" }, { range: "last_2_months" }, { interval: "fortnight" }, { range: "all_time", interval: "day" },
               { range: "all_time", interval: "week" }, { untagged: "true" }, { tag_ids: [ "7" ] },
-              { tag_ids: [ 0 ] }, { tag_ids: [ 1, 2, 3, 4, 5, 6 ] }, { tag_ids: 7 }, { untagged: true, tag_ids: [ 7 ] }, { colour: "mint" } ]
+              { tag_ids: [ 0 ] }, { tag_ids: [ 1, 2, 3, 4, 5, 6 ] }, { tag_ids: 7 }, { untagged: true, tag_ids: [ 7 ] }, { colour: "mint" },
+              { forecast: true }, { forecast: true, interval: "quarter" }, { forecast: "true", interval: "month" } ]
 
     accepted = plans.select do |fields|
       described_class.new(**fields)
