@@ -139,3 +139,4 @@ Calls the run made on the owner's behalf. One line each: `<date> · <where> · <
 - 2026-12-05 · X-06 · A typed "1.234" (one dot, three digits) is "Use at most 2 decimals.", not 1 234; dots group thousands only before a decimal comma or when there are several ("1.234,50", "1.234.567") — "45.50" must stay 45,50, and a silent ×1000 is worse than a message.
 - 2026-12-05 · X-06 · Esc on a changed transaction form asks "Discard this transaction?" in a small nested dialog no board draws; Cancel, the backdrop and the drag still close at once, and an unchanged form (add or edit) closes on Esc as before — Esc is the easy slip, the others are deliberate.
 - 2026-12-05 · X-06 · With no tag used yet, the transaction dialog's tag list is headed "All tags" and lists every tag A–Z rather than the first five — five of twelve under "All tags" would be untrue.
+- 2026-12-05 · process · X-05 merged on my read + the lane's before/after screenshots (web-only).
