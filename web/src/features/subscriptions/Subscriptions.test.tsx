@@ -1,9 +1,13 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type { RequestBody } from '@/api/client'
 import { server } from '@/test/server'
 import { renderApp } from '@/test/renderApp'
-import { signedInAs } from '@/test/sessionHandlers'
+import { type Problem, signedInAs } from '@/test/sessionHandlers'
+import { tag, tagsListed } from '@/test/tagHandlers'
 import {
+  type Subscription,
   subscription,
   subscriptionsFailing,
   subscriptionsListed,
@@ -54,6 +58,7 @@ const totals = { monthly_equivalent: 10_197, charged_this_month: 2_399 }
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-12-04T23:30:00Z'))
+  server.use(tagsListed([]))
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -201,4 +206,398 @@ test('with no subscriptions the page says so over a zero summary', async () => {
   ).toHaveTextContent('Monthly equivalent0,00 PLN')
   expect(screen.getByText('0 current')).toBeInTheDocument()
   expect(screen.queryByRole('table')).not.toBeInTheDocument()
+})
+
+type NewSubscription = RequestBody<'createSubscription'>
+
+// The inline card; the closed sheet's form is hidden, so this is the only one named so.
+const card = () => screen.getByRole('form', { name: 'Add subscription' })
+
+// The page header's own controls: on a phone, the bar holding the title and "+".
+const headerBar = () =>
+  screen.getByRole('heading', { level: 1, name: 'Subscriptions' })
+    .parentElement as HTMLElement
+
+const added = (
+  onSent: (body: NewSubscription) => void,
+  saved: Subscription,
+  listedAfter: Subscription[],
+) =>
+  http.post('/api/subscriptions', async ({ request }) => {
+    onSent((await request.json()) as NewSubscription)
+    server.use(
+      subscriptionsListed(listedAfter, {
+        monthly_equivalent: 10_197 + 3_799,
+        charged_this_month: 2_399,
+      }),
+    )
+    return HttpResponse.json<Subscription>(saved, { status: 201 })
+  })
+
+const disney = subscription(16, 'Disney+', {
+  price: 3_799,
+  next_charge_on: '2026-12-08',
+  tags: [bills],
+})
+
+test('the card starts on Monthly, dated today in the user’s zone, with the fields in the board’s order', async () => {
+  server.use(signedInAs(), subscriptionsListed(board, totals))
+
+  renderApp('/subscriptions')
+
+  await screen.findByRole('table')
+  const form = card()
+  expect(
+    within(form).getByRole('heading', { level: 2, name: 'Add subscription' }),
+  ).toBeInTheDocument()
+  expect(
+    within(form)
+      .getAllByText(/^(Service|Price|Cadence|Next charge|Tags|Notes)/)
+      .map((label) => label.textContent),
+  ).toEqual([
+    'Service',
+    'Price',
+    'Cadence',
+    'Next charge',
+    'Tags',
+    'Notes · optional',
+  ])
+  expect(within(form).getByLabelText('Price').parentElement).toHaveTextContent(
+    'PLN',
+  )
+  const cadence = within(form).getByRole('group', { name: 'Cadence' })
+  expect(
+    within(cadence)
+      .getAllByRole('button')
+      .map((button) => [
+        button.textContent,
+        button.getAttribute('aria-pressed'),
+      ]),
+  ).toEqual([
+    ['Weekly', 'false'],
+    ['Monthly', 'true'],
+    ['Quarterly', 'false'],
+    ['Yearly', 'false'],
+  ])
+  expect(within(form).getByLabelText('Next charge')).toHaveValue('2026-12-05')
+  expect(
+    within(form).getByRole('combobox', { name: 'Tags' }),
+  ).toHaveAccessibleDescription(
+    /^Every charge from this subscription gets these tags\. /,
+  )
+  expect(
+    within(form).getByRole('button', { name: 'Add subscription' }),
+  ).toHaveAttribute('type', 'submit')
+})
+
+test('adding on the card sends the subscription, empties the form and lists the new row', async () => {
+  let sent: NewSubscription | undefined
+  server.use(
+    signedInAs(),
+    subscriptionsListed(board, totals),
+    tagsListed([tag(1, 'Bills', { colour: 'sky' })]),
+    added(
+      (body) => {
+        sent = body
+      },
+      disney,
+      [...board.slice(0, 2), disney, ...board.slice(2)],
+    ),
+  )
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+  const form = card()
+
+  await user.type(within(form).getByLabelText('Service'), ' Disney+ ')
+  await user.type(within(form).getByLabelText('Price'), '37,99')
+  await user.click(within(form).getByRole('button', { name: 'Yearly' }))
+  await user.click(within(form).getByRole('button', { name: 'Monthly' }))
+  await user.clear(within(form).getByLabelText('Next charge'))
+  await user.type(within(form).getByLabelText('Next charge'), '2026-12-08')
+  await user.type(
+    within(form).getByRole('combobox', { name: 'Tags' }),
+    'Bil{Enter}',
+  )
+  await user.type(within(form).getByLabelText(/Notes/), ' family ')
+  await user.click(
+    within(form).getByRole('button', { name: 'Add subscription' }),
+  )
+
+  expect(
+    await screen.findByRole('row', { name: /^Disney\+/ }),
+  ).toHaveTextContent(
+    'Disney+BillsActive8 Dec 2026in 3 days37,99 PLN / mo37,99 PLN',
+  )
+  expect(sent).toEqual({
+    name: 'Disney+',
+    price: 3_799,
+    cadence: 'monthly',
+    next_charge_on: '2026-12-08',
+    notes: 'family',
+    tag_ids: [1],
+  })
+  expect(
+    screen
+      .getAllByRole('row')
+      .map((row) => row.textContent.split(/Bills|Health/)[0]),
+  ).toEqual([
+    'ServiceStatusNext chargePricePer monthActions',
+    'OVH domain',
+    'Netflix',
+    'Disney+',
+    'iCloud+',
+    'Spotify',
+    'Zdrofit gym',
+  ])
+  expect(
+    screen.getByRole('region', { name: 'Monthly equivalent' }),
+  ).toHaveTextContent('139,96 PLN')
+  expect(within(form).getByLabelText('Service')).toHaveValue('')
+  expect(within(form).getByLabelText('Price')).toHaveValue('')
+  expect(within(form).queryByText('Bills')).not.toBeInTheDocument()
+})
+
+test('the price reads a comma, a dot or spaced thousands, and names what is wrong otherwise', async () => {
+  server.use(signedInAs(), subscriptionsListed(board, totals))
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+  const price = within(card()).getByLabelText('Price')
+  const leave = async (typed: string) => {
+    await user.clear(price)
+    await user.type(price, typed)
+    await user.tab()
+  }
+
+  await leave('37,99')
+  expect(price).toHaveValue('37,99')
+  await leave('37.99')
+  expect(price).toHaveValue('37,99')
+  await leave('1 200')
+  expect(price).toHaveValue('1 200,00')
+  expect(price).not.toHaveAccessibleDescription()
+  await leave('-5')
+  expect(price).toHaveAccessibleDescription('Enter an amount above 0.')
+  await leave('0')
+  expect(price).toHaveAccessibleDescription('Enter an amount above 0.')
+})
+
+test('each broken rule shows on its field before anything is sent', async () => {
+  let posts = 0
+  server.use(
+    signedInAs(),
+    subscriptionsListed(board, totals),
+    http.post('/api/subscriptions', () => {
+      posts += 1
+      return new HttpResponse(null, { status: 500 })
+    }),
+  )
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+  const form = card()
+
+  await user.type(within(form).getByLabelText('Service'), 'x'.repeat(61))
+  await user.clear(within(form).getByLabelText('Next charge'))
+  await user.type(within(form).getByLabelText('Next charge'), '2028-12-06')
+  await user.click(
+    within(form).getByRole('button', { name: 'Add subscription' }),
+  )
+
+  expect(within(form).getByLabelText('Service')).toHaveAccessibleDescription(
+    'Keep it to 60 characters.',
+  )
+  expect(within(form).getByLabelText('Price')).toHaveAccessibleDescription(
+    'Enter an amount above 0.',
+  )
+  expect(
+    within(form).getByLabelText('Next charge'),
+  ).toHaveAccessibleDescription('The next charge can’t be after 5 Dec 2028.')
+  expect(within(form).getByLabelText('Service')).toHaveFocus()
+  expect(posts).toBe(0)
+})
+
+test('an unknown tag says so, and a sixth tag meets the limit', async () => {
+  server.use(
+    signedInAs(),
+    subscriptionsListed(board, totals),
+    tagsListed(
+      ['A', 'B', 'C', 'D', 'E', 'F'].map((name, index) => tag(index + 1, name)),
+    ),
+  )
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+  const form = card()
+  const field = within(form).getByRole('combobox', { name: 'Tags' })
+
+  await user.type(field, 'Cinema')
+  expect(within(form).getByRole('status')).toHaveTextContent(
+    'No tag named “Cinema”',
+  )
+  await user.clear(field)
+  await user.keyboard('{Enter}{Enter}{Enter}{Enter}{Enter}')
+
+  expect(within(form).getByRole('status')).toHaveTextContent(
+    'That’s the limit of 5 tags. Remove one to add another.',
+  )
+})
+
+test('a field the server refuses shows its message, and focus moves to the first one refused', async () => {
+  server.use(
+    signedInAs(),
+    subscriptionsListed(board, totals),
+    http.post('/api/subscriptions', () =>
+      HttpResponse.json<Problem>(
+        {
+          type: 'about:blank',
+          title: 'Check the highlighted fields',
+          status: 422,
+          errors: {
+            notes: ['can’t contain a NUL character'],
+            next_charge_on: ['can’t be more than 2 years away'],
+          },
+        },
+        { status: 422 },
+      ),
+    ),
+  )
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+  const form = card()
+
+  await user.type(within(form).getByLabelText('Service'), 'Disney+')
+  await user.type(within(form).getByLabelText('Price'), '37,99')
+  await user.click(
+    within(form).getByRole('button', { name: 'Add subscription' }),
+  )
+
+  await waitFor(() => {
+    expect(within(form).getByLabelText('Next charge')).toHaveFocus()
+  })
+  expect(
+    within(form).getByLabelText('Next charge'),
+  ).toHaveAccessibleDescription('can’t be more than 2 years away')
+  expect(within(form).getByLabelText(/Notes/)).toHaveAccessibleDescription(
+    'can’t contain a NUL character',
+  )
+  expect(within(form).getByLabelText('Service')).toHaveValue('Disney+')
+})
+
+test('on a phone the header’s + opens the form as a sheet, and a save closes it and lists the row', async () => {
+  let sent: NewSubscription | undefined
+  server.use(
+    signedInAs(),
+    subscriptionsListed(board, totals),
+    added(
+      (body) => {
+        sent = body
+      },
+      disney,
+      [...board, disney],
+    ),
+  )
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('list', { name: 'Subscriptions' })
+
+  await user.click(
+    within(headerBar()).getByRole('button', { name: 'Add subscription' }),
+  )
+  const sheet = screen.getByRole('dialog', { name: 'Add subscription' })
+  expect(
+    within(sheet).getByRole('group', { name: 'Cadence' }),
+  ).toBeInTheDocument()
+  await user.type(within(sheet).getByLabelText('Service'), 'Disney+')
+  await user.type(within(sheet).getByLabelText('Price'), '37.99')
+  await user.click(
+    within(sheet).getByRole('button', { name: 'Add subscription' }),
+  )
+
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+  expect(sent?.price).toBe(3_799)
+  expect(
+    within(screen.getByRole('list', { name: 'Subscriptions' })).getByText(
+      'Disney+',
+    ),
+  ).toBeInTheDocument()
+})
+
+test('the sheet closes with Escape, Cancel, or a drag down by its header', async () => {
+  server.use(signedInAs(), subscriptionsListed(board, totals))
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+  const plus = within(headerBar()).getByRole('button', {
+    name: 'Add subscription',
+  })
+
+  await user.click(plus)
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+  await user.click(plus)
+  await user.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }),
+  )
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+  await user.click(plus)
+  const title = within(screen.getByRole('dialog')).getByRole('heading', {
+    name: 'Add subscription',
+  })
+  await user.pointer([
+    { keys: '[TouchA>]', target: title, coords: { clientY: 100 } },
+    { pointerName: 'TouchA', target: title, coords: { clientY: 500 } },
+    { keys: '[/TouchA]', target: title, coords: { clientY: 500 } },
+  ])
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
+
+test('with no subscriptions, Add subscription takes me to the card’s Service field', async () => {
+  server.use(signedInAs(), subscriptionsListed([]))
+  const { user } = renderApp('/subscriptions')
+
+  const empty = await screen.findByRole('region', {
+    name: 'No subscriptions yet',
+  })
+  await user.click(
+    within(empty).getByRole('button', { name: 'Add subscription' }),
+  )
+
+  expect(within(card()).getByLabelText('Service')).toHaveFocus()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
+test('refused tags and notes focus Tags, which comes first on the board', async () => {
+  server.use(
+    signedInAs(),
+    subscriptionsListed(board, totals),
+    http.post('/api/subscriptions', () =>
+      HttpResponse.json<Problem>(
+        {
+          type: 'about:blank',
+          title: 'Check the highlighted fields',
+          status: 422,
+          errors: {
+            notes: ['can’t contain a NUL character'],
+            tag_ids: ['can’t be more than 5'],
+          },
+        },
+        { status: 422 },
+      ),
+    ),
+  )
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+  const form = card()
+
+  await user.type(within(form).getByLabelText('Service'), 'Disney+')
+  await user.type(within(form).getByLabelText('Price'), '37,99')
+  await user.click(
+    within(form).getByRole('button', { name: 'Add subscription' }),
+  )
+
+  await waitFor(() => {
+    expect(within(form).getByRole('combobox', { name: 'Tags' })).toHaveFocus()
+  })
 })

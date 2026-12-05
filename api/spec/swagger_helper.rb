@@ -488,6 +488,20 @@ RSpec.configure do |config|
             required: %w[ id name price cadence next_charge_on status notes tags monthly_equivalent overdue ],
             additionalProperties: false
           },
+          # What create takes; status starts active.
+          SubscriptionInput: {
+            type: :object,
+            properties: {
+              name: { type: :string },
+              price: { type: :integer, description: "Minor units (grosze, cents), above 0" },
+              cadence: { "$ref" => "#/components/schemas/Cadence" },
+              next_charge_on: { type: :string, format: :date },
+              notes: { type: :string },
+              # At most 5 of the user's tags; absent or null is none.
+              tag_ids: { type: :array, items: { type: :integer }, nullable: true }
+            },
+            required: %w[ name price cadence next_charge_on ]
+          },
           SubscriptionList: {
             type: :object,
             properties: {

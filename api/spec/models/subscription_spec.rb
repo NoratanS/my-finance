@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe Subscription do
+RSpec.describe Subscription, type: :model do
   it "anchors the charge day on the first next charge, and a later move keeps it" do
     subscription = create(:subscription, next_charge_on: "2026-01-31")
 
@@ -53,5 +53,47 @@ RSpec.describe Subscription do
     payment.subscription.destroy!
 
     expect(payment.reload.subscription_id).to be_nil
+  end
+
+  describe "#retag!" do
+    # Two connections only see each other's committed rows, so this group writes for real and cleans up.
+    self.use_transactional_tests = false
+
+    after do
+      [ SubscriptionTag, described_class, Tag, User ].each(&:delete_all)
+    end
+
+    it "waits while another write holds the row, then replaces the set, so two writes can't reach 6 tags" do
+      marta = create(:user)
+      tags = create_list(:tag, 6, user: marta)
+      subscription = create(:subscription, user: marta, tags: tags.first(4))
+
+      retagged = while_another_write_adds(tags[4], to: subscription) { described_class.find(subscription.id).retag!(tags.values_at(0, 1, 2, 3, 5).map(&:id)) }
+
+      expect([ retagged.tags.count, subscription.tags.reload.sort_by(&:id) ]).to eq([ 5, tags.values_at(0, 1, 2, 3, 5) ])
+    end
+
+    it "refuses a 6th tag once the other write has committed, and keeps that write's 5" do
+      marta = create(:user)
+      tags = create_list(:tag, 6, user: marta)
+      subscription = create(:subscription, user: marta, tags: tags.first(4))
+
+      refused = while_another_write_adds(tags[4], to: subscription) do
+        described_class.find(subscription.id).retag!(tags.map(&:id))
+      rescue ActiveRecord::RecordInvalid => invalid
+        invalid.record.errors.to_hash
+      end
+
+      expect([ refused, subscription.tags.reload.sort_by(&:id) ]).to eq([ { tag_ids: [ "can’t be more than 5" ] }, tags.first(5) ])
+    end
+
+    def while_another_write_adds(tag, to:, &)
+      while_another_write(holds: ->(holder) { lock_and_add(holder, tag, to) }, &)
+    end
+
+    def lock_and_add(holder, tag, subscription)
+      holder.select_value("SELECT id FROM subscriptions WHERE id = $1 FOR UPDATE", "Lock", [ subscription.id ])
+      holder.exec_query("INSERT INTO subscription_tags (subscription_id, tag_id, created_at) VALUES ($1, $2, now())", "Link", [ subscription.id, tag.id ])
+    end
   end
 end

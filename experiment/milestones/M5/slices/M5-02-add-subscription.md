@@ -33,3 +33,37 @@ Editing (M5-04: reuses this form), Mark as paid (M5-03).
 ## Orchestrator notes (from the M5-01 bug-hunt)
 - Nothing in the models stops a subscription_tag linking to another user's tag, or a transaction taking another user's subscription_id (proven in a runner). Every write here loads tags and subscriptions through `Current.user`, and a request spec proves another user's tag or subscription id gets a 404.
 - After M5-01: render every mutated subscription through `Current.user.subscriptions.with_monthly_equivalent.find(id)`, so `monthly_equivalent` is never null.
+
+## Design note
+- **Approach.** API: `Subscription#save_with_tags!` + `retag!`, a copy of Transaction's lock-and-recount over `subscription_tags` (second occurrence, so no concern yet), reusing `Transaction::TagNotFound`/`MAX_TAGS`; it returns `user.subscriptions.with_monthly_equivalent.find(id)` as `Budget#save_with_tag!` does. `SubscriptionsController#create` reads name/cadence as "a string, maybe blank" (a blank name is a 422, not `expect_string`'s 400), notes like a description, price `expect_integer`, next charge `expect_date`, tag_ids as Transactions do. New `SubscriptionInput` schema.
+- **Web.** `SubscriptionForm` (rhf + zod, fields in board order, `useFormRefusal`, tag-not-found reload) serves `AddSubscriptionCard` (≥ md, right column) and `SubscriptionDialog` (phone sheet: `useSheetDrag`, a key per opening). `useSaveSubscription` invalidates subscriptions. The page becomes the board's two flex columns; the right column is a flex column holding only the card (M5-03 puts Upcoming above it). Header "+" is `md:hidden`; the empty state's action focuses Service when the card is visible (`checkVisibility`), else opens the sheet.
+- **Rejected.** A shared `Taggable` concern (rule of three); `SubmitButton` (primary, the board's is tinted); remounting the card after a save (drops focus to body) — it resets to fresh defaults instead.
+- **Departures.** A "-5" price says "Enter an amount above 0." (the transaction's notPositive message): its minus copy names a Type field this form lacks. `amountMessages` moves to `lib/money.ts`. Submit and "+" pin 44px (`min-h-11` is 41.25 at the 15px root).
+- **Touches.** As the slice lists, plus `lib/money.ts`, `TransactionDialog.tsx` (import only), `test/subscriptionHandlers.ts`, `PhoneNav.test.tsx` if it needs a tags handler.
+- **Tests.** rswag create (201/422/400/401/404) + per-field 422s, 400s, six tags, other user's tag (count stays 0); model race spec (6th tag refused after the other write commits). Web: add on the card, price parsing and messages, TagField unknown/limit, MSW 422 lands on its field with focus, sheet open/save/Escape, empty-state action, labels and `aria-pressed`.
+- **Risks.** Same-named "Add subscription" controls coexist in jsdom (scope with `within`). The phone empty-state branch is only provable in the browser.
+
+## Verify
+Lane b (rails :3012, vite :5182), seeded verify-member (board's five) and verify-admin (none). Today is 5 Dec 2026, Europe/Warsaw.
+- ✅ Create request spec: 201 matches the schema; 422 per field (blank/61-char name, price 0 and 100 000 000 000, "daily", 1999-12-31 and today + 2 years + 1 day with time frozen, 201-char notes, NUL in name and notes); missing fields and wrong types are 400s; six tags 422; another user's tag 404 `tag-not-found` with nothing saved; 401 without a session.
+- ✅ Race: a 6th tag is refused once the other write commits (model spec; fails with `lock!` removed).
+- ✅ Contract regenerated; `bin/openapi-drift` clean.
+- ✅ 1440: the card sits in the right column (340px) as on the board: "Add subscription", Service, Price with "PLN" inside, Cadence one row of four with Monthly pressed (13px), Next charge 2026-12-05, the Tags hint under the field, "Notes · optional", tinted submit on the left, 44px tall. Adding Disney+ · 37,99 · Monthly · 2026-12-08 · Bills put it second, "in 3 days", after OVH; the Monthly equivalent went from 101,97 to 139,96 PLN; the form emptied.
+- ✅ 834: the card is full width (789px) under the table; the four cadence buttons share one row; page 834/834.
+- ✅ 390: the card is `display: none`; the 44×44 "+" opens the sheet with the same fields; Escape closes it and focus is back on "+"; a drag down by the header closes it; a save (Max, 1 200,00, Quarterly) closed the sheet and listed "Max · Today · 5 Dec 2026". Page 390/390.
+- ✅ Price: "37,99", "37.99" and "1 200" read; "-5" and "0" say "Enter an amount above 0."; unknown tag and the 5-tag limit show TagField's messages (web test, browser for the price).
+- ✅ A server 422 lands on Next charge and Notes, and focus moves to Next charge, the first refused in board order (web test, MSW).
+- ✅ Every field has a visible label; Cadence is a group named "Cadence" with `aria-pressed` buttons; submit 44px.
+- ✅ Empty state: at 390 its "Add subscription" opens the sheet; at 1440 it focuses the card's Service field (browser, verify-admin).
+- Console: 0 errors. Network: no 4xx or 5xx.
+
+## Review
+- Fixed: refused tags and notes now focus Tags first, in board order (web test with an MSW 422 on both).
+
+## Report
+```
+✅ I can add a subscription from the inline card, or from a sheet on a phone — branch M5-02-add-subscription
+Verified: 9/9 criteria · api rspec 465/465, web vitest 399/399, rubocop, lint/typecheck/format, openapi-drift (after rebase)
+Commit title: feat(subscriptions): add a subscription from the card or a phone sheet
+Follow-ups: on a phone TagField's box is transparent (its built-in max-md row style) while the other sheet fields are filled · the card shows TagField's keyboard hint above the board's tags hint
+```

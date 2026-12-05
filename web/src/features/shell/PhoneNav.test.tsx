@@ -163,7 +163,7 @@ test('More is the current tab on a page it lists, and not on a tab’s own page'
 })
 
 test('Subscriptions opens from the sheet, and More stays current on it', async () => {
-  server.use(signedInAs(), subscriptionsListed([]))
+  server.use(signedInAs(), subscriptionsListed([]), tagsListed([]))
   const { user, router } = renderApp('/')
 
   await user.click(await screen.findByRole('button', { name: 'More' }))

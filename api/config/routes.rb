@@ -20,7 +20,7 @@ Rails.application.routes.draw do
     resources :tag_groups, only: %i[ create update destroy ]
     resources :budgets, only: %i[ index create update destroy ]
     resource :insight, only: :show
-    resources :subscriptions, only: :index
+    resources :subscriptions, only: %i[ index create ]
     resources :users, only: :index, shallow: true do
       resources :reset_links, only: :create
     end

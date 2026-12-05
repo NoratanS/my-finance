@@ -44,4 +44,44 @@ class Subscription < ApplicationRecord
   def overdue?
     active? && next_charge_on.before?(Date.current)
   end
+
+  # In one DB transaction, so a refused tag set saves no field either. Returns it as the API renders it.
+  def save_with_tags!(attributes, tag_ids:)
+    transaction do
+      update!(attributes)
+      retag!(tag_ids)
+    end
+    user.subscriptions.with_monthly_equivalent.find(id)
+  end
+
+  # Transaction#retag!'s lock-and-recount: the row lock makes a concurrent write wait, so the re-count sees its links too.
+  def retag!(tag_ids)
+    transaction do
+      wanted = owned_tag_ids(tag_ids.uniq)
+      lock!
+      replace_links(wanted)
+      refuse_tags_over_limit
+    end
+    tags.reset
+    self
+  end
+
+  private
+    # Key-share locks before the row lock, as Transaction#owned_tag_ids takes them; only the user's own tags.
+    def owned_tag_ids(wanted)
+      user.tags.where(id: wanted).lock("FOR KEY SHARE").ids.tap { raise Transaction::TagNotFound if it.size < wanted.size }
+    end
+
+    def replace_links(wanted)
+      current = subscription_tags.pluck(:tag_id)
+      subscription_tags.where(tag_id: current - wanted).delete_all
+      (wanted - current).each { subscription_tags.create!(tag_id: it) }
+    end
+
+    def refuse_tags_over_limit
+      return if subscription_tags.count <= Transaction::MAX_TAGS
+
+      errors.add(:tag_ids, "can’t be more than #{Transaction::MAX_TAGS}")
+      raise ActiveRecord::RecordInvalid, self
+    end
 end

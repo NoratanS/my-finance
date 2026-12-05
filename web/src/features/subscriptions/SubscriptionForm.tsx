@@ -1,0 +1,383 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useQueryClient } from '@tanstack/react-query'
+import { type ReactNode, type RefObject, useId } from 'react'
+import { useController, useForm } from 'react-hook-form'
+import { z } from 'zod'
+import { isTagNotFound, isUnreachable, status } from '@/api/client'
+import type { components } from '@/api/schema'
+import { segmentButtonClass } from '@/components/ui/buttonStyles'
+import {
+  errorClass,
+  fieldClass,
+  hintClass,
+  labelClass,
+} from '@/components/ui/fieldStyles'
+import { RetryAlert } from '@/components/ui/RetryAlert'
+import { useFormRefusal } from '@/components/ui/useFormRefusal'
+import { TagField } from '@/features/tags/TagField'
+import { tagQueries } from '@/features/tags/tagQueries'
+import { useSaveSubscription } from '@/features/subscriptions/useSaveSubscription'
+import { formatCalendarDate, todayIn } from '@/lib/dates'
+import { amountMessages, formatAmountInput, parseAmount } from '@/lib/money'
+
+type Cadence = components['schemas']['Cadence']
+type Currency = components['schemas']['Currency']
+type SubscriptionInput = components['schemas']['SubscriptionInput']
+
+const nameLimit = 60
+const notesLimit = 200
+// The API's floor, as for a transaction's date.
+const firstDate = '2000-01-01'
+
+const cadences: { cadence: Cadence; label: string }[] = [
+  { cadence: 'weekly', label: 'Weekly' },
+  { cadence: 'monthly', label: 'Monthly' },
+  { cadence: 'quarterly', label: 'Quarterly' },
+  { cadence: 'yearly', label: 'Yearly' },
+]
+
+// Two years on, as the API counts it: 29 Feb lands on 28 Feb.
+const twoYearsAfter = (date: string) => {
+  const [year = '', month = '', day = ''] = date.split('-')
+  const later = String(Number(year) + 2)
+  return month === '02' && day === '29'
+    ? `${later}-02-28`
+    : `${later}-${month}-${day}`
+}
+
+// A subscription's rules, checked before saving so each shows on its own field; the API holds the same ones.
+const subscriptionSchema = (currency: Currency, timeZone: string) => {
+  // A price has no Type to carry a sign, so a minus is simply not above 0.
+  const messages = amountMessages(currency)
+  const priceMessages = { ...messages, minus: messages.notPositive }
+  return z.object({
+    name: z
+      .string()
+      .trim()
+      .min(1, 'Enter the service.')
+      .max(nameLimit, 'Keep it to 60 characters.'),
+    price: z.string().transform((typed, context) => {
+      const parsed = parseAmount(typed)
+      if ('minor' in parsed) return parsed.minor
+      context.addIssue({
+        code: 'custom',
+        message: priceMessages[parsed.problem],
+      })
+      return z.NEVER
+    }),
+    cadence: z.enum(cadences.map(({ cadence }) => cadence)),
+    next_charge_on: z.string().superRefine((date, context) => {
+      const latest = twoYearsAfter(todayIn(timeZone))
+      if (date === '')
+        context.addIssue({ code: 'custom', message: 'Pick a date.' })
+      else if (date < firstDate)
+        context.addIssue({
+          code: 'custom',
+          message: `The next charge can’t be before ${formatCalendarDate(firstDate)}.`,
+        })
+      else if (date > latest)
+        context.addIssue({
+          code: 'custom',
+          message: `The next charge can’t be after ${formatCalendarDate(latest)}.`,
+        })
+    }),
+    notes: z.string().trim().max(notesLimit, 'Keep it to 200 characters.'),
+    tag_ids: z.array(z.number().int()),
+  }) satisfies z.ZodType<SubscriptionInput>
+}
+
+// The board's tinted button, pinned at 44px: min-h-11 is 41.25 at the 15px root.
+const submitClass =
+  'min-h-[44px] press cursor-pointer self-start rounded-full border-0 bg-accent-tint px-5 text-sm font-[650] text-accent aria-disabled:cursor-progress'
+
+type SubscriptionSchema = ReturnType<typeof subscriptionSchema>
+
+// Monthly and today, as the board starts; today is the user's, so it matches the API's.
+const blank = (timeZone: string): z.input<SubscriptionSchema> => ({
+  name: '',
+  price: '',
+  cadence: 'monthly',
+  next_charge_on: todayIn(timeZone),
+  notes: '',
+  tag_ids: [],
+})
+
+// The board's Add subscription form, for the card and the phone sheet; the caller gives its title.
+export function SubscriptionForm({
+  currency,
+  timeZone,
+  titleId,
+  header,
+  serviceRef,
+  onSaved,
+  className,
+}: {
+  currency: Currency
+  // The user's, so today matches the API's.
+  timeZone: string
+  titleId: string
+  header: ReactNode
+  // The Service field, for a page that sends focus to the form.
+  serviceRef?: RefObject<HTMLInputElement | null>
+  onSaved?: () => void
+  className: string
+}) {
+  const saveSubscription = useSaveSubscription()
+  const queryClient = useQueryClient()
+  const form = useForm<
+    z.input<SubscriptionSchema>,
+    unknown,
+    z.output<SubscriptionSchema>
+  >({
+    resolver: zodResolver(subscriptionSchema(currency, timeZone)),
+    mode: 'onTouched',
+    defaultValues: blank(timeZone),
+  })
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    getValues,
+    reset,
+    control,
+    formState: { errors },
+  } = form
+  // Board order, so focus lands on the first refused field.
+  const refusal = useFormRefusal(
+    form,
+    ['name', 'price', 'cadence', 'next_charge_on', 'tag_ids', 'notes'],
+    {
+      error: saveSubscription.error,
+      says: { [status.notFound]: 'A tag was deleted elsewhere.' },
+    },
+  )
+  const cadence = useController({ control, name: 'cadence' })
+  const tagIds = useController({ control, name: 'tag_ids' })
+  const fieldId = useId()
+  const ids = {
+    name: `${fieldId}-name`,
+    price: `${fieldId}-price`,
+    cadence: `${fieldId}-cadence`,
+    next_charge_on: `${fieldId}-next`,
+    tag_ids: `${fieldId}-tags`,
+    notes: `${fieldId}-notes`,
+  }
+  const tagsHintId = `${fieldId}-tags-every`
+
+  const saving = saveSubscription.isPending
+  const onSubmit = (fields: z.output<SubscriptionSchema>) => {
+    if (saving) return
+    saveSubscription.mutate(fields, {
+      onSuccess: () => {
+        // Fresh defaults, dated today even if the page stayed open past midnight.
+        reset(blank(timeZone))
+        onSaved?.()
+      },
+      onError: (error) => {
+        refusal.onError(error)
+        if (isTagNotFound(error)) void dropDeletedTags()
+      },
+    })
+  }
+
+  // One reload says which tag went, so the next save goes without it.
+  const dropDeletedTags = async () => {
+    await queryClient.invalidateQueries({ queryKey: tagQueries.all() })
+    const tags = queryClient.getQueryData(tagQueries.list().queryKey)?.data
+    if (tags)
+      setValue(
+        'tag_ids',
+        getValues('tag_ids').filter((id) => tags.some((tag) => tag.id === id)),
+      )
+  }
+  const submit = () => void handleSubmit(onSubmit)()
+  // Nothing typed is wrong, so the form keeps it for another try.
+  const saveFailed =
+    saveSubscription.error !== null && isUnreachable(saveSubscription.error)
+  const errorId = (field: keyof typeof ids) =>
+    errors[field] ? `${ids[field]}-error` : undefined
+  const name = register('name')
+
+  return (
+    <form
+      aria-labelledby={titleId}
+      aria-busy={saving}
+      noValidate
+      onSubmit={(event) => void handleSubmit(onSubmit)(event)}
+      className={`flex flex-col gap-4 ${className}`}
+    >
+      {header}
+      {saveFailed ? (
+        <RetryAlert onRetry={submit}>Couldn’t add the subscription.</RetryAlert>
+      ) : (
+        refusal.banner
+      )}
+
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={ids.name} className={labelClass}>
+          Service
+        </label>
+        <input
+          id={ids.name}
+          placeholder="e.g. Spotify"
+          autoComplete="off"
+          readOnly={saving}
+          aria-invalid={errors.name ? true : undefined}
+          aria-describedby={errorId('name')}
+          className={fieldClass}
+          {...name}
+          ref={(element) => {
+            name.ref(element)
+            if (serviceRef) serviceRef.current = element
+          }}
+        />
+        <FieldError id={`${ids.name}-error`} message={errors.name?.message} />
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={ids.price} className={labelClass}>
+          Price
+        </label>
+        <div className="relative">
+          <input
+            id={ids.price}
+            inputMode="decimal"
+            autoComplete="off"
+            placeholder="0,00"
+            readOnly={saving}
+            aria-invalid={errors.price ? true : undefined}
+            aria-describedby={errorId('price')}
+            className={`${fieldClass} pr-14 tabular-nums`}
+            {...register('price', {
+              onBlur: (event: { target: HTMLInputElement }) => {
+                const parsed = parseAmount(event.target.value)
+                if ('minor' in parsed)
+                  setValue('price', formatAmountInput(parsed.minor))
+              },
+            })}
+          />
+          <span
+            aria-hidden="true"
+            className="absolute top-1/2 right-3.5 -translate-y-1/2 text-text-muted"
+          >
+            {currency}
+          </span>
+        </div>
+        <FieldError id={`${ids.price}-error`} message={errors.price?.message} />
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <span id={ids.cadence} className={labelClass}>
+          Cadence
+        </span>
+        <div
+          role="group"
+          aria-labelledby={ids.cadence}
+          aria-describedby={errorId('cadence')}
+          className="grid grid-cols-4 rounded-xl bg-surface-2 p-[3px]"
+        >
+          {cadences.map((option) => {
+            const pressed = cadence.field.value === option.cadence
+            return (
+              <button
+                key={option.cadence}
+                ref={pressed ? cadence.field.ref : undefined}
+                type="button"
+                aria-pressed={pressed}
+                disabled={saving}
+                onClick={() => {
+                  cadence.field.onChange(option.cadence)
+                }}
+                className={`${segmentButtonClass} min-w-0 text-[13px]`}
+              >
+                {option.label}
+              </button>
+            )
+          })}
+        </div>
+        <FieldError
+          id={`${ids.cadence}-error`}
+          message={errors.cadence?.message}
+        />
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={ids.next_charge_on} className={labelClass}>
+          Next charge
+        </label>
+        <input
+          id={ids.next_charge_on}
+          type="date"
+          min={firstDate}
+          readOnly={saving}
+          aria-invalid={errors.next_charge_on ? true : undefined}
+          aria-describedby={errorId('next_charge_on')}
+          className={fieldClass}
+          {...register('next_charge_on')}
+        />
+        <FieldError
+          id={`${ids.next_charge_on}-error`}
+          message={errors.next_charge_on?.message}
+        />
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <TagField
+          id={ids.tag_ids}
+          value={tagIds.field.value}
+          onChange={tagIds.field.onChange}
+          known={[]}
+          inputRef={tagIds.field.ref}
+          readOnly={saving}
+          invalid={errors.tag_ids !== undefined}
+          describedBy={
+            [errorId('tag_ids'), tagsHintId].filter(Boolean).join(' ') ||
+            undefined
+          }
+          className="max-md:flex-col max-md:gap-1.5"
+        />
+        <FieldError
+          id={`${ids.tag_ids}-error`}
+          message={errors.tag_ids?.message}
+        />
+        <span id={tagsHintId} className={hintClass}>
+          Every charge from this subscription gets these tags.
+        </span>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={ids.notes} className={labelClass}>
+          Notes <span className="font-normal">· optional</span>
+        </label>
+        <textarea
+          id={ids.notes}
+          rows={2}
+          placeholder="e.g. shared with roommates"
+          readOnly={saving}
+          aria-invalid={errors.notes ? true : undefined}
+          aria-describedby={errorId('notes')}
+          className={`${fieldClass} resize-y py-2.5`}
+          {...register('notes')}
+        />
+        <FieldError id={`${ids.notes}-error`} message={errors.notes?.message} />
+      </div>
+
+      <button
+        type="submit"
+        aria-disabled={saving}
+        className={`${submitClass} max-md:min-h-13 max-md:self-stretch max-md:text-[16px]`}
+      >
+        {saving ? 'Adding…' : 'Add subscription'}
+      </button>
+    </form>
+  )
+}
+
+function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null
+  return (
+    <div id={id} className={errorClass}>
+      {message}
+    </div>
+  )
+}

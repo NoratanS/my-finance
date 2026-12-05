@@ -33,6 +33,16 @@ export function formatNet(minor: number, currency: Currency) {
 
 export type AmountProblem = 'minus' | 'notANumber' | 'notPositive' | 'tooLarge'
 
+// What each typed-amount problem says on its field.
+export const amountMessages = (
+  currency: Currency,
+): Record<AmountProblem, string> => ({
+  minus: 'Type the amount without a minus. Type carries the sign.',
+  notANumber: 'Enter an amount like 84,20.',
+  notPositive: 'Enter an amount above 0.',
+  tooLarge: `Amounts go up to ${formatAmount(maxAmount, currency)}.`,
+})
+
 // Whole units, then up to two decimals after a comma or a dot; spaces between digits are grouping.
 const typedAmount = /^(\d+)(?:[.,](\d{1,2}))?$/
 

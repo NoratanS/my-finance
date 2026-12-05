@@ -265,7 +265,8 @@ export interface paths {
         /** Lists the signed-in user's subscriptions, active by next charge, then paused, then cancelled, with the two totals */
         get: operations["listSubscriptions"];
         put?: never;
-        post?: never;
+        /** Adds a subscription to the signed-in user's list */
+        post: operations["createSubscription"];
         delete?: never;
         options?: never;
         head?: never;
@@ -746,6 +747,16 @@ export interface components {
             tags: components["schemas"]["TagChip"][];
             monthly_equivalent: number;
             overdue: boolean;
+        };
+        SubscriptionInput: {
+            name: string;
+            /** @description Minor units (grosze, cents), above 0 */
+            price: number;
+            cadence: components["schemas"]["Cadence"];
+            /** Format: date */
+            next_charge_on: string;
+            notes?: string;
+            tag_ids?: number[] | null;
         };
         SubscriptionList: {
             data: components["schemas"]["Subscription"][];
@@ -1825,6 +1836,71 @@ export interface operations {
             };
             /** @description no session */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SubscriptionInput"];
+            };
+        };
+        responses: {
+            /** @description added, with its tags A–Z and monthly equivalent */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subscription"];
+                    "application/problem+json": components["schemas"]["Subscription"];
+                };
+            };
+            /** @description a field is missing or the wrong type */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description a tag that is gone or another user's: type tag-not-found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description a rule is broken: name, price, cadence, next charge, notes or more than 5 tags */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

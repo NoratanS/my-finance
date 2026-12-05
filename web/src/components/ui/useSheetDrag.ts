@@ -27,7 +27,7 @@ type Drag = { pointerId: number; startY: number; samples: Sample[] }
 type Sample = { at: number; y: number }
 
 // Phone-only behaviour keys off an element the CSS hides from md up, so layout stays in CSS.
-const isShown = (element: HTMLElement | null) =>
+export const isShown = (element: HTMLElement | null) =>
   element !== null && getComputedStyle(element).display !== 'none'
 
 // Tap-outside for a <dialog>, while phoneOnlyRef's element shows.

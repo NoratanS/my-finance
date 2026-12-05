@@ -20,13 +20,7 @@ import { TagField } from '@/features/tags/TagField'
 import { tagQueries } from '@/features/tags/tagQueries'
 import { useSaveTransaction } from '@/features/transactions/useSaveTransaction'
 import { formatCalendarDate, todayIn } from '@/lib/dates'
-import {
-  type AmountProblem,
-  formatAmount,
-  formatAmountInput,
-  maxAmount,
-  parseAmount,
-} from '@/lib/money'
+import { amountMessages, formatAmountInput, parseAmount } from '@/lib/money'
 
 type Currency = components['schemas']['Currency']
 type Kind = components['schemas']['Kind']
@@ -36,13 +30,6 @@ type TransactionInput = components['schemas']['TransactionInput']
 const descriptionLimit = 200
 // The API refuses older dates: they'd sit outside every list yet lock the currency.
 const firstDate = '2000-01-01'
-
-const amountMessages = (currency: Currency): Record<AmountProblem, string> => ({
-  minus: 'Type the amount without a minus. Type carries the sign.',
-  notANumber: 'Enter an amount like 84,20.',
-  notPositive: 'Enter an amount above 0.',
-  tooLarge: `Amounts go up to ${formatAmount(maxAmount, currency)}.`,
-})
 
 // A transaction's rules, checked before saving so each shows on its own field; the API holds the same ones.
 const transactionSchema = (currency: Currency, timeZone: string) =>
