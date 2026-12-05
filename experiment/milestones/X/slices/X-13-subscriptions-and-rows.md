@@ -1,6 +1,6 @@
 # X-13 Subscriptions and phone rows read right and keep a draft
 
-Status: ready · Blocked by: X-08, X-11 (same subscription files) · Boards: Subscriptions.dc.html, Transactions*.dc.html, TagDialogs · Source: walkthrough experiment/walkthroughs/W2-m5-m6.md (minors and polish on subscriptions, rows, tag pickers, merge copy).
+Status: ready · Blocked by: none (X-08, X-11 merged) · Boards: Subscriptions.dc.html, Transactions*.dc.html, TagDialogs · Source: walkthrough experiment/walkthroughs/W2-m5-m6.md (minors and polish on subscriptions, rows, tag pickers, merge copy).
 
 ## What
 1. Tag filter pickers (Insights Tagged, Transactions Filter by tag) clear their query after a tag is added, and say "No tag matches" when the list is empty, as TagField does.
