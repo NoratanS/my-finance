@@ -2093,7 +2093,7 @@ test('with the tags failing to load, a transaction’s tags can still be removed
   )
   await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(sent?.tag_ids).toEqual([lidl.id])
   })
 })

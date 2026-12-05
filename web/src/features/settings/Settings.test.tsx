@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import type { components } from '@/api/schema'
@@ -87,7 +87,7 @@ test('saving another currency changes the ledger’s currency', async () => {
   await user.selectOptions(currency, 'EUR · Euro')
   await user.click(within(form).getByRole('button', { name: 'Save' }))
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(saved).toEqual({ currency: 'EUR' })
   })
   expect(
@@ -119,12 +119,12 @@ test('a refused currency says why on the field and focuses it', async () => {
   await user.selectOptions(currency, 'EUR · Euro')
   await user.click(within(form).getByRole('button', { name: 'Save' }))
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(currency).toHaveAccessibleDescription(
       'can’t change after your first transaction',
     )
   })
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(currency).toHaveFocus()
   })
   expect(within(ledger).queryByRole('alert')).not.toBeInTheDocument()
@@ -190,7 +190,7 @@ test('saving another time zone changes it, labelled with each zone’s offset', 
   await user.selectOptions(timeZone, 'Pacific/Auckland (UTC+13:00)')
   await user.click(within(form).getByRole('button', { name: 'Save' }))
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(saved).toEqual({ time_zone: 'Pacific/Auckland' })
   })
   expect(timeZone).toHaveValue('Pacific/Auckland')
@@ -230,7 +230,7 @@ test('a refused time zone says why on the field', async () => {
   const form = within(ledger).getByRole('form', { name: 'Time zone' })
   await user.click(within(form).getByRole('button', { name: 'Save' }))
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(
       within(form).getByLabelText('Time zone'),
     ).toHaveAccessibleDescription('is not included in the list')
@@ -303,7 +303,7 @@ test('a wrong current password says so on its field', async () => {
   const password = await changePassword(user, 'wrong horse battery')
 
   const current = within(password).getByLabelText('Current password')
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(current).toHaveAccessibleDescription(
       'That isn’t your current password.',
     )
@@ -336,7 +336,7 @@ test('when both password fields are refused, focus goes to the current password'
   const password = await changePassword(user, 'wrong horse battery')
 
   const current = within(password).getByLabelText('Current password')
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(within(password).getByLabelText('New password')).toBeInvalid()
   })
   expect(current).toBeInvalid()
@@ -523,7 +523,7 @@ test('inviting an email that already has an account says so on the field', async
   )
   await user.click(screen.getByRole('button', { name: 'Create invite link' }))
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(screen.getByLabelText('Their email')).toHaveAccessibleDescription(
       'marta@example.com already has an account.',
     )
@@ -581,7 +581,7 @@ test('revoking an invite removes it and says its link no longer works', async ()
   expect(await screen.findByRole('status')).toHaveTextContent(
     'Invite for piotr@example.com revoked. Its link no longer works.',
   )
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(
       screen.queryByRole('button', {
         name: 'Revoke invite for piotr@example.com',
@@ -657,7 +657,7 @@ test('revoking an invite that was accepted meanwhile just refreshes the list', a
     }),
   )
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(
       screen.queryByRole('button', {
         name: 'Revoke invite for piotr@example.com',
@@ -694,7 +694,7 @@ test('when copying is blocked, the link is selected to copy by hand', async () =
 
   await user.click(screen.getByRole('button', { name: 'Copy link' }))
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(link).toHaveFocus()
   })
   expect([link.selectionStart, link.selectionEnd]).toEqual([
@@ -873,7 +873,7 @@ test('a second reset link for the same user replaces the first', async () => {
   ).toHaveValue(`${window.location.origin}/reset/token-1`)
   await createForMarta()
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(
       screen.getByLabelText('Reset link for marta@example.com'),
     ).toHaveValue(`${window.location.origin}/reset/token-2`)

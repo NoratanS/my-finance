@@ -1,6 +1,6 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { expect, test, vi } from 'vitest'
+import { expect, test } from 'vitest'
 import type { RequestBody } from '@/api/client'
 import { server } from '@/test/server'
 import { renderApp } from '@/test/renderApp'
@@ -123,7 +123,7 @@ test('renaming to a name I already have offers to merge into that tag, confirms 
   await user.type(within(rename).getByLabelText('Name'), 'eating out')
   await user.click(within(rename).getByRole('button', { name: 'Save name' }))
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(within(rename).getByLabelText('Name')).toHaveAccessibleDescription(
       'A tag named “Eating out” already exists.',
     )
@@ -145,11 +145,11 @@ test('renaming to a name I already have offers to merge into that tag, confirms 
   expect(merged).toBeUndefined()
   await user.click(within(confirm).getByRole('button', { name: 'Merge tags' }))
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(router.state.location.search).toBe('?period=3')
   })
   expect(merged).toEqual({ id: '7', body: { target_id: eatingOut.id } })
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(
       screen.queryByRole('link', { name: /^Restaurant/ }),
     ).not.toBeInTheDocument()
@@ -214,7 +214,7 @@ test('Change colour saves the colour picked, back to No colour', async () => {
   await user.click(within(dialog).getByRole('button', { name: 'No colour' }))
   await user.click(within(dialog).getByRole('button', { name: 'Save colour' }))
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
   expect(sent).toEqual({ colour: null })
@@ -247,11 +247,11 @@ test('deleting a tag says how many transactions lose it, then forgets the select
   expect(dialog).toHaveTextContent('17 transactionslose the tag')
   await user.click(within(dialog).getByRole('button', { name: 'Delete tag' }))
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(router.state.location.search).toBe('')
   })
   expect(deleted).toBe('7')
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(
       screen.queryByRole('link', { name: /^Restaurant/ }),
     ).not.toBeInTheDocument()

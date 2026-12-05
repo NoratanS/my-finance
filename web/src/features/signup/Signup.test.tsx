@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import type { components } from '@/api/schema'
@@ -128,7 +128,7 @@ test('signing up sends the browser’s time zone, with no field for it', async (
   expect(screen.queryByLabelText(/Time zone/)).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Create account' }))
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(sent?.time_zone).toBe('Pacific/Auckland')
   })
 })
@@ -257,7 +257,7 @@ test('an invite the API no longer finds on submit reloads it, with no alert', as
   )
   await user.click(screen.getByRole('button', { name: 'Create account' }))
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(inviteLoads).toBe(2)
   })
   expect(
