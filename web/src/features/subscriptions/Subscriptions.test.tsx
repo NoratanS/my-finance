@@ -98,7 +98,7 @@ test('the page lists my current subscriptions in a table with the summary above'
     'Actions',
   ])
   expect(rowOf('OVH domain')).toHaveTextContent(
-    'OVH domainBills · renews automaticallyActive27 Nov 2026Overdue59,88 PLN / yr4,99 PLN',
+    'OVH domainBills · renews automaticallyMark the overdue charge paid, or change its next charge, before pausing.Active27 Nov 2026Overdue59,88 PLN / yr4,99 PLN',
   )
   expect(rowOf('Netflix')).toHaveTextContent(
     'NetflixBills · shared with roommatesActive9 Dec 2026in 4 days60,00 PLN / mo60,00 PLN',
@@ -526,7 +526,7 @@ test('on a phone the header’s + opens the form as a sheet, and a save closes i
   ).toBeInTheDocument()
 })
 
-test('the sheet closes with Escape, Cancel, or a drag down by its header', async () => {
+test('the sheet closes with Escape, Close, or a drag down by its header', async () => {
   server.use(signedInAs(), subscriptionsListed(board, totals))
   const { user } = renderApp('/subscriptions')
   await screen.findByRole('table')
@@ -540,7 +540,7 @@ test('the sheet closes with Escape, Cancel, or a drag down by its header', async
 
   await user.click(plus)
   await user.click(
-    within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }),
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }),
   )
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
@@ -674,7 +674,7 @@ test('a due row’s ⋯ marks it paid: the charge it showed is sent, a toast say
   await user.click(screen.getByRole('menuitem', { name: 'Mark as paid' }))
 
   expect(await screen.findByRole('status')).toHaveTextContent(
-    'Recorded 59,88 PLN for OVH domain.Next charge 27 Nov 2027.',
+    'Recorded 59,88 PLN for OVH domain on 27 Nov.Next charge 27 Nov 2027.',
   )
   expect(paying.sent).toEqual([{ charge_on: '2026-11-27' }])
   expect(rowOf('OVH domain')).toHaveTextContent(
@@ -827,7 +827,7 @@ test('by keyboard the menu opens, moves, closes back to ⋯, and paying leaves f
   await user.keyboard('{Enter}')
 
   expect(await screen.findByRole('status')).toHaveTextContent(
-    'Recorded 10,00 PLN for Gym.Next charge 5 Nov 2026.',
+    'Recorded 10,00 PLN for Gym on 5 Oct.Next charge 5 Nov 2026.',
   )
   await waitFor(() => {
     expect(more).toHaveFocus()
@@ -901,7 +901,7 @@ test('on a phone the row’s ⋯ marks it paid the same way', async () => {
   await user.click(screen.getByRole('menuitem', { name: 'Mark as paid' }))
 
   expect(await screen.findByRole('status')).toHaveTextContent(
-    'Recorded 59,88 PLN for OVH domain.',
+    'Recorded 59,88 PLN for OVH domain on 27 Nov.',
   )
   expect(paying.sent).toEqual([{ charge_on: '2026-11-27' }])
 })

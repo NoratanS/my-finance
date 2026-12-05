@@ -12,6 +12,7 @@ import {
   segmentButtonClass,
 } from '@/components/ui/buttonStyles'
 import { dialogClass } from '@/components/ui/dialogStyles'
+import { DiscardConfirm } from '@/components/ui/DiscardConfirm'
 import { errorClass, fieldClass, labelClass } from '@/components/ui/fieldStyles'
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import { SubmitButton } from '@/components/ui/SubmitButton'
@@ -19,7 +20,6 @@ import { useFormRefusal } from '@/components/ui/useFormRefusal'
 import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { useSheetDrag } from '@/components/ui/useSheetDrag'
 import { TagField } from '@/features/tags/TagField'
-import { DiscardConfirm } from '@/features/transactions/DiscardConfirm'
 import { useDropDeletedTags } from '@/features/tags/useDropDeletedTags'
 import { useSaveTransaction } from '@/features/transactions/useSaveTransaction'
 import { formatCalendarDate, todayIn } from '@/lib/dates'
@@ -457,6 +457,7 @@ export function TransactionDialog({
       </form>
       <DiscardConfirm
         ref={discardRef}
+        noun="transaction"
         editing={transaction !== undefined}
         onDiscard={() => {
           discardRef.current?.close()

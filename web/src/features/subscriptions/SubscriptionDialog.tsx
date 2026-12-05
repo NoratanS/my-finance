@@ -1,6 +1,7 @@
-import { type RefObject, useId } from 'react'
+import { type RefObject, useId, useRef } from 'react'
 import type { components } from '@/api/schema'
 import { dialogClass } from '@/components/ui/dialogStyles'
+import { DiscardConfirm } from '@/components/ui/DiscardConfirm'
 import { useSheetDrag } from '@/components/ui/useSheetDrag'
 import { SubscriptionForm } from '@/features/subscriptions/SubscriptionForm'
 
@@ -14,17 +15,20 @@ export function SubscriptionDialog({
   subscription,
   currency,
   timeZone,
+  onSaved,
 }: {
   ref: RefObject<HTMLDialogElement | null>
   subscription?: Subscription
   currency: Currency
   timeZone: string
+  onSaved: (saved: Subscription) => void
 }) {
   const { grabberRef, dragHandleProps, backdropProps } = useSheetDrag(ref)
   const titleId = useId()
   const close = () => {
     ref.current?.close()
   }
+  const discardRef = useRef<HTMLDialogElement>(null)
 
   return (
     <dialog
@@ -38,7 +42,11 @@ export function SubscriptionDialog({
         currency={currency}
         timeZone={timeZone}
         titleId={titleId}
-        onSaved={close}
+        onSaved={(saved) => {
+          close()
+          onSaved(saved)
+        }}
+        onDirtyEscape={() => discardRef.current?.showModal()}
         header={
           <div
             {...dragHandleProps}
@@ -61,12 +69,21 @@ export function SubscriptionDialog({
                 onClick={close}
                 className="min-h-11 min-w-[76px] press cursor-pointer border-0 bg-transparent px-3 text-right text-[16px] text-accent"
               >
-                Cancel
+                Close
               </button>
             </div>
           </div>
         }
         className="p-7 max-md:px-4 max-md:pt-2 max-md:pb-[calc(1rem+env(safe-area-inset-bottom))]"
+      />
+      <DiscardConfirm
+        ref={discardRef}
+        noun="subscription"
+        editing={subscription !== undefined}
+        onDiscard={() => {
+          discardRef.current?.close()
+          close()
+        }}
       />
     </dialog>
   )

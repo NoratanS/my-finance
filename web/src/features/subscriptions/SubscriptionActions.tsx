@@ -9,6 +9,14 @@ type Status = components['schemas']['SubscriptionStatus']
 export const overduePauseHint =
   'Mark the overdue charge paid, or change its next charge, before pausing.'
 
+// An overdue active row can't pause; its reason shows as text, which the Pause control points to.
+export const pauseBlocked = (subscription: Subscription) =>
+  subscription.status === 'active' && subscription.overdue
+export const pauseHintId = (subscription: Subscription, place: Place) =>
+  `subscription-${place}-${String(subscription.id)}-pause-hint`
+
+type Place = 'table' | 'list'
+
 // Active and dated today or earlier: the only charge Mark as paid takes (grilling 14).
 export const isDue = (subscription: Subscription, today: string) =>
   subscription.status === 'active' && subscription.next_charge_on <= today
@@ -28,7 +36,7 @@ export function SubscriptionActions({
 }: {
   subscription: Subscription
   // The table and the phone list each have a ⋯; ids stay unique.
-  place: 'table' | 'list'
+  place: Place
   today: string
   paying: boolean
   onMarkPaid: (subscription: Subscription) => Promise<void>
@@ -65,13 +73,13 @@ export function SubscriptionActions({
           path: string,
           act: () => void,
           danger = false,
-          hint?: string,
+          hintId?: string,
         ) => (
           <button
             {...menuItemProps}
             type="button"
-            aria-disabled={hint !== undefined}
-            title={hint}
+            aria-disabled={hintId !== undefined}
+            aria-describedby={hintId}
             onClick={() => {
               close()
               act()
@@ -97,8 +105,18 @@ export function SubscriptionActions({
                     pausePath,
                     changeTo('paused'),
                     false,
-                    subscription.overdue ? overduePauseHint : undefined,
+                    pauseBlocked(subscription)
+                      ? pauseHintId(subscription, place)
+                      : undefined,
                   ))}
+            {place === 'list' && pauseBlocked(subscription) && (
+              <p
+                id={pauseHintId(subscription, place)}
+                className="m-0 px-3 pb-2 text-[13px] text-text-muted"
+              >
+                {overduePauseHint}
+              </p>
+            )}
             {isDue(subscription, today) && (
               <button
                 {...menuItemProps}
@@ -146,14 +164,16 @@ export function StatusButton({
   onChangeStatus: (subscription: Subscription, status: Status) => void
 }) {
   const paused = subscription.status === 'paused'
-  // Pressing it still answers, with the hint, which the button also carries as its description.
-  const blocked = !paused && subscription.overdue
+  // Pressing it still answers, with the hint the row shows, which the button also carries as its description.
+  const blocked = pauseBlocked(subscription)
   return (
     <button
       type="button"
       aria-label={`${paused ? 'Resume' : 'Pause'} ${subscription.name}`}
       aria-disabled={changing || blocked}
-      title={blocked ? overduePauseHint : undefined}
+      aria-describedby={
+        blocked ? pauseHintId(subscription, 'table') : undefined
+      }
       onClick={() => {
         if (!changing)
           onChangeStatus(subscription, paused ? 'active' : 'paused')

@@ -50,43 +50,36 @@ export const brokenSavedInsights = (count: number): CountLine[] =>
       ]
     : []
 
-// What deleting the tag does to what it holds. Transactions always get a row; a kind it holds none of doesn't.
+// What deleting the tag does to what it holds; a kind it holds none of gets no row.
 export function deleteLines(detail: TagDetail): CountLine[] {
-  const transactions = detail.transaction_count
+  const loses = (noun: string, count: number): CountLine => ({
+    noun,
+    count,
+    says: inTheNumber(count, 'loses the tag', 'lose the tag'),
+  })
   const budgets = detail.budgets.length
-  const lines: CountLine[] = [
+  return [
+    loses('transaction', detail.transaction_count),
+    loses('subscription', detail.subscription_count),
+    ...brokenSavedInsights(detail.saved_insight_count),
     {
-      noun: 'transaction',
-      count: transactions,
-      says: inTheNumber(transactions, 'loses the tag', 'lose the tag'),
-    },
-  ]
-  const subscriptions = detail.subscription_count
-  if (subscriptions > 0)
-    lines.push({
-      noun: 'subscription',
-      count: subscriptions,
-      says: inTheNumber(subscriptions, 'loses the tag', 'lose the tag'),
-    })
-  lines.push(...brokenSavedInsights(detail.saved_insight_count))
-  if (budgets > 0)
-    lines.push({
       noun: 'budget',
       count: budgets,
       says: inTheNumber(budgets, 'is deleted', 'are deleted'),
-    })
-  return lines
+    },
+  ].filter((line) => line.count > 0)
 }
 
-// What merging moves to the target, and the budgets it drops. A transaction already carrying the target gains
-// nothing, so only the rest count, and none is no row. Until those (carryingBoth) are known, there are no rows at
-// all; until the target's budgets are known, the budgets get none: a count before the clashes are known could be
-// wrong. Subscriptions and saved insights sit under transactions, so that late budget row never pushes them down.
+// What merging moves to the target, and the budgets it drops. A transaction or subscription already carrying the
+// target gains nothing, so only the rest count, and none is no row. Until those (carryingBoth) are known, there are
+// no rows at all; until the target's budgets are known, the budgets get none: a count before the clashes are known
+// could be wrong. Subscriptions and saved insights sit under transactions, so that late budget row never pushes
+// them down.
 export function mergeOutcome(
   source: TagDetail,
   targetName: string,
   targetBudgets: TagBudget[] | undefined,
-  carryingBoth: number | undefined,
+  carryingBoth: { transactions: number; subscriptions: number } | undefined,
 ) {
   const clashes: BudgetClash[] = []
   const moving: TagBudget[] = []
@@ -99,30 +92,20 @@ export function mergeOutcome(
     if (kept) clashes.push({ kept, removed: budget })
     else moving.push(budget)
   }
-  const movesTo = (count: number) =>
-    `${inTheNumber(count, 'moves', 'move')} to ${targetName}`
   if (carryingBoth === undefined) return { lines: [], clashes }
-  const lines: CountLine[] = []
-  const gaining = source.transaction_count - carryingBoth
-  if (gaining > 0)
-    lines.push({ noun: 'transaction', count: gaining, says: movesTo(gaining) })
-  if (source.subscription_count > 0)
-    lines.push({
-      noun: 'subscription',
-      count: source.subscription_count,
-      says: movesTo(source.subscription_count),
-    })
-  if (source.saved_insight_count > 0)
-    lines.push({
-      noun: 'saved insight',
-      count: source.saved_insight_count,
-      says: movesTo(source.saved_insight_count),
-    })
-  if (targetBudgets && moving.length > 0)
-    lines.push({
-      noun: 'budget',
-      count: moving.length,
-      says: movesTo(moving.length),
-    })
+  const moves = (noun: string, count: number): CountLine => ({
+    noun,
+    count,
+    says: `${inTheNumber(count, 'moves', 'move')} to ${targetName}`,
+  })
+  const lines = [
+    moves('transaction', source.transaction_count - carryingBoth.transactions),
+    moves(
+      'subscription',
+      source.subscription_count - carryingBoth.subscriptions,
+    ),
+    moves('saved insight', source.saved_insight_count),
+    moves('budget', targetBudgets ? moving.length : 0),
+  ].filter((line) => line.count > 0)
   return { lines, clashes }
 }

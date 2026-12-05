@@ -16,6 +16,7 @@ import { RetryAlert } from '@/components/ui/RetryAlert'
 import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { CountRows } from '@/features/tags/CountRows'
 import { type BudgetClash, mergeOutcome } from '@/features/tags/tagDependents'
+import { subscriptionQueries } from '@/features/subscriptions/subscriptionQueries'
 import { tagQueries } from '@/features/tags/tagQueries'
 import { transactionQueries } from '@/features/transactions/transactionQueries'
 import type { TagPeriod } from '@/features/tags/tagPeriods'
@@ -172,7 +173,29 @@ export function MergeConfirmDialog({
     }),
     enabled: target !== undefined,
   })
-  const carryingBoth = both.data?.meta.total_count
+  // And the subscriptions, counted from the list: fetched only when the tag is on any.
+  const onSubscriptions = detail.subscription_count > 0
+  const subscriptions = useQuery({
+    ...subscriptionQueries.list(),
+    enabled: target !== undefined && onSubscriptions,
+  })
+  const subscriptionsCarryingBoth = onSubscriptions
+    ? subscriptions.data?.data.filter(({ tags }) =>
+        [tag.id, target?.id].every((id) => tags.some((one) => one.id === id)),
+      ).length
+    : 0
+  const carryingBoth =
+    both.data && subscriptionsCarryingBoth !== undefined
+      ? {
+          transactions: both.data.meta.total_count,
+          subscriptions: subscriptionsCarryingBoth,
+        }
+      : undefined
+  const countFailed = both.isLoadingError || subscriptions.isLoadingError
+  const recount = () => {
+    if (both.isLoadingError) void both.refetch()
+    if (subscriptions.isLoadingError) void subscriptions.refetch()
+  }
   const { lines, clashes } = mergeOutcome(
     detail,
     target?.name ?? '',
@@ -219,8 +242,8 @@ export function MergeConfirmDialog({
         </p>
         <CountRows lines={lines} />
         {carryingBoth === undefined &&
-          (both.isLoadingError ? (
-            <RetryAlert onRetry={() => void both.refetch()}>
+          (countFailed ? (
+            <RetryAlert onRetry={recount}>
               Couldn’t count what moves to {target?.name}.
             </RetryAlert>
           ) : (

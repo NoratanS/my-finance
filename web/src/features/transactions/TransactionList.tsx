@@ -222,10 +222,11 @@ export function TransactionList({
                 onClick={() => {
                   onEdit(transaction, 'row')
                 }}
-                className="flex min-w-0 flex-auto cursor-pointer flex-col justify-center self-stretch rounded-xl border-0 bg-transparent py-2.5 pl-1 text-left text-[15px] text-text hover:bg-white/4"
+                className="flex min-w-0 flex-1 cursor-pointer flex-col justify-center self-stretch rounded-xl border-0 bg-transparent py-2.5 pl-1 text-left text-[15px] text-text hover:bg-white/4"
               >
-                <span className="flex items-baseline gap-3">
-                  <span className="min-w-0 flex-auto truncate font-medium">
+                {/* Wraps, so an amount too wide to sit beside the description drops under it, inside the card. */}
+                <span className="flex flex-wrap items-baseline gap-x-3">
+                  <span className="min-w-0 flex-[1_1_7rem] truncate font-medium">
                     {transaction.description || (
                       <span className="font-normal text-text-muted">
                         No description
@@ -235,7 +236,9 @@ export function TransactionList({
                       · {formatCalendarDay(transaction.date)}
                     </span>
                   </span>
-                  <Amount transaction={transaction} currency={currency} />
+                  <span className="ml-auto">
+                    <Amount transaction={transaction} currency={currency} />
+                  </span>
                 </span>
                 <span className="mt-1.5 flex min-w-0 items-center gap-2">
                   {transaction.subscription && (

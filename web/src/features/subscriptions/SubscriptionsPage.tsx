@@ -40,7 +40,7 @@ import {
   useMarkPaid,
   usePayingIds,
 } from '@/features/subscriptions/useMarkPaid'
-import { formatCalendarDate, todayIn } from '@/lib/dates'
+import { formatCalendarDate, formatCalendarDay, todayIn } from '@/lib/dates'
 import { formatAmount } from '@/lib/money'
 import { aToZ } from '@/lib/tagOrder'
 
@@ -84,7 +84,7 @@ export function SubscriptionsPage() {
     try {
       const paid = await pay.mutateAsync(subscription)
       notify({
-        title: `Recorded ${price} for ${subscription.name}.`,
+        title: `Recorded ${price} for ${subscription.name} on ${bookedOn(subscription.next_charge_on, today)}.`,
         detail: `Next charge ${formatCalendarDate(paid.subscription.next_charge_on)}.`,
         undo: {
           transactionId: paid.transaction_id,
@@ -299,6 +299,10 @@ export function SubscriptionsPage() {
         subscription={editing}
         currency={session.currency}
         timeZone={session.time_zone}
+        onSaved={(saved) => {
+          // An edit says so, as the other row changes do; an added row shows itself in the list.
+          if (editing) notify({ title: `Saved ${saved.name}.` })
+        }}
       />
       {deleting && (
         <DeleteSubscriptionDialog
@@ -352,6 +356,12 @@ function ListSwitch({
     </div>
   )
 }
+
+// The date a payment was booked on: "28 Nov", with the year when it isn't this one.
+const bookedOn = (date: string, today: string) =>
+  date.slice(0, 4) === today.slice(0, 4)
+    ? formatCalendarDay(date)
+    : formatCalendarDate(date)
 
 // What a status change is called: back to active is Restore from cancelled, Resume from paused.
 const changeNames = (from: Status, to: Status) => {

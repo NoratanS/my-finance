@@ -15,6 +15,7 @@ import {
   tagDetailUntilGone,
   tagsListed,
 } from '@/test/tagHandlers'
+import { subscription, subscriptionsListed } from '@/test/subscriptionHandlers'
 import { transactionPage } from '@/test/transactionHandlers'
 import { insightAnswered } from '@/test/insightHandlers'
 import { savedInsight, savedInsightsListed } from '@/test/savedInsightHandlers'
@@ -442,6 +443,10 @@ test('the merge confirmation says how many subscriptions move, under the transac
   server.use(
     signedInAs(),
     carryingBoth(0),
+    subscriptionsListed([
+      subscription(1, 'Spotify', { tags: [restaurant] }),
+      subscription(2, 'Netflix', { tags: [alcohol] }),
+    ]),
     tagsListed([restaurant, eatingOut]),
     tagDetailsById({
       7: tagDetail({ transaction_count: 14, subscription_count: 1 }),
@@ -462,6 +467,7 @@ test('the merge confirmation says how many saved insights move, under the subscr
   server.use(
     signedInAs(),
     carryingBoth(0),
+    subscriptionsListed([subscription(1, 'Spotify', { tags: [restaurant] })]),
     tagsListed([restaurant, eatingOut]),
     tagDetailsById({
       7: tagDetail({
@@ -1068,4 +1074,69 @@ test('until the transactions both tags carry are counted, the merge confirmation
   await waitFor(() => {
     expect(confirm).toHaveTextContent('2 transactionsmove to Eating out')
   })
+})
+
+test('a subscription already carrying both tags isn’t counted as moving, and a line at 0 is hidden', async () => {
+  server.use(
+    signedInAs(),
+    carryingBoth(0),
+    subscriptionsListed([
+      subscription(1, 'Spotify', { tags: [restaurant, eatingOut] }),
+      subscription(2, 'Tidal', { tags: [restaurant], status: 'cancelled' }),
+      subscription(3, 'Netflix', { tags: [eatingOut] }),
+    ]),
+    tagsListed([restaurant, eatingOut]),
+    tagDetailsById({
+      7: tagDetail({ transaction_count: 14, subscription_count: 2 }),
+      8: tagDetail(),
+    }),
+  )
+  const { user } = renderApp('/tags?tag=7')
+
+  const confirm = await confirmMergeIntoEatingOut(user)
+
+  expect(await within(confirm).findByText('1 subscription')).toBeInTheDocument()
+  expect(confirm).toHaveTextContent(
+    '14 transactionsmove to Eating out1 subscriptionmoves to Eating out',
+  )
+})
+
+test('when every subscription already carries both tags, the merge confirmation has no subscription line', async () => {
+  server.use(
+    signedInAs(),
+    carryingBoth(2),
+    subscriptionsListed([
+      subscription(1, 'Spotify', { tags: [restaurant, eatingOut] }),
+    ]),
+    tagsListed([restaurant, eatingOut]),
+    tagDetailsById({
+      7: tagDetail({ transaction_count: 5, subscription_count: 1 }),
+      8: tagDetail(),
+    }),
+  )
+  const { user } = renderApp('/tags?tag=7')
+
+  const confirm = await confirmMergeIntoEatingOut(user)
+
+  expect(await within(confirm).findByText('3 transactions')).toBeInTheDocument()
+  expect(confirm).not.toHaveTextContent('subscription')
+})
+
+test('deleting a tag hides a line at 0: a tag on no transactions lists only what it holds', async () => {
+  server.use(
+    signedInAs(),
+    tagsListed([restaurant]),
+    tagDetailShown(tagDetail({ transaction_count: 0, subscription_count: 1 })),
+  )
+  const { user } = renderApp('/tags?tag=7')
+
+  const menu = await openTagMenu(user, 'Restaurant')
+  await user.click(within(menu).getByRole('menuitem', { name: 'Delete tag' }))
+  const dialog = screen.getByRole('alertdialog', {
+    name: 'Delete the tag “Restaurant”?',
+  })
+
+  expect(dialog).toHaveTextContent('1 subscriptionloses the tag')
+  expect(dialog).not.toHaveTextContent('transactions lose')
+  expect(dialog).not.toHaveTextContent('0 ')
 })

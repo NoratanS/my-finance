@@ -1,6 +1,9 @@
 import type { components } from '@/api/schema'
 import { ChargeStatus, pauseIcon } from '@/components/ui/ChargeStatus'
 import {
+  overduePauseHint,
+  pauseBlocked,
+  pauseHintId,
   StatusButton,
   SubscriptionActions,
 } from '@/features/subscriptions/SubscriptionActions'
@@ -16,8 +19,9 @@ const headClass =
   'px-3 py-3.5 text-left text-[13px] font-semibold whitespace-nowrap'
 const cellClass = 'px-3 py-2.5'
 const mutedClass = 'text-text-muted'
+// Wraps, so a price too wide to sit beside the name drops under it instead of squeezing it.
 const phoneRowClass =
-  'flex min-w-0 flex-1 items-center gap-3 self-stretch py-2.5 pl-1'
+  'flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 self-stretch py-2.5 pl-1'
 
 const cadenceSuffix: Record<Cadence, string> = {
   weekly: '/ wk',
@@ -69,8 +73,8 @@ export function SubscriptionList({
   // A phone row's name, tags and notes, status line, and price.
   const rowContent = (subscription: Subscription) => (
     <>
-      <span className="flex min-w-0 flex-auto flex-col">
-        <span className="font-medium wrap-anywhere">{subscription.name}</span>
+      <span className="flex min-w-0 flex-[1_1_9rem] flex-col">
+        <span className="truncate font-medium">{subscription.name}</span>
         <span className="text-[13px] wrap-anywhere text-text-muted">
           {subtitle(subscription)}
         </span>
@@ -83,7 +87,7 @@ export function SubscriptionList({
           className="mt-1"
         />
       </span>
-      <span className="flex-none text-right whitespace-nowrap tabular-nums">
+      <span className="ml-auto flex-none text-right whitespace-nowrap tabular-nums">
         {price(subscription)}
       </span>
     </>
@@ -137,6 +141,15 @@ export function SubscriptionList({
                     <div className="text-[13px] text-text-muted">
                       {subtitle(subscription)}
                     </div>
+                    {/* Text, not only a tooltip, so every user learns why Pause is off. */}
+                    {pauseBlocked(subscription) && (
+                      <div
+                        id={pauseHintId(subscription, 'table')}
+                        className="mt-1 text-[13px] text-text-muted"
+                      >
+                        {overduePauseHint}
+                      </div>
+                    )}
                   </td>
                   <td className={`${cellClass} whitespace-nowrap`}>
                     <Status subscription={subscription} />

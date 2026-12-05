@@ -10,13 +10,16 @@ import {
   dialogWidthClass,
 } from '@/components/ui/dialogStyles'
 
-// Asked when Escape would throw away a changed transaction. Escape here, like Keep editing, goes back to the form.
+// Asked when Escape would throw away a changed form. Escape here, like Keep editing, goes back to the form.
 export function DiscardConfirm({
   ref,
+  noun,
   editing,
   onDiscard,
 }: {
   ref: RefObject<HTMLDialogElement | null>
+  // What the form makes: "transaction", "subscription".
+  noun: string
   editing: boolean
   onDiscard: () => void
 }) {
@@ -41,7 +44,7 @@ export function DiscardConfirm({
       className={`${dialogClass} ${dialogWidthClass} p-7`}
     >
       <h2 id={titleId} className={`${dialogTitleClass} mb-2`}>
-        Discard this transaction?
+        Discard this {noun}?
       </h2>
       <p className="m-0 text-text-muted">
         {editing

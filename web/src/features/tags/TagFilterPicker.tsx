@@ -64,6 +64,12 @@ export function TagFilterPicker({
         : [...tagIds, tagId],
     )
   }
+  // Picked from the list: the query has done its job, so the next tag is found from the whole list, as TagField does.
+  const pick = (tagId: number) => {
+    toggle(tagId)
+    setQuery('')
+    listbox.reset()
+  }
   const close = () => {
     setOpen(false)
     setQuery('')
@@ -169,7 +175,7 @@ export function TagFilterPicker({
                 onKeyDown={(event) => {
                   listbox.onKeyDown(event, (index) => {
                     const tag = options[index]
-                    if (tag && (value.includes(tag.id) || !full)) toggle(tag.id)
+                    if (tag && (value.includes(tag.id) || !full)) pick(tag.id)
                   })
                 }}
                 className="box-border min-h-11 w-full rounded-[10px] border-0 bg-white/6 pr-3 pl-[38px] text-text field max-md:text-base"
@@ -194,7 +200,7 @@ export function TagFilterPicker({
                     // aria-disabled, not disabled: a disabled button gets no mousedown, so a press on it would blur and close the popover.
                     aria-disabled={full && !selected}
                     onClick={() => {
-                      if (selected || !full) toggle(tag.id)
+                      if (selected || !full) pick(tag.id)
                     }}
                     className={`${tagOptionClass} ${index === listbox.activeIndex ? activeOptionClass : ''}`}
                   >
@@ -224,7 +230,11 @@ export function TagFilterPicker({
               role="status"
               className="mt-1 border-t border-divider px-3 pt-2.5 pb-1 text-[13px] text-text-muted"
             >
-              {full ? limitReached(limit) : hint}
+              {query !== '' && options.length === 0
+                ? `No tag matches “${query}”.`
+                : full
+                  ? limitReached(limit)
+                  : hint}
             </div>
           </div>
         )}

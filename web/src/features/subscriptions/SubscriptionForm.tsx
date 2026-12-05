@@ -125,6 +125,7 @@ export function SubscriptionForm({
   header,
   serviceRef,
   onSaved,
+  onDirtyEscape,
   className,
 }: {
   subscription?: Subscription
@@ -135,7 +136,9 @@ export function SubscriptionForm({
   header: ReactNode
   // The Service field, for a page that sends focus to the form.
   serviceRef?: RefObject<HTMLInputElement | null>
-  onSaved?: () => void
+  onSaved?: (saved: Subscription) => void
+  // Given, Escape on a changed form calls it instead of letting the dialog close (a list closing on Escape prevents it).
+  onDirtyEscape?: () => void
   className: string
 }) {
   const saveSubscription = useSaveSubscription(subscription)
@@ -161,7 +164,7 @@ export function SubscriptionForm({
     getValues,
     reset,
     control,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = form
   // Board order, so focus lands on the first refused field.
   const refusal = useFormRefusal(
@@ -199,10 +202,10 @@ export function SubscriptionForm({
     saveOnce(
       { fields, seenNextChargeOn },
       {
-        onSuccess: () => {
+        onSuccess: (saved) => {
           // Fresh defaults, dated today even if the page stayed open past midnight; an edit's dialog just closes.
           if (!subscription) reset(blank(timeZone))
-          onSaved?.()
+          onSaved?.(saved)
         },
         onError: (error) => {
           refusal.onError(error)
@@ -239,11 +242,25 @@ export function SubscriptionForm({
   const name = register('name')
 
   return (
+    // Listens for Escape from any field; the keys themselves go to the form's controls.
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <form
       aria-labelledby={titleId}
       aria-busy={saving}
       noValidate
       onSubmit={(event) => void handleSubmit(onSubmit)(event)}
+      onKeyDown={(event) => {
+        if (
+          !onDirtyEscape ||
+          event.key !== 'Escape' ||
+          event.nativeEvent.defaultPrevented ||
+          event.nativeEvent.isComposing ||
+          !isDirty
+        )
+          return
+        event.preventDefault()
+        onDirtyEscape()
+      }}
       className={`flex flex-col gap-4 ${className}`}
     >
       {header}
