@@ -7,7 +7,7 @@ Touches: `api/app/controllers/budgets_controller.rb` (create), `api/app/models/b
 `POST /api/budgets` and the New budget dialog. Binding decisions: `../grilling.md` 3, 10–12, 17, 38–40, 50–51, 53–54, 59, 64.
 
 - API: `{tag_id, starts_on, ends_on, amount}` → 201 with the budget (with `spent`). Types are checked with `expect_integer` / `expect_date` (400). Rules give a 422 with field errors. A duplicate goes on `tag_id`: "<Tag> already has a budget for exactly these dates.", including a race that reaches the unique index. A gone or foreign tag is a 404 with `type: "tag-not-found"`. The save takes `FOR KEY SHARE` on the tag first (as `Transaction#owned_tag_ids`).
-- Web: a tinted "New budget" button in the header (board), or a 44 px "+" named "New budget" in the phone bar. The empty state's `StateCard` gets the same button. The dialog is a native modal, `w-[min(440px,calc(100%-2rem))]`, centred at every width. Its title is "New budget". Fields:
+- Web: a tinted "New budget" button in the header (board), or a 44 px "+" named "New budget" in the phone bar. The empty state's in-page `NoBudgets` section (M4-01 replaced `StateCard`; see DECISIONS) gets the same button. The dialog is a native modal, `w-[min(440px,calc(100%-2rem))]`, centred at every width. Its title is "New budget". Fields:
   - Tag: native select of my tags A–Z (`aToZ`), with a placeholder "Pick a tag".
   - Limit: the transaction amount input, with `parseAmount`, comma or dot, and the currency suffix.
   - From and To: `type="date"`, defaulting to the first and last day of this month in the user's zone, with `min="2000-01-01"`.
