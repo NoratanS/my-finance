@@ -28,8 +28,9 @@ class TagGroupTotals
     end
 
     # Each (group, transaction) pair once, not each tag link: summing distinct amounts instead would merge equal ones.
+    # Only the span's, so the totals aggregate this period's links rather than all time's (X-17).
     def links
-      TransactionTag.joins(:tag).where(tags: { user_id: @user.id }).where.not(tags: { tag_group_id: nil })
-        .distinct.select("tags.tag_group_id", :transaction_id)
+      TransactionTag.joins(:tag, :ledger_transaction).where(tags: { user_id: @user.id }, transactions: { date: @dates })
+        .where.not(tags: { tag_group_id: nil }).distinct.select("tags.tag_group_id", :transaction_id)
     end
 end

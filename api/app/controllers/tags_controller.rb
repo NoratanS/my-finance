@@ -8,7 +8,8 @@ class TagsController < ApplicationController
 
   # Another user's tag is a 404; the period only steers Often with.
   def show
-    detail = TagDetail.new(Current.user.tags.find(params.expect(:id)), period: params[:period])
+    period = params[:period]
+    detail = TagDetail.find(Current.user, params.expect(:id), period:)
     render json: TagDetailResource.new(detail).serialize
   end
 

@@ -775,6 +775,21 @@ RSpec.describe "Tags", type: :request do
       expect([ response.parsed_body["transaction_count"], response.parsed_body["recent"].map { [ it["description"], it["tags"].pluck("name").sort ] } ])
         .to eq([ 5, [ [ "Drinks", [ "Lidl", "Party" ] ], [ "Weekend", [ "Lidl", "Party" ] ], [ "Wine", [ "Lidl", "Party" ] ] ] ])
     end
+
+    # The budget for a read (X-17): the session, its user, then the panel, a charge among the newest included.
+    it "reads the whole panel in at most 10 statements" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      bills, party = create_list(:tag, 2, user: marta)
+      create(:subscription, user: marta, next_charge_on: "2026-12-05", tags: [ bills ]).pay!(Date.new(2026, 12, 5))
+      [ create(:transaction, user: marta, date: "2026-12-01", tags: [ bills, party ]), create(:budget, user: marta, tag: bills) ]
+      create(:saved_insight, user: marta, query: Insight.new(tag_ids: [ bills.id ]).to_h)
+      sign_in_as marta, password: "correct horse battery"
+
+      statements = count_queries { get "/api/tags/#{bills.id}" }
+
+      expect([ response.parsed_body.values_at("transaction_count", "subscription_count", "saved_insight_count"), statements ]).to match([ [ 2, 1, 1 ], be <= 10 ])
+    end
   end
 
   describe "listing tag groups" do
@@ -803,6 +818,18 @@ RSpec.describe "Tags", type: :request do
 
       expect(response.parsed_body["groups"].map { it.values_at("name", "expense", "income", "transaction_count") })
         .to eq([ [ "kino", 0, 0, 0 ], [ "Łódź", 0, 0, 0 ], [ "Zakupy", 0, 0, 0 ] ])
+    end
+
+    it "lists a group whose tags have nothing in the period at zero" do
+      travel_to Time.utc(2026, 10, 14, 12)
+      marta = create(:user, password: "correct horse battery")
+      shops = create(:tag_group, user: marta, name: "Shops")
+      create(:transaction, user: marta, amount: 8_000, date: "2026-09-30", tags: [ create(:tag, user: marta, tag_group: shops) ])
+      sign_in_as marta, password: "correct horse battery"
+
+      get "/api/tags"
+
+      expect(response.parsed_body["groups"].map { it.values_at("name", "expense", "income", "transaction_count") }).to eq([ [ "Shops", 0, 0, 0 ] ])
     end
   end
 
