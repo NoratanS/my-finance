@@ -180,3 +180,4 @@ Calls the run made on the owner's behalf. One line each: `<date> · <where> · <
 - 2026-12-06 · M7-03 review · The delete dialog answers every refusal but a 401 through useFormRefusal, as Change password does (field error, wait notice, "Couldn’t reach" banner), with Delete as the retry; `ConfirmDialog` gains `confirmDisabled` so Delete is off for the Retry-After — the reviewer's fix; ConfirmDialog's own Try again would duplicate the banner.
 - 2026-12-06 · process · X-16 merged on my read (behaviour-preserving API refactor; openapi-drift clean, every request spec unchanged).
 - 2026-12-06 · X-16 · Domain errors subclass `ApplicationError` (a class, not a `Problem` module) and the filter Unknowns lose ArgumentError as ancestor — a base class gives `descendants` for the spec's walk, and nothing rescues them as ArgumentError.
+- 2026-12-06 · process · M6-08 merged on my read (mostly web; API only types BrokenPlan in the contract) + lane verify at 3 widths.
