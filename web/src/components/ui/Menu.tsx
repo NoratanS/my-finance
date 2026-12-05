@@ -108,7 +108,7 @@ export function Menu({
   }
 
   return (
-    <div ref={containerRef} className="relative inline-flex">
+    <div ref={containerRef} className="relative inline-flex min-w-0">
       <button
         id={triggerId}
         type="button"

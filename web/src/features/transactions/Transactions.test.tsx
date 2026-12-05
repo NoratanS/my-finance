@@ -800,6 +800,37 @@ test('the first transaction, dated last month, leaves the first-run state for a 
   ).not.toBeInTheDocument()
 })
 
+test('after the first save from the empty state, focus goes to the header’s Add, as its opener is gone', async () => {
+  server.use(
+    signedInAs({ currency_locked: false }),
+    listed([]),
+    http.post('/api/transactions', () => {
+      server.use(signedInAs({ currency_locked: true }), listed([rent]))
+      return HttpResponse.json<Transaction>(rent, { status: 201 })
+    }),
+  )
+  const { user } = renderApp('/transactions')
+
+  await user.click(
+    within(
+      await screen.findByRole('region', {
+        name: 'Record your first transaction',
+      }),
+    ).getByRole('button', { name: 'Add transaction' }),
+  )
+  const dialog = screen.getByRole('dialog', { name: 'Add transaction' })
+  await user.type(within(dialog).getByLabelText('Amount'), '2100')
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Save transaction' }),
+  )
+
+  await screen.findByRole('button', { name: 'Edit transaction Rent' })
+  expect(
+    screen.queryByRole('region', { name: 'Record your first transaction' }),
+  ).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Add transaction' })).toHaveFocus()
+})
+
 test('a date before 2000 shows on the date field', async () => {
   server.use(signedInAs({ currency_locked: true }), listed([rent]))
   const { user } = renderApp('/transactions')

@@ -178,7 +178,7 @@ export function MergeConfirmDialog({
         </p>
         <CountRows lines={lines} />
         {targetBudgets === undefined &&
-          (targetDetail.isError ? (
+          (targetDetail.isLoadingError ? (
             !targetGone && (
               <RetryAlert onRetry={() => void targetDetail.refetch()}>
                 Couldn’t check {target?.name}’s budgets.

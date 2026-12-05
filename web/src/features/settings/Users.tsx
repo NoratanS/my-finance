@@ -52,7 +52,7 @@ export function Users() {
     )
   }
 
-  if (users.isError) {
+  if (users.isLoadingError) {
     return (
       <section
         aria-labelledby={titleId}

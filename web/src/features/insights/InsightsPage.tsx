@@ -21,7 +21,7 @@ export function InsightsPage() {
   const tags = tagList.data?.data
   const groups = tagList.data?.groups
   // Only a first load that failed: a background refresh that fails keeps the cached tags, and the page with them.
-  const tagsFailed = tags === undefined && tagList.isError
+  const tagsFailed = tagList.isLoadingError
   // Read once the tags are in, so a tag the address names that no longer exists drops instead of failing the run.
   const plan =
     tags &&
@@ -72,7 +72,7 @@ export function InsightsPage() {
           <ResultCard
             insight={result.data}
             stale={result.isPlaceholderData}
-            failed={result.isError}
+            failed={result.isLoadingError}
             onRetry={() => void result.refetch()}
             tags={tags ?? []}
             groups={groups ?? []}

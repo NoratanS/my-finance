@@ -124,7 +124,7 @@ export function DashboardPage() {
               dashboard={dashboard.data}
               currency={session.currency}
             />
-          ) : dashboard.isError ? (
+          ) : dashboard.isLoadingError ? (
             // M3's cards share one request, so this one failure stands in for them all; a failed refresh keeps the figures.
             <div className="rounded-3xl bg-surface p-6">
               <RetryAlert onRetry={() => void dashboard.refetch()}>

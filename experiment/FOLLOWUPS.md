@@ -35,3 +35,5 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - flaky: api transaction_spec.rb:12 (retag! lock race) fails ~1 in 5 full runs under parallel lanes; suspect the unordered owned_tag_ids lock (being fixed in M5-03) — recheck after it merges
 - flaky: web Insights.test 'the last result stays…' failed 1 in 4 full runs
 - M4-05: a BudgetsCard test takes ~7s because the test QueryClient retries 5xx → a flake risk against the 10s timeout; turn retries off in the test client, or per test
+- X-02: a failed reload right after the user's own delete keeps the deleted card up on Tags, Budgets, Subscriptions and Dashboard (cached data now wins over the alert) → on delete success, drop the record from the cached lists before invalidating
+- X-02: Transactions' list still swaps cached data for the alert on any failed background refresh (kept: DeleteFocus pins the alert after a delete whose reload fails) → once deletes drop the row from the cache, swap it to `isLoadingError` and retarget that test

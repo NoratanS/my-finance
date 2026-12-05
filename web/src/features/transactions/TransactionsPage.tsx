@@ -86,11 +86,15 @@ export function TransactionsPage() {
   const tagsRef = useRef<HTMLInputElement>(null)
   // The row control that opened the edit dialog, where focus goes if it deletes the transaction.
   const editOrigin = useRef<RowControl>('edit')
+  // The empty state leaves with the first save, taking its Add with it, so focus goes to the header's Add instead.
+  const addRef = useRef<HTMLButtonElement>(null)
+  const openedOnEmpty = useRef(false)
   const openDialog = (
     transaction?: Transaction,
     control: RowControl = 'edit',
   ) => {
     editOrigin.current = control
+    openedOnEmpty.current = !session.currency_locked
     flushSync(() => {
       setDialogKey((count) => count + 1)
       setEditing(transaction)
@@ -161,6 +165,7 @@ export function TransactionsPage() {
         className="max-md:contents md:grid md:grid-cols-[minmax(0,1fr)_auto] md:items-end md:justify-items-start md:gap-x-4 md:gap-y-1"
         actions={
           <button
+            ref={addRef}
             type="button"
             onClick={() => {
               openDialog()
@@ -271,7 +276,10 @@ export function TransactionsPage() {
         timeZone={session.time_zone}
         transaction={editing}
         tagsRef={tagsRef}
-        onSaved={keepPageValid}
+        onSaved={() => {
+          keepPageValid()
+          if (openedOnEmpty.current) addRef.current?.focus()
+        }}
         onDelete={(transaction) => {
           openDelete(transaction, editOrigin.current)
         }}

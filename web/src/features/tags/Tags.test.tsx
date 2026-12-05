@@ -4,6 +4,7 @@ import { expect, onTestFinished, test, vi } from 'vitest'
 import type { RequestBody } from '@/api/client'
 import type { components } from '@/api/schema'
 import { server } from '@/test/server'
+import { tagQueries } from '@/features/tags/tagQueries'
 import { renderApp } from '@/test/renderApp'
 import { type Problem, signedInAs } from '@/test/sessionHandlers'
 import {
@@ -316,6 +317,32 @@ test('tags that fail to load offer to try again, and New tag still works', async
   await user.click(screen.getByRole('button', { name: 'Try again' }))
 
   expect(await screen.findByText('Cinema')).toBeInTheDocument()
+})
+
+test('a background refresh that fails keeps the cards already shown, with no alert', async () => {
+  server.use(signedInAs(), tagsListed([cinema, groceries]))
+  const { queryClient } = renderApp('/tags')
+  await screen.findByText('Cinema')
+  server.use(
+    http.get('/api/tags', () =>
+      HttpResponse.json<Problem>(
+        { type: 'about:blank', title: 'Not found', status: 404 },
+        { status: 404 },
+      ),
+    ),
+  )
+
+  await queryClient.refetchQueries({ queryKey: tagQueries.all() })
+  await waitFor(() => {
+    expect(queryClient.getQueryState(tagQueries.list().queryKey)?.status).toBe(
+      'error',
+    )
+  })
+
+  const noGroup = screen.getByRole('region', { name: 'No group' })
+  expect(within(noGroup).getByText('Cinema')).toBeInTheDocument()
+  expect(within(noGroup).getByText('Groceries')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
 type NewTag = RequestBody<'createTag'>

@@ -122,7 +122,7 @@ export function SubscriptionsPage() {
         <div className="flex min-w-0 flex-[999_1_600px] flex-col gap-6">
           {list.isPending ? (
             <SubscriptionsLoading />
-          ) : list.isError ? (
+          ) : list.isLoadingError ? (
             // No summary: its figures would disagree with a list that isn't there.
             <div className="rounded-3xl bg-surface p-6">
               <RetryAlert onRetry={() => void list.refetch()}>

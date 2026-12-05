@@ -55,7 +55,7 @@ export function PendingInvites() {
     )
   }
 
-  if (invites.isError) {
+  if (invites.isLoadingError) {
     return (
       <section
         aria-labelledby={titleId}

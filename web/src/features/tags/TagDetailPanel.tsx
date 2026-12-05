@@ -103,7 +103,7 @@ export function TagDetailPanel({
         />
       </DetailFrame>
     )
-  if (detail.isError)
+  if (detail.isLoadingError)
     return (
       <DetailFrame
         tag={tag}

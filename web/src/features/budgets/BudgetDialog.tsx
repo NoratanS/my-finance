@@ -253,7 +253,7 @@ export function BudgetDialog({
           </h2>
           {saveFailed ? (
             <RetryAlert onRetry={submit}>{says.failed}</RetryAlert>
-          ) : tags.isError ? (
+          ) : tags.isLoadingError ? (
             <RetryAlert onRetry={() => void tags.refetch()}>
               Couldn’t load your tags.
             </RetryAlert>
