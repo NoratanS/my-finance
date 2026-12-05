@@ -15,7 +15,7 @@ The main session runs this. Re-read it and `STATE.md` after every context summar
 When a lane hands back, run in parallel against `ai-experiment`: `bug-hunter`, and a general-purpose reviewer on the Standards (`docs/agents/standards.md`) and Spec (the slice file) axes. Send the hard violations, spec gaps and proven findings to the lane via SendMessage. A judgement call becomes a line in `FOLLOWUPS.md`.
 
 ## Merge
-In the main worktree: `git merge --squash <branch>`, then `git commit -m "<title>"`, with the body listing the slice id. Then run the **gate**: `source experiment/bin/lane-env main && (cd api && bin/ci)`. A red trunk blocks new lanes until it is fixed. Then push with `git push origin ai-experiment:ai-experiment`, update `STATE.md`, and check `date`.
+In the main worktree: `git merge --squash <branch>`, then `git commit -m "<title>"`, with the body listing the slice id. Then run the **gate**: `source experiment/bin/lane-env main && (cd api && flock $WEB_SUITE_LOCK bin/ci)`. A red trunk blocks new lanes until it is fixed. Then push with `git push origin ai-experiment:ai-experiment`, update `STATE.md`, and check `date`.
 
 ## Milestone end
 An architecture pass (`codebase-design` lens, whole codebase) files its picked findings as slices. A fresh agent then does a seeded walkthrough of every milestone screen as a user, at 1440, 834 and 390 wide, and files the bugs it finds as slices.
