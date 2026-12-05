@@ -1,11 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, type RefObject } from 'react'
 import { useController, useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { isTagNotFound, isUnreachable, status } from '@/api/client'
 import type { components } from '@/api/schema'
 import { Alert } from '@/components/ui/Alert'
+import { amountField, registerAmount } from '@/components/ui/amountField'
+import { AmountInput } from '@/components/ui/AmountInput'
 import {
   ghostButtonClass,
   segmentButtonClass,
@@ -19,10 +20,10 @@ import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { useSheetDrag } from '@/components/ui/useSheetDrag'
 import { TagField } from '@/features/tags/TagField'
 import { DiscardConfirm } from '@/features/transactions/DiscardConfirm'
-import { tagQueries } from '@/features/tags/tagQueries'
+import { useDropDeletedTags } from '@/features/tags/useDropDeletedTags'
 import { useSaveTransaction } from '@/features/transactions/useSaveTransaction'
 import { formatCalendarDate, todayIn } from '@/lib/dates'
-import { amountMessages, formatAmountInput, parseAmount } from '@/lib/money'
+import { amountMessages, formatAmountInput } from '@/lib/money'
 
 type Currency = components['schemas']['Currency']
 type Kind = components['schemas']['Kind']
@@ -36,15 +37,7 @@ const firstDate = '2000-01-01'
 // A transaction's rules, checked before saving so each shows on its own field; the API holds the same ones.
 const transactionSchema = (currency: Currency, timeZone: string) =>
   z.object({
-    amount: z.string().transform((typed, context) => {
-      const parsed = parseAmount(typed)
-      if ('minor' in parsed) return parsed.minor
-      context.addIssue({
-        code: 'custom',
-        message: amountMessages(currency)[parsed.problem],
-      })
-      return z.NEVER
-    }),
+    amount: amountField(amountMessages(currency)),
     kind: z.enum(['expense', 'income'] satisfies Kind[]),
     date: z.string().superRefine((date, context) => {
       const today = todayIn(timeZone)
@@ -105,7 +98,6 @@ export function TransactionDialog({
   onDelete?: (transaction: Transaction) => void
 }) {
   const saveTransaction = useSaveTransaction(transaction?.id)
-  const queryClient = useQueryClient()
   const form = useForm<
     z.input<TransactionSchema>,
     unknown,
@@ -182,16 +174,12 @@ export function TransactionDialog({
     })
   }
 
-  // One reload says which tag went, so the next save goes without it.
-  const dropDeletedTags = async () => {
-    await queryClient.invalidateQueries({ queryKey: tagQueries.all() })
-    const tags = queryClient.getQueryData(tagQueries.list().queryKey)?.data
-    if (tags)
-      setValue(
-        'tag_ids',
-        getValues('tag_ids').filter((id) => tags.some((tag) => tag.id === id)),
-      )
-  }
+  const dropDeletedTags = useDropDeletedTags(
+    () => getValues('tag_ids'),
+    (tagIds) => {
+      setValue('tag_ids', tagIds)
+    },
+  )
   const submit = () => void handleSubmit(onSubmit)()
   // Nothing typed is wrong, so the dialog stays open with it for another try.
   const saveFailed =
@@ -294,31 +282,16 @@ export function TransactionDialog({
                 ({currency})
               </span>
             </span>
-            <div className="relative w-full">
-              <input
-                id={ids.amount}
-                inputMode="decimal"
-                autoComplete="off"
-                placeholder="0,00"
-                readOnly={saving}
-                aria-invalid={errors.amount ? true : undefined}
-                aria-describedby={describedBy('amount')}
-                className={`${fieldClass} min-h-14 pr-[76px] pl-3.5 text-[28px] font-[650] tracking-[-0.018em] tabular-nums max-md:min-h-16 max-md:border-0 max-md:bg-transparent max-md:px-0 max-md:text-center max-md:text-[52px] max-md:leading-[1.1] max-md:font-bold max-md:tracking-[-0.03em]`}
-                {...register('amount', {
-                  onBlur: (event: { target: HTMLInputElement }) => {
-                    const parsed = parseAmount(event.target.value)
-                    if ('minor' in parsed)
-                      setValue('amount', formatAmountInput(parsed.minor))
-                  },
-                })}
-              />
-              <span
-                aria-hidden="true"
-                className="absolute top-3.5 right-4 text-xl font-semibold text-text-muted max-md:hidden"
-              >
-                {currency}
-              </span>
-            </div>
+            <AmountInput
+              registration={registerAmount(form, 'amount')}
+              currency={currency}
+              id={ids.amount}
+              readOnly={saving}
+              aria-invalid={errors.amount ? true : undefined}
+              aria-describedby={describedBy('amount')}
+              className={`${fieldClass} min-h-14 pr-[76px] pl-3.5 text-[28px] font-[650] tracking-[-0.018em] tabular-nums max-md:min-h-16 max-md:border-0 max-md:bg-transparent max-md:px-0 max-md:text-center max-md:text-[52px] max-md:leading-[1.1] max-md:font-bold max-md:tracking-[-0.03em]`}
+              suffixClassName="absolute top-3.5 right-4 text-xl font-semibold text-text-muted max-md:hidden"
+            />
             <FieldError
               id={`${ids.amount}-error`}
               message={errors.amount?.message}

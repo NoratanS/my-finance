@@ -5,6 +5,8 @@ import { useController, useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { isTagNotFound, isUnreachable, status } from '@/api/client'
 import type { components } from '@/api/schema'
+import { amountField, registerAmount } from '@/components/ui/amountField'
+import { AmountInput } from '@/components/ui/AmountInput'
 import { segmentButtonClass } from '@/components/ui/buttonStyles'
 import {
   errorClass,
@@ -16,14 +18,14 @@ import { RetryAlert } from '@/components/ui/RetryAlert'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
 import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { TagField } from '@/features/tags/TagField'
-import { tagQueries } from '@/features/tags/tagQueries'
+import { useDropDeletedTags } from '@/features/tags/useDropDeletedTags'
 import { subscriptionQueries } from '@/features/subscriptions/subscriptionQueries'
 import {
   isSubscriptionChanged,
   useSaveSubscription,
 } from '@/features/subscriptions/useSaveSubscription'
 import { formatCalendarDate, todayIn } from '@/lib/dates'
-import { amountMessages, formatAmountInput, parseAmount } from '@/lib/money'
+import { amountMessages, formatAmountInput } from '@/lib/money'
 
 type Cadence = components['schemas']['Cadence']
 type Currency = components['schemas']['Currency']
@@ -62,15 +64,7 @@ const subscriptionSchema = (currency: Currency, timeZone: string) => {
       .trim()
       .min(1, 'Enter the service.')
       .max(nameLimit, 'Keep it to 60 characters.'),
-    price: z.string().transform((typed, context) => {
-      const parsed = parseAmount(typed)
-      if ('minor' in parsed) return parsed.minor
-      context.addIssue({
-        code: 'custom',
-        message: priceMessages[parsed.problem],
-      })
-      return z.NEVER
-    }),
+    price: amountField(priceMessages),
     cadence: z.enum(cadences.map(({ cadence }) => cadence)),
     next_charge_on: z.string().superRefine((date, context) => {
       const latest = twoYearsAfter(todayIn(timeZone))
@@ -228,16 +222,12 @@ export function SubscriptionForm({
     setSeenNextChargeOn(latest.next_charge_on)
   }
 
-  // One reload says which tag went, so the next save goes without it.
-  const dropDeletedTags = async () => {
-    await queryClient.invalidateQueries({ queryKey: tagQueries.all() })
-    const tags = queryClient.getQueryData(tagQueries.list().queryKey)?.data
-    if (tags)
-      setValue(
-        'tag_ids',
-        getValues('tag_ids').filter((id) => tags.some((tag) => tag.id === id)),
-      )
-  }
+  const dropDeletedTags = useDropDeletedTags(
+    () => getValues('tag_ids'),
+    (tagIds) => {
+      setValue('tag_ids', tagIds)
+    },
+  )
   const submit = () => void handleSubmit(onSubmit)()
   // Nothing typed is wrong, so the form keeps it for another try.
   const saveFailed =
@@ -290,31 +280,16 @@ export function SubscriptionForm({
         <label htmlFor={ids.price} className={labelClass}>
           Price
         </label>
-        <div className="relative">
-          <input
-            id={ids.price}
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="0,00"
-            readOnly={saving}
-            aria-invalid={errors.price ? true : undefined}
-            aria-describedby={errorId('price')}
-            className={`${fieldClass} pr-14 tabular-nums`}
-            {...register('price', {
-              onBlur: (event: { target: HTMLInputElement }) => {
-                const parsed = parseAmount(event.target.value)
-                if ('minor' in parsed)
-                  setValue('price', formatAmountInput(parsed.minor))
-              },
-            })}
-          />
-          <span
-            aria-hidden="true"
-            className="absolute top-1/2 right-3.5 -translate-y-1/2 text-text-muted"
-          >
-            {currency}
-          </span>
-        </div>
+        <AmountInput
+          registration={registerAmount(form, 'price')}
+          currency={currency}
+          id={ids.price}
+          readOnly={saving}
+          aria-invalid={errors.price ? true : undefined}
+          aria-describedby={errorId('price')}
+          className={`${fieldClass} pr-14 tabular-nums`}
+          suffixClassName="absolute top-1/2 right-3.5 -translate-y-1/2 text-text-muted"
+        />
         <FieldError id={`${ids.price}-error`} message={errors.price?.message} />
       </div>
 

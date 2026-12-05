@@ -6,6 +6,8 @@ import { Link } from 'react-router'
 import { z } from 'zod'
 import { isNotFound, isTagNotFound, isUnreachable, status } from '@/api/client'
 import type { components } from '@/api/schema'
+import { amountField, registerAmount } from '@/components/ui/amountField'
+import { AmountInput } from '@/components/ui/AmountInput'
 import {
   ghostButtonClass,
   tintedButtonClass,
@@ -28,7 +30,6 @@ import {
   formatAmount,
   formatAmountInput,
   maxAmount,
-  parseAmount,
 } from '@/lib/money'
 import { aToZ } from '@/lib/tagOrder'
 
@@ -59,15 +60,7 @@ const budgetSchema = (currency: Currency) =>
         context.addIssue({ code: 'custom', message: 'Pick a tag.' })
         return z.NEVER
       }),
-      amount: z.string().transform((typed, context) => {
-        const parsed = parseAmount(typed)
-        if ('minor' in parsed) return parsed.minor
-        context.addIssue({
-          code: 'custom',
-          message: limitMessages(currency)[parsed.problem],
-        })
-        return z.NEVER
-      }),
+      amount: amountField(limitMessages(currency)),
       starts_on: z.string().superRefine((date, context) => {
         if (date === '')
           context.addIssue({ code: 'custom', message: 'Pick a start date.' })
@@ -299,31 +292,16 @@ export function BudgetDialog({
             <label htmlFor={ids.amount} className={labelClass}>
               Limit
             </label>
-            <div className="relative">
-              <input
-                id={ids.amount}
-                inputMode="decimal"
-                autoComplete="off"
-                placeholder="0,00"
-                readOnly={saving}
-                aria-invalid={errors.amount ? true : undefined}
-                aria-describedby={describedBy('amount')}
-                className={`${budgetFieldClass} pr-16 tabular-nums`}
-                {...register('amount', {
-                  onBlur: (event: { target: HTMLInputElement }) => {
-                    const parsed = parseAmount(event.target.value)
-                    if ('minor' in parsed)
-                      setValue('amount', formatAmountInput(parsed.minor))
-                  },
-                })}
-              />
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-semibold text-text-muted"
-              >
-                {currency}
-              </span>
-            </div>
+            <AmountInput
+              registration={registerAmount(form, 'amount')}
+              currency={currency}
+              id={ids.amount}
+              readOnly={saving}
+              aria-invalid={errors.amount ? true : undefined}
+              aria-describedby={describedBy('amount')}
+              className={`${budgetFieldClass} pr-16 tabular-nums`}
+              suffixClassName="pointer-events-none absolute inset-y-0 right-3 flex items-center font-semibold text-text-muted"
+            />
             <FieldError
               id={`${ids.amount}-error`}
               message={errors.amount?.message}
