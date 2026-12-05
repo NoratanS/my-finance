@@ -40,6 +40,15 @@ class ApplicationController < ActionController::API
     render_problem :not_found, "A tag group was deleted elsewhere", type: "tag-group-not-found"
   end
 
+  rescue_from Subscription::Changed do
+    render_problem :conflict, "This subscription changed meanwhile", type: "subscription-changed"
+  end
+
+  # Every multi-row lock takes rows in one order, so this is a safety net: nothing was written, and a resend goes through.
+  rescue_from ActiveRecord::Deadlocked do
+    render_problem :conflict, "Another change got in the way. Try again.", type: "try-again"
+  end
+
   rescue_from ActiveRecord::RecordInvalid do |invalid|
     render_problem :unprocessable_content, "Check the highlighted fields", errors: invalid.record.errors.to_hash
   end

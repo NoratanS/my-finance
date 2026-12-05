@@ -1,12 +1,15 @@
 require "rails_helper"
 
 RSpec.describe Subscription, type: :model do
-  it "anchors the charge day on the first next charge, and a later move keeps it" do
-    subscription = create(:subscription, next_charge_on: "2026-01-31")
+  it "anchors the charge day on the first next charge; an edit to another date moves it, the same date sent back keeps it" do
+    travel_to Time.utc(2026, 1, 10, 12)
+    moved, kept = create_list(:subscription, 2, next_charge_on: "2026-01-31")
+    [ moved, kept ].each { it.update_column(:next_charge_on, "2026-02-28") } # rubocop:disable Rails/SkipsModelValidations -- where a payment's step leaves it
 
-    subscription.update!(next_charge_on: "2026-02-28")
+    moved.edit!({ next_charge_on: "2026-03-15" }, tag_ids: nil)
+    kept.edit!({ next_charge_on: "2026-02-28", price: 2_000 }, tag_ids: nil)
 
-    expect(subscription.reload.charge_day).to eq(31)
+    expect([ moved.reload.charge_day, kept.reload.charge_day ]).to eq([ 15, 31 ])
   end
 
   it "has a database check behind each rule" do
@@ -94,6 +97,84 @@ RSpec.describe Subscription, type: :model do
     def lock_and_add(holder, tag, subscription)
       holder.select_value("SELECT id FROM subscriptions WHERE id = $1 FOR UPDATE", "Lock", [ subscription.id ])
       holder.exec_query("INSERT INTO subscription_tags (subscription_id, tag_id, created_at) VALUES ($1, $2, now())", "Link", [ subscription.id, tag.id ])
+    end
+  end
+
+  describe "#edit!" do
+    # Two connections only see each other's committed rows, so this group writes for real and cleans up.
+    self.use_transactional_tests = false
+
+    after do
+      [ SubscriptionTag, described_class, Tag, User ].each(&:delete_all)
+    end
+
+    it "takes its tags before its row, so a merge of its tag that then locks the row is waited for, not deadlocked" do
+      marta = create(:user)
+      bills, utilities = create_list(:tag, 2, user: marta)
+      gym = create(:subscription, user: marta, price: 1_000, tags: [ bills ])
+
+      refused = while_another_write(holds: ->(holder) { lock_tags(holder, bills, utilities) }, then_holds: ->(holder) { carry(holder, gym, bills, utilities) }) do
+        described_class.find(gym.id).edit!({ price: 1_200 }, tag_ids: [ bills.id ])
+      rescue Transaction::TagNotFound, ActiveRecord::Deadlocked => refused
+        refused.class
+      end
+
+      expect([ refused, gym.reload.price, gym.tags ]).to eq([ Transaction::TagNotFound, 1_000, [ utilities ] ])
+    end
+
+    # A merge's first step: both tags locked in id order.
+    def lock_tags(holder, *tags)
+      holder.select_values("SELECT id FROM tags WHERE id = ANY($1::bigint[]) ORDER BY id FOR UPDATE", "Lock", [ "{#{tags.map(&:id).join(",")}}" ])
+    end
+
+    # Then, as Tag#move_subscriptions_to does: the subscription row locked and linked to the target, the source gone.
+    def carry(holder, subscription, source, target)
+      holder.select_value("SELECT id FROM subscriptions WHERE id = $1 FOR UPDATE", "Lock", [ subscription.id ])
+      holder.exec_query("INSERT INTO subscription_tags (subscription_id, tag_id, created_at) VALUES ($1, $2, now())", "Link", [ subscription.id, target.id ])
+      holder.exec_query("DELETE FROM tags WHERE id = $1", "Merge", [ source.id ])
+    end
+  end
+
+  describe "#destroy_with_charges!" do
+    # Two connections only see each other's committed rows, so this group writes for real and cleans up.
+    self.use_transactional_tests = false
+
+    after do
+      [ TransactionTag, Transaction, SubscriptionTag, described_class, Tag, User ].each(&:delete_all)
+    end
+
+    it "takes its tags before its row, so a merge of a tag its charge carries is waited for, not deadlocked" do
+      marta = create(:user)
+      bills, utilities = create_list(:tag, 2, user: marta)
+      gym = create(:subscription, user: marta, tags: [ bills ])
+      charge = create(:transaction, user: marta, subscription: gym, tags: [ bills ])
+
+      merge = ->(holder) { merge_holding_charges(holder, [ bills, utilities ], charge) }
+
+      outcome = while_another_write(holds: merge, then_holds: ->(holder) { carry(holder, gym, bills, utilities) }) do
+        deadlocked_or(:deleted) { described_class.find(gym.id).destroy_with_charges! }
+      end
+
+      expect([ outcome, described_class.exists?(gym.id), charge.reload.subscription_id ]).to eq([ :deleted, false, nil ])
+    end
+
+    def deadlocked_or(done)
+      yield
+      done
+    rescue ActiveRecord::Deadlocked => deadlocked
+      deadlocked.class
+    end
+
+    # A merge's first steps: both tags locked in id order, then the transactions carrying the source.
+    def merge_holding_charges(holder, tags, charge)
+      holder.select_values("SELECT id FROM tags WHERE id = ANY($1::bigint[]) ORDER BY id FOR UPDATE", "Lock", [ "{#{tags.map(&:id).join(",")}}" ])
+      holder.select_value("SELECT id FROM transactions WHERE id = $1 FOR UPDATE", "Lock", [ charge.id ])
+    end
+
+    def carry(holder, subscription, source, target)
+      holder.select_value("SELECT id FROM subscriptions WHERE id = $1 FOR UPDATE", "Lock", [ subscription.id ])
+      holder.exec_query("INSERT INTO subscription_tags (subscription_id, tag_id, created_at) VALUES ($1, $2, now())", "Link", [ subscription.id, target.id ])
+      holder.exec_query("DELETE FROM tags WHERE id = $1", "Merge", [ source.id ])
     end
   end
 

@@ -112,6 +112,153 @@ RSpec.describe "Subscriptions", type: :request do
     end
   end
 
+  path "/api/subscriptions/{id}" do
+    parameter name: :id, in: :path, type: :integer
+
+    # rswag reads the path and body from `let`; each holds only the literal it sends.
+    patch "Changes one of the signed-in user's subscriptions; only the fields sent change, under the same rules as adding one" do
+      tags "Subscriptions"
+      operationId "updateSubscription"
+      consumes "application/json"
+      produces "application/json", "application/problem+json"
+      parameter name: :subscription, in: :body, schema: { "$ref" => "#/components/schemas/SubscriptionUpdate" }
+
+      response "200", "saved, with its tags A–Z and monthly equivalent" do
+        schema "$ref" => "#/components/schemas/Subscription"
+        let(:id) { 31 }
+        let(:subscription) { { price: 6_700, notes: " family plan " } }
+
+        before do
+          travel_to Time.utc(2026, 12, 5, 12)
+          marta = create(:user, password: "correct horse battery")
+          bills = create(:tag, id: 7, user: marta, name: "Bills", colour: "sky")
+          create(:subscription, id: 31, user: marta, name: "Netflix", price: 6_000, cadence: "monthly", next_charge_on: "2026-12-12", tags: [ bills ])
+          sign_in_as marta, password: "correct horse battery"
+        end
+
+        run_test! do |response|
+          expect(response.parsed_body).to eq(
+            "id" => 31, "name" => "Netflix", "price" => 6_700, "cadence" => "monthly", "next_charge_on" => "2026-12-12", "status" => "active",
+            "notes" => "family plan", "tags" => [ { "id" => 7, "name" => "Bills", "colour" => "sky" } ], "monthly_equivalent" => 6_700, "overdue" => false
+          )
+        end
+      end
+
+      response "422", "a rule is broken: name, price, cadence, next charge, notes or more than 5 tags" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:id) { 31 }
+        let(:subscription) { { name: "", price: 0, cadence: "daily", next_charge_on: "1999-12-31", notes: "x" * 201 } }
+
+        before do
+          marta = create(:user, password: "correct horse battery")
+          create(:subscription, id: 31, user: marta)
+          sign_in_as marta, password: "correct horse battery"
+        end
+
+        run_test! do |response|
+          expect(response).to have_attributes(
+            media_type: "application/problem+json",
+            parsed_body: include("status" => 422, "errors" => include("name", "price", "cadence", "next_charge_on", "notes"))
+          )
+        end
+      end
+
+      response "400", "no field sent, or one of the wrong type" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:id) { 31 }
+        let(:subscription) { { price: 12.5 } }
+
+        before do
+          marta = create(:user, password: "correct horse battery")
+          create(:subscription, id: 31, user: marta)
+          sign_in_as marta, password: "correct horse battery"
+        end
+
+        run_test!
+      end
+
+      response "409", "the next charge moved since the form was opened (type subscription-changed); nothing is saved" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:id) { 31 }
+        let(:subscription) { { seen_next_charge_on: "2026-12-12", price: 6_700, next_charge_on: "2026-12-12" } }
+
+        before do
+          marta = create(:user, password: "correct horse battery")
+          create(:subscription, id: 31, user: marta, price: 6_000, next_charge_on: "2027-01-12")
+          sign_in_as marta, password: "correct horse battery"
+        end
+
+        run_test! do |response|
+          expect([ response.parsed_body["type"], Subscription.find(31).price ]).to eq([ "subscription-changed", 6_000 ])
+        end
+      end
+
+      response "401", "no session" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:id) { 31 }
+        let(:subscription) { { price: 6_700 } }
+
+        run_test!
+      end
+
+      response "404", "missing or another user's subscription, or a tag that is gone or another user's (type tag-not-found)" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:id) { 31 }
+        let(:subscription) { { price: 6_700 } }
+
+        before do
+          create(:subscription, id: 31, price: 6_000)
+          sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery"
+        end
+
+        run_test! do
+          expect(Subscription.find(31).price).to eq(6_000)
+        end
+      end
+    end
+
+    delete "Deletes one of the signed-in user's subscriptions; its recorded charges stay as transactions" do
+      tags "Subscriptions"
+      operationId "deleteSubscription"
+      produces "application/problem+json"
+
+      response "204", "deleted" do
+        let(:id) { 31 }
+
+        before do
+          marta = create(:user, password: "correct horse battery")
+          create(:subscription, id: 31, user: marta)
+          sign_in_as marta, password: "correct horse battery"
+        end
+
+        run_test! do
+          expect(Subscription.exists?(31)).to be(false)
+        end
+      end
+
+      response "401", "no session" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:id) { 31 }
+
+        run_test!
+      end
+
+      response "404", "missing or another user's" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:id) { 31 }
+
+        before do
+          create(:subscription, id: 31)
+          sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery"
+        end
+
+        run_test! do
+          expect(Subscription.exists?(31)).to be(true)
+        end
+      end
+    end
+  end
+
   describe "POST /api/subscriptions" do
     def add(**fields)
       post "/api/subscriptions", params: { name: "Netflix", price: 6_000, cadence: "monthly", next_charge_on: Date.current.iso8601, **fields }, as: :json
@@ -222,6 +369,150 @@ RSpec.describe "Subscriptions", type: :request do
       add(tag_ids: [ mine.id, theirs.id ])
 
       expect([ response.status, response.parsed_body["type"], Subscription.count ]).to eq([ 404, "tag-not-found", 0 ])
+    end
+  end
+
+  describe "PATCH /api/subscriptions/:id" do
+    def edit(subscription, **fields)
+      patch "/api/subscriptions/#{subscription.id}", params: fields, as: :json
+    end
+
+    def pay(subscription)
+      post "/api/subscriptions/#{subscription.id}/payments", params: { charge_on: subscription.reload.next_charge_on.iso8601 }, as: :json
+      response.parsed_body["next_charge_on"]
+    end
+
+    it "changes only the fields sent, and leaves the tags when tag_ids isn't sent" do
+      marta = create(:user, password: "correct horse battery")
+      bills = create(:tag, user: marta)
+      netflix = create(:subscription, user: marta, name: "Netflix", price: 6_000, cadence: "monthly", next_charge_on: Date.current, notes: "4K", tags: [ bills ])
+      sign_in_as marta, password: "correct horse battery"
+
+      edit(netflix, name: "Netflix Premium")
+
+      expect([ netflix.reload.slice(:name, :price, :cadence, :next_charge_on, :notes), netflix.tags ])
+        .to eq([ { "name" => "Netflix Premium", "price" => 6_000, "cadence" => "monthly", "next_charge_on" => Date.current, "notes" => "4K" }, [ bills ] ])
+    end
+
+    it "replaces the tags when tag_ids is sent, and clears them when it is null" do
+      marta = create(:user, password: "correct horse battery")
+      bills, health = create_list(:tag, 2, user: marta)
+      netflix, gym = create_list(:subscription, 2, user: marta, tags: [ bills ])
+      sign_in_as marta, password: "correct horse battery"
+
+      edit(netflix, tag_ids: [ health.id ])
+      edit(gym, tag_ids: nil)
+
+      expect([ netflix.tags.reload, gym.tags.reload ]).to eq([ [ health ], [] ])
+    end
+
+    it "refuses each field as adding one does" do
+      marta = create(:user, password: "correct horse battery")
+      tags = create_list(:tag, 6, user: marta)
+      netflix = create(:subscription, user: marta)
+      sign_in_as marta, password: "correct horse battery"
+      broken = [ { name: " " }, { name: "x" * 61 }, { price: 0 }, { cadence: "daily" }, { next_charge_on: "1999-12-31" },
+                 { next_charge_on: (Date.current + 2.years + 1.day).iso8601 }, { notes: "x" * 201 }, { name: "Net\u0000flix" }, { tag_ids: tags.map(&:id) } ]
+
+      refused = broken.map { edit(netflix, **it).then { [ response.status, response.parsed_body["errors"].keys ] } }
+
+      expect(refused).to eq(broken.map { [ 422, [ it.keys.sole.to_s ] ] })
+    end
+
+    it "refuses an empty body, or a field of the wrong type, as a 400 and changes nothing" do
+      marta = create(:user, password: "correct horse battery")
+      netflix = create(:subscription, user: marta, name: "Netflix")
+      sign_in_as marta, password: "correct horse battery"
+      broken = [ {}, { status: "paused" }, { name: 5 }, { name: nil }, { price: "60" }, { cadence: 1 }, { next_charge_on: "08.12.2026" }, { notes: 5 }, { tag_ids: [ "1" ] } ]
+
+      statuses = broken.map { patch("/api/subscriptions/#{netflix.id}", params: it, as: :json) }
+
+      expect([ statuses.uniq, netflix.reload.name ]).to eq([ [ 400 ], "Netflix" ])
+    end
+
+    it "re-anchors on a new next charge of the 31st, so the payments after land on 28 Feb, then 31 Mar" do
+      travel_to Time.utc(2026, 1, 31, 12)
+      marta = create(:user, password: "correct horse battery")
+      gym = create(:subscription, user: marta, next_charge_on: "2026-01-15")
+      sign_in_as marta, password: "correct horse battery"
+
+      edit(gym, next_charge_on: "2026-01-31")
+      february = pay(gym)
+      travel_to Time.utc(2026, 2, 28, 12)
+      march = pay(gym)
+
+      expect([ february, march ]).to eq(%w[ 2026-02-28 2026-03-31 ])
+    end
+
+    it "keeps the anchor when the form sends the same next charge back with a new price, so the next payment lands on 31 Mar" do
+      travel_to Time.utc(2026, 2, 28, 12)
+      marta = create(:user, password: "correct horse battery")
+      gym = create(:subscription, user: marta, price: 1_000, cadence: "monthly", next_charge_on: "2026-02-28", charge_day: 31)
+      sign_in_as marta, password: "correct horse battery"
+
+      edit(gym, name: gym.name, price: 1_200, cadence: "monthly", next_charge_on: "2026-02-28", notes: "", tag_ids: [])
+
+      expect(pay(gym)).to eq("2026-03-31")
+    end
+
+    it "refuses an edit opened before a payment as subscription-changed, so the paid charge can't be paid twice" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      gym = create(:subscription, user: marta, price: 1_000, next_charge_on: "2026-12-05")
+      sign_in_as marta, password: "correct horse battery"
+      pay(gym)
+
+      edit(gym, seen_next_charge_on: "2026-12-05", price: 1_200, next_charge_on: "2026-12-05")
+      refused = [ response.status, response.parsed_body["type"] ]
+      post "/api/subscriptions/#{gym.id}/payments", params: { charge_on: "2026-12-05" }, as: :json
+
+      expect([ refused, gym.reload.slice(:price, :next_charge_on), Transaction.count ])
+        .to eq([ [ 409, "subscription-changed" ], { "price" => 1_000, "next_charge_on" => Date.new(2027, 1, 5) }, 1 ])
+    end
+
+    it "saves an edit whose seen next charge is still the stored one" do
+      marta = create(:user, password: "correct horse battery")
+      gym = create(:subscription, user: marta, price: 1_000, next_charge_on: "2026-12-28")
+      sign_in_as marta, password: "correct horse battery"
+
+      edit(gym, seen_next_charge_on: "2026-12-28", price: 1_200)
+
+      expect([ response.status, gym.reload.price ]).to eq([ 200, 1_200 ])
+    end
+
+    it "keeps the anchor and the next charge when only the cadence changes" do
+      marta = create(:user, password: "correct horse battery")
+      gym = create(:subscription, user: marta, cadence: "monthly", next_charge_on: "2026-12-28", charge_day: 31)
+      sign_in_as marta, password: "correct horse battery"
+
+      edit(gym, cadence: "quarterly")
+
+      expect(gym.reload.slice(:cadence, :next_charge_on, :charge_day)).to eq("cadence" => "quarterly", "next_charge_on" => Date.new(2026, 12, 28), "charge_day" => 31)
+    end
+
+    it "leaves the amounts of charges already recorded when the price changes" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      netflix = create(:subscription, user: marta, price: 6_000, next_charge_on: "2026-12-05")
+      sign_in_as marta, password: "correct horse battery"
+      pay(netflix)
+
+      edit(netflix, price: 6_700)
+
+      expect([ response.parsed_body["price"], Transaction.sole.amount ]).to eq([ 6_700, 6_000 ])
+    end
+  end
+
+  describe "DELETE /api/subscriptions/:id" do
+    it "keeps its recorded charges as transactions, no longer linked" do
+      marta = create(:user, password: "correct horse battery")
+      netflix = create(:subscription, user: marta)
+      charge = create(:transaction, user: marta, subscription: netflix)
+      sign_in_as marta, password: "correct horse battery"
+
+      delete "/api/subscriptions/#{netflix.id}", as: :json
+
+      expect([ response.status, Subscription.exists?(netflix.id), charge.reload.subscription_id ]).to eq([ 204, false, nil ])
     end
   end
 

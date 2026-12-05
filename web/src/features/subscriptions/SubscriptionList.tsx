@@ -1,9 +1,6 @@
 import type { components } from '@/api/schema'
 import { ChargeStatus, pauseIcon } from '@/components/ui/ChargeStatus'
-import {
-  isDue,
-  SubscriptionActions,
-} from '@/features/subscriptions/SubscriptionActions'
+import { SubscriptionActions } from '@/features/subscriptions/SubscriptionActions'
 import { formatCalendarDate } from '@/lib/dates'
 import { formatAmount } from '@/lib/money'
 
@@ -33,23 +30,28 @@ export function SubscriptionList({
   today,
   payingIds,
   onMarkPaid,
+  onEdit,
+  onDelete,
 }: {
   subscriptions: Subscription[]
   currency: Currency
   today: string
   payingIds: number[]
-  onMarkPaid: (subscription: Subscription) => Promise<boolean>
+  onMarkPaid: (subscription: Subscription) => Promise<void>
+  onEdit: (subscription: Subscription) => void
+  onDelete: (subscription: Subscription) => void
 }) {
-  // Only a due row has an action yet, so no menu opens empty (M5-04 puts ⋯ on every row).
-  const actions = (subscription: Subscription, place: 'table' | 'list') =>
-    isDue(subscription, today) && (
-      <SubscriptionActions
-        subscription={subscription}
-        place={place}
-        paying={payingIds.includes(subscription.id)}
-        onMarkPaid={onMarkPaid}
-      />
-    )
+  const actions = (subscription: Subscription, place: 'table' | 'list') => (
+    <SubscriptionActions
+      subscription={subscription}
+      place={place}
+      today={today}
+      paying={payingIds.includes(subscription.id)}
+      onMarkPaid={onMarkPaid}
+      onEdit={onEdit}
+      onDelete={onDelete}
+    />
+  )
 
   const price = (subscription: Subscription) => (
     <>
@@ -134,32 +136,41 @@ export function SubscriptionList({
         </div>
       </section>
 
-      <div className="rounded-[20px] bg-surface px-4 md:hidden">
+      {/* A table row has no room on a phone, so the row itself opens the edit sheet. */}
+      <div className="rounded-[20px] bg-surface pr-1 pl-3 md:hidden">
         <ul aria-label="Subscriptions" className="m-0 list-none p-0">
           {subscriptions.map((subscription) => (
             <li
               key={subscription.id}
-              className={`flex min-h-18 items-center gap-3 border-t border-divider py-2.5 first:border-t-0 ${subscription.status === 'paused' ? mutedClass : ''}`}
+              className={`flex min-h-18 items-center gap-1 border-t border-divider first:border-t-0 ${subscription.status === 'paused' ? mutedClass : ''}`}
             >
-              <span className="flex min-w-0 flex-auto flex-col">
-                <span className="font-medium wrap-anywhere">
-                  {subscription.name}
+              <button
+                type="button"
+                onClick={() => {
+                  onEdit(subscription)
+                }}
+                className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 self-stretch rounded-xl border-0 bg-transparent py-2.5 pl-1 text-left text-inherit hover:bg-white/4"
+              >
+                <span className="flex min-w-0 flex-auto flex-col">
+                  <span className="font-medium wrap-anywhere">
+                    {subscription.name}
+                  </span>
+                  <span className="text-[13px] wrap-anywhere text-text-muted">
+                    {subtitle(subscription)}
+                  </span>
+                  <ChargeStatus
+                    status={subscription.status}
+                    overdue={subscription.overdue}
+                    date={subscription.next_charge_on}
+                    today={today}
+                    dated
+                    className="mt-1"
+                  />
                 </span>
-                <span className="text-[13px] wrap-anywhere text-text-muted">
-                  {subtitle(subscription)}
+                <span className="flex-none text-right whitespace-nowrap tabular-nums">
+                  {price(subscription)}
                 </span>
-                <ChargeStatus
-                  status={subscription.status}
-                  overdue={subscription.overdue}
-                  date={subscription.next_charge_on}
-                  today={today}
-                  dated
-                  className="mt-1"
-                />
-              </span>
-              <span className="flex-none text-right whitespace-nowrap tabular-nums">
-                {price(subscription)}
-              </span>
+              </button>
               {actions(subscription, 'list')}
             </li>
           ))}

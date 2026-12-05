@@ -1,16 +1,12 @@
-import {
-  useQuery,
-  useQueryClient,
-  useSuspenseQuery,
-} from '@tanstack/react-query'
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
 import type { components } from '@/api/schema'
 import { primaryButtonClass } from '@/components/ui/buttonStyles'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { PlusIcon } from '@/components/ui/PlusIcon'
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import { Toast } from '@/components/ui/Toast'
+import { useModal } from '@/components/ui/useModal'
 import { isShown } from '@/components/ui/useSheetDrag'
 import {
   pageHeaderLineClass,
@@ -18,8 +14,8 @@ import {
 } from '@/components/ui/textStyles'
 import { sessionQueries } from '@/features/auth/sessionQueries'
 import { AddSubscriptionCard } from '@/features/subscriptions/AddSubscriptionCard'
+import { DeleteSubscriptionDialog } from '@/features/subscriptions/DeleteSubscriptionDialog'
 import { SubscriptionDialog } from '@/features/subscriptions/SubscriptionDialog'
-import { isDue } from '@/features/subscriptions/SubscriptionActions'
 import { SubscriptionList } from '@/features/subscriptions/SubscriptionList'
 import { subscriptionQueries } from '@/features/subscriptions/subscriptionQueries'
 import { SubscriptionSummary } from '@/features/subscriptions/SubscriptionSummary'
@@ -42,7 +38,6 @@ export function SubscriptionsPage() {
   const current = list.data?.data.filter(({ status }) => status !== 'cancelled')
   const today = todayIn(session.time_zone)
 
-  const queryClient = useQueryClient()
   const titleRef = useRef<HTMLHeadingElement>(null)
   const pay = useMarkPaid()
   const payingIds = usePayingIds()
@@ -50,13 +45,11 @@ export function SubscriptionsPage() {
   const notify = (message: Omit<Notice, 'key'>) => {
     setNotice((shown) => ({ ...message, key: (shown?.key ?? 0) + 1 }))
   }
-  // Here, not in the row: a row that is no longer due loses its ⋯ before a callback there could run.
-  // Answers whether the row is still due, so its ⋯ keeps focus; otherwise focus goes to the title.
+  // Here, not in the row: the toast outlives the menu. Settles once the list is fresh, so the menu closes onto ⋯.
   const markPaid = async (subscription: Subscription) => {
     const price = formatAmount(subscription.price, session.currency)
-    let shown: Subscription | undefined
     try {
-      shown = await pay.mutateAsync(subscription)
+      const shown = await pay.mutateAsync(subscription)
       notify({
         title: `Recorded ${price} for ${subscription.name}.`,
         detail: `Next charge ${formatCalendarDate(shown.next_charge_on)}.`,
@@ -68,26 +61,36 @@ export function SubscriptionsPage() {
           : `Couldn’t mark ${subscription.name} paid.`,
         failed: true,
       })
-      shown = queryClient
-        .getQueryData(subscriptionQueries.list().queryKey)
-        ?.data.find(({ id }) => id === subscription.id)
     }
-    const staysDue =
-      shown !== undefined && isDue(shown, todayIn(session.time_zone))
-    if (!staysDue) titleRef.current?.focus()
-    return staysDue
   }
 
   const cardRef = useRef<HTMLDivElement>(null)
   const serviceRef = useRef<HTMLInputElement>(null)
   const sheetRef = useRef<HTMLDialogElement>(null)
   // A new key per opening: a fresh form, dated today even if the page stayed open past midnight.
-  const [sheetKey, setSheetKey] = useState(0)
-  const openSheet = () => {
-    flushSync(() => {
-      setSheetKey((count) => count + 1)
+  const sheet = useModal(sheetRef, 'subscription')
+  // The subscription the dialog edits; none while it adds one.
+  const [editing, setEditing] = useState<Subscription>()
+  const openSheet = (subscription?: Subscription) => {
+    sheet.open(() => {
+      setEditing(subscription)
     })
-    sheetRef.current?.showModal()
+  }
+  const deleteRef = useRef<HTMLDialogElement>(null)
+  const deleteDialog = useModal(deleteRef, 'delete-subscription')
+  const [deleting, setDeleting] = useState<Subscription>()
+  const [deleteAnnouncement, setDeleteAnnouncement] = useState('')
+  const openDelete = (subscription: Subscription) => {
+    // Cleared, so a second delete is announced too.
+    setDeleteAnnouncement('')
+    deleteDialog.open(() => {
+      setDeleting(subscription)
+    })
+  }
+  // The row and its ⋯ are gone, so focus would fall to the body.
+  const finishDelete = () => {
+    titleRef.current?.focus()
+    setDeleteAnnouncement('Subscription deleted.')
   }
   // The card shows from a tablet up; a phone has the sheet.
   const startAdding = () => {
@@ -106,7 +109,9 @@ export function SubscriptionsPage() {
           <button
             type="button"
             aria-label="Add subscription"
-            onClick={openSheet}
+            onClick={() => {
+              openSheet()
+            }}
             className={`${primaryButtonClass} inline-flex size-11 flex-none items-center justify-center p-0 md:hidden`}
           >
             <PlusIcon size={18} />
@@ -142,6 +147,8 @@ export function SubscriptionsPage() {
                   today={today}
                   payingIds={payingIds}
                   onMarkPaid={markPaid}
+                  onEdit={openSheet}
+                  onDelete={openDelete}
                 />
               ) : (
                 <NoSubscriptions onAdd={startAdding} />
@@ -180,11 +187,24 @@ export function SubscriptionsPage() {
         )}
       </div>
       <SubscriptionDialog
-        key={sheetKey}
+        key={sheet.key}
         ref={sheetRef}
+        subscription={editing}
         currency={session.currency}
         timeZone={session.time_zone}
       />
+      {deleting && (
+        <DeleteSubscriptionDialog
+          key={deleteDialog.key}
+          ref={deleteRef}
+          subscription={deleting}
+          onDeleted={finishDelete}
+        />
+      )}
+      {/* aria-live, not role="status": the toast holds that role. */}
+      <p aria-live="polite" className="sr-only">
+        {deleteAnnouncement}
+      </p>
     </>
   )
 }

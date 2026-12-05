@@ -1,5 +1,8 @@
 # GLOSSARY: Subscription. Price in minor units (ADR 0006); charge_day is the anchor a step clamps to, never sent to the API.
 class Subscription < ApplicationRecord
+  # The form was opened on another next charge: a payment or another tab moved it since.
+  class Changed < StandardError; end
+
   # Weekly ×52⁄12, quarterly ÷3, yearly ÷12, rounded half-up per row (ROUND of a numeric), so the rows add up to the total.
   # Raw SQL: ActiveRecord has no CASE; a fixed string, nothing sent.
   MONTHLY_EQUIVALENT = <<~SQL.squish.freeze
@@ -54,6 +57,32 @@ class Subscription < ApplicationRecord
     user.subscriptions.with_monthly_equivalent.find(id)
   end
 
+  # Only the attributes given change; tag_ids nil leaves the tags. Tags, then the row, as a payment takes them.
+  # seen_next_charge_on is the next charge the form showed: a stale one would write a paid charge back (Changed).
+  # Returns it as the API renders it.
+  def edit!(attributes, tag_ids:, seen_next_charge_on: nil)
+    transaction do
+      wanted = owned_tag_ids(tag_ids.uniq) unless tag_ids.nil?
+      lock!
+      raise Changed if seen_next_charge_on && seen_next_charge_on != next_charge_on
+      assign_edit(attributes)
+      save!
+      relink!(wanted) unless wanted.nil?
+    end
+    user.subscriptions.with_monthly_equivalent.find(id)
+  end
+
+  # Its charges stay, unlinked by the foreign key. A merge locks tags, then their transactions, then subscriptions; so
+  # this takes its tags and its charges (each in id order) before its row, and a merge in flight is waited for.
+  def destroy_with_charges!
+    transaction do
+      user.tags.where(id: subscription_tags.select(:tag_id)).order(:id).lock("FOR KEY SHARE").ids
+      Transaction.where(subscription_id: id).order(:id).lock.ids
+      lock!
+      destroy!
+    end
+  end
+
   # Mark as paid; returns it as the API renders it.
   def pay!(charge_on)
     SubscriptionPayment.new(self, charge_on).save!
@@ -65,14 +94,25 @@ class Subscription < ApplicationRecord
     transaction do
       wanted = owned_tag_ids(tag_ids.uniq)
       lock!
-      replace_links(wanted)
-      refuse_tags_over_limit
+      relink!(wanted)
     end
-    tags.reset
     self
   end
 
   private
+    # A next charge moved to another date re-anchors the day; the same date sent back, as the form sends every field,
+    # keeps it (grilling 10).
+    def assign_edit(attributes)
+      assign_attributes(attributes)
+      self.charge_day = next_charge_on.day if next_charge_on_changed? && next_charge_on
+    end
+
+    def relink!(wanted)
+      replace_links(wanted)
+      refuse_tags_over_limit
+      tags.reset
+    end
+
     # Key-share locks before the row lock, as Transaction#owned_tag_ids takes them; only the user's own tags.
     def owned_tag_ids(wanted)
       user.tags.where(id: wanted).order(:id).lock("FOR KEY SHARE").ids.tap { raise Transaction::TagNotFound if it.size < wanted.size }

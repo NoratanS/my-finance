@@ -88,3 +88,47 @@ export function subscriptionsPaying(
   ]
   return { handlers, sent }
 }
+
+type Edit = RequestBody<'updateSubscription'>
+
+// A list that Edit and Delete change: an edit answers with edit(row, body) and the list shows it from then on; a delete
+// drops the row. The summary adds up the active rows shown. edits holds every body sent, deleted every id.
+export function subscriptionsEditing(
+  rows: Subscription[],
+  edit: (row: Subscription, body: Edit) => Subscription,
+) {
+  const edits: Edit[] = []
+  const deleted: number[] = []
+  let shown = rows
+  const handlers = [
+    http.get('/api/subscriptions', () =>
+      HttpResponse.json<SubscriptionList>({
+        data: shown,
+        meta: {
+          monthly_equivalent: shown
+            .filter(({ status }) => status === 'active')
+            .reduce((sum, row) => sum + row.monthly_equivalent, 0),
+          charged_this_month: 0,
+        },
+      }),
+    ),
+    http.patch<{ id: string }, Edit>(
+      '/api/subscriptions/:id',
+      async ({ params, request }) => {
+        const body = await request.json()
+        edits.push(body)
+        const row = shown.find(({ id }) => id === Number(params.id))
+        if (!row) return new HttpResponse(null, { status: 404 })
+        const saved = edit(row, body)
+        shown = shown.map((row) => (row.id === saved.id ? saved : row))
+        return HttpResponse.json<Subscription>(saved)
+      },
+    ),
+    http.delete<{ id: string }>('/api/subscriptions/:id', ({ params }) => {
+      deleted.push(Number(params.id))
+      shown = shown.filter(({ id }) => id !== Number(params.id))
+      return new HttpResponse(null, { status: 204 })
+    }),
+  ]
+  return { handlers, edits, deleted }
+}

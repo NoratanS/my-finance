@@ -9,6 +9,7 @@ import { tag, tagsListed } from '@/test/tagHandlers'
 import {
   type Subscription,
   subscription,
+  subscriptionsEditing,
   subscriptionsFailing,
   subscriptionsListed,
   subscriptionsPaying,
@@ -680,21 +681,39 @@ test('a due row’s ⋯ marks it paid: the charge it showed is sent, a toast say
     'OVH domainBills · renews automaticallyActive27 Nov 2027in 357 days59,88 PLN / yr4,99 PLN',
   )
   expect(upcoming()).not.toHaveTextContent('OVH domain')
-  // Its ⋯ went with its due charge, so focus waits on the title.
-  expect(
-    screen.getByRole('heading', { level: 1, name: 'Subscriptions' }),
-  ).toHaveFocus()
+  // No longer due, it keeps its ⋯ for Edit and Delete, and focus returns there.
+  await waitFor(() => {
+    expect(
+      within(table()).getByRole('button', {
+        name: 'More actions for OVH domain',
+      }),
+    ).toHaveFocus()
+  })
+  expect(screen.queryByRole('menu')).not.toBeInTheDocument()
 })
 
-test('a row not yet due has no ⋯, so no menu opens empty', async () => {
+test('every row has ⋯: Mark as paid only while due, then Edit and Delete', async () => {
   server.use(signedInAs(), subscriptionsListed(board, totals))
-
-  renderApp('/subscriptions')
-
+  const { user } = renderApp('/subscriptions')
   await screen.findByRole('table')
-  expect(
-    screen.queryByRole('button', { name: /^More actions for (?!OVH)/ }),
-  ).not.toBeInTheDocument()
+  const itemsFor = async (name: string) => {
+    await user.click(
+      within(table()).getByRole('button', { name: `More actions for ${name}` }),
+    )
+    const items = within(screen.getByRole('menu'))
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent)
+    await user.keyboard('{Escape}')
+    return items
+  }
+
+  expect(await itemsFor('OVH domain')).toEqual([
+    'Mark as paid',
+    'Edit',
+    'Delete',
+  ])
+  expect(await itemsFor('Netflix')).toEqual(['Edit', 'Delete'])
+  expect(await itemsFor('Zdrofit gym')).toEqual(['Edit', 'Delete'])
 })
 
 test('by keyboard the menu opens, moves, closes back to ⋯, and paying leaves focus on ⋯ while the row is still overdue', async () => {
@@ -852,4 +871,309 @@ test('any other failure names the service and leaves the row as it was', async (
     'Couldn’t mark OVH domain paid.',
   )
   expect(rowOf('OVH domain')).toHaveTextContent('27 Nov 2026Overdue')
+})
+
+// An edit as the fake API saves it: the fields sent, its tags kept, a monthly price as its own equivalent.
+const saveEdit = (
+  row: Subscription,
+  fields: RequestBody<'updateSubscription'>,
+): Subscription => ({
+  ...row,
+  name: fields.name ?? row.name,
+  price: fields.price ?? row.price,
+  monthly_equivalent: fields.price ?? row.monthly_equivalent,
+})
+
+const openActions = async (
+  user: ReturnType<typeof renderApp>['user'],
+  name: string,
+  item: 'Edit' | 'Delete',
+) => {
+  await user.click(
+    within(table()).getByRole('button', { name: `More actions for ${name}` }),
+  )
+  await user.click(screen.getByRole('menuitem', { name: item }))
+}
+
+test('⋯ → Edit opens the dialog prefilled; a new price saves every field and updates the row and the totals', async () => {
+  const editing = subscriptionsEditing(board, saveEdit)
+  server.use(
+    signedInAs(),
+    ...editing.handlers,
+    tagsListed([tag(1, 'Bills', { colour: 'sky' })]),
+  )
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+
+  await openActions(user, 'Netflix', 'Edit')
+
+  const dialog = screen.getByRole('dialog', { name: 'Edit subscription' })
+  expect(within(dialog).getByLabelText('Service')).toHaveValue('Netflix')
+  expect(within(dialog).getByLabelText('Price')).toHaveValue('60,00')
+  expect(
+    within(dialog).getByRole('button', { name: 'Monthly' }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  expect(within(dialog).getByLabelText('Next charge')).toHaveValue('2026-12-09')
+  expect(
+    within(dialog).getByRole('button', { name: 'Remove tag Bills' }),
+  ).toBeInTheDocument()
+  expect(within(dialog).getByLabelText(/Notes/)).toHaveValue(
+    'shared with roommates',
+  )
+  const price = within(dialog).getByLabelText('Price')
+  await user.clear(price)
+  await user.type(price, '67,00')
+  await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+  expect(editing.edits).toEqual([
+    {
+      seen_next_charge_on: '2026-12-09',
+      name: 'Netflix',
+      price: 6_700,
+      cadence: 'monthly',
+      next_charge_on: '2026-12-09',
+      notes: 'shared with roommates',
+      tag_ids: [1],
+    },
+  ])
+  expect(rowOf('Netflix')).toHaveTextContent('67,00 PLN / mo67,00 PLN')
+  expect(
+    screen.getByRole('region', { name: 'Monthly equivalent' }),
+  ).toHaveTextContent('Monthly equivalent108,97 PLN')
+})
+
+test('a field the server refuses on Save lands on its field, and the dialog stays open', async () => {
+  server.use(
+    signedInAs(),
+    subscriptionsListed(board, totals),
+    http.patch('/api/subscriptions/:id', () =>
+      HttpResponse.json<Problem>(
+        {
+          type: 'about:blank',
+          title: 'Check the highlighted fields',
+          status: 422,
+          errors: { next_charge_on: ['can’t be more than 2 years away'] },
+        },
+        { status: 422 },
+      ),
+    ),
+  )
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+
+  await openActions(user, 'Netflix', 'Edit')
+  const dialog = screen.getByRole('dialog', { name: 'Edit subscription' })
+  await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+  const field = within(dialog).getByLabelText('Next charge')
+  await waitFor(() => {
+    expect(field).toHaveFocus()
+  })
+  expect(field).toHaveAccessibleDescription('can’t be more than 2 years away')
+})
+
+test('⋯ → Delete asks first; confirming drops the row and its renewal, reloads the totals and lands on the title', async () => {
+  const editing = subscriptionsEditing(board, saveEdit)
+  server.use(signedInAs(), ...editing.handlers)
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+
+  await openActions(user, 'Netflix', 'Delete')
+
+  const confirm = screen.getByRole('alertdialog', { name: 'Delete Netflix?' })
+  expect(confirm).toHaveAccessibleDescription(
+    'Its recorded charges stay in Transactions.',
+  )
+  await user.click(within(confirm).getByRole('button', { name: 'Delete' }))
+
+  await waitFor(() => {
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Subscriptions' }),
+    ).toHaveFocus()
+  })
+  expect(editing.deleted).toEqual([12])
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  expect(within(table()).queryByText('Netflix')).not.toBeInTheDocument()
+  expect(upcoming()).not.toHaveTextContent('Netflix')
+  expect(
+    screen.getByRole('region', { name: 'Monthly equivalent' }),
+  ).toHaveTextContent('Monthly equivalent41,97 PLN')
+  expect(screen.getByText('Subscription deleted.')).toBeInTheDocument()
+})
+
+test('a delete that fails offers to try again inside the confirmation', async () => {
+  server.use(
+    signedInAs(),
+    subscriptionsListed(board, totals),
+    http.delete('/api/subscriptions/:id', () =>
+      HttpResponse.json<Problem>(
+        { type: 'about:blank', title: 'Server error', status: 500 },
+        { status: 500 },
+      ),
+    ),
+  )
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+
+  await openActions(user, 'Netflix', 'Delete')
+  const confirm = screen.getByRole('alertdialog', { name: 'Delete Netflix?' })
+  await user.click(within(confirm).getByRole('button', { name: 'Delete' }))
+
+  expect(
+    await within(confirm).findByText('Couldn’t delete the subscription.'),
+  ).toBeInTheDocument()
+  expect(
+    within(confirm).getByRole('button', { name: 'Try again' }),
+  ).toBeInTheDocument()
+  expect(rowOf('Netflix')).toBeInTheDocument()
+})
+
+test('Escape closes the edit dialog and the delete confirmation, back on the ⋯ that opened them', async () => {
+  server.use(signedInAs(), subscriptionsListed(board, totals))
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+  const more = within(table()).getByRole('button', {
+    name: 'More actions for Netflix',
+  })
+
+  for (const item of ['Edit', 'Delete'] as const) {
+    await openActions(user, 'Netflix', item)
+    screen.getByRole(item === 'Edit' ? 'dialog' : 'alertdialog')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(more).toHaveFocus()
+  }
+})
+
+test('on a phone tapping a row opens the edit sheet, and its ⋯ offers Edit and Delete', async () => {
+  server.use(signedInAs(), subscriptionsListed(board, totals))
+  const { user } = renderApp('/subscriptions')
+  const list = await screen.findByRole('list', { name: 'Subscriptions' })
+
+  await user.click(within(list).getByRole('button', { name: /^Netflix/ }))
+
+  const sheet = screen.getByRole('dialog', { name: 'Edit subscription' })
+  expect(within(sheet).getByLabelText('Service')).toHaveValue('Netflix')
+  await user.keyboard('{Escape}')
+  await user.click(
+    within(list).getByRole('button', { name: 'More actions for Netflix' }),
+  )
+  expect(
+    within(screen.getByRole('menu'))
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent),
+  ).toEqual(['Edit', 'Delete'])
+})
+
+test('an edit opened before the charge moved is refused; the form reloads the next charge, keeps my price and saves on the next try', async () => {
+  const paidElsewhere = board.map((row) =>
+    row.id === 12 ? { ...row, next_charge_on: '2027-01-09' } : row,
+  )
+  const editing = subscriptionsEditing(board, saveEdit)
+  let refusedOnce = false
+  server.use(
+    signedInAs(),
+    // Ahead of the editing handlers, so the first save meets the payment made elsewhere.
+    http.patch('/api/subscriptions/:id', () => {
+      if (refusedOnce) return
+      refusedOnce = true
+      server.use(subscriptionsListed(paidElsewhere, totals))
+      return HttpResponse.json<Problem>(
+        {
+          type: 'subscription-changed',
+          title: 'This subscription changed meanwhile',
+          status: 409,
+        },
+        { status: 409 },
+      )
+    }),
+    ...editing.handlers,
+  )
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+
+  await openActions(user, 'Netflix', 'Edit')
+  const dialog = screen.getByRole('dialog', { name: 'Edit subscription' })
+  const price = within(dialog).getByLabelText('Price')
+  await user.clear(price)
+  await user.type(price, '67,00')
+  await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+  expect(
+    await within(dialog).findByText(
+      'This subscription changed meanwhile. Check and save again.',
+    ),
+  ).toBeInTheDocument()
+  await waitFor(() => {
+    expect(within(dialog).getByLabelText('Next charge')).toHaveValue(
+      '2027-01-09',
+    )
+  })
+  expect(price).toHaveValue('67,00')
+  await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+  expect(editing.edits.at(-1)).toMatchObject({
+    seen_next_charge_on: '2027-01-09',
+    next_charge_on: '2027-01-09',
+    price: 6_700,
+  })
+})
+
+test('an edit of a subscription deleted elsewhere says so, and its row is gone once the dialog closes', async () => {
+  server.use(
+    signedInAs(),
+    subscriptionsListed(board, totals),
+    http.patch('/api/subscriptions/:id', () => {
+      // Its reload fails too, so only the dropped row shows the page knows it is gone.
+      server.use(subscriptionsFailing())
+      return HttpResponse.json<Problem>(
+        { type: 'about:blank', title: 'Not found', status: 404 },
+        { status: 404 },
+      )
+    }),
+  )
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+
+  await openActions(user, 'Netflix', 'Edit')
+  const dialog = screen.getByRole('dialog', { name: 'Edit subscription' })
+  await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+  expect(
+    await within(dialog).findByText('This subscription was deleted elsewhere.'),
+  ).toBeInTheDocument()
+  await user.keyboard('{Escape}')
+  expect(screen.queryByText('Netflix')).not.toBeInTheDocument()
+})
+
+test('a deleted subscription stays gone when the reload after it fails', async () => {
+  server.use(
+    signedInAs(),
+    subscriptionsListed(board, totals),
+    http.delete('/api/subscriptions/:id', () => {
+      server.use(subscriptionsFailing())
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+
+  await openActions(user, 'Netflix', 'Delete')
+  await user.click(
+    within(
+      screen.getByRole('alertdialog', { name: 'Delete Netflix?' }),
+    ).getByRole('button', { name: 'Delete' }),
+  )
+
+  await waitFor(() => {
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+  expect(screen.queryByText('Netflix')).not.toBeInTheDocument()
 })

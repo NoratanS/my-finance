@@ -34,6 +34,7 @@ export class ApiError extends Error {
 export const status = {
   unauthorized: 401,
   notFound: 404,
+  conflict: 409,
   unprocessable: 422,
   tooManyRequests: 429,
 } as const

@@ -1,5 +1,8 @@
 # The signed-in user's subscriptions (GLOSSARY: Subscription).
 class SubscriptionsController < ApplicationController
+  # Each field a subscription takes, with the check its value must pass.
+  FIELDS = { name: :text, price: :expect_integer, cadence: :text, next_charge_on: :expect_date, notes: :optional_text }.freeze
+
   def index
     subscriptions = Current.user.subscriptions.listed
     render json: { data: SubscriptionResource.new(subscriptions).to_h, meta: SubscriptionTotals.new(Current.user).to_h }
@@ -10,9 +13,32 @@ class SubscriptionsController < ApplicationController
     render json: SubscriptionResource.new(subscription).serialize, status: :created
   end
 
+  # The same rules as create; another user's subscription is a 404.
+  def update
+    subscription = find_subscription.edit!(changes, tag_ids: (tag_ids if params.key?(:tag_ids)), seen_next_charge_on:)
+    render json: SubscriptionResource.new(subscription).serialize
+  end
+
+  # Its recorded charges stay: the foreign key unlinks them.
+  def destroy
+    find_subscription.destroy_with_charges!
+    head :no_content
+  end
+
   private
+    def find_subscription
+      Current.user.subscriptions.find(params.expect(:id))
+    end
+
     def subscription_params
-      { name: text(:name), price: expect_integer(:price), cadence: text(:cadence), next_charge_on: expect_date(:next_charge_on), notes: }
+      FIELDS.to_h { |name, check| [ name, send(check, name) ] }
+    end
+
+    # Only the fields sent; none at all, tags included, is a 400.
+    def changes
+      FIELDS.filter_map { |name, check| [ name, send(check, name) ] if params.key?(name) }.to_h.tap do
+        raise ActionController::ParameterMissing, :subscription if it.empty? && !params.key?(:tag_ids)
+      end
     end
 
     # Required and a string, but maybe blank: a blank name is the model's field error, not a 400.
@@ -21,8 +47,15 @@ class SubscriptionsController < ApplicationController
     end
 
     # Optional, so absent or null is "", but a hash, array or number is a 400, not stored as text.
-    def notes
-      params[:notes].tap { raise ActionController::ParameterMissing, :notes unless it.nil? || it.is_a?(String) }.to_s
+    def optional_text(name)
+      params[name].tap { raise ActionController::ParameterMissing, name unless it.nil? || it.is_a?(String) }.to_s
+    end
+
+    # The next charge the form was opened with, if sent; a real calendar date.
+    def seen_next_charge_on
+      Date.iso8601(expect_date(:seen_next_charge_on)) if params.key?(:seen_next_charge_on)
+    rescue Date::Error
+      raise ActionController::ParameterMissing, :seen_next_charge_on
     end
 
     # Absent or null is no tags; anything else is a list of ids.

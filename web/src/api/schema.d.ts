@@ -292,6 +292,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/subscriptions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Deletes one of the signed-in user's subscriptions; its recorded charges stay as transactions */
+        delete: operations["deleteSubscription"];
+        options?: never;
+        head?: never;
+        /** Changes one of the signed-in user's subscriptions; only the fields sent change, under the same rules as adding one */
+        patch: operations["updateSubscription"];
+        trace?: never;
+    };
     "/api/tag_groups": {
         parameters: {
             query?: never;
@@ -793,6 +813,18 @@ export interface components {
             cadence: components["schemas"]["Cadence"];
             /** Format: date */
             next_charge_on: string;
+            notes?: string;
+            tag_ids?: number[] | null;
+        };
+        SubscriptionUpdate: {
+            /** Format: date */
+            seen_next_charge_on?: string;
+            name?: string;
+            /** @description Minor units (grosze, cents), above 0 */
+            price?: number;
+            cadence?: components["schemas"]["Cadence"];
+            /** Format: date */
+            next_charge_on?: string;
             notes?: string;
             tag_ids?: number[] | null;
         };
@@ -2006,6 +2038,121 @@ export interface operations {
             };
             /** @description a tag that is gone or another user's: type tag-not-found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description a rule is broken: name, price, cadence, next charge, notes or more than 5 tags */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description missing or another user's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SubscriptionUpdate"];
+            };
+        };
+        responses: {
+            /** @description saved, with its tags A–Z and monthly equivalent */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subscription"];
+                    "application/problem+json": components["schemas"]["Subscription"];
+                };
+            };
+            /** @description no field sent, or one of the wrong type */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description missing or another user's subscription, or a tag that is gone or another user's (type tag-not-found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the next charge moved since the form was opened (type subscription-changed); nothing is saved */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

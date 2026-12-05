@@ -533,6 +533,22 @@ RSpec.configure do |config|
             },
             required: %w[ name price cadence next_charge_on ]
           },
+          # Only the fields sent change, at least one. A next charge sent as a different date re-anchors the charge day; tag_ids null is none.
+          # seen_next_charge_on, the next charge the form was opened with, refuses a stale edit (subscription-changed); it is not a field.
+          SubscriptionUpdate: {
+            type: :object,
+            properties: {
+              seen_next_charge_on: { type: :string, format: :date },
+              name: { type: :string },
+              price: { type: :integer, description: "Minor units (grosze, cents), above 0" },
+              cadence: { "$ref" => "#/components/schemas/Cadence" },
+              next_charge_on: { type: :string, format: :date },
+              notes: { type: :string },
+              tag_ids: { type: :array, items: { type: :integer }, nullable: true }
+            },
+            minProperties: 1,
+            additionalProperties: false
+          },
           # The charge the page showed; any other date is already paid (charge-already-paid), so a double press pays once.
           SubscriptionPaymentInput: {
             type: :object,

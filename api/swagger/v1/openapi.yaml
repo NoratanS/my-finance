@@ -1138,6 +1138,104 @@ paths:
           application/json:
             schema:
               "$ref": "#/components/schemas/SubscriptionInput"
+  "/api/subscriptions/{id}":
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+    patch:
+      summary: Changes one of the signed-in user's subscriptions; only the fields
+        sent change, under the same rules as adding one
+      tags:
+      - Subscriptions
+      operationId: updateSubscription
+      parameters: []
+      responses:
+        '200':
+          description: saved, with its tags A–Z and monthly equivalent
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Subscription"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Subscription"
+        '422':
+          description: 'a rule is broken: name, price, cadence, next charge, notes
+            or more than 5 tags'
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '400':
+          description: no field sent, or one of the wrong type
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '409':
+          description: the next charge moved since the form was opened (type subscription-changed);
+            nothing is saved
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: no session
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '404':
+          description: missing or another user's subscription, or a tag that is gone
+            or another user's (type tag-not-found)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/SubscriptionUpdate"
+    delete:
+      summary: Deletes one of the signed-in user's subscriptions; its recorded charges
+        stay as transactions
+      tags:
+      - Subscriptions
+      operationId: deleteSubscription
+      responses:
+        '204':
+          description: deleted
+        '401':
+          description: no session
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '404':
+          description: missing or another user's
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
   "/api/tag_groups":
     post:
       summary: Creates an empty tag group in the signed-in user's set
@@ -2879,6 +2977,31 @@ components:
       - price
       - cadence
       - next_charge_on
+    SubscriptionUpdate:
+      type: object
+      properties:
+        seen_next_charge_on:
+          type: string
+          format: date
+        name:
+          type: string
+        price:
+          type: integer
+          description: Minor units (grosze, cents), above 0
+        cadence:
+          "$ref": "#/components/schemas/Cadence"
+        next_charge_on:
+          type: string
+          format: date
+        notes:
+          type: string
+        tag_ids:
+          type: array
+          items:
+            type: integer
+          nullable: true
+      minProperties: 1
+      additionalProperties: false
     SubscriptionPaymentInput:
       type: object
       properties:

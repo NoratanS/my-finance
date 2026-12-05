@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
-import { type ReactNode, type RefObject, useId } from 'react'
+import { type ReactNode, type RefObject, useId, useState } from 'react'
 import { useController, useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { isTagNotFound, isUnreachable, status } from '@/api/client'
@@ -16,12 +16,17 @@ import { RetryAlert } from '@/components/ui/RetryAlert'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
 import { TagField } from '@/features/tags/TagField'
 import { tagQueries } from '@/features/tags/tagQueries'
-import { useSaveSubscription } from '@/features/subscriptions/useSaveSubscription'
+import { subscriptionQueries } from '@/features/subscriptions/subscriptionQueries'
+import {
+  isSubscriptionChanged,
+  useSaveSubscription,
+} from '@/features/subscriptions/useSaveSubscription'
 import { formatCalendarDate, todayIn } from '@/lib/dates'
 import { amountMessages, formatAmountInput, parseAmount } from '@/lib/money'
 
 type Cadence = components['schemas']['Cadence']
 type Currency = components['schemas']['Currency']
+type Subscription = components['schemas']['Subscription']
 type SubscriptionInput = components['schemas']['SubscriptionInput']
 
 const nameLimit = 60
@@ -102,8 +107,22 @@ const blank = (timeZone: string): z.input<SubscriptionSchema> => ({
   tag_ids: [],
 })
 
-// The board's Add subscription form, for the card and the phone sheet; the caller gives its title.
+// Every field as the subscription has it, so Save sends them all back.
+const prefilled = (
+  subscription: Subscription,
+): z.input<SubscriptionSchema> => ({
+  name: subscription.name,
+  price: formatAmountInput(subscription.price),
+  cadence: subscription.cadence,
+  next_charge_on: subscription.next_charge_on,
+  notes: subscription.notes,
+  tag_ids: subscription.tags.map(({ id }) => id),
+})
+
+// The board's Add subscription form, for the card and the phone sheet; with a subscription it edits that one.
+// The caller gives its title.
 export function SubscriptionForm({
+  subscription,
   currency,
   timeZone,
   titleId,
@@ -112,6 +131,7 @@ export function SubscriptionForm({
   onSaved,
   className,
 }: {
+  subscription?: Subscription
   currency: Currency
   // The user's, so today matches the API's.
   timeZone: string
@@ -122,7 +142,11 @@ export function SubscriptionForm({
   onSaved?: () => void
   className: string
 }) {
-  const saveSubscription = useSaveSubscription()
+  const saveSubscription = useSaveSubscription(subscription)
+  // The next charge this form shows the subscription at; a save says so, and a stale one is refused.
+  const [seenNextChargeOn, setSeenNextChargeOn] = useState(
+    subscription?.next_charge_on,
+  )
   const queryClient = useQueryClient()
   const form = useForm<
     z.input<SubscriptionSchema>,
@@ -131,7 +155,7 @@ export function SubscriptionForm({
   >({
     resolver: zodResolver(subscriptionSchema(currency, timeZone)),
     mode: 'onTouched',
-    defaultValues: blank(timeZone),
+    defaultValues: subscription ? prefilled(subscription) : blank(timeZone),
   })
   const {
     register,
@@ -148,7 +172,15 @@ export function SubscriptionForm({
     ['name', 'price', 'cadence', 'next_charge_on', 'tag_ids', 'notes'],
     {
       error: saveSubscription.error,
-      says: { [status.notFound]: 'A tag was deleted elsewhere.' },
+      says: {
+        [status.notFound]:
+          isTagNotFound(saveSubscription.error) || !subscription
+            ? 'A tag was deleted elsewhere.'
+            : 'This subscription was deleted elsewhere.',
+        [status.conflict]: isSubscriptionChanged(saveSubscription.error)
+          ? 'This subscription changed meanwhile. Check and save again.'
+          : 'Something else changed at the same time. Try again.',
+      },
     },
   )
   const cadence = useController({ control, name: 'cadence' })
@@ -167,17 +199,32 @@ export function SubscriptionForm({
   const saving = saveSubscription.isPending
   const onSubmit = (fields: z.output<SubscriptionSchema>) => {
     if (saving) return
-    saveSubscription.mutate(fields, {
-      onSuccess: () => {
-        // Fresh defaults, dated today even if the page stayed open past midnight.
-        reset(blank(timeZone))
-        onSaved?.()
+    saveSubscription.mutate(
+      { fields, seenNextChargeOn },
+      {
+        onSuccess: () => {
+          // Fresh defaults, dated today even if the page stayed open past midnight; an edit's dialog just closes.
+          if (!subscription) reset(blank(timeZone))
+          onSaved?.()
+        },
+        onError: (error) => {
+          refusal.onError(error)
+          if (isTagNotFound(error)) void dropDeletedTags()
+          if (isSubscriptionChanged(error)) void showLatest()
+        },
       },
-      onError: (error) => {
-        refusal.onError(error)
-        if (isTagNotFound(error)) void dropDeletedTags()
-      },
-    })
+    )
+  }
+
+  // The fields I changed stay as typed; the rest, and the next charge the next save says it saw, come from the reload.
+  const showLatest = async () => {
+    await queryClient.invalidateQueries({ queryKey: subscriptionQueries.all() })
+    const latest = queryClient
+      .getQueryData(subscriptionQueries.list().queryKey)
+      ?.data.find(({ id }) => id === subscription?.id)
+    if (!latest) return
+    reset(prefilled(latest), { keepDirtyValues: true, keepErrors: true })
+    setSeenNextChargeOn(latest.next_charge_on)
   }
 
   // One reload says which tag went, so the next save goes without it.
@@ -208,7 +255,11 @@ export function SubscriptionForm({
     >
       {header}
       {saveFailed ? (
-        <RetryAlert onRetry={submit}>Couldn’t add the subscription.</RetryAlert>
+        <RetryAlert onRetry={submit}>
+          {subscription
+            ? 'Couldn’t save the subscription.'
+            : 'Couldn’t add the subscription.'}
+        </RetryAlert>
       ) : (
         refusal.banner
       )}
@@ -326,7 +377,7 @@ export function SubscriptionForm({
           id={ids.tag_ids}
           value={tagIds.field.value}
           onChange={tagIds.field.onChange}
-          known={[]}
+          known={subscription?.tags ?? []}
           inputRef={tagIds.field.ref}
           readOnly={saving}
           invalid={errors.tag_ids !== undefined}
@@ -367,7 +418,13 @@ export function SubscriptionForm({
         aria-disabled={saving}
         className={`${submitClass} max-md:min-h-13 max-md:self-stretch max-md:text-[16px]`}
       >
-        {saving ? 'Adding…' : 'Add subscription'}
+        {subscription
+          ? saving
+            ? 'Saving…'
+            : 'Save'
+          : saving
+            ? 'Adding…'
+            : 'Add subscription'}
       </button>
     </form>
   )
