@@ -24,3 +24,8 @@ GLOSSARY Merge: "transactions, budgets, subscriptions and saved insights move to
 
 ## Out of scope
 Budget and saved-insight lines (M4, M6).
+
+## Orchestrator notes (from M4-04)
+- `Tag#merge_into!` is a list of named steps: add one `move_*_to(target)` step. The saves that write your records must key-share lock their tag, as `Budget#save_with_tag!` does, so a merge holding the tag FOR UPDATE serialises them.
+- On the web, `features/tags/tagDependents.ts` is the one list: push a row into `deleteLines` and `mergeOutcome`. Its `clashes` field is budget-only, so give your own conflicts their own field.
+- Tag delete already cascades `subscription_tags` with no row in the dialog yet.
