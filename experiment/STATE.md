@@ -3,9 +3,9 @@
 Started 2026-12-05 19:49 CET · deadline 2026-12-06 05:49 CET · branch `ai-experiment` (from dev 8c3527f).
 
 ## Now
-- Lanes: a = X-08 (undo mark paid) · b = X-14 (refresh table) · c = M7-03 (delete account) · d = M6-07
-- Queue: d → M6-08 → M6-09; then X-12 (W2 insights) after M6-08; X-13 (W2 subs/rows) after X-08;
-- W2 done: 0 blocker, 2 major (insights focus on Run, 390 figure overflow) → X-12
+- Lanes: a = X-13 (W2 subs/rows) · b = X-15 (flake hunt) · c = M7-03 (delete account) · d = M6-07
+- Queue: d → M6-08 → M6-09; X-12 (W2 insights) after M6-08; then a W3 full walkthrough + final arch pass
+- End of run: 05:09 start wrap-up (no new lanes), 05:49 deadline
 
-## Merged (44)
-- M2 (8), M3 (4, done), M4 (5, done), M5 (7, done), M6-01…06, M7-01, M7-02, X-01…07, X-09…11
+## Merged (46)
+- M2 (8), M3 (4, done), M4 (5, done), M5 (7, done), M6-01…06, M7-01, M7-02, X-01…07, X-08…11, X-14
