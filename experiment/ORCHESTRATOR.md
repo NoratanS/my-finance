@@ -7,7 +7,7 @@ The main session runs this. Re-read it and `STATE.md` after every context summar
 2. I read the PRD and the slice list, cut anything not on the canvas, and commit them to `ai-experiment`.
 
 ## Lanes
-- Up to 3 lanes: worktrees `.claude/worktrees/exp-{a,b,c}`, one slice branch each, cut from `ai-experiment`.
+- Up to 4 lanes: worktrees `.claude/worktrees/exp-{a,b,c,d}`, one slice branch each, cut from `ai-experiment`.
 - Slices that share files run one after another. **At most one slice that adds a migration is in flight.** `openapi.yaml` and `schema.d.ts` conflicts get regenerated at merge time, never hand-merged.
 - A lane agent gets the runbook, the slice file path, its lane letter and its worktree.
 

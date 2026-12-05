@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Usage: source experiment/bin/lane-env <a|b|c|main>
+# Usage: source experiment/bin/lane-env <a|b|c|d|main>
 # Gives a lane its own databases, Rails port, Vite port and playwright-cli session.
-case "${1:?lane: a, b, c or main}" in
-  main) n=0 ;; a) n=1 ;; b) n=2 ;; c) n=3 ;; *) echo "unknown lane $1" >&2; return 1 ;;
+case "${1:?lane: a, b, c, d or main}" in
+  main) n=0 ;; a) n=1 ;; b) n=2 ;; c) n=3 ;; d) n=4 ;; *) echo "unknown lane $1" >&2; return 1 ;;
 esac
 # Puts the pinned Ruby and Node first on PATH (the shell may carry older ones).
 eval "$(mise env -s bash)"
