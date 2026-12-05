@@ -48,3 +48,5 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - arch: M6-09's tile needs ResultCard `Answer`'s view choice (split rows, figure, chart, or table over the 60-cell chartCap) → M6-09 lifts that choice out of `Answer` instead of copying it
 - arch: 14 mutation hooks each hand-list the query families they make stale (useBulkTagging has its own local useInvalidate); no tag or transaction change refreshes subscriptions, and a subscription delete doesn't refresh transactions. That's invisible today (staleTime 0, and the pages are never on one screen) → when M6-07 adds saved insights to the tag hooks, extract one table: kind of change → families it refreshes
 - arch: dashboard and insight result keys sit under `transactionQueries.all()`, so transaction writes refresh them by key nesting, not by a stated rule → give them their own roots when that table is extracted
+- X-07: move wholeUnits from insights to lib/money (tags imports it from insights)
+- X-07: an autoFocused Undo toast leaves at 12 s unless the user interacts with it (decision logged); owner may prefer focus alone to hold it
