@@ -19,3 +19,6 @@ A Transaction gains `subscription: {id, name} | null` (grilling 53), preloaded s
 
 ## Out of scope
 "From a subscription" in the edit dialog, and a link to the subscription (neither is named on the canvas).
+
+## Orchestrator notes (from the M5-03 hunt)
+- Any lock over several tag rows takes them in id order (`.order(:id).lock(...)`), as Tag#merge_into! does. Unordered locks deadlocked a payment against a merge.

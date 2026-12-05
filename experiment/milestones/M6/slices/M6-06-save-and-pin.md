@@ -56,3 +56,6 @@ Binding decisions: grilling 46–55, 75.
 
 ## Out of scope
 Tag merge and delete effects (M6-07, run right after). Broken plans (M6-08). The dashboard (M6-09).
+
+## Orchestrator notes (from the M5-03 hunt)
+- Any lock over several tag rows takes them in id order (`.order(:id).lock(...)`), as Tag#merge_into! does. Unordered locks deadlocked a payment against a merge.

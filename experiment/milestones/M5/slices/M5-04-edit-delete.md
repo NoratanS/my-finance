@@ -38,3 +38,6 @@ Status changes (M5-05).
 ## Orchestrator notes
 - subscription_spec.rb:4 pins "a later move keeps charge_day". Rewrite that example to match the grilling-10 edit rule; don't add a contradicting one.
 - Render through `with_monthly_equivalent`.
+
+## Orchestrator notes (from the M5-03 hunt)
+- Any lock over several tag rows takes them in id order (`.order(:id).lock(...)`), as Tag#merge_into! does. Unordered locks deadlocked a payment against a merge.

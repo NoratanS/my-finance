@@ -44,3 +44,6 @@ Tag merge/delete (M5-06).
 
 ## Orchestrator notes
 - A user whose subscriptions are all cancelled currently sees "No subscriptions yet" (SubscriptionsPage.tsx:43). Fix that here.
+
+## Orchestrator notes (from the M5-03 hunt)
+- Any lock over several tag rows takes them in id order (`.order(:id).lock(...)`), as Tag#merge_into! does. Unordered locks deadlocked a payment against a merge.
