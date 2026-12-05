@@ -102,6 +102,14 @@ export function todayIn(timeZone: string) {
   return `${part('year')}-${part('month')}-${part('day')}`
 }
 
+// The first and last day of the month a calendar date falls in: "2026-02-10" → ["2026-02-01", "2026-02-28"].
+export function monthAround(date: string): [string, string] {
+  const [year, month] = date.split('-').map(Number)
+  // Day 0 of the next month is this month's last.
+  const lastDay = new Date(Date.UTC(year ?? 0, month ?? 0, 0)).getUTCDate()
+  return [`${date.slice(0, 7)}-01`, `${date.slice(0, 7)}-${String(lastDay)}`]
+}
+
 // Undefined for a zone this browser doesn't know: the API's list holds names Intl may lack.
 export function formatterIn(
   timeZone: string,

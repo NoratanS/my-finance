@@ -38,3 +38,13 @@ export function readBudgetTiming(params: URLSearchParams): BudgetTiming {
 export const budgetTimingQuery = (
   timing: BudgetTiming,
 ): Record<string, BudgetTiming> => (timing === 'active' ? {} : { timing })
+
+// Where a budget sits against today (both calendar dates): running, ended, or not started yet.
+export function timingOn(
+  budget: { starts_on: string; ends_on: string },
+  today: string,
+): BudgetTiming {
+  if (budget.ends_on < today) return 'past'
+  if (budget.starts_on > today) return 'upcoming'
+  return 'active'
+}

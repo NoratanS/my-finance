@@ -49,6 +49,79 @@ RSpec.describe "Budgets", type: :request do
         run_test!
       end
     end
+
+    post "Sets a spending limit for one of the signed-in user's tags over a start and an end date, both included" do
+      tags "Budgets"
+      operationId "createBudget"
+      consumes "application/json"
+      produces "application/json", "application/problem+json"
+      parameter name: :budget, in: :body, schema: { "$ref" => "#/components/schemas/BudgetInput" }
+
+      response "201", "created, with what its tag's expenses already spent within its dates" do
+        schema "$ref" => "#/components/schemas/Budget"
+        let(:budget) { { tag_id: 7, starts_on: "2026-10-01", ends_on: "2026-10-31", amount: 120_000 } }
+
+        before do
+          travel_to Time.utc(2026, 10, 20, 12)
+          marta = create(:user, password: "correct horse battery")
+          groceries = create(:tag, id: 7, user: marta, name: "Groceries", colour: "mint")
+          create(:transaction, user: marta, amount: 18_430, date: "2026-10-05", tags: [ groceries ])
+          sign_in_as marta, password: "correct horse battery"
+        end
+
+        run_test! do |response|
+          expect(response.parsed_body).to include(
+            "tag" => { "id" => 7, "name" => "Groceries", "colour" => "mint" },
+            "starts_on" => "2026-10-01", "ends_on" => "2026-10-31", "amount" => 120_000, "spent" => 18_430
+          )
+        end
+      end
+
+      response "422", "a rule is broken: the limit, a date, or the tag already has a budget for these dates" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:budget) { { tag_id: 7, starts_on: "1999-12-31", ends_on: "1999-12-01", amount: 0 } }
+
+        before do
+          marta = create(:user, password: "correct horse battery")
+          create(:tag, id: 7, user: marta)
+          sign_in_as marta, password: "correct horse battery"
+        end
+
+        run_test! do |response|
+          expect(response).to have_attributes(
+            media_type: "application/problem+json",
+            parsed_body: include("status" => 422, "errors" => include("amount", "starts_on", "ends_on"))
+          )
+        end
+      end
+
+      response "400", "a field is missing or the wrong type: the limit a whole number of minor units, the dates YYYY-MM-DD" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:budget) { { tag_id: 7, starts_on: "2026-10-01", ends_on: "2026-10-31", amount: "1200" } }
+
+        before do
+          marta = create(:user, password: "correct horse battery")
+          create(:tag, id: 7, user: marta)
+          sign_in_as marta, password: "correct horse battery"
+        end
+
+        run_test!
+      end
+
+      response "404", "a tag that is gone or another user's: type tag-not-found" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:budget) { { tag_id: 4242, starts_on: "2026-10-01", ends_on: "2026-10-31", amount: 120_000 } }
+
+        before do
+          create(:tag, id: 4242)
+          sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery"
+        end
+
+        run_test! do |response|
+          expect([ response.parsed_body["type"], Budget.count ]).to eq([ "tag-not-found", 0 ])
+        end
+      end
+    end
   end
 
   describe "GET /api/budgets" do
@@ -172,6 +245,113 @@ RSpec.describe "Budgets", type: :request do
       get "/api/budgets", params: { timing: [ "past" ] }
 
       expect(response).to have_attributes(status: 400, media_type: "application/problem+json")
+    end
+  end
+
+  describe "POST /api/budgets" do
+    # A valid October budget on the tag, with the fields given replacing its own.
+    def create_budget(tag, **fields)
+      post "/api/budgets", params: { tag_id: tag.id, starts_on: "2026-10-01", ends_on: "2026-10-31", amount: 120_000, **fields }, as: :json
+    end
+
+    it "refuses a limit of zero or below and above 999 999 999,99, and accepts the largest" do
+      marta = create(:user, password: "correct horse battery")
+      groceries = create(:tag, user: marta)
+      sign_in_as marta, password: "correct horse battery"
+
+      answers = [ 0, -100, 100_000_000_000, 99_999_999_999 ].map do |amount|
+        create_budget(groceries, amount:)
+        [ response.status, response.parsed_body.dig("errors", "amount") ]
+      end
+
+      expect(answers).to eq([ [ 422, [ "must be greater than 0" ] ], [ 422, [ "must be greater than 0" ] ],
+                              [ 422, [ "must be less than or equal to 99999999999" ] ], [ 201, nil ] ])
+    end
+
+    it "refuses an end before the start, and accepts a one-day budget" do
+      marta = create(:user, password: "correct horse battery")
+      groceries = create(:tag, user: marta)
+      sign_in_as marta, password: "correct horse battery"
+
+      create_budget(groceries, starts_on: "2026-10-02", ends_on: "2026-10-01")
+      refused = [ response.status, response.parsed_body["errors"] ]
+      create_budget(groceries, starts_on: "2026-10-02", ends_on: "2026-10-02")
+
+      expect([ refused, response.status ]).to eq([ [ 422, { "ends_on" => [ "can’t be before the start" ] } ], 201 ])
+    end
+
+    it "refuses a start before 2000, and accepts 1 Jan 2000" do
+      marta = create(:user, password: "correct horse battery")
+      groceries = create(:tag, user: marta)
+      sign_in_as marta, password: "correct horse battery"
+
+      create_budget(groceries, starts_on: "1999-12-31", ends_on: "2000-01-31")
+      refused = [ response.status, response.parsed_body["errors"] ]
+      create_budget(groceries, starts_on: "2000-01-01", ends_on: "2000-01-31")
+
+      expect([ refused, response.status ]).to eq([ [ 422, { "starts_on" => [ "can’t be before 2000" ] } ], 201 ])
+    end
+
+    it "refuses a date that isn't on the calendar as a field error" do
+      marta = create(:user, password: "correct horse battery")
+      groceries = create(:tag, user: marta)
+      sign_in_as marta, password: "correct horse battery"
+
+      create_budget(groceries, starts_on: "2026-02-30", ends_on: "2026-13-01")
+
+      expect([ response.status, response.parsed_body["errors"] ])
+        .to eq([ 422, { "starts_on" => [ "can't be blank" ], "ends_on" => [ "can't be blank" ] } ])
+    end
+
+    it "refuses a second budget on the same tag with the same dates, naming the tag" do
+      marta = create(:user, password: "correct horse battery")
+      groceries = create(:tag, user: marta, name: "Groceries")
+      create(:budget, user: marta, tag: groceries, starts_on: "2026-10-01", ends_on: "2026-10-31")
+      sign_in_as marta, password: "correct horse battery"
+
+      create_budget(groceries, amount: 5_000)
+
+      expect([ response.status, response.parsed_body["errors"], marta.budgets.count ])
+        .to eq([ 422, { "tag_id" => [ "Groceries already has a budget for exactly these dates." ] }, 1 ])
+    end
+
+    it "accepts budgets on one tag that overlap, and another tag on identical dates" do
+      marta = create(:user, password: "correct horse battery")
+      groceries, car = create_list(:tag, 2, user: marta)
+      sign_in_as marta, password: "correct horse battery"
+
+      statuses = [ [ groceries, "2026-10-01", "2026-10-31" ], [ groceries, "2026-10-15", "2026-11-15" ], [ car, "2026-10-01", "2026-10-31" ] ]
+        .map do |tag, starts_on, ends_on|
+          create_budget(tag, starts_on:, ends_on:)
+          response.status
+        end
+
+      expect([ statuses, marta.budgets.count ]).to eq([ [ 201, 201, 201 ], 3 ])
+    end
+
+    it "refuses fields of the wrong type or missing" do
+      marta = create(:user, password: "correct horse battery")
+      groceries = create(:tag, user: marta)
+      sign_in_as marta, password: "correct horse battery"
+
+      statuses = [ { amount: "1200" }, { amount: 12.5 }, { amount: nil }, { starts_on: "10/01/2026" }, { ends_on: 20_261_031 },
+                   { tag_id: "#{groceries.id}" }, { tag_id: nil } ].map do |fields|
+        create_budget(groceries, **fields)
+        response.status
+      end
+
+      expect([ statuses, marta.budgets.count ]).to eq([ [ 400 ] * 7, 0 ])
+    end
+
+    it "answers another user's tag as tag-not-found" do
+      marta = create(:user, password: "correct horse battery")
+      theirs = create(:tag)
+      sign_in_as marta, password: "correct horse battery"
+
+      create_budget(theirs)
+
+      expect([ response.status, response.media_type, response.parsed_body["type"], Budget.count ])
+        .to eq([ 404, "application/problem+json", "tag-not-found", 0 ])
     end
   end
 end

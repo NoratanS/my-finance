@@ -48,7 +48,8 @@ export interface paths {
         /** Lists the signed-in user's budgets for one timing, each with what its tag's expenses spent within its dates */
         get: operations["listBudgets"];
         put?: never;
-        post?: never;
+        /** Sets a spending limit for one of the signed-in user's tags over a start and an end date, both included */
+        post: operations["createBudget"];
         delete?: never;
         options?: never;
         head?: never;
@@ -603,6 +604,14 @@ export interface components {
             amount: number;
             spent: number;
         };
+        BudgetInput: {
+            tag_id: number;
+            /** Format: date */
+            starts_on: string;
+            /** Format: date */
+            ends_on: string;
+            amount: number;
+        };
         BudgetList: {
             data: components["schemas"]["Budget"][];
             meta: {
@@ -790,6 +799,61 @@ export interface operations {
             };
             /** @description no session */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BudgetInput"];
+            };
+        };
+        responses: {
+            /** @description created, with what its tag's expenses already spent within its dates */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Budget"];
+                    "application/problem+json": components["schemas"]["Budget"];
+                };
+            };
+            /** @description a field is missing or the wrong type: the limit a whole number of minor units, the dates YYYY-MM-DD */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description a tag that is gone or another user's: type tag-not-found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description a rule is broken: the limit, a date, or the tag already has a budget for these dates */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

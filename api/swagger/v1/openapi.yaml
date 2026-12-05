@@ -130,6 +130,58 @@ paths:
             application/problem+json:
               schema:
                 "$ref": "#/components/schemas/Problem"
+    post:
+      summary: Sets a spending limit for one of the signed-in user's tags over a start
+        and an end date, both included
+      tags:
+      - Budgets
+      operationId: createBudget
+      parameters: []
+      responses:
+        '201':
+          description: created, with what its tag's expenses already spent within
+            its dates
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Budget"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Budget"
+        '422':
+          description: 'a rule is broken: the limit, a date, or the tag already has
+            a budget for these dates'
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '400':
+          description: 'a field is missing or the wrong type: the limit a whole number
+            of minor units, the dates YYYY-MM-DD'
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '404':
+          description: 'a tag that is gone or another user''s: type tag-not-found'
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/BudgetInput"
   "/api/dashboard":
     get:
       summary: Shows the signed-in user's dashboard for a month
@@ -2135,6 +2187,24 @@ components:
       - amount
       - spent
       additionalProperties: false
+    BudgetInput:
+      type: object
+      properties:
+        tag_id:
+          type: integer
+        starts_on:
+          type: string
+          format: date
+        ends_on:
+          type: string
+          format: date
+        amount:
+          type: integer
+      required:
+      - tag_id
+      - starts_on
+      - ends_on
+      - amount
     BudgetList:
       type: object
       properties:

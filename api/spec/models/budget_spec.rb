@@ -51,4 +51,69 @@ RSpec.describe Budget, type: :model do
       expect { described_class.insert_all!([ row.merge(amount: 5_000) ]) }.to raise_error(ActiveRecord::RecordNotUnique) # rubocop:disable Rails/SkipsModelValidations
     end
   end
+
+  describe "#save_with_tag!" do
+    # Two connections only see each other's committed rows, so this group writes for real and cleans up.
+    self.use_transactional_tests = false
+
+    after do
+      [ described_class, TransactionTag, Transaction, Tag, User ].each(&:delete_all)
+    end
+
+    it "says the tag is gone when it is deleted while the save waits for it, rather than failing on the foreign key" do
+      marta = create(:user)
+      party = create(:tag, user: marta)
+
+      outcome = while_another_write(holds: ->(holder) { holder.exec_query("DELETE FROM tags WHERE id = $1", "Delete", [ party.id ]) }) do
+        create_budget(marta, party)
+      rescue described_class::TagNotFound, ActiveRecord::InvalidForeignKey => error
+        error.class
+      end
+
+      expect([ outcome, described_class.count ]).to eq([ described_class::TagNotFound, 0 ])
+    end
+
+    it "says the tag is gone when a merge folds it away while the save waits for it" do
+      marta = create(:user)
+      restaurant, eating_out = create_list(:tag, 2, user: marta)
+
+      outcome = while_another_write(holds: ->(holder) { merge_away(holder, restaurant, into: eating_out) }) do
+        create_budget(marta, restaurant)
+      rescue described_class::TagNotFound, ActiveRecord::InvalidForeignKey => error
+        error.class
+      end
+
+      expect([ outcome, described_class.count ]).to eq([ described_class::TagNotFound, 0 ])
+    end
+
+    it "refuses a duplicate that another save commits after the check, as the check would" do
+      marta = create(:user)
+      groceries = create(:tag, user: marta, name: "Groceries")
+
+      refused = while_another_write(holds: ->(holder) { insert_october(holder, groceries) }) do
+        create_budget(marta, groceries)
+      rescue ActiveRecord::RecordInvalid => invalid
+        invalid.record.errors.to_hash
+      end
+
+      expect([ refused, described_class.count ]).to eq([ { tag_id: [ "Groceries already has a budget for exactly these dates." ] }, 1 ])
+    end
+
+    def create_budget(user, tag)
+      user.budgets.new.save_with_tag!(tag_id: tag.id, starts_on: Date.new(2026, 10, 1), ends_on: Date.new(2026, 10, 31), amount: 120_000)
+    end
+
+    # As Tag#merge_into! does once it has moved the links.
+    def merge_away(holder, tag, into:)
+      holder.select_values("SELECT id FROM tags WHERE id IN ($1, $2) ORDER BY id FOR UPDATE", "Lock", [ tag.id, into.id ])
+      holder.exec_query("DELETE FROM tags WHERE id = $1", "Delete", [ tag.id ])
+    end
+
+    def insert_october(holder, tag)
+      holder.exec_query(<<~SQL.squish, "Insert", [ tag.user_id, tag.id ])
+        INSERT INTO budgets (user_id, tag_id, starts_on, ends_on, amount, created_at, updated_at)
+        VALUES ($1, $2, '2026-10-01', '2026-10-31', 5000, now(), now())
+      SQL
+    end
+  end
 end

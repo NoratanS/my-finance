@@ -1,6 +1,6 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw'
-import { expect, test } from 'vitest'
+import { expect, onTestFinished, test, vi } from 'vitest'
 import type { components } from '@/api/schema'
 import {
   budget,
@@ -10,9 +10,10 @@ import {
 } from '@/test/budgetHandlers'
 import { server } from '@/test/server'
 import { renderApp } from '@/test/renderApp'
-import { signedInAs } from '@/test/sessionHandlers'
-import { tagsListed } from '@/test/tagHandlers'
+import { type Problem, signedInAs } from '@/test/sessionHandlers'
+import { tag, tagsListed } from '@/test/tagHandlers'
 
+type BudgetInput = components['schemas']['BudgetInput']
 type Transaction = components['schemas']['Transaction']
 type TransactionPage = components['schemas']['TransactionPage']
 
@@ -210,12 +211,20 @@ test('switching segments keeps the segments up while the next list loads, withou
   ).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('a list that fails to load offers to try again', async () => {
-  server.use(signedInAs(), budgetsFailing())
+test('a list that fails to load offers to try again, and New budget still works', async () => {
+  server.use(signedInAs(), budgetsFailing(), tagsListed(myTags))
   const { user } = renderApp('/budgets')
 
   const alert = await screen.findByRole('alert')
   expect(alert).toHaveTextContent('Couldn’t load your budgets.')
+  expect(
+    screen.getByText(
+      'New budget stays available; the list fills in once it loads.',
+    ),
+  ).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'New budget' }))
+  expect(screen.getByRole('dialog', { name: 'New budget' })).toBeVisible()
+  await user.keyboard('{Escape}')
   server.use(budgetsListed({ active: board }))
   await user.click(within(alert).getByRole('button', { name: 'Try again' }))
 
@@ -224,10 +233,10 @@ test('a list that fails to load offers to try again', async () => {
   ).toBeInTheDocument()
 })
 
-test('with no budgets at all, the page explains budgets instead of offering segments', async () => {
-  server.use(signedInAs(), budgetsListed({}))
+test('with no budgets at all, the page explains budgets instead of offering segments, and offers New budget once', async () => {
+  server.use(signedInAs(), budgetsListed({}), tagsListed(myTags))
 
-  renderApp('/budgets')
+  const { user } = renderApp('/budgets')
 
   expect(
     await screen.findByRole('heading', { level: 2, name: 'No budgets yet' }),
@@ -243,6 +252,12 @@ test('with no budgets at all, the page explains budgets instead of offering segm
   expect(
     screen.queryByText(/Each budget counts every expense/),
   ).not.toBeInTheDocument()
+  expect(screen.getAllByRole('button', { name: 'New budget' })).toHaveLength(1)
+
+  const empty = screen.getByRole('region', { name: 'No budgets yet' })
+  await user.click(within(empty).getByRole('button', { name: 'New budget' }))
+
+  expect(screen.getByRole('dialog', { name: 'New budget' })).toBeVisible()
 })
 
 test('an empty segment says so while the segments stay', async () => {
@@ -321,4 +336,343 @@ test('an expense added on Transactions shows on its budget when the page opens a
   expect(
     await screen.findByRole('article', { name: 'Groceries' }),
   ).toHaveTextContent('1 150,00 PLN left')
+})
+
+// Today is 20 Oct 2026 in Warsaw; the device's clock stands still from here.
+function freezeOnOctober20() {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-10-20T10:00:00Z'))
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+}
+
+// Sent A–Z the way the API sorts: by code point, so Łazienka last until the dialog sorts it.
+const myTags = [
+  tag(1, 'Groceries', { colour: 'mint' }),
+  tag(5, 'Apteka'),
+  tag(6, 'Łazienka'),
+  tag(7, 'Mleko'),
+]
+
+// Every POST is kept; it answers 201 with the budget saved, unless an answer is given.
+function budgetsCreated(answer?: () => Response) {
+  const sent: BudgetInput[] = []
+  const handler = http.post('/api/budgets', async ({ request }) => {
+    const body = (await request.json()) as BudgetInput
+    sent.push(body)
+    if (answer) return answer()
+    const picked = myTags.find((each) => each.id === body.tag_id)
+    return HttpResponse.json(
+      budget(
+        99,
+        { id: body.tag_id, name: picked?.name ?? '', colour: null },
+        body.amount,
+        {
+          starts_on: body.starts_on,
+          ends_on: body.ends_on,
+        },
+      ),
+      { status: 201 },
+    )
+  })
+  return { sent, handler }
+}
+
+const newBudgetDialog = () => screen.getByRole('dialog', { name: 'New budget' })
+const field = (label: string) => within(newBudgetDialog()).getByLabelText(label)
+
+async function openNewBudget(user: ReturnType<typeof renderApp>['user']) {
+  await screen.findByRole('article', { name: 'Groceries' })
+  await user.click(screen.getByRole('button', { name: 'New budget' }))
+  return newBudgetDialog()
+}
+
+test('New budget offers my tags A–Z and this month’s dates; Escape closes it', async () => {
+  freezeOnOctober20()
+  server.use(signedInAs(), budgetsListed({ active: board }), tagsListed(myTags))
+  const { user } = renderApp('/budgets')
+
+  const dialog = await openNewBudget(user)
+
+  expect(dialog).toBeVisible()
+  // Opening on Tag and returning to the button are the browser's showModal(), checked there.
+  const tagSelect = field('Tag')
+  await waitFor(() => {
+    expect(
+      within(tagSelect)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Pick a tag', 'Apteka', 'Groceries', 'Łazienka', 'Mleko'])
+  })
+  expect(field('From')).toHaveValue('2026-10-01')
+  expect(field('To')).toHaveValue('2026-10-31')
+  expect(field('From')).toHaveAttribute('min', '2000-01-01')
+  expect(field('Limit')).toHaveAttribute('inputmode', 'decimal')
+  expect(within(dialog).getByText('PLN')).toBeInTheDocument()
+
+  await user.keyboard('{Escape}')
+
+  expect(dialog).not.toBeVisible()
+})
+
+test('each rule shows on its own field before anything is sent', async () => {
+  freezeOnOctober20()
+  const created = budgetsCreated()
+  server.use(
+    signedInAs(),
+    budgetsListed({ active: board }),
+    tagsListed(myTags),
+    created.handler,
+  )
+  const { user } = renderApp('/budgets')
+  const dialog = await openNewBudget(user)
+  await user.clear(field('From'))
+  await user.clear(field('To'))
+
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Create budget' }),
+  )
+
+  await waitFor(() => {
+    expect(field('Tag')).toHaveAccessibleDescription('Pick a tag.')
+  })
+  expect(field('Limit')).toHaveAccessibleDescription('Enter a limit above 0.')
+  expect(field('From')).toHaveAccessibleDescription('Pick a start date.')
+  expect(field('To')).toHaveAccessibleDescription('Pick an end date.')
+
+  for (const [typed, message] of [
+    ['12,345', 'Enter a limit like 400,00.'],
+    ['0', 'Enter a limit above 0.'],
+    ['-5', 'Type the limit without a minus.'],
+    ['1000000000', 'Limits go up to 999 999 999,99 PLN.'],
+  ] as const) {
+    await user.clear(field('Limit'))
+    await user.type(field('Limit'), typed)
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Create budget' }),
+    )
+    await waitFor(() => {
+      expect(field('Limit')).toHaveAccessibleDescription(message)
+    })
+  }
+
+  await user.type(field('From'), '1999-12-01')
+  await user.type(field('To'), '1999-11-30')
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Create budget' }),
+  )
+
+  await waitFor(() => {
+    expect(field('From')).toHaveAccessibleDescription(
+      'Budgets start in 2000 or later.',
+    )
+  })
+  expect(field('To')).toHaveAccessibleDescription(
+    'The end can’t be before the start.',
+  )
+  expect(created.sent).toEqual([])
+})
+
+test('a duplicate refused by the API shows on the Tag field', async () => {
+  freezeOnOctober20()
+  const created = budgetsCreated(() =>
+    HttpResponse.json<Problem>(
+      {
+        type: 'about:blank',
+        title: 'Check the highlighted fields',
+        status: 422,
+        errors: {
+          tag_id: ['Groceries already has a budget for exactly these dates.'],
+        },
+      },
+      { status: 422 },
+    ),
+  )
+  server.use(
+    signedInAs(),
+    budgetsListed({ active: board }),
+    tagsListed(myTags),
+    created.handler,
+  )
+  const { user } = renderApp('/budgets')
+  const dialog = await openNewBudget(user)
+  await user.selectOptions(field('Tag'), 'Groceries')
+  await user.type(field('Limit'), '1200,5')
+
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Create budget' }),
+  )
+
+  await waitFor(() => {
+    expect(field('Tag')).toHaveAccessibleDescription(
+      'Groceries already has a budget for exactly these dates.',
+    )
+  })
+  expect(created.sent).toEqual([
+    {
+      tag_id: 1,
+      starts_on: '2026-10-01',
+      ends_on: '2026-10-31',
+      amount: 120_050,
+    },
+  ])
+  expect(dialog).toBeVisible()
+})
+
+test('a tag deleted elsewhere says so on the Tag field and drops from it', async () => {
+  freezeOnOctober20()
+  const created = budgetsCreated(() => {
+    server.use(tagsListed(myTags.filter((each) => each.id !== 7)))
+    return HttpResponse.json<Problem>(
+      {
+        type: 'tag-not-found',
+        title: 'A tag was deleted elsewhere',
+        status: 404,
+      },
+      { status: 404 },
+    )
+  })
+  server.use(
+    signedInAs(),
+    budgetsListed({ active: board }),
+    tagsListed(myTags),
+    created.handler,
+  )
+  const { user } = renderApp('/budgets')
+  const dialog = await openNewBudget(user)
+  await user.selectOptions(field('Tag'), 'Mleko')
+  await user.type(field('Limit'), '50')
+
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Create budget' }),
+  )
+
+  await waitFor(() => {
+    expect(field('Tag')).toHaveAccessibleDescription(
+      'This tag was deleted elsewhere. Pick another.',
+    )
+  })
+  await waitFor(() => {
+    expect(
+      within(field('Tag')).queryByRole('option', { name: 'Mleko' }),
+    ).not.toBeInTheDocument()
+  })
+  expect(field('Tag')).toHaveDisplayValue('Pick a tag')
+  expect(field('Tag')).toHaveFocus()
+  expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('a budget for next month moves the page to Upcoming, where its card shows', async () => {
+  freezeOnOctober20()
+  const created = budgetsCreated(() => {
+    server.use(budgetsListed({ active: board, upcoming: [nextMonth] }))
+    return HttpResponse.json(nextMonth, { status: 201 })
+  })
+  const nextMonth = budget(99, groceries, 50_000, {
+    starts_on: '2026-11-01',
+    ends_on: '2026-11-30',
+  })
+  server.use(
+    signedInAs(),
+    budgetsListed({ active: board }),
+    tagsListed(myTags),
+    created.handler,
+  )
+  const { user, router } = renderApp('/budgets')
+  const dialog = await openNewBudget(user)
+  await user.selectOptions(field('Tag'), 'Groceries')
+  await user.type(field('Limit'), '500')
+  await user.clear(field('From'))
+  await user.type(field('From'), '2026-11-01')
+  await user.clear(field('To'))
+  await user.type(field('To'), '2026-11-30')
+
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Create budget' }),
+  )
+
+  expect(await screen.findByText('Not started yet')).toBeInTheDocument()
+  expect(router.state.location.search).toBe('?timing=upcoming')
+  expect(
+    await screen.findByRole('article', { name: 'Groceries' }),
+  ).toHaveTextContent('1 Nov – 30 Nov 2026')
+  expect(dialog).not.toBeVisible()
+})
+
+test('a budget for this month keeps the page on Active, and the list reloads with it', async () => {
+  freezeOnOctober20()
+  const created = budgetsCreated(() => {
+    server.use(budgetsListed({ active: [...board, saved] }))
+    return HttpResponse.json(saved, { status: 201 })
+  })
+  const saved = budget(99, { id: 5, name: 'Apteka', colour: null }, 10_000)
+  server.use(
+    signedInAs(),
+    budgetsListed({ active: board }),
+    tagsListed(myTags),
+    created.handler,
+  )
+  const { user, router } = renderApp('/budgets')
+  const dialog = await openNewBudget(user)
+  await user.selectOptions(field('Tag'), 'Apteka')
+  await user.type(field('Limit'), '100')
+
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Create budget' }),
+  )
+
+  expect(
+    await screen.findByRole('article', { name: 'Apteka' }),
+  ).toBeInTheDocument()
+  expect(router.state.location.search).toBe('')
+  expect(dialog).not.toBeVisible()
+})
+
+test('with no tags at all, New budget says to create one first and links to Tags', async () => {
+  server.use(signedInAs(), budgetsListed({ active: board }), tagsListed([]))
+  const { user, router } = renderApp('/budgets')
+  const dialog = await openNewBudget(user)
+
+  expect(
+    await within(dialog).findByText(
+      'Budgets follow a tag. Create one on the Tags page first.',
+    ),
+  ).toBeInTheDocument()
+  expect(within(dialog).queryByLabelText('Limit')).not.toBeInTheDocument()
+
+  await user.click(within(dialog).getByRole('link', { name: 'Go to Tags' }))
+
+  expect(router.state.location.pathname).toBe('/tags')
+})
+
+test('the first budget, made from the empty state, leaves focus on the header’s New budget', async () => {
+  freezeOnOctober20()
+  const saved = budget(99, { id: 5, name: 'Apteka', colour: null }, 10_000)
+  const created = budgetsCreated(() => {
+    server.use(budgetsListed({ active: [saved] }))
+    return HttpResponse.json(saved, { status: 201 })
+  })
+  server.use(
+    signedInAs(),
+    budgetsListed({}),
+    tagsListed(myTags),
+    created.handler,
+  )
+  const { user } = renderApp('/budgets')
+  const empty = await screen.findByRole('region', { name: 'No budgets yet' })
+  await user.click(within(empty).getByRole('button', { name: 'New budget' }))
+  await user.selectOptions(field('Tag'), 'Apteka')
+  await user.type(field('Limit'), '100')
+
+  await user.click(
+    within(newBudgetDialog()).getByRole('button', { name: 'Create budget' }),
+  )
+
+  expect(
+    await screen.findByRole('article', { name: 'Apteka' }),
+  ).toBeInTheDocument()
+  await waitFor(() => {
+    expect(screen.getByRole('button', { name: 'New budget' })).toHaveFocus()
+  })
 })

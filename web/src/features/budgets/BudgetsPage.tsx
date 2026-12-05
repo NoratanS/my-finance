@@ -1,12 +1,19 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
-import { useId } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { segmentButtonClass } from '@/components/ui/buttonStyles'
+import {
+  primaryButtonClass,
+  segmentButtonClass,
+  tintedButtonClass,
+} from '@/components/ui/buttonStyles'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { PlusIcon } from '@/components/ui/PlusIcon'
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import { sectionTitleClass } from '@/components/ui/textStyles'
+import { useModal } from '@/components/ui/useModal'
 import { sessionQueries } from '@/features/auth/sessionQueries'
 import { BudgetCard, budgetCardClass } from '@/features/budgets/BudgetCard'
+import { BudgetDialog } from '@/features/budgets/BudgetDialog'
 import { budgetQueries } from '@/features/budgets/budgetQueries'
 import {
   type BudgetTiming,
@@ -14,7 +21,9 @@ import {
   budgetTimings,
   readBudgetTiming,
   timingOf,
+  timingOn,
 } from '@/features/budgets/budgetTimings'
+import { todayIn } from '@/lib/dates'
 
 // Two columns from 2×420 + 24 up, one below; the board's grid.
 const gridClass =
@@ -32,15 +41,48 @@ export function BudgetsPage() {
   // Never made one: the page explains budgets instead of offering segments.
   const none =
     counts !== undefined && counts.active + counts.past + counts.upcoming === 0
+  const newBudgetRef = useRef<HTMLDialogElement>(null)
+  const newBudgetButton = useRef<HTMLButtonElement>(null)
+  // A save from the empty state unmounts the button that opened the dialog; the header's takes focus once it mounts.
+  const focusNewBudgetOnMount = useRef(false)
+  const newBudgetButtonRef = (button: HTMLButtonElement | null) => {
+    newBudgetButton.current = button
+    if (button && focusNewBudgetOnMount.current) {
+      focusNewBudgetOnMount.current = false
+      button.focus()
+    }
+  }
+  const newBudget = useModal(newBudgetRef, 'new-budget')
+  // Mounted on first open, so only someone making a budget loads the tags.
+  const [dialogMounted, setDialogMounted] = useState(false)
+  const openNewBudget = () => {
+    newBudget.open(() => {
+      setDialogMounted(true)
+    })
+  }
 
   return (
     <>
-      {/* A desktop keeps the segments on the title's row; a tablet puts them on a second row; a phone has the
-          title in the bar, then the eyebrow and full-width segments. They wait for the counts, so a user with
-          no budgets never sees them flash. */}
+      {/* A desktop keeps the segments and New budget on the title's row; a tablet puts the segments on a second
+          row; a phone has the title and + in the bar, then the eyebrow and full-width segments. The segments wait
+          for the counts, so a user with no budgets never sees them flash. */}
       <PageHeader
         title="Budgets"
-        className="grid grid-cols-1 items-end gap-x-3 lg:grid-cols-[minmax(0,1fr)_auto]"
+        className="grid grid-cols-1 items-end gap-x-3 md:grid-cols-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_auto_auto]"
+        actions={
+          // The empty state offers New budget itself; loading or failed, it stays up here.
+          !none && (
+            <button
+              ref={newBudgetButtonRef}
+              type="button"
+              onClick={openNewBudget}
+              className={`${tintedButtonClass} inline-flex flex-none items-center justify-center gap-2 max-md:size-11 max-md:p-0 md:col-start-2 md:row-span-2 md:row-start-1 lg:col-start-3`}
+            >
+              <PlusIcon />
+              <span className="max-md:sr-only">New budget</span>
+            </button>
+          )
+        }
         controls={
           counts !== undefined &&
           !none && (
@@ -60,13 +102,16 @@ export function BudgetsPage() {
       {loading ? (
         <BudgetsLoading />
       ) : list.isError ? (
-        <div className="rounded-3xl bg-surface p-6">
+        <div className="flex flex-col gap-2.5 rounded-3xl bg-surface p-6">
           <RetryAlert onRetry={() => void list.refetch()}>
             Couldn’t load your budgets.
           </RetryAlert>
+          <p className="m-0 text-[13px] text-text-muted">
+            New budget stays available; the list fills in once it loads.
+          </p>
         </div>
       ) : none ? (
-        <NoBudgets />
+        <NoBudgets onNewBudget={openNewBudget} />
       ) : (
         <>
           <p className="-mt-3 mb-0 px-1 text-[13px] text-text-muted md:px-0">
@@ -90,6 +135,22 @@ export function BudgetsPage() {
             </div>
           )}
         </>
+      )}
+      {dialogMounted && (
+        <BudgetDialog
+          key={newBudget.key}
+          ref={newBudgetRef}
+          currency={session.currency}
+          timeZone={session.time_zone}
+          onSaved={(saved) => {
+            // To the segment it landed in, so a saved budget never seems to vanish.
+            setSearchParams(
+              budgetTimingQuery(timingOn(saved, todayIn(session.time_zone))),
+            )
+            if (newBudgetButton.current) newBudgetButton.current.focus()
+            else focusNewBudgetOnMount.current = true
+          }}
+        />
       )}
     </>
   )
@@ -125,7 +186,7 @@ function TimingSegments({
   )
 }
 
-function NoBudgets() {
+function NoBudgets({ onNewBudget }: { onNewBudget: () => void }) {
   const titleId = useId()
   return (
     <section
@@ -139,6 +200,14 @@ function NoBudgets() {
         Set a spending limit for a tag over any dates: a month, a trip, a
         quarter.
       </p>
+      <button
+        type="button"
+        onClick={onNewBudget}
+        className={`${primaryButtonClass} mt-1 inline-flex min-h-11 items-center justify-center gap-2 px-5 text-sm`}
+      >
+        <PlusIcon />
+        New budget
+      </button>
     </section>
   )
 }

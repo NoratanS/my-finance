@@ -355,6 +355,17 @@ RSpec.configure do |config|
             required: %w[ id tag starts_on ends_on amount spent ],
             additionalProperties: false
           },
+          # The limit (amount) in minor units, above 0; the dates both included, the start in 2000 or later.
+          BudgetInput: {
+            type: :object,
+            properties: {
+              tag_id: { type: :integer },
+              starts_on: { type: :string, format: :date },
+              ends_on: { type: :string, format: :date },
+              amount: { type: :integer }
+            },
+            required: %w[ tag_id starts_on ends_on amount ]
+          },
           BudgetList: {
             type: :object,
             properties: {
