@@ -14,3 +14,4 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - M7-01: CSV guard misses a leading U+00A0 or full-width ＝ (unproven in a real spreadsheet) → strip Unicode spaces before the guard check
 - M4-02: root font is 15px, so min-h-11 (44px) targets render 41.25px and 2rem margins 30px app-wide → fix at the rem scale (touch targets in px or root 16px), not per page
 - M3-02: the dashboard failed-refetch test uses recent: [] → add a row and assert the Recent region stays
+- arch: 'isError swaps cached data' recurred in TagsPage, DashboardPage (fixed) and InsightsPage (fixed) → one shared rule or helper for 'error only when no data', applied app-wide
