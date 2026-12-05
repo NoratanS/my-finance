@@ -3,10 +3,10 @@
 Started 2026-12-05 19:49 CET · deadline 2026-12-06 05:49 CET · branch `ai-experiment` (from dev 8c3527f).
 
 ## Now
-- Lanes: a = X-03 · b = M5-04 · c = free (arch pass running) · d = M6-04
+- Lanes: a = free · b = M5-04 · c = free (arch pass running) · d = M6-04
 - Walkthrough W1 (M2–M4) running on the main ports → experiment/walkthroughs/W1-m2-m4.md; file its bugs as slices
 - Queue: b → M5-05; d → M6-05…09; M7-02 after M6-06, then M7-03
 - Then: user walkthrough at 1440/834/390 per milestone; X slices from FOLLOWUPS (WarningIcon in SubscriptionList/MergeTagDialogs, test retries off, debounce, flaky specs)
 
-## Merged (30)
-- M2 (8), M3 (4, done), M4 (5, done), M5-01…03, M5-06, M5-07, M6-01…03, M7-01, X-01, X-02
+## Merged (31)
+- M2 (8), M3 (4, done), M4 (5, done), M5-01…03, M5-06, M5-07, M6-01…03, M7-01, X-01…03
