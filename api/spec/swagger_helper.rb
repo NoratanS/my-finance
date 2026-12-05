@@ -332,9 +332,11 @@ RSpec.configure do |config|
               name: { type: :string },
               expense: { type: :integer },
               income: { type: :integer },
-              transaction_count: { type: :integer }
+              transaction_count: { type: :integer },
+              # Saved insights splitting by it, which deleting it breaks.
+              saved_insight_count: { type: :integer }
             },
-            required: %w[ id name expense income transaction_count ],
+            required: %w[ id name expense income transaction_count saved_insight_count ],
             additionalProperties: false
           },
           TagGroupInput: {
@@ -381,9 +383,11 @@ RSpec.configure do |config|
               # Its budgets over every timing, oldest start first.
               budgets: { type: :array, items: { "$ref" => "#/components/schemas/TagBudget" } },
               # Every subscription carrying it, whatever its status.
-              subscription_count: { type: :integer }
+              subscription_count: { type: :integer },
+              # Saved insights filtering or splitting by it: a delete breaks them, a merge moves them.
+              saved_insight_count: { type: :integer }
             },
-            required: %w[ months often_with recent transaction_count budgets subscription_count ],
+            required: %w[ months often_with recent transaction_count budgets subscription_count saved_insight_count ],
             additionalProperties: false
           },
           TagMonth: {

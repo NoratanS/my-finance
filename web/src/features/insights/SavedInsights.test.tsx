@@ -280,6 +280,36 @@ test('opening ?saved= runs that saved plan and marks its row; Run with an edit p
   })
 })
 
+test('opening a broken saved insight says it needs fixing and runs nothing', async () => {
+  const insight = insightAnswered()
+  const savedList = savedInsightsServer([
+    savedInsight(5, 'Party, monthly', {
+      query: planOf({ split: 'tags', interval: 'month' }),
+      broken: { split_tags: ['Party'] },
+    }),
+  ])
+  server.use(
+    signedInAs(),
+    tagsListed([food]),
+    insight.handler,
+    ...savedList.handlers,
+  )
+  renderApp('/insights?saved=5')
+
+  const card = await screen.findByRole('region', {
+    name: 'This insight needs fixing',
+  })
+  expect(card).toHaveTextContent('A tag or group it uses was deleted.')
+  expect(screen.getByRole('link', { name: 'Party, monthly' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+  expect(
+    screen.queryByRole('form', { name: 'Save this insight' }),
+  ).not.toBeInTheDocument()
+  expect(insight.asked).toEqual([])
+})
+
 test('deleting the insight that is open keeps its plan in the address, and its result', async () => {
   const insight = insightAnswered()
   const savedList = savedInsightsServer([

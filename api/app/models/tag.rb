@@ -12,14 +12,12 @@ class Tag < ApplicationRecord
   DEPENDENTS = [
     Dependent.new(table: "transaction_tags", merge_step: :move_links_to, on_delete: :cascade, detail: :transaction_count),
     Dependent.new(table: "subscription_tags", merge_step: :move_subscriptions_to, on_delete: :cascade, detail: :subscription_count),
-    Dependent.new(table: "budgets", merge_step: :move_budgets_to, on_delete: :cascade, detail: :budgets)
+    Dependent.new(table: "budgets", merge_step: :move_budgets_to, on_delete: :cascade, detail: :budgets),
+    Dependent.new(table: "saved_insights", merge_step: :move_saved_insights_to, on_delete: :forget_in_saved_insights, detail: :saved_insight_count)
   ].freeze
   # A table that holds tags before the slice covering it lands, by that slice: its guard example runs as pending, so the
   # trunk stays green between the two and an unexpected pass still fails. A table in neither list fails.
-  PENDING_DEPENDENTS = {
-    # TODO(M6-07): saved plans hold tag ids from M6-06; M6-07 moves this line into DEPENDENTS.
-    "saved_insights" => "M6-07"
-  }.freeze
+  PENDING_DEPENDENTS = {}.freeze
   # "table.column" for each jsonb column that holds no tag ids.
   TAG_FREE_JSONB = [].freeze
 
@@ -114,6 +112,18 @@ class Tag < ApplicationRecord
       dates = Budget.where(tag_id: target.id).order(:id).lock.pluck(:starts_on, :ends_on)
       Budget.where(tag_id: id).where([ :starts_on, :ends_on ] => dates).delete_all if dates.any?
       Budget.where(tag_id: id).update_all(tag_id: target.id, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations -- the clashes are gone, so the unique index holds
+    end
+
+    # Last, after every tag row the merge takes: saved rows in id order, each plan naming the target where it named this.
+    def move_saved_insights_to(target)
+      user.saved_insights.naming_tag(id).order(:id).lock.each { it.swap_tag(id, target.id) }
+    end
+
+    # Before the row goes. The tag is locked first, as merge_into! locks it (destroy! locks it only at the DELETE), so a save
+    # holding it lands first and is rewritten, or waits and finds it gone; the lock reloads the name it is recorded under.
+    def forget_in_saved_insights
+      lock!
+      user.saved_insights.naming_tag(id).order(:id).lock.each { it.forget_tag(self) }
     end
 
     def refuse_merging_into_itself(target)

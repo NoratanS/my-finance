@@ -4,10 +4,19 @@
 class SavedInsight < ApplicationRecord
   MAX_PER_USER = 50
   MAX_PINNED = 4
+  # Each list of tag ids a plan holds, by the key broken names its deleted tags under.
+  TAG_LISTS = { "tags" => "tag_ids", "split_tags" => "split_tag_ids" }.freeze
 
   belongs_to :user
 
   scope :pinned, -> { where.not(pinned_at: nil) }
+  # What a tag's details count: plans filtering or splitting by it (grilling 66). Bound jsonb containment, which
+  # ActiveRecord can't express.
+  scope :counting_tag, ->(id) { where("query @> ?", { tag_ids: [ id ] }.to_json).or(where("query @> ?", { split_tag_ids: [ id ] }.to_json)) }
+  # What a group delete breaks.
+  scope :splitting_by, ->(group_id) { where("query @> ?", { group_id: }.to_json) }
+  # What a merge or delete of the tag rewrites: those, and a broken plan whose deleted group held it.
+  scope :naming_tag, ->(id) { counting_tag(id).or(where("broken @> ?", { group: { tag_ids: [ id ] } }.to_json)) }
   # Pinned first in pin order, as the dashboard shows them, then the rest newest first (grilling 53).
   scope :in_list_order, -> { order(arel_table[:pinned_at].asc.nulls_last, created_at: :desc, id: :desc) }
 
@@ -60,6 +69,25 @@ class SavedInsight < ApplicationRecord
     self
   end
 
+  # GLOSSARY: Merge. The source becomes the target wherever the plan names it, each tag once, in the order picked; broken or not,
+  # it stays so.
+  def swap_tag(source_id, target_id)
+    swap = ->(ids) { ids.map { it == source_id ? target_id : it }.uniq }
+    update!(query: query.merge(rewritten(query, swap)), broken: broken && broken.merge(former_group(swap)))
+  end
+
+  # The tag is deleted: it leaves the plan and is named in broken (tags or split_tags, by the list that held it); a deleted
+  # group's former tags drop it unnamed (grilling 62).
+  def forget_tag(tag)
+    lose = ->(ids) { ids - [ tag.id ] }
+    update!(query: query.merge(rewritten(query, lose)), broken: naming(tag, (broken || {}).merge(former_group(lose))).presence)
+  end
+
+  # The group it splits by is deleted: the plan keeps its split with no group, and broken keeps what the group was (grilling 63).
+  def forget_group(former)
+    update!(query: query.merge("group_id" => nil), broken: (broken || {}).merge("group" => former))
+  end
+
   # Names the insight already saved, as it was typed, rather than the attempt that differs only in letter case.
   def taken_message
     taken = user.saved_insights.where.not(id:).find_by(self.class.arel_table[:name].lower.eq(name.downcase))
@@ -74,6 +102,21 @@ class SavedInsight < ApplicationRecord
       return if plan.group_id.nil?
 
       raise TagGroup::NotFound unless user.tag_groups.where(id: plan.group_id).lock("FOR KEY SHARE").exists?
+    end
+
+    # The plan's two tag lists, each passed through change.
+    def rewritten(plan, change) = plan.slice(*TAG_LISTS.values).transform_values(&change)
+
+    # What is broken, with the tag's name added under each list of the plan that held it.
+    def naming(tag, gone)
+      TAG_LISTS.each { |name, list| gone[name] = [ *gone[name], tag.name ] if Array(query[list]).include?(tag.id) }
+      gone
+    end
+
+    # A deleted group's former tags passed through change; none when no group was deleted.
+    def former_group(change)
+      group = broken&.dig("group")
+      group ? { "group" => group.merge("tag_ids" => change.call(group["tag_ids"])) } : {}
     end
 
     def refuse_past_the_cap

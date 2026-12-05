@@ -47,6 +47,11 @@ class TagDetail
     @tag.subscription_tags.count
   end
 
+  # Saved plans filtering or splitting by it: what a delete breaks and a merge moves.
+  def saved_insight_count
+    @tag.user.saved_insights.counting_tag(@tag.id).count
+  end
+
   private
     def chart_dates
       TagTotals.last_months(CHART_MONTHS)

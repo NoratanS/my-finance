@@ -2854,12 +2854,15 @@ components:
           type: integer
         transaction_count:
           type: integer
+        saved_insight_count:
+          type: integer
       required:
       - id
       - name
       - expense
       - income
       - transaction_count
+      - saved_insight_count
       additionalProperties: false
     TagGroupInput:
       type: object
@@ -2925,6 +2928,8 @@ components:
             "$ref": "#/components/schemas/TagBudget"
         subscription_count:
           type: integer
+        saved_insight_count:
+          type: integer
       required:
       - months
       - often_with
@@ -2932,6 +2937,7 @@ components:
       - transaction_count
       - budgets
       - subscription_count
+      - saved_insight_count
       additionalProperties: false
     TagMonth:
       type: object

@@ -9,6 +9,7 @@ import { dashboardQueries } from '@/features/dashboard/dashboardQueries'
 import { insightQueries } from '@/features/insights/insightQueries'
 import { savedInsightQueries } from '@/features/insights/savedInsightQueries'
 import { subscriptionQueries } from '@/features/subscriptions/subscriptionQueries'
+import { tagQueries } from '@/features/tags/tagQueries'
 import { transactionQueries } from '@/features/transactions/transactionQueries'
 import { budgetsListed } from '@/test/budgetHandlers'
 import { server } from '@/test/server'
@@ -59,6 +60,13 @@ test('every change that refreshes transactions refreshes the dashboard and insig
     if (roots.includes(rootOf(transactionQueries.all())))
       expect(roots, kind).toEqual(expect.arrayContaining(derived))
   }
+})
+
+// A tag's details count the saved insights naming it, for its delete and merge dialogs.
+test('a saved insight saved, pinned or deleted makes the tags stale', () => {
+  expect(staleAfter.savedInsight.map(rootOf)).toContain(
+    rootOf(tagQueries.all()),
+  )
 })
 
 // A refused link re-reads only itself; a gone tag's detail reloads the lists only, or the 404ing detail would loop.

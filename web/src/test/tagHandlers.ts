@@ -35,6 +35,7 @@ export const tagGroup = (
   expense: 0,
   income: 0,
   transaction_count: 0,
+  saved_insight_count: 0,
   ...extra,
 })
 
@@ -84,6 +85,7 @@ export const tagDetail = (extra: Partial<TagDetail> = {}): TagDetail => ({
   transaction_count: 0,
   budgets: [],
   subscription_count: 0,
+  saved_insight_count: 0,
   ...extra,
 })
 

@@ -2,7 +2,7 @@
 class TagDetailResource
   include Alba::Resource
 
-  attributes :months, :transaction_count, :subscription_count
+  attributes :months, :transaction_count, :subscription_count, :saved_insight_count
   many :often_with do
     attributes :id, :name, :colour, :transaction_count
   end

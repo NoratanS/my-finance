@@ -16,6 +16,8 @@ import {
   tagsListed,
 } from '@/test/tagHandlers'
 import { transactionPage } from '@/test/transactionHandlers'
+import { insightAnswered } from '@/test/insightHandlers'
+import { savedInsight, savedInsightsListed } from '@/test/savedInsightHandlers'
 
 const restaurant = tag(7, 'Restaurant', { colour: 'sky', transaction_count: 3 })
 const eatingOut = tag(8, 'Eating out')
@@ -338,6 +340,41 @@ test('deleting a tag says how many subscriptions lose it, in the number', async 
 
 const october = { starts_on: '2026-10-01', ends_on: '2026-10-31' }
 
+test('deleting a tag says how many saved insights will need fixing, in the number, under the subscriptions', async () => {
+  server.use(
+    signedInAs(),
+    tagsListed([restaurant, eatingOut]),
+    tagDetailsById({
+      7: tagDetail({
+        transaction_count: 17,
+        subscription_count: 1,
+        saved_insight_count: 1,
+      }),
+      8: tagDetail({ transaction_count: 2, saved_insight_count: 2 }),
+    }),
+  )
+  const { user } = renderApp('/tags?tag=7')
+
+  const menu = await openTagMenu(user, 'Restaurant')
+  await user.click(within(menu).getByRole('menuitem', { name: 'Delete tag' }))
+  const dialog = screen.getByRole('alertdialog', {
+    name: 'Delete the tag “Restaurant”?',
+  })
+  expect(dialog).toHaveTextContent(
+    '17 transactionslose the tag1 subscriptionloses the tag1 saved insightwill ask you to fix its plan',
+  )
+  await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+
+  await user.click(screen.getByRole('link', { name: /^Eating out/ }))
+  const other = await openTagMenu(user, 'Eating out')
+  await user.click(within(other).getByRole('menuitem', { name: 'Delete tag' }))
+  expect(
+    screen.getByRole('alertdialog', { name: 'Delete the tag “Eating out”?' }),
+  ).toHaveTextContent(
+    '2 transactionslose the tag2 saved insightswill ask you to fix their plans',
+  )
+})
+
 const confirmMergeIntoEatingOut = async (
   user: ReturnType<typeof renderApp>['user'],
 ) => {
@@ -418,6 +455,76 @@ test('the merge confirmation says how many subscriptions move, under the transac
   expect(confirm).toHaveTextContent(
     '14 transactionsmove to Eating out1 subscriptionmoves to Eating out',
   )
+  expect(confirm).not.toHaveTextContent('saved insight')
+})
+
+test('the merge confirmation says how many saved insights move, under the subscriptions', async () => {
+  server.use(
+    signedInAs(),
+    carryingBoth(0),
+    tagsListed([restaurant, eatingOut]),
+    tagDetailsById({
+      7: tagDetail({
+        transaction_count: 14,
+        subscription_count: 1,
+        saved_insight_count: 1,
+      }),
+      8: tagDetail(),
+    }),
+  )
+  const { user } = renderApp('/tags?tag=7')
+
+  const confirm = await confirmMergeIntoEatingOut(user)
+
+  expect(confirm).toHaveTextContent(
+    '14 transactionsmove to Eating out1 subscriptionmoves to Eating out1 saved insightmoves to Eating out',
+  )
+})
+
+test('after a merge, the saved insight opened again runs with the kept tag, and nothing in between', async () => {
+  const insight = insightAnswered()
+  const plan = (tagId: number) => ({
+    metric: 'spend' as const,
+    tag_ids: [tagId],
+    untagged: false,
+    split: 'none' as const,
+    group_id: null,
+    split_tag_ids: [],
+    range: 'last_3_months' as const,
+    interval: 'total' as const,
+    forecast: false,
+  })
+  server.use(
+    signedInAs(),
+    carryingBoth(0),
+    tagsListed([restaurant, eatingOut]),
+    tagDetailsById({ 7: tagDetail({ saved_insight_count: 1 }) }),
+    insight.handler,
+    savedInsightsListed([savedInsight(5, 'Dinners', { query: plan(7) })]),
+    http.post('/api/tags/:tagId/merges', () => {
+      server.use(
+        tagsListed([eatingOut]),
+        savedInsightsListed([savedInsight(5, 'Dinners', { query: plan(8) })]),
+      )
+      return HttpResponse.json<Tag>(eatingOut, { status: 201 })
+    }),
+  )
+  const { user, router } = renderApp('/insights?saved=5')
+  await waitFor(() => {
+    expect(insight.asked).toEqual([plan(7)])
+  })
+  await act(() => router.navigate('/tags?tag=7'))
+
+  const confirm = await confirmMergeIntoEatingOut(user)
+  await user.click(within(confirm).getByRole('button', { name: 'Merge tags' }))
+  await waitFor(() => {
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+  await act(() => router.navigate('/insights?saved=5'))
+
+  await waitFor(() => {
+    expect(insight.asked).toEqual([plan(7), plan(8)])
+  })
 })
 
 test('with only overlapping budgets, the merge confirmation counts them all as moving and names no clash', async () => {

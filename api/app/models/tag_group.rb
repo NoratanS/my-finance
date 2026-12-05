@@ -8,7 +8,21 @@ class TagGroup < ApplicationRecord
 
   include TagName
 
+  # Before the foreign key moves its tags to no group, while they can still be named.
+  before_destroy :break_saved_insights
+
   def taken_message
     "A group named “#{name}” already exists. Pick another name."
   end
+
+  private
+    # Locks as a merge does, tag rows before saved rows: the group (a save key-shares it), then its tags with the lock the
+    # nullify takes, in id order, then the saved rows. Each plan splitting by it keeps its name and its tags A–Z (grilling 63).
+    def break_saved_insights
+      lock!
+      former = { "name" => name, "tag_ids" => tag_ids_a_to_z(tags.order(:id).lock("FOR NO KEY UPDATE").ids) }
+      user.saved_insights.splitting_by(id).order(:id).lock.each { it.forget_group(former) }
+    end
+
+    def tag_ids_a_to_z(ids) = Tag.where(id: ids).order(Arel.sql('normalized_name COLLATE "pl-x-icu"'), :id).ids
 end

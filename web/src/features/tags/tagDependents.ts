@@ -18,6 +18,11 @@ export const tagDependents = [
     detail: 'subscription_count',
   },
   { table: 'budgets', noun: 'budget', detail: 'budgets' },
+  {
+    table: 'saved_insights',
+    noun: 'saved insight',
+    detail: 'saved_insight_count',
+  },
 ] as const satisfies { table: string; noun: string; detail: keyof TagDetail }[]
 
 // One row of a delete or merge confirmation: how many of something the tag holds, then what happens to them.
@@ -28,6 +33,22 @@ export type BudgetClash = { kept: TagBudget; removed: TagBudget }
 
 const inTheNumber = (count: number, one: string, many: string) =>
   count === 1 ? one : many
+
+// A saved plan naming a deleted tag or group stays, broken, until its plan is fixed (grilling 62, 63).
+export const brokenSavedInsights = (count: number): CountLine[] =>
+  count > 0
+    ? [
+        {
+          noun: 'saved insight',
+          count,
+          says: inTheNumber(
+            count,
+            'will ask you to fix its plan',
+            'will ask you to fix their plans',
+          ),
+        },
+      ]
+    : []
 
 // What deleting the tag does to what it holds. Transactions always get a row; a kind it holds none of doesn't.
 export function deleteLines(detail: TagDetail): CountLine[] {
@@ -47,6 +68,7 @@ export function deleteLines(detail: TagDetail): CountLine[] {
       count: subscriptions,
       says: inTheNumber(subscriptions, 'loses the tag', 'lose the tag'),
     })
+  lines.push(...brokenSavedInsights(detail.saved_insight_count))
   if (budgets > 0)
     lines.push({
       noun: 'budget',
@@ -59,7 +81,7 @@ export function deleteLines(detail: TagDetail): CountLine[] {
 // What merging moves to the target, and the budgets it drops. A transaction already carrying the target gains
 // nothing, so only the rest count, and none is no row. Until those (carryingBoth) are known, there are no rows at
 // all; until the target's budgets are known, the budgets get none: a count before the clashes are known could be
-// wrong. Subscriptions sit under transactions, so that late budget row never pushes them down.
+// wrong. Subscriptions and saved insights sit under transactions, so that late budget row never pushes them down.
 export function mergeOutcome(
   source: TagDetail,
   targetName: string,
@@ -89,6 +111,12 @@ export function mergeOutcome(
       noun: 'subscription',
       count: source.subscription_count,
       says: movesTo(source.subscription_count),
+    })
+  if (source.saved_insight_count > 0)
+    lines.push({
+      noun: 'saved insight',
+      count: source.saved_insight_count,
+      says: movesTo(source.saved_insight_count),
     })
   if (targetBudgets && moving.length > 0)
     lines.push({

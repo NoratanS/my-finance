@@ -1,9 +1,11 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import type { RequestBody } from '@/api/client'
 import type { components } from '@/api/schema'
 import { server } from '@/test/server'
+import { insightAnswered } from '@/test/insightHandlers'
+import { savedInsight, savedInsightsListed } from '@/test/savedInsightHandlers'
 import { tagQueries } from '@/features/tags/tagQueries'
 import { renderApp } from '@/test/renderApp'
 import { type Problem, signedInAs } from '@/test/sessionHandlers'
@@ -892,6 +894,93 @@ test('Cancel keeps the group', async () => {
 
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   expect(screen.getByRole('region', { name: 'People' })).toBeInTheDocument()
+})
+
+test('deleting a group says how many saved insights split by it will need fixing, and nothing at none', async () => {
+  server.use(
+    signedInAs(),
+    tagsListed(grouped, {}, [{ ...occasions, saved_insight_count: 1 }, people]),
+  )
+  const { user } = renderApp('/tags')
+
+  const menu = await openGroupMenu(user, 'Occasions')
+  await user.click(within(menu).getByRole('menuitem', { name: 'Delete group' }))
+  const dialog = screen.getByRole('alertdialog', {
+    name: 'Delete the group “Occasions”?',
+  })
+  expect(dialog).toHaveTextContent(
+    '1 saved insightwill ask you to fix its plan',
+  )
+  await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+
+  const other = await openGroupMenu(user, 'People')
+  await user.click(
+    within(other).getByRole('menuitem', { name: 'Delete group' }),
+  )
+  expect(
+    screen.getByRole('alertdialog', { name: 'Delete the group “People”?' }),
+  ).not.toHaveTextContent('saved insight')
+})
+
+test('after a group is deleted, the saved insight splitting by it opens to the guard, with nothing run in between', async () => {
+  const insight = insightAnswered()
+  const byOccasion = {
+    metric: 'spend' as const,
+    tag_ids: [],
+    untagged: false,
+    split: 'group' as const,
+    group_id: occasions.id,
+    split_tag_ids: [],
+    range: 'last_3_months' as const,
+    interval: 'total' as const,
+    forecast: false,
+  }
+  server.use(
+    signedInAs(),
+    tagsListed(grouped, {}, [{ ...occasions, saved_insight_count: 1 }, people]),
+    insight.handler,
+    savedInsightsListed([
+      savedInsight(5, 'By occasion', { query: byOccasion }),
+    ]),
+    http.delete('/api/tag_groups/:id', () => {
+      server.use(
+        tagsListed(
+          grouped.map((each) => ({ ...each, group_id: null })),
+          {},
+          [people],
+        ),
+        savedInsightsListed([
+          savedInsight(5, 'By occasion', {
+            query: { ...byOccasion, group_id: null },
+            broken: { group: { name: 'Occasions', tag_ids: [2] } },
+          }),
+        ]),
+      )
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const { user, router } = renderApp('/insights?saved=5')
+  await waitFor(() => {
+    expect(insight.asked).toEqual([byOccasion])
+  })
+  await act(() => router.navigate('/tags'))
+
+  const menu = await openGroupMenu(user, 'Occasions')
+  await user.click(within(menu).getByRole('menuitem', { name: 'Delete group' }))
+  await user.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', {
+      name: 'Delete group',
+    }),
+  )
+  await waitFor(() => {
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+  await act(() => router.navigate('/insights?saved=5'))
+
+  expect(
+    await screen.findByRole('region', { name: 'This insight needs fixing' }),
+  ).toBeInTheDocument()
+  expect(insight.asked).toEqual([byOccasion])
 })
 
 const groupSelect = (dialog: HTMLElement) =>

@@ -317,6 +317,18 @@ RSpec.describe "Tags", type: :request do
   end
 
   describe "listing tags" do
+    it "counts, for each group, the saved insights splitting by it" do
+      marta = create(:user, password: "correct horse battery")
+      shops, people = [ "Shops", "People" ].map { create(:tag_group, user: marta, name: it) }
+      create_list(:saved_insight, 2, user: marta, query: Insight.new(split: "group", group_id: shops.id).to_h)
+      create(:saved_insight, query: { "split" => "group", "group_id" => people.id })
+      sign_in_as marta, password: "correct horse battery"
+
+      get "/api/tags"
+
+      expect(response.parsed_body["groups"].map { it.values_at("name", "saved_insight_count") }).to eq([ [ "People", 0 ], [ "Shops", 2 ] ])
+    end
+
     it "says when each was last put on a transaction, and an edit that keeps a tag doesn't move it" do
       marta = create(:user, password: "correct horse battery")
       party, lidl, _unused = [ "Party", "Lidl", "Unused" ].map { create(:tag, user: marta, name: it) }
@@ -605,7 +617,82 @@ RSpec.describe "Tags", type: :request do
     end
   end
 
+  describe "deleting a tag named by saved insights" do
+    it "takes it out of the plan and names it in broken" do
+      marta = create(:user, password: "correct horse battery")
+      party, wine = [ "Party", "Wine" ].map { create(:tag, user: marta, name: it) }
+      saved = create(:saved_insight, user: marta, query: Insight.new(tag_ids: [ party.id, wine.id ]).to_h)
+      sign_in_as marta, password: "correct horse battery"
+
+      delete "/api/tags/#{party.id}"
+
+      expect([ response.status, saved.reload.query["tag_ids"], saved.broken ]).to eq([ 204, [ wine.id ], { "tags" => [ "Party" ] } ])
+    end
+
+    it "records the last name of a tag renamed before it is deleted" do
+      marta = create(:user, password: "correct horse battery")
+      party = create(:tag, user: marta, name: "Party")
+      saved = create(:saved_insight, user: marta, query: Insight.new(tag_ids: [ party.id ]).to_h)
+      sign_in_as marta, password: "correct horse battery"
+
+      patch "/api/tags/#{party.id}", params: { name: "Parties" }, as: :json
+      delete "/api/tags/#{party.id}"
+
+      expect(saved.reload.broken).to eq({ "tags" => [ "Parties" ] })
+    end
+
+    it "names a split tag apart, adds to what was already broken, and lists the plan left with nothing to split by" do
+      marta = create(:user, password: "correct horse battery")
+      party = create(:tag, user: marta, name: "Party")
+      saved = create(:saved_insight, user: marta, query: Insight.new(split: "tags", split_tag_ids: [ party.id ]).to_h, broken: { "split_tags" => [ "Bar" ] })
+      sign_in_as marta, password: "correct horse battery"
+
+      delete "/api/tags/#{party.id}"
+      get "/api/saved_insights"
+
+      expect([ response.status, saved.reload.query.values_at("split", "split_tag_ids"), saved.broken ])
+        .to eq([ 200, [ "tags", [] ], { "split_tags" => [ "Bar", "Party" ] } ])
+    end
+
+    it "drops it from a deleted group's former tags without naming it" do
+      marta = create(:user, password: "correct horse battery")
+      lidl, orlen = create_list(:tag, 2, user: marta)
+      broken = { "group" => { "name" => "Shops", "tag_ids" => [ lidl.id, orlen.id ] } }
+      saved = create(:saved_insight, user: marta, query: Insight.new.to_h.merge(split: "group"), broken:)
+      sign_in_as marta, password: "correct horse battery"
+
+      delete "/api/tags/#{lidl.id}"
+
+      expect(saved.reload.broken).to eq({ "group" => { "name" => "Shops", "tag_ids" => [ orlen.id ] } })
+    end
+
+    it "leaves the saved insights not naming it as they were" do
+      marta = create(:user, password: "correct horse battery")
+      party, wine = create_list(:tag, 2, user: marta)
+      saved = create(:saved_insight, user: marta, query: Insight.new(tag_ids: [ wine.id ]).to_h)
+      sign_in_as marta, password: "correct horse battery"
+
+      delete "/api/tags/#{party.id}"
+
+      expect([ saved.reload.query["tag_ids"], saved.broken ]).to eq([ [ wine.id ], nil ])
+    end
+  end
+
   describe "showing a tag" do
+    it "counts the saved insights filtering or splitting by it, and no other tag's or user's" do
+      marta = create(:user, password: "correct horse battery")
+      party, wine = create_list(:tag, 2, user: marta)
+      create(:saved_insight, user: marta, query: Insight.new(tag_ids: [ party.id ]).to_h)
+      create(:saved_insight, user: marta, query: Insight.new(split: "tags", split_tag_ids: [ wine.id, party.id ]).to_h)
+      create(:saved_insight, user: marta, query: Insight.new(tag_ids: [ wine.id ]).to_h)
+      create(:saved_insight, query: { "tag_ids" => [ party.id ] })
+      sign_in_as marta, password: "correct horse battery"
+
+      get "/api/tags/#{party.id}"
+
+      expect(response.parsed_body["saved_insight_count"]).to eq(2)
+    end
+
     it "lists its budgets over every timing, oldest start first, and no other tag's" do
       marta = create(:user, password: "correct horse battery")
       groceries = create(:tag, user: marta)
@@ -703,7 +790,7 @@ RSpec.describe "Tags", type: :request do
 
       get "/api/tags"
 
-      expect(response.parsed_body["groups"]).to eq([ { "id" => shops.id, "name" => "Shops", "expense" => 7_000, "income" => 900, "transaction_count" => 4 } ])
+      expect(response.parsed_body["groups"]).to eq([ { "id" => shops.id, "name" => "Shops", "expense" => 7_000, "income" => 900, "transaction_count" => 4, "saved_insight_count" => 0 } ])
     end
 
     it "lists only my groups, A–Z the Polish way, an empty one at zero" do

@@ -53,7 +53,8 @@ export const staleAfter = {
     tagQueries.all(),
     ...transactionsAndTheirReads,
   ],
-  savedInsight: [savedInsightQueries.all()],
+  // A tag's details count the saved insights naming it (its delete and merge dialogs).
+  savedInsight: [savedInsightQueries.all(), tagQueries.all()],
   // An invite found accepted is a new member.
   invite: [inviteQueries.all(), userQueries.all()],
 } satisfies Record<string, QueryKey[]>

@@ -11,6 +11,7 @@ import {
   planSearch,
   readPlan,
 } from '@/features/insights/insightAddress'
+import { BrokenInsightCard } from '@/features/insights/BrokenInsightCard'
 import { insightQueries } from '@/features/insights/insightQueries'
 import { insightTitle } from '@/features/insights/insightWords'
 import { PlanCard } from '@/features/insights/PlanCard'
@@ -55,6 +56,8 @@ export function InsightsPage() {
     found ??
     (lastOpened && String(lastOpened.id) === savedId ? lastOpened : undefined)
   const waitingForSaved = savedId !== null && savedList.isPending
+  // A tag or group it named was deleted: it isn't run until its plan is fixed (grilling 93).
+  const broken = opened?.broken != null
   // Read once the tags are in, so a tag the address names that no longer exists drops instead of failing the run.
   const plan =
     tags && groups && !waitingForSaved
@@ -66,7 +69,7 @@ export function InsightsPage() {
       : undefined
   const result = useQuery({
     ...insightQueries.result(plan ?? defaultPlan),
-    enabled: plan !== undefined,
+    enabled: plan !== undefined && !broken,
   })
 
   return (
@@ -107,20 +110,24 @@ export function InsightsPage() {
               className={`${insightCardClass} min-h-[300px]`}
             />
           )}
-          {!tagsFailed && (
-            <ResultCard
-              insight={result.data}
-              stale={result.isPlaceholderData}
-              failed={result.isLoadingError}
-              onRetry={() => void result.refetch()}
-              tags={tags ?? []}
-              groups={groups ?? []}
-              currency={session.currency}
-            />
+          {broken ? (
+            <BrokenInsightCard />
+          ) : (
+            !tagsFailed && (
+              <ResultCard
+                insight={result.data}
+                stale={result.isPlaceholderData}
+                failed={result.isLoadingError}
+                onRetry={() => void result.refetch()}
+                tags={tags ?? []}
+                groups={groups ?? []}
+                currency={session.currency}
+              />
+            )
           )}
         </div>
         <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-6">
-          {result.data && (
+          {result.data && !broken && (
             <SaveInsightForm
               key={planSearch(result.data.plan)}
               plan={result.data.plan}

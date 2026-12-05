@@ -1,13 +1,15 @@
 import { useId, type RefObject } from 'react'
 import type { components } from '@/api/schema'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { CountRows } from '@/features/tags/CountRows'
 import { TagChips } from '@/features/tags/TagChips'
+import { brokenSavedInsights } from '@/features/tags/tagDependents'
 import { useDeleteTagGroup } from '@/features/tags/useDeleteTagGroup'
 
-type TagGroup = components['schemas']['TagGroup']
+type TagGroup = components['schemas']['TagGroupSummary']
 type TagChip = components['schemas']['TagChip']
 
-// Confirms first, naming the tags that move to No group (GLOSSARY: Tag group).
+// Confirms first, naming the tags that move to No group (GLOSSARY: Tag group) and the saved insights it breaks.
 export function DeleteGroupDialog({
   ref,
   group,
@@ -44,6 +46,7 @@ export function DeleteGroupDialog({
           <TagChips tags={tags} labelledBy={movesId} />
         </div>
       )}
+      <CountRows lines={brokenSavedInsights(group?.saved_insight_count ?? 0)} />
     </ConfirmDialog>
   )
 }

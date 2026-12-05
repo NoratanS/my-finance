@@ -320,6 +320,18 @@ RSpec.describe "Saved insights", type: :request do
       expect([ response.status, response.parsed_body["pinned"] ]).to eq([ 200, false ])
     end
 
+    it "unpins one a tag delete left splitting by nothing, keeping it broken" do
+      marta = create(:user, password: "correct horse battery")
+      party = create(:tag, user: marta, name: "Party")
+      saved = create(:saved_insight, :pinned, user: marta, query: Insight.new(split: "tags", split_tag_ids: [ party.id ]).to_h)
+      sign_in_as marta, password: "correct horse battery"
+      delete "/api/tags/#{party.id}"
+
+      change(saved, pinned: false)
+
+      expect([ response.status, response.parsed_body.values_at("pinned", "broken") ]).to eq([ 200, [ false, { "split_tags" => [ "Party" ] } ] ])
+    end
+
     it "keeps a pinned one's place when it is pinned again" do
       marta = create(:user, password: "correct horse battery")
       saved = create(:saved_insight, user: marta, pinned_at: Time.utc(2026, 10, 8))

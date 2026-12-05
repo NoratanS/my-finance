@@ -759,6 +759,7 @@ export interface components {
             expense: number;
             income: number;
             transaction_count: number;
+            saved_insight_count: number;
         };
         TagGroupInput: {
             name: string;
@@ -780,6 +781,7 @@ export interface components {
             transaction_count: number;
             budgets: components["schemas"]["TagBudget"][];
             subscription_count: number;
+            saved_insight_count: number;
         };
         TagMonth: {
             month: string;

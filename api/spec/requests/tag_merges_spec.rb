@@ -217,4 +217,64 @@ RSpec.describe "Tag merges", type: :request do
       expect([ response.status, Budget.find(41).tag_id ]).to eq([ 422, party.id ])
     end
   end
+
+  describe "merging a tag named by saved insights" do
+    it "moves the saved plans' tags to the target, in the place the source had" do
+      marta = create(:user, password: "correct horse battery")
+      wine, restaurant, eating_out = [ "Wine", "Restaurant", "Eating out" ].map { create(:tag, user: marta, name: it) }
+      saved = create(:saved_insight, user: marta, query: Insight.new(tag_ids: [ wine.id, restaurant.id ]).to_h)
+      sign_in_as marta, password: "correct horse battery"
+
+      post "/api/tags/#{restaurant.id}/merges", params: { target_id: eating_out.id }, as: :json
+
+      expect([ response.status, saved.reload.query["tag_ids"], saved.broken ]).to eq([ 201, [ wine.id, eating_out.id ], nil ])
+    end
+
+    it "keeps one target in a plan holding both" do
+      marta = create(:user, password: "correct horse battery")
+      restaurant, eating_out, wine = create_list(:tag, 3, user: marta)
+      saved = create(:saved_insight, user: marta, query: Insight.new(tag_ids: [ restaurant.id, wine.id, eating_out.id ]).to_h)
+      sign_in_as marta, password: "correct horse battery"
+
+      post "/api/tags/#{restaurant.id}/merges", params: { target_id: eating_out.id }, as: :json
+
+      expect(saved.reload.query["tag_ids"]).to eq([ eating_out.id, wine.id ])
+    end
+
+    it "rewrites the tags a plan splits by the same way" do
+      marta = create(:user, password: "correct horse battery")
+      restaurant, eating_out, wine = create_list(:tag, 3, user: marta)
+      saved = create(:saved_insight, user: marta, query: Insight.new(split: "tags", split_tag_ids: [ wine.id, restaurant.id, eating_out.id ]).to_h)
+      sign_in_as marta, password: "correct horse battery"
+
+      post "/api/tags/#{restaurant.id}/merges", params: { target_id: eating_out.id }, as: :json
+
+      expect(saved.reload.query.values_at("split", "split_tag_ids")).to eq([ "tags", [ wine.id, eating_out.id ] ])
+    end
+
+    it "leaves another user's saved insights alone" do
+      theirs = create(:saved_insight, query: { "tag_ids" => [ 4242 ] })
+      marta = create(:user, password: "correct horse battery")
+      create(:tag, id: 4242, user: marta)
+      eating_out = create(:tag, user: marta)
+      sign_in_as marta, password: "correct horse battery"
+
+      post "/api/tags/4242/merges", params: { target_id: eating_out.id }, as: :json
+
+      expect([ response.status, theirs.reload.query ]).to eq([ 201, { "tag_ids" => [ 4242 ] } ])
+    end
+
+    it "keeps a broken plan broken, and moves the source in the deleted group's former tags too" do
+      marta = create(:user, password: "correct horse battery")
+      restaurant, eating_out, wine = create_list(:tag, 3, user: marta)
+      broken = { "tags" => [ "Party" ], "group" => { "name" => "Food", "tag_ids" => [ restaurant.id, wine.id ] } }
+      saved = create(:saved_insight, user: marta, query: Insight.new(tag_ids: [ restaurant.id, eating_out.id ]).to_h.merge(split: "group"), broken:)
+      sign_in_as marta, password: "correct horse battery"
+
+      post "/api/tags/#{restaurant.id}/merges", params: { target_id: eating_out.id }, as: :json
+
+      expect([ saved.reload.query["tag_ids"], saved.broken ])
+        .to eq([ [ eating_out.id ], { "tags" => [ "Party" ], "group" => { "name" => "Food", "tag_ids" => [ eating_out.id, wine.id ] } } ])
+    end
+  end
 end
