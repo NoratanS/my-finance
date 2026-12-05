@@ -303,6 +303,35 @@ test('deleting a tag with a budget says the budget is deleted too; without one, 
   expect(without).not.toHaveTextContent('budget')
 })
 
+test('deleting a tag says how many subscriptions lose it, in the number', async () => {
+  server.use(
+    signedInAs(),
+    tagsListed([restaurant, eatingOut]),
+    tagDetailsById({
+      7: tagDetail({ transaction_count: 17, subscription_count: 1 }),
+      8: tagDetail({ transaction_count: 2, subscription_count: 2 }),
+    }),
+  )
+  const { user } = renderApp('/tags?tag=7')
+
+  const menu = await openTagMenu(user, 'Restaurant')
+  await user.click(within(menu).getByRole('menuitem', { name: 'Delete tag' }))
+  const dialog = screen.getByRole('alertdialog', {
+    name: 'Delete the tag “Restaurant”?',
+  })
+  expect(dialog).toHaveTextContent(
+    '17 transactionslose the tag1 subscriptionloses the tag',
+  )
+  await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+
+  await user.click(screen.getByRole('link', { name: /^Eating out/ }))
+  const other = await openTagMenu(user, 'Eating out')
+  await user.click(within(other).getByRole('menuitem', { name: 'Delete tag' }))
+  expect(
+    screen.getByRole('alertdialog', { name: 'Delete the tag “Eating out”?' }),
+  ).toHaveTextContent('2 transactionslose the tag2 subscriptionslose the tag')
+})
+
 const october = { starts_on: '2026-10-01', ends_on: '2026-10-31' }
 
 const confirmMergeIntoEatingOut = async (
@@ -323,7 +352,7 @@ const confirmMergeIntoEatingOut = async (
   })
 }
 
-test('the merge confirmation says which budgets move, and names a budget both tags have for the same dates', async () => {
+test('the merge confirmation says which budgets move, names a budget both tags have for the same dates, and has no subscription row for a tag on none', async () => {
   server.use(
     signedInAs(),
     tagsListed([restaurant, eatingOut]),
@@ -363,6 +392,25 @@ test('the merge confirmation says which budgets move, and names a budget both ta
   )
   expect(confirm).toHaveTextContent(
     '14 transactionsmove to Eating out2 budgetsmove to Eating out',
+  )
+  expect(confirm).not.toHaveTextContent('subscription')
+})
+
+test('the merge confirmation says how many subscriptions move, under the transactions', async () => {
+  server.use(
+    signedInAs(),
+    tagsListed([restaurant, eatingOut]),
+    tagDetailsById({
+      7: tagDetail({ transaction_count: 14, subscription_count: 1 }),
+      8: tagDetail(),
+    }),
+  )
+  const { user } = renderApp('/tags?tag=7')
+
+  const confirm = await confirmMergeIntoEatingOut(user)
+
+  expect(confirm).toHaveTextContent(
+    '14 transactionsmove to Eating out1 subscriptionmoves to Eating out',
   )
 })
 

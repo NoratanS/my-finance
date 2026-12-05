@@ -32,3 +32,28 @@ Budget and saved-insight lines (M4, M6).
 
 ## Orchestrator notes (from the M5-03 hunt)
 - Any lock over several tag rows takes them in id order (`.order(:id).lock(...)`), as Tag#merge_into! does. Unordered locks deadlocked a payment against a merge.
+
+## Design note
+- **Approach:** `Tag#merge_into!` gains `move_subscriptions_to(target)` after `move_links_to`, built the same way: lock the subscription rows carrying the source in id order, re-read the source's links for them, `insert_all` the target (the unique index skips one that has it). Each subscription swaps the source for the target or drops it, so its tag count never grows and the 5-tag cap holds with no check. `TagDetail#subscription_count` counts links (any status). On the web, `tagDependents.ts` pushes a subscription row right after the transaction row in `deleteLines` and `mergeOutcome`, only when the count is above 0.
+- **Rejected:** a subscription conflict field beside `clashes` (a duplicate link just collapses; nothing to show); a cap check in the step (it can't be exceeded); placing the row after budgets (the merge's budget row appears late, so the subscription row would jump).
+- **Touches:** as the slice lists, plus `web/src/test/tagHandlers.ts` (fixture) and `api/spec/models/tag_spec.rb` (concurrency).
+- **Tests:** request specs for move, both-tags-keeps-one, 5-tag cap, other user untouched, delete keeps subscriptions, `subscription_count`; model concurrency both ways (merge waits for a retag holding the source, `retag!` waits for a merge and gets `TagNotFound`); web tests for 1 on merge, 1 and 2 on delete, 0 shows none.
+- **Risks:** `Subscription#save_with_tags!` writes the row before key-sharing tags; harmless while it only creates, but an edit (M5-04) of a subscription carrying the source could deadlock a merge. Left to M5-04, flagged in the report.
+
+## Verify
+Verified 7/7 criteria (1440, 834, 390), lane c seeds (verify-member, plus a tag "Eating out" made in the UI)
+- ✅ Merge request specs: moves to target, both-tags keeps one link, a 5-tag subscription stays at 5, another user's untouched (`tag_merges_spec.rb`).
+- ✅ Delete keeps subscriptions without the tag; `GET /api/tags/:id` returns `subscription_count` over every status (`tags_spec.rb`).
+- ✅ Concurrency (`tag_spec.rb`): a merge waits for a subscription write putting the source on, then moves it (fails with the step removed); `Subscription#retag!` waits for a merge, then raises TagNotFound with no link to the source.
+- ✅ Contract regenerated with `bin/openapi-drift` (`subscription_count` required in TagDetail).
+- ✅ 1440: merge Health → Eating out shows "1 subscription · moves to Eating out" under "0 transactions"; delete Health "1 subscription · loses the tag", Bills "4 subscriptions · lose the tag"; Car (no subscriptions) shows no line. Web tests cover the same.
+- ✅ 834 and 390: the merge dialog is a centred card (197–637 at 834, 16–374 at 390), document scrollWidth equals the viewport, the line wraps inside the card.
+- ✅ After the merge, Subscriptions shows "Zdrofit gym · Eating out · on hold until spring". Console: no errors after sign-in.
+
+## Report
+```
+✅ Merging a tag moves it on subscriptions (one link kept, 5-tag cap holds); delete and merge dialogs count subscriptions — branch M5-06-tag-merge-delete
+Verified: 7/7 criteria · api rspec (519), rubocop, openapi-drift, web tags tests (78), lint, typecheck, format:check
+Commit title: feat(tags): merging or deleting a tag carries its subscriptions
+Follow-ups: Subscription#save_with_tags! writes the row before key-sharing tags — fine for create, but M5-04's edit must lock tags first or an edit can deadlock a merge
+```

@@ -320,9 +320,11 @@ RSpec.configure do |config|
               # Every transaction carrying it, over all time.
               transaction_count: { type: :integer },
               # Its budgets over every timing, oldest start first.
-              budgets: { type: :array, items: { "$ref" => "#/components/schemas/TagBudget" } }
+              budgets: { type: :array, items: { "$ref" => "#/components/schemas/TagBudget" } },
+              # Every subscription carrying it, whatever its status.
+              subscription_count: { type: :integer }
             },
-            required: %w[ months often_with recent transaction_count budgets ],
+            required: %w[ months often_with recent transaction_count budgets subscription_count ],
             additionalProperties: false
           },
           TagMonth: {

@@ -82,6 +82,7 @@ export const tagDetail = (extra: Partial<TagDetail> = {}): TagDetail => ({
   recent: [],
   transaction_count: 0,
   budgets: [],
+  subscription_count: 0,
   ...extra,
 })
 

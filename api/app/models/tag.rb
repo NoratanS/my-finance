@@ -8,6 +8,8 @@ class Tag < ApplicationRecord
   # The database cascades a deleted tag to its links.
   has_many :transaction_tags # rubocop:disable Rails/HasManyOrHasOneDependent
   has_many :transactions, through: :transaction_tags, source: :ledger_transaction
+  # The database cascades a deleted tag to its subscription links.
+  has_many :subscription_tags # rubocop:disable Rails/HasManyOrHasOneDependent
   # The database cascades a deleted tag to its budgets.
   has_many :budgets # rubocop:disable Rails/HasManyOrHasOneDependent
 
@@ -29,6 +31,7 @@ class Tag < ApplicationRecord
     transaction do
       lock_with(target)
       move_links_to(target)
+      move_subscriptions_to(target)
       move_budgets_to(target)
       destroy!
     end
@@ -57,6 +60,14 @@ class Tag < ApplicationRecord
       ids = Transaction.where(id: transaction_tags.select(:transaction_id)).order(:id).lock.ids
       links = transaction_tags.where(transaction_id: ids).map { { transaction_id: it.transaction_id, tag_id: target.id, created_at: it.created_at } }
       TransactionTag.insert_all(links) if links.any? # rubocop:disable Rails/SkipsModelValidations -- one insert for every row; the unique index skips duplicates
+    end
+
+    # As move_links_to, after the transaction rows: each subscription swaps the source for the target, or drops it when it
+    # has both, so none grows past 5 tags.
+    def move_subscriptions_to(target)
+      ids = Subscription.where(id: subscription_tags.select(:subscription_id)).order(:id).lock.ids
+      links = subscription_tags.where(subscription_id: ids).map { { subscription_id: it.subscription_id, tag_id: target.id, created_at: it.created_at } }
+      SubscriptionTag.insert_all(links) if links.any? # rubocop:disable Rails/SkipsModelValidations -- one insert for every row; the unique index skips duplicates
     end
 
     # The target keeps its own budget for dates both have; the rest move. Its budgets are locked, so a delete in flight

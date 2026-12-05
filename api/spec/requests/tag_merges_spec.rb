@@ -7,7 +7,7 @@ RSpec.describe "Tag merges", type: :request do
     parameter name: :tag_id, in: :path, schema: { type: :integer }, description: "The tag merged away"
 
     # rswag reads request bodies from `let`; each holds only the literal it sends.
-    post "Merges one of the signed-in user's tags into another: its transactions and budgets get the target (which keeps its own budget for the same dates), then it is deleted" do
+    post "Merges one of the signed-in user's tags into another: its transactions, budgets and subscriptions get the target (which keeps its own budget for the same dates), then it is deleted" do
       tags "Tags"
       operationId "mergeTag"
       consumes "application/json"
@@ -155,6 +155,43 @@ RSpec.describe "Tag merges", type: :request do
       post "/api/tags/#{restaurant.id}/merges", params: { target_id: eating_out.id }, as: :json
 
       expect(Budget.order(:id).pluck(:id, :tag_id)).to eq([ [ 41, eating_out.id ], [ 51, eating_out.id ], [ 52, eating_out.id ] ])
+    end
+
+    it "gives the target to the source's subscriptions, keeping one link where a subscription has both" do
+      marta = create(:user, password: "correct horse battery")
+      restaurant, eating_out, wine = [ "Restaurant", "Eating out", "Wine" ].map { create(:tag, user: marta, name: it) }
+      dinners = create(:subscription, user: marta, tags: [ restaurant, wine ])
+      both = create(:subscription, user: marta, tags: [ restaurant, eating_out ])
+      sign_in_as marta, password: "correct horse battery"
+
+      post "/api/tags/#{restaurant.id}/merges", params: { target_id: eating_out.id }, as: :json
+
+      expect([ response.status, [ dinners, both ].map { it.subscription_tags.pluck(:tag_id).sort } ])
+        .to eq([ 201, [ [ eating_out.id, wine.id ].sort, [ eating_out.id ] ] ])
+    end
+
+    it "leaves a subscription at 5 tags when it swaps the source for the target" do
+      marta = create(:user, password: "correct horse battery")
+      restaurant, eating_out, *others = create_list(:tag, 6, user: marta)
+      full = create(:subscription, user: marta, tags: [ restaurant, *others ])
+      sign_in_as marta, password: "correct horse battery"
+
+      post "/api/tags/#{restaurant.id}/merges", params: { target_id: eating_out.id }, as: :json
+
+      expect(full.subscription_tags.pluck(:tag_id).sort).to eq([ eating_out, *others ].map(&:id).sort)
+    end
+
+    it "leaves another user's subscriptions alone" do
+      their_tag = create(:tag)
+      theirs = create(:subscription, user: their_tag.user, tags: [ their_tag ])
+      marta = create(:user, password: "correct horse battery")
+      restaurant, eating_out = create_list(:tag, 2, user: marta)
+      create(:subscription, user: marta, tags: [ restaurant ])
+      sign_in_as marta, password: "correct horse battery"
+
+      post "/api/tags/#{restaurant.id}/merges", params: { target_id: eating_out.id }, as: :json
+
+      expect([ response.status, theirs.subscription_tags.pluck(:tag_id) ]).to eq([ 201, [ their_tag.id ] ])
     end
 
     it "leaves the tag's budgets where they were when the target is another user's" do

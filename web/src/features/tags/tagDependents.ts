@@ -23,6 +23,13 @@ export function deleteLines(detail: TagDetail): CountLine[] {
       says: inTheNumber(transactions, 'loses the tag', 'lose the tag'),
     },
   ]
+  const subscriptions = detail.subscription_count
+  if (subscriptions > 0)
+    lines.push({
+      noun: 'subscription',
+      count: subscriptions,
+      says: inTheNumber(subscriptions, 'loses the tag', 'lose the tag'),
+    })
   if (budgets > 0)
     lines.push({
       noun: 'budget',
@@ -34,6 +41,7 @@ export function deleteLines(detail: TagDetail): CountLine[] {
 
 // What merging moves to the target, and the budgets it drops. Until the target's budgets are known (undefined),
 // the budgets get no row: a count before the clashes are known could be wrong.
+// Subscriptions sit under transactions, so that late budget row never pushes them down.
 export function mergeOutcome(
   source: TagDetail,
   targetName: string,
@@ -59,6 +67,12 @@ export function mergeOutcome(
       says: movesTo(source.transaction_count),
     },
   ]
+  if (source.subscription_count > 0)
+    lines.push({
+      noun: 'subscription',
+      count: source.subscription_count,
+      says: movesTo(source.subscription_count),
+    })
   if (targetBudgets && moving.length > 0)
     lines.push({
       noun: 'budget',

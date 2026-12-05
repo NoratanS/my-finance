@@ -1,5 +1,5 @@
 # One tag as its details panel shows it (GLOSSARY: Tag): its last 6 months, the tags it is often with over a tag period,
-# its newest transactions, and its budgets.
+# its newest transactions, its budgets, and how many subscriptions carry it.
 class TagDetail
   CHART_MONTHS = 6
   RECENT_COUNT = 3
@@ -40,6 +40,11 @@ class TagDetail
   # All time, whatever the period: what View all opens.
   def transaction_count
     @tag.transactions.count
+  end
+
+  # Any status: a paused or cancelled subscription loses or moves the tag too.
+  def subscription_count
+    @tag.subscription_tags.count
   end
 
   private

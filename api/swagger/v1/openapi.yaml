@@ -1272,9 +1272,9 @@ paths:
       description: The tag merged away
       required: true
     post:
-      summary: 'Merges one of the signed-in user''s tags into another: its transactions
-        and budgets get the target (which keeps its own budget for the same dates),
-        then it is deleted'
+      summary: 'Merges one of the signed-in user''s tags into another: its transactions,
+        budgets and subscriptions get the target (which keeps its own budget for the
+        same dates), then it is deleted'
       tags:
       - Tags
       operationId: mergeTag
@@ -1441,7 +1441,8 @@ paths:
       required: true
     get:
       summary: 'Shows one of the signed-in user''s tags in detail: its last 6 months,
-        the tags it is often with, its newest transactions, its budgets'
+        the tags it is often with, its newest transactions, its budgets, how many
+        subscriptions carry it'
       tags:
       - Tags
       operationId: showTag
@@ -1550,14 +1551,15 @@ paths:
             schema:
               "$ref": "#/components/schemas/TagUpdate"
     delete:
-      summary: Deletes one of the signed-in user's tags; its transactions stay, without
-        it
+      summary: Deletes one of the signed-in user's tags; its transactions and subscriptions
+        stay, without it
       tags:
       - Tags
       operationId: deleteTag
       responses:
         '204':
-          description: deleted, its transactions kept and its budgets gone
+          description: deleted, its transactions and subscriptions kept without it,
+            and its budgets gone
         '404':
           description: another user's tag
           content:
@@ -2469,12 +2471,15 @@ components:
           type: array
           items:
             "$ref": "#/components/schemas/TagBudget"
+        subscription_count:
+          type: integer
       required:
       - months
       - often_with
       - recent
       - transaction_count
       - budgets
+      - subscription_count
       additionalProperties: false
     TagMonth:
       type: object

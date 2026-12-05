@@ -120,7 +120,7 @@ RSpec.describe "Tags", type: :request do
   path "/api/tags/{id}" do
     parameter name: :id, in: :path, schema: { type: :integer }
 
-    get "Shows one of the signed-in user's tags in detail: its last 6 months, the tags it is often with, its newest transactions, its budgets" do
+    get "Shows one of the signed-in user's tags in detail: its last 6 months, the tags it is often with, its newest transactions, its budgets, how many subscriptions carry it" do
       tags "Tags"
       operationId "showTag"
       produces "application/json", "application/problem+json"
@@ -266,12 +266,12 @@ RSpec.describe "Tags", type: :request do
       end
     end
 
-    delete "Deletes one of the signed-in user's tags; its transactions stay, without it" do
+    delete "Deletes one of the signed-in user's tags; its transactions and subscriptions stay, without it" do
       tags "Tags"
       operationId "deleteTag"
       produces "application/problem+json"
 
-      response "204", "deleted, its transactions kept and its budgets gone" do
+      response "204", "deleted, its transactions and subscriptions kept without it, and its budgets gone" do
         let(:id) { 4242 }
 
         before do
@@ -281,13 +281,15 @@ RSpec.describe "Tags", type: :request do
           create(:transaction, id: 502, user: marta, tags: [ party ])
           create(:budget, id: 61, user: marta, tag: party)
           create(:budget, id: 62, user: marta, tag: wine)
+          create(:subscription, id: 71, user: marta, tags: [ party, wine ])
+          create(:subscription, id: 72, user: marta, tags: [ party ])
           sign_in_as marta, password: "correct horse battery"
         end
 
         run_test! do
           expect([ Tag.exists?(4242), Transaction.where(id: [ 501, 502 ]).count, Transaction.find(501).tag_ids, Transaction.find(502).tag_ids,
-                   Budget.order(:id).pluck(:id) ])
-            .to eq([ false, 2, [ 77 ], [], [ 62 ] ])
+                   Budget.order(:id).pluck(:id), [ 71, 72 ].map { Subscription.find(it).subscription_tags.pluck(:tag_id) } ])
+            .to eq([ false, 2, [ 77 ], [], [ 62 ], [ [ 77 ], [] ] ])
         end
       end
 
@@ -616,6 +618,18 @@ RSpec.describe "Tags", type: :request do
 
       expect(response.parsed_body["budgets"].map { it.values_at("id", "starts_on", "ends_on", "amount") })
         .to eq([ [ 41, "2026-01-01", "2026-01-31", 20_000 ], [ 42, "2026-12-01", "2026-12-31", 30_000 ] ])
+    end
+
+    it "counts its subscriptions of every status, and no other tag's" do
+      marta = create(:user, password: "correct horse battery")
+      gym, other = create_list(:tag, 2, user: marta)
+      %w[ active paused cancelled ].each { create(:subscription, user: marta, status: it, tags: [ gym ]) }
+      create(:subscription, user: marta, tags: [ other ])
+      sign_in_as marta, password: "correct horse battery"
+
+      get "/api/tags/#{gym.id}"
+
+      expect(response.parsed_body["subscription_count"]).to eq(3)
     end
 
     it "follows Warsaw's calendar: 23:30 UTC on 30 November is already December" do

@@ -341,7 +341,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Merges one of the signed-in user's tags into another: its transactions and budgets get the target (which keeps its own budget for the same dates), then it is deleted */
+        /** Merges one of the signed-in user's tags into another: its transactions, budgets and subscriptions get the target (which keeps its own budget for the same dates), then it is deleted */
         post: operations["mergeTag"];
         delete?: never;
         options?: never;
@@ -376,11 +376,11 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Shows one of the signed-in user's tags in detail: its last 6 months, the tags it is often with, its newest transactions, its budgets */
+        /** Shows one of the signed-in user's tags in detail: its last 6 months, the tags it is often with, its newest transactions, its budgets, how many subscriptions carry it */
         get: operations["showTag"];
         put?: never;
         post?: never;
-        /** Deletes one of the signed-in user's tags; its transactions stay, without it */
+        /** Deletes one of the signed-in user's tags; its transactions and subscriptions stay, without it */
         delete: operations["deleteTag"];
         options?: never;
         head?: never;
@@ -659,6 +659,7 @@ export interface components {
             recent: components["schemas"]["Transaction"][];
             transaction_count: number;
             budgets: components["schemas"]["TagBudget"][];
+            subscription_count: number;
         };
         TagMonth: {
             month: string;
@@ -2422,7 +2423,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description deleted, its transactions kept and its budgets gone */
+            /** @description deleted, its transactions and subscriptions kept without it, and its budgets gone */
             204: {
                 headers: {
                     [name: string]: unknown;
