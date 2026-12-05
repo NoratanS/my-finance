@@ -32,3 +32,6 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - X-01 regression, for M6-03 to carry: Insights at 390, the Range and Interval selects no longer share a row now that `max-md:text-base` is a real 16px (PlanCard selectClass) → let them share the row (`flex-1 min-w-0`), keeping 16px so iOS doesn't zoom
 - X-01: with the browser font at 20px the desktop TopBar's nav runs under the user menu at 1440 → let the nav scroll or collapse when it doesn't fit
 - X-01: px spacing pins that equal the scale at 16px (`px-[18px]` in dialogs and popovers, `p-[3px]` segments) can go back to scale classes when their files are next touched
+- flaky: api transaction_spec.rb:12 (retag! lock race) fails ~1 in 5 full runs under parallel lanes; suspect the unordered owned_tag_ids lock (being fixed in M5-03) — recheck after it merges
+- flaky: web Insights.test 'the last result stays…' failed 1 in 4 full runs
+- M4-05: a BudgetsCard test takes ~7s because the test QueryClient retries 5xx → a flake risk against the 10s timeout; turn retries off in the test client, or per test
