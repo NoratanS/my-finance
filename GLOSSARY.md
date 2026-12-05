@@ -11,7 +11,7 @@
 - **Period** — what span a list covers: one calendar month (`2026-10`, in the user's time zone) or All time. Defaults to the current month.
 - **Filters** — what narrows the transaction list: period, kind, tags (up to 5; a transaction must carry all of them), Untagged, and a description search (case and Polish letters ignored). Tags and Untagged exclude each other. Kept in the page address.
 - **Totals** — Expenses, Income and Net over every transaction the filters let through, not just the page shown. **Net** is income minus expenses, so it can be negative.
-- **Dashboard** — the landing page: this month's net, spent, income and transaction count, the untagged nudge and the 8 most recent transactions. Budgets (M4) and pinned insights (M6) join it.
+- **Dashboard** — the landing page: this month's net, spent, income and transaction count, the untagged nudge, the 8 most recent transactions and the Budgets card (the active budgets closest to their limit). Pinned insights (M6) join it.
 - **Tag** — a label on transactions. Name is unique per user ignoring case, max 40 chars, kept as first typed. Optional colour (one of 8) and optional group. Tags replace both categories and merchants.
 - **Tag group** — a named set of tags (e.g. "Shops"). Name follows the tag name rules. A tag is in at most one group. Group totals count each transaction once.
 - **Untagged** — a transaction with no tags.
@@ -25,6 +25,7 @@
 - **Overdue** — a subscription whose next charge date passed without being marked paid.
 - **Mark as paid** — records the subscription's transaction and moves its next charge forward.
 - **Insight** — a question over transactions: metric (spend / income / net) × tags × split × range × interval, optional 3-month forecast. Its total counts each matching transaction once. Split rows count a transaction in every row whose tag it carries, so they can add up to more than the total.
+- **Plan** — the full description of one insight: metric, tags, split, range, interval, forecast. The Insights page edits a plan and runs it; a saved insight stores its plan in `query`.
 - **Saved insight** — a named insight; can be pinned to the dashboard.
 - **Backup** — a JSON file of everything a user entered, downloaded from Settings; the app can't import it. `GET /api/backup` is the one read both downloads are built from.
 - **Transactions CSV** — every transaction, one row each, for a spreadsheet; built in the browser from the backup.
