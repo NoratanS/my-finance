@@ -6,6 +6,7 @@ import { requireSession } from '@/features/auth/requireSession'
 import { SignInPage } from '@/features/auth/SignInPage'
 import { BudgetsPage } from '@/features/budgets/BudgetsPage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
+import { InsightsPage } from '@/features/insights/InsightsPage'
 import { ResetPasswordPage } from '@/features/password-reset/ResetPasswordPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { AppError } from '@/features/shell/AppError'
@@ -61,6 +62,7 @@ export function createAppRouter(
         { path: 'transactions', element: <TransactionsPage /> },
         { path: 'tags', element: <TagsPage /> },
         { path: 'budgets', element: <BudgetsPage /> },
+        { path: 'insights', element: <InsightsPage /> },
         { path: 'settings', element: <SettingsPage /> },
       ],
     },

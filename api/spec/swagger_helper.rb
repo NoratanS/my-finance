@@ -390,6 +390,64 @@ RSpec.configure do |config|
             required: %w[ data meta ],
             additionalProperties: false
           },
+          # GLOSSARY: Insight. Spend sums expenses, income sums income, net is income minus expenses.
+          InsightMetric: { type: :string, enum: Insight::METRICS },
+          # Whole calendar months ending with this one in the user's time zone; all_time starts at the first transaction's month.
+          InsightRange: { type: :string, enum: Insight::RANGES },
+          InsightInterval: { type: :string, enum: Insight::INTERVALS },
+          # The plan answered, every key filled in, defaults included.
+          InsightPlan: {
+            type: :object,
+            properties: {
+              metric: { "$ref" => "#/components/schemas/InsightMetric" },
+              tag_ids: { type: :array, items: { type: :integer } },
+              untagged: { type: :boolean },
+              range: { "$ref" => "#/components/schemas/InsightRange" },
+              interval: { "$ref" => "#/components/schemas/InsightInterval" }
+            },
+            required: %w[ metric tag_ids untagged range interval ],
+            additionalProperties: false
+          },
+          InsightPeriod: {
+            type: :object,
+            properties: {
+              key: { type: :string },
+              from: { type: :string, format: :date },
+              to: { type: :string, format: :date },
+              forecast: { type: :boolean }
+            },
+            required: %w[ key from to forecast ],
+            additionalProperties: false
+          },
+          # One amount per period, in minor units; net signed.
+          InsightSeries: {
+            type: :object,
+            properties: {
+              kind: { type: :string, enum: %w[ all ] },
+              tag: { allOf: [ { "$ref" => "#/components/schemas/TagChip" } ], nullable: true },
+              total: { type: :integer },
+              amounts: { type: :array, items: { type: :integer } }
+            },
+            required: %w[ kind tag total amounts ],
+            additionalProperties: false
+          },
+          # Total and amounts in minor units; the count and total take each matching transaction once.
+          Insight: {
+            type: :object,
+            properties: {
+              plan: { "$ref" => "#/components/schemas/InsightPlan" },
+              from: { type: :string, format: :date },
+              to: { type: :string, format: :date },
+              transaction_count: { type: :integer },
+              total: { type: :integer },
+              overlap_count: { type: :integer },
+              periods: { type: :array, items: { "$ref" => "#/components/schemas/InsightPeriod" } },
+              series: { type: :array, items: { "$ref" => "#/components/schemas/InsightSeries" } },
+              forecast_months: { type: :integer, nullable: true }
+            },
+            required: %w[ plan from to transaction_count total overlap_count periods series forecast_months ],
+            additionalProperties: false
+          },
           Invite: {
             type: :object,
             properties: {

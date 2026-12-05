@@ -19,6 +19,7 @@ Rails.application.routes.draw do
     end
     resources :tag_groups, only: %i[ create update destroy ]
     resources :budgets, only: %i[ index create ]
+    resource :insight, only: :show
     resources :users, only: :index, shallow: true do
       resources :reset_links, only: :create
     end

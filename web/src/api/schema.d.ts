@@ -90,6 +90,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/insight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Answers one question over the signed-in user's transactions: a metric, the tags they carry, over a month-aligned range */
+        get: operations["showInsight"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invites": {
         parameters: {
             query?: never;
@@ -623,6 +640,47 @@ export interface components {
                 };
             };
         };
+        /** @enum {string} */
+        InsightMetric: "spend" | "income" | "net";
+        /** @enum {string} */
+        InsightRange: "this_month" | "last_3_months" | "last_6_months" | "last_12_months" | "year_to_date" | "all_time";
+        /** @enum {string} */
+        InsightInterval: "total";
+        InsightPlan: {
+            metric: components["schemas"]["InsightMetric"];
+            tag_ids: number[];
+            untagged: boolean;
+            range: components["schemas"]["InsightRange"];
+            interval: components["schemas"]["InsightInterval"];
+        };
+        InsightPeriod: {
+            key: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            forecast: boolean;
+        };
+        InsightSeries: {
+            /** @enum {string} */
+            kind: "all";
+            tag: components["schemas"]["TagChip"] | null;
+            total: number;
+            amounts: number[];
+        };
+        Insight: {
+            plan: components["schemas"]["InsightPlan"];
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            transaction_count: number;
+            total: number;
+            overlap_count: number;
+            periods: components["schemas"]["InsightPeriod"][];
+            series: components["schemas"]["InsightSeries"][];
+            forecast_months: number | null;
+        };
         Invite: {
             id: number;
             email: string;
@@ -927,6 +985,68 @@ export interface operations {
                         /** @enum {string} */
                         status: "ok";
                     };
+                };
+            };
+        };
+    };
+    showInsight: {
+        parameters: {
+            query?: {
+                /** @description spend when absent */
+                metric?: components["schemas"]["InsightMetric"];
+                /** @description Only transactions carrying all of these tags, at most 5; another user's or a gone tag is a 404 tag-not-found */
+                "tag_ids[]"?: number[];
+                /** @description Only transactions with no tags; sending it with tag_ids is a 400 */
+                untagged?: "true";
+                /** @description Whole calendar months ending with this one in the user's time zone; last_3_months when absent */
+                range?: components["schemas"]["InsightRange"];
+                /** @description total when absent */
+                interval?: components["schemas"]["InsightInterval"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description spend tagged Food over the last 3 months, as one total */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Insight"];
+                    "application/problem+json": components["schemas"]["Insight"];
+                };
+            };
+            /** @description a plan the page doesn't offer */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description a tag that is another user's or gone */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };

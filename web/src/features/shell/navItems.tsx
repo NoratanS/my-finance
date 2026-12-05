@@ -93,7 +93,7 @@ const pages: (NavItem & { live: boolean })[] = [
     to: '/insights',
     label: 'Insights',
     phoneSlot: 'more',
-    live: false,
+    live: true,
     icon: icon(<path d="M5 20v-7M12 20V4.5M19 20v-4.5" />),
   },
 ]

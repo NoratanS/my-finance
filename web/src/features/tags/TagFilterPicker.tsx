@@ -11,7 +11,7 @@ import { aToZ } from '@/lib/tagOrder'
 type Tag = components['schemas']['Tag']
 
 const triggerClass =
-  'press inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-dashed border-white/22 bg-transparent px-3.5 text-sm text-text-muted disabled:cursor-not-allowed disabled:opacity-50'
+  'press inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-dashed border-white/22 bg-transparent text-sm text-text-muted disabled:cursor-not-allowed disabled:opacity-50'
 
 // The board's "Filter by tag": the chosen tags as removable chips, and a popover to pick more; all must match.
 export function TagFilterPicker({
@@ -20,6 +20,8 @@ export function TagFilterPicker({
   onChange,
   disabled,
   describedBy,
+  removeLabel = (name) => `Remove filter ${name}`,
+  addLabel,
 }: {
   tags: Tag[]
   value: number[]
@@ -27,6 +29,10 @@ export function TagFilterPicker({
   onChange: (update: (tagIds: number[]) => number[]) => void
   disabled: boolean
   describedBy?: string
+  // The chip's button name; Insights' board says "Remove tag Food".
+  removeLabel?: (name: string) => string
+  // Given, the trigger is a bare "+" with this name, chips or not (Insights' board).
+  addLabel?: string
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -59,7 +65,7 @@ export function TagFilterPicker({
         <button
           key={tag.id}
           type="button"
-          aria-label={`Remove filter ${tag.name}`}
+          aria-label={removeLabel(tag.name)}
           onClick={() => {
             toggle(tag.id)
           }}
@@ -76,7 +82,10 @@ export function TagFilterPicker({
         <button
           ref={trigger}
           type="button"
-          aria-label={value.length > 0 ? 'Add another tag filter' : undefined}
+          aria-label={
+            addLabel ??
+            (value.length > 0 ? 'Add another tag filter' : undefined)
+          }
           aria-expanded={open}
           aria-controls={open ? pickerId : undefined}
           aria-describedby={describedBy}
@@ -85,10 +94,10 @@ export function TagFilterPicker({
             if (open) close()
             else setOpen(true)
           }}
-          className={triggerClass}
+          className={`${triggerClass} ${addLabel === undefined ? 'px-3.5' : 'size-11 justify-center'}`}
         >
           <PlusIcon size={12} />
-          {value.length === 0 && 'Filter by tag'}
+          {value.length === 0 && addLabel === undefined && 'Filter by tag'}
         </button>
         {open && (
           // Escape and presses inside are handled for the whole popover; the keys themselves go to its controls.

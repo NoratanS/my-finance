@@ -247,6 +247,89 @@ paths:
                 required:
                 - status
                 additionalProperties: false
+  "/api/insight":
+    get:
+      summary: 'Answers one question over the signed-in user''s transactions: a metric,
+        the tags they carry, over a month-aligned range'
+      tags:
+      - Insights
+      operationId: showInsight
+      parameters:
+      - name: metric
+        in: query
+        required: false
+        schema:
+          "$ref": "#/components/schemas/InsightMetric"
+        description: spend when absent
+      - name: tag_ids[]
+        in: query
+        required: false
+        schema:
+          type: array
+          items:
+            type: integer
+          maxItems: 5
+        description: Only transactions carrying all of these tags, at most 5; another
+          user's or a gone tag is a 404 tag-not-found
+      - name: untagged
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - 'true'
+        description: Only transactions with no tags; sending it with tag_ids is a
+          400
+      - name: range
+        in: query
+        required: false
+        schema:
+          "$ref": "#/components/schemas/InsightRange"
+        description: Whole calendar months ending with this one in the user's time
+          zone; last_3_months when absent
+      - name: interval
+        in: query
+        required: false
+        schema:
+          "$ref": "#/components/schemas/InsightInterval"
+        description: total when absent
+      responses:
+        '200':
+          description: spend tagged Food over the last 3 months, as one total
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Insight"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Insight"
+        '400':
+          description: a plan the page doesn't offer
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '404':
+          description: a tag that is another user's or gone
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: no session
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
   "/api/invites":
     get:
       summary: Lists pending invites (admin only)
@@ -2238,6 +2321,128 @@ components:
       required:
       - data
       - meta
+      additionalProperties: false
+    InsightMetric:
+      type: string
+      enum:
+      - spend
+      - income
+      - net
+    InsightRange:
+      type: string
+      enum:
+      - this_month
+      - last_3_months
+      - last_6_months
+      - last_12_months
+      - year_to_date
+      - all_time
+    InsightInterval:
+      type: string
+      enum:
+      - total
+    InsightPlan:
+      type: object
+      properties:
+        metric:
+          "$ref": "#/components/schemas/InsightMetric"
+        tag_ids:
+          type: array
+          items:
+            type: integer
+        untagged:
+          type: boolean
+        range:
+          "$ref": "#/components/schemas/InsightRange"
+        interval:
+          "$ref": "#/components/schemas/InsightInterval"
+      required:
+      - metric
+      - tag_ids
+      - untagged
+      - range
+      - interval
+      additionalProperties: false
+    InsightPeriod:
+      type: object
+      properties:
+        key:
+          type: string
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        forecast:
+          type: boolean
+      required:
+      - key
+      - from
+      - to
+      - forecast
+      additionalProperties: false
+    InsightSeries:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - all
+        tag:
+          allOf:
+          - "$ref": "#/components/schemas/TagChip"
+          nullable: true
+        total:
+          type: integer
+        amounts:
+          type: array
+          items:
+            type: integer
+      required:
+      - kind
+      - tag
+      - total
+      - amounts
+      additionalProperties: false
+    Insight:
+      type: object
+      properties:
+        plan:
+          "$ref": "#/components/schemas/InsightPlan"
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        transaction_count:
+          type: integer
+        total:
+          type: integer
+        overlap_count:
+          type: integer
+        periods:
+          type: array
+          items:
+            "$ref": "#/components/schemas/InsightPeriod"
+        series:
+          type: array
+          items:
+            "$ref": "#/components/schemas/InsightSeries"
+        forecast_months:
+          type: integer
+          nullable: true
+      required:
+      - plan
+      - from
+      - to
+      - transaction_count
+      - total
+      - overlap_count
+      - periods
+      - series
+      - forecast_months
       additionalProperties: false
     Invite:
       type: object

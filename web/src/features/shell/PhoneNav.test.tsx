@@ -46,6 +46,10 @@ test('More opens a sheet with the other pages and your account', async () => {
     'href',
     '/tags',
   )
+  expect(within(pages).getByRole('link', { name: 'Insights' })).toHaveAttribute(
+    'href',
+    '/insights',
+  )
   expect(
     within(pages).queryByRole('link', { name: 'Subscriptions' }),
   ).not.toBeInTheDocument()

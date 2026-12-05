@@ -22,7 +22,7 @@
 - **Subscription** — a recurring charge: price, cadence (weekly / monthly / quarterly / yearly), next charge, status (active / paused / cancelled), tags.
 - **Overdue** — a subscription whose next charge date passed without being marked paid.
 - **Mark as paid** — records the subscription's transaction and moves its next charge forward.
-- **Insight** — a question over transactions: metric (spend / income / net) × tags × split × range × interval, optional 3-month forecast.
+- **Insight** — a question over transactions: metric (spend / income / net) × tags × split × range × interval, optional 3-month forecast. Its total counts each matching transaction once.
 - **Saved insight** — a named insight; can be pinned to the dashboard.
 - **Backup** — a JSON file of everything a user entered, downloaded from Settings; the app can't import it. `GET /api/backup` is the one read both downloads are built from.
 - **Transactions CSV** — every transaction, one row each, for a spreadsheet; built in the browser from the backup.
