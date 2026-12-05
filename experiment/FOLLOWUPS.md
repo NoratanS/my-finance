@@ -22,3 +22,5 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - M5-02 / app-wide: 'if (saving) return' guards miss two clicks in one tick (act(click;click) sends 2 POSTs); real double-clicks are caught → a ref-based in-flight guard in one shared hook
 - M2-08 review (pre-existing): a letter typed while a Back is landing undoes the Back (useFilterAddress.ts:33-38 replaces the entry Back landed on) → its own slice
 - Transactions search has no debounce: each keystroke replaces the address and refetches → debounce ~250ms if load matters
+- M3-04: Transactions' empty state loses focus to <body> after the first save (its opener is removed) → focus the header Add button
+- arch (high): the 15px root font shrinks every rem-based 44px target (min-h-11/size-11 = 41.25px) and 2rem margins app-wide; lanes are pinning px one-off → decide once (root 16px, or a touch-target utility in px) and sweep
