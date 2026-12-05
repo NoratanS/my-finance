@@ -36,3 +36,10 @@ The dialog owns the ids, the busy state, a ref-based in-flight guard (so two cli
 
 ## Out of scope
 Merge and other non-delete dialogs. The forms' double-submit guard: FOLLOWUPS M5-02 stays open for forms. Changing any dialog's copy or layout. M7-03's password field: it goes in as children when M7-03 lands, or M7-03 keeps its own dialog if a form doesn't fit (its call, logged).
+
+## Orchestrator notes (from walkthrough W1)
+Also in scope, since they live in the same dialogs:
+- After a tag merge, tag delete or group delete, focus lands on <body> (major). Send it to the kept tag (merge), else the next card, else the page heading, as Budgets does, and announce what happened in a polite live region.
+- Merge copy: count only transactions that really gain the target tag and hide a line at 0 ("its 0 transactions will carry…"); "Tag to keep" starts on a "Choose a tag…" placeholder (TagDialogs).
+- Bulk Add tags result: add StatesBulk's second line ("1 already had it").
+- "New group…" from inside New tag: copy that fits ("This tag goes in it.") and focus back on the Group select.
