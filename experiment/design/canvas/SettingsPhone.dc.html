@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings, phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:#a9c9ff}
+.press{transition:transform 100ms ease-out}
+.press:active{transform:scale(0.97)}
+.field:focus{outline:2px solid #7fb0ff;outline-offset:-1px}
+.tab:active svg{transform:scale(0.92)}
+.tab svg{transition:transform 100ms ease-out}
+a:focus-visible,button:focus-visible{outline:2px solid #7fb0ff;outline-offset:2px}
+.tab:focus-visible{outline-offset:-2px;border-radius:12px}
+@media (prefers-reduced-transparency: reduce){.glass{background:#0c0c0e !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}}
+@media (prefers-reduced-motion: reduce){.press,.tab svg{transition:none}.press:active,.tab:active svg{transform:none}}
+</style>
+</helmet>
+<div style="--bg: #0c0c0e; --surface: #1a1a1d; --surface2: #26262b; --text: #f4f4f6; --text2: #a4a4ad; --sep: rgba(255,255,255,0.09); --accent: #7fb0ff; --accent-ink: #08172e; --over: #ffb86b; --danger: #ff9d8f; min-height: 2160px; display: flex; flex-direction: column; background: var(--bg); color: var(--text); color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 15px; line-height: 1.47; font-optical-sizing: auto; -webkit-font-smoothing: antialiased">
+
+<header class="glass" style="position: sticky; top: 0; z-index: 10; background: rgba(12,12,14,0.72); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); border-bottom: 1px solid var(--sep)">
+<div style="min-height: 56px; box-sizing: border-box; padding: 6px 12px 6px 16px; display: flex; align-items: center; gap: 8px">
+<h1 style="flex: 1 1 auto; min-width: 0; margin: 0; font-size: 22px; line-height: 1.2; font-weight: 700; letter-spacing: -0.014em">Settings</h1>
+</div>
+</header>
+
+<main style="flex: 1 1 auto; padding: 16px 16px 48px; display: flex; flex-direction: column; gap: 16px">
+
+<div style="padding: 0 4px; font-size: 13px; font-weight: 600; color: var(--text2); letter-spacing: 0.01em">chris@example.com</div>
+
+<section aria-labelledby="stp-ledger" style="background: var(--surface); border-radius: 24px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h2 id="stp-ledger" style="margin: 0; font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em">Ledger</h2>
+<p style="margin: 0; font-size: 13px; color: var(--text2)">Every amount you record uses this currency.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="stp-currency" style="font-size: 13px; font-weight: 600; color: var(--text2)">Currency</label>
+<input id="stp-currency" class="field" readonly value="PLN · Polish złoty" aria-describedby="stp-currency-hint" style="width: 100%; min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--sep); border-radius: 12px; background: transparent; color: var(--text); font: inherit; font-size: 16px">
+<div id="stp-currency-hint" style="font-size: 13px; color: var(--text2)">Currency is fixed once you’ve added a transaction.</div>
+</div>
+</section>
+
+<section aria-labelledby="stp-password" style="background: var(--surface); border-radius: 24px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+<h2 id="stp-password" style="margin: 0; font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em">Password</h2>
+<form aria-labelledby="stp-password" style="display: flex; flex-direction: column; gap: 16px">
+<input type="email" value="chris@example.com" autocomplete="username" readonly hidden>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="stp-current" style="font-size: 13px; font-weight: 600; color: var(--text2)">Current password</label>
+<div style="position: relative">
+<input id="stp-current" class="field" type="password" autocomplete="current-password" style="width: 100%; min-height: 44px; box-sizing: border-box; padding: 0 72px 0 12px; border: 1px solid transparent; border-radius: 12px; background: var(--surface2); color: var(--text); font: inherit; font-size: 16px">
+<button type="button" aria-label="Show current password" aria-controls="stp-current" aria-pressed="false" style="position: absolute; right: 2px; top: 0; min-height: 44px; padding: 0 12px; border: none; border-radius: 10px; background: transparent; color: var(--accent); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Show</button>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="stp-new" style="font-size: 13px; font-weight: 600; color: var(--text2)">New password</label>
+<div style="position: relative">
+<input id="stp-new" class="field" type="password" autocomplete="new-password" aria-describedby="stp-new-hint" style="width: 100%; min-height: 44px; box-sizing: border-box; padding: 0 72px 0 12px; border: 1px solid transparent; border-radius: 12px; background: var(--surface2); color: var(--text); font: inherit; font-size: 16px">
+<button type="button" aria-label="Show new password" aria-controls="stp-new" aria-pressed="false" style="position: absolute; right: 2px; top: 0; min-height: 44px; padding: 0 12px; border: none; border-radius: 10px; background: transparent; color: var(--accent); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Show</button>
+</div>
+<div id="stp-new-hint" style="font-size: 13px; color: var(--text2)">At least 12 characters. Changing it signs you out on your other devices.</div>
+</div>
+<button type="submit" class="press" style="min-height: 44px; padding: 0 20px; border-radius: 999px; border: none; background: rgba(127,176,255,0.16); color: var(--accent); font: inherit; font-size: 15px; font-weight: 650; cursor: pointer">Change password</button>
+</form>
+</section>
+
+<section aria-labelledby="stp-admin" style="display: flex; flex-direction: column; gap: 16px; padding-top: 16px">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 0 4px">
+<h2 id="stp-admin" style="margin: 0; font-size: 28px; line-height: 1.14; font-weight: 700; letter-spacing: -0.018em">Admin</h2>
+<span style="font-size: 13px; color: var(--text2)">Only you see this section.</span>
+</div>
+
+<div style="background: var(--surface); border-radius: 24px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h3 id="stp-invite" style="margin: 0; font-size: 17px; line-height: 1.25; font-weight: 650; letter-spacing: -0.008em">Invite someone</h3>
+<p style="margin: 0; font-size: 13px; color: var(--text2)">You get a single-use link, valid for 7 days. The app doesn’t send email, so send it to them yourself.</p>
+</div>
+<form aria-labelledby="stp-invite" style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="stp-invite-email" style="font-size: 13px; font-weight: 600; color: var(--text2)">Their email</label>
+<input id="stp-invite-email" class="field" type="email" placeholder="name@example.com" style="width: 100%; min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: var(--surface2); color: var(--text); font: inherit; font-size: 16px">
+</div>
+<button type="submit" class="press" style="min-height: 44px; padding: 0 20px; border-radius: 999px; border: none; background: rgba(127,176,255,0.16); color: var(--accent); font: inherit; font-size: 15px; font-weight: 650; cursor: pointer">Create invite link</button>
+</form>
+</div>
+
+<div style="background: var(--surface); border-radius: 24px; padding: 20px 12px 8px; display: flex; flex-direction: column">
+<div style="display: flex; align-items: baseline; gap: 8px; padding: 0 8px 8px">
+<h3 style="margin: 0; font-size: 17px; line-height: 1.25; font-weight: 650; letter-spacing: -0.008em">Pending invites</h3>
+<span style="font-size: 13px; color: var(--text2)">2</span>
+</div>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+<li style="display: flex; align-items: center; gap: 8px; padding: 6px 0 6px 8px">
+<span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 500; overflow-wrap: anywhere">piotr@example.com</span><span style="font-size: 13px; color: var(--text2)">Expires 15 Nov</span></span>
+<button type="button" class="press" aria-label="Revoke invite for piotr@example.com" style="flex: none; min-height: 44px; padding: 0 12px; border: none; border-radius: 999px; background: transparent; color: var(--danger); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Revoke</button>
+</li>
+<li style="display: flex; align-items: center; gap: 8px; padding: 6px 0 6px 8px; border-top: 1px solid var(--sep)">
+<span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 500; overflow-wrap: anywhere">kasia@example.com</span><span style="font-size: 13px; color: var(--text2)">Expires 17 Nov</span></span>
+<button type="button" class="press" aria-label="Revoke invite for kasia@example.com" style="flex: none; min-height: 44px; padding: 0 12px; border: none; border-radius: 999px; background: transparent; color: var(--danger); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Revoke</button>
+</li>
+</ul>
+</div>
+
+<div style="background: var(--surface); border-radius: 24px; padding: 20px 12px 8px; display: flex; flex-direction: column">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 0 8px 8px">
+<div style="display: flex; align-items: baseline; gap: 8px">
+<h3 style="margin: 0; font-size: 17px; line-height: 1.25; font-weight: 650; letter-spacing: -0.008em">Users</h3>
+<span style="font-size: 13px; color: var(--text2)">4</span>
+</div>
+<p style="margin: 0; font-size: 13px; color: var(--text2)">A reset link works once and expires after 24 hours.</p>
+</div>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+<li style="display: flex; flex-direction: column; gap: 2px; padding: 10px 8px">
+<span style="display: inline-flex; align-items: center; gap: 8px"><span style="font-weight: 500; overflow-wrap: anywhere">chris@example.com</span><span style="display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: 999px; background: var(--surface2); font-size: 12px; font-weight: 600; color: var(--text2)">You</span></span>
+<span style="font-size: 13px; color: var(--text2)">Joined 2 Nov 2026</span>
+</li>
+<li style="display: flex; flex-direction: column; gap: 8px; padding: 10px 8px; border-top: 1px solid var(--sep)">
+<span style="display: flex; flex-direction: column"><span style="font-weight: 500; overflow-wrap: anywhere">marta@example.com</span><span style="font-size: 13px; color: var(--text2)">Joined 3 Nov 2026</span></span>
+<button type="button" class="press" aria-label="Create reset link for marta@example.com" style="min-height: 44px; padding: 0 14px; border: 1px solid var(--sep); border-radius: 999px; background: rgba(255,255,255,0.06); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Create reset link</button>
+</li>
+<li style="display: flex; flex-direction: column; gap: 8px; padding: 10px 8px; border-top: 1px solid var(--sep)">
+<span style="display: flex; flex-direction: column"><span style="font-weight: 500; overflow-wrap: anywhere">tomek@example.com</span><span style="font-size: 13px; color: var(--text2)">Joined 5 Nov 2026</span></span>
+<button type="button" class="press" aria-label="Create reset link for tomek@example.com" style="min-height: 44px; padding: 0 14px; border: 1px solid var(--sep); border-radius: 999px; background: rgba(255,255,255,0.06); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Create reset link</button>
+</li>
+<li style="display: flex; flex-direction: column; gap: 8px; padding: 10px 8px; border-top: 1px solid var(--sep)">
+<span style="display: flex; flex-direction: column"><span style="font-weight: 500; overflow-wrap: anywhere">ania@example.com</span><span style="font-size: 13px; color: var(--text2)">Joined 8 Nov 2026</span></span>
+<button type="button" class="press" aria-label="Create reset link for ania@example.com" style="min-height: 44px; padding: 0 14px; border: 1px solid var(--sep); border-radius: 999px; background: rgba(255,255,255,0.06); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Create reset link</button>
+</li>
+</ul>
+</div>
+
+</section>
+</main>
+
+<nav class="glass" aria-label="Main" style="position: sticky; bottom: 0; z-index: 10; background: rgba(12,12,14,0.72); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); border-top: 1px solid var(--sep)">
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 4px 4px 24px">
+<a href="Main.dc.html" class="tab" style="min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; line-height: 1.1; font-weight: 500; letter-spacing: 0.01em; text-decoration: none; color: var(--text2)"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.75"></rect><rect x="13.5" y="3.5" width="7" height="7" rx="1.75"></rect><rect x="3.5" y="13.5" width="7" height="7" rx="1.75"></rect><rect x="13.5" y="13.5" width="7" height="7" rx="1.75"></rect></svg>Dashboard</a>
+<a href="Transactions.dc.html" class="tab" style="min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; line-height: 1.1; font-weight: 500; letter-spacing: 0.01em; text-decoration: none; color: var(--text2)"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"></path></svg>Transactions</a>
+<a href="Budgets.dc.html" class="tab" style="min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; line-height: 1.1; font-weight: 500; letter-spacing: 0.01em; text-decoration: none; color: var(--text2)"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16.5a8 8 0 1 1 16 0"></path><path d="M12 16.5l3.5-4.5"></path><path d="M4 20h16"></path></svg>Budgets</a>
+<a href="MoreSheetPhone.dc.html" class="tab" aria-haspopup="dialog" aria-label="More, current section" style="min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; line-height: 1.1; font-weight: 650; letter-spacing: 0.01em; text-decoration: none; color: var(--accent)"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5.5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="18.5" cy="12" r="1.6"></circle></svg>More</a>
+</div>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":2160}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

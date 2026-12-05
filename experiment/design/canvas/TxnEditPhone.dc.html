@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Edit and delete transaction, phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:#a9c9ff}
+.press{transition:transform 100ms ease-out}
+.press:active{transform:scale(0.97)}
+a:focus-visible,button:focus-visible{outline:2px solid #7fb0ff;outline-offset:2px}
+.field:focus{outline:2px solid #7fb0ff;outline-offset:-1px}
+.row:hover{background:rgba(255,255,255,0.04)}
+.card:hover{background:#222226}
+.tab svg{transition:transform 100ms ease-out}
+.tab:active svg{transform:scale(0.92)}
+.tab:focus-visible{outline-offset:-2px;border-radius:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:0 10px;border-radius:999px;background:#26262b;font-size:13px;font-weight:600;white-space:nowrap}
+.dot{width:7px;height:7px;border-radius:50%;flex:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.sk{display:block;border-radius:7px;background:rgba(255,255,255,0.07)}
+@media (prefers-reduced-transparency: reduce){.glass{background:#0c0c0e !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}}
+@media (prefers-reduced-motion: reduce){.press,.tab svg{transition:none}.press:active,.tab:active svg{transform:none}}
+</style>
+</helmet>
+<div style="--bg: #0c0c0e; --surface: #1a1a1d; --surface2: #26262b; --text: #f4f4f6; --text2: #a4a4ad; --sep: rgba(255,255,255,0.09); --accent: #7fb0ff; --accent-ink: #08172e; --pos: #6fd6ad; --over: #ffb86b; --danger: #ff9d8f; width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 15px; line-height: 1.47; font-optical-sizing: auto; -webkit-font-smoothing: antialiased; color-scheme: dark">
+<div aria-hidden="true" style="position: absolute; inset: 0; background: #000"></div>
+<div aria-hidden="true" style="position: absolute; left: 10px; right: 10px; top: 20px; height: 120px; border-radius: 28px 28px 0 0; background: var(--bg); opacity: 0.55"></div>
+<div role="dialog" aria-label="Edit transaction" style="position: absolute; left: 0; right: 0; bottom: 0; top: 52px; box-sizing: border-box; border-radius: 28px 28px 0 0; background: #1e1e22; border-top: 1px solid rgba(255,255,255,0.1); box-shadow: 0 -12px 48px rgba(0,0,0,0.5); display: flex; flex-direction: column">
+<div style="padding: 8px 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px">
+<span aria-hidden="true" style="width: 36px; height: 5px; border-radius: 3px; background: var(--text2); opacity: 0.5"></span>
+<div style="width: 100%; display: flex; align-items: center; justify-content: space-between">
+<button type="button" class="press" style="min-width: 76px; min-height: 44px; padding: 0 12px; border: none; background: transparent; color: var(--accent); font: inherit; font-size: 16px; text-align: left; cursor: pointer">Cancel</button>
+<h2 style="margin: 0; font-size: 16px; font-weight: 650">Edit transaction</h2>
+<button type="button" class="press" style="min-width: 76px; min-height: 44px; padding: 0 12px; border: none; background: transparent; color: var(--accent); font: inherit; font-size: 16px; font-weight: 650; text-align: right; cursor: pointer">Save</button>
+</div>
+</div>
+<div style="padding: 8px 16px 0; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0 4px">
+<label for="ep-amount" style="font-size: 13px; font-weight: 600; color: var(--text2)">Amount (PLN)</label>
+<input id="ep-amount" class="field" inputmode="decimal" value="84,20" style="width: 100%; min-height: 64px; box-sizing: border-box; border: none; border-radius: 12px; background: transparent; color: var(--text); text-align: center; font: inherit; font-size: 52px; line-height: 1.1; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums">
+</div>
+<div role="group" aria-label="Type" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 3px; border-radius: 12px; background: var(--surface2)"><button type="button" aria-pressed="true" style="min-height: 44px; padding: 0 14px; border: none; border-radius: 9px; background: #4a4a52; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.4); cursor: pointer">Expense</button><button type="button" aria-pressed="false" style="min-height: 44px; padding: 0 14px; border: none; border-radius: 9px; background: transparent; color: var(--text2); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Income</button></div>
+<div style="border-radius: 20px; background: var(--surface2); padding: 0 16px; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 6px; min-height: 52px; padding: 6px 0; flex-wrap: wrap">
+<label for="ep-tags" style="flex: none; margin-right: 6px; font-size: 16px">Tags</label><span style="display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 4px 0 12px; border-radius: 999px; background: rgba(255,255,255,0.1); font-size: 14px; font-weight: 600"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #eeaabc; flex: none"></span>Alcohol<button type="button" aria-label="Remove tag Alcohol" style="width: 28px; height: 28px; padding: 0; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 2l6 6M8 2 2 8"></path></svg></button></span><span style="display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 4px 0 12px; border-radius: 999px; background: rgba(255,255,255,0.1); font-size: 14px; font-weight: 600"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #a8cdec; flex: none"></span>Lidl<button type="button" aria-label="Remove tag Lidl" style="width: 28px; height: 28px; padding: 0; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 2l6 6M8 2 2 8"></path></svg></button></span><span style="display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 4px 0 12px; border-radius: 999px; background: rgba(255,255,255,0.1); font-size: 14px; font-weight: 600"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #d6b0e4; flex: none"></span>Party<button type="button" aria-label="Remove tag Party" style="width: 28px; height: 28px; padding: 0; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 2l6 6M8 2 2 8"></path></svg></button></span>
+<input id="ep-tags" class="field" placeholder="Add a tag" style="flex: 1 1 80px; min-width: 0; min-height: 44px; border: none; border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: 16px">
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-top: 1px solid var(--sep)"><label for="ep-date" style="flex: none; font-size: 16px">Date</label><input id="ep-date" class="field" type="date" value="2026-10-09" max="2026-10-10" style="min-height: 44px; border: none; border-radius: 8px; background: transparent; color: var(--text2); font: inherit; font-size: 16px; text-align: right"></div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-top: 1px solid var(--sep)"><label for="ep-desc" style="flex: none; font-size: 16px">Description</label><input id="ep-desc" class="field" value="Drinks for Saturday" style="flex: 1 1 auto; min-width: 0; min-height: 44px; border: none; border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: 16px; text-align: right"></div>
+</div>
+<button type="button" class="press" style="width: 100%; min-height: 52px; border-radius: 999px; border: none; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: 16px; font-weight: 650; cursor: pointer">Save changes</button>
+<button type="button" class="press" style="width: 100%; min-height: 52px; border-radius: 999px; border: none; background: rgba(255,157,143,0.12); color: var(--danger); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer">Delete transaction</button>
+</div>
+</div>
+
+<div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(0,0,0,0.5)"></div>
+<div role="alertdialog" aria-label="Delete this transaction?" style="position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 8px">
+<div style="border-radius: 20px; background: rgba(44,44,50,0.96); border: 1px solid rgba(255,255,255,0.12); overflow: hidden; display: flex; flex-direction: column">
+<div style="padding: 16px 20px 14px; display: flex; flex-direction: column; gap: 4px; text-align: center">
+<h3 style="margin: 0; font-size: 15px; font-weight: 650">Delete “Drinks for Saturday”?</h3>
+<span style="font-size: 13px; color: var(--text2)">−84,20 PLN · 9 Oct. This can't be undone.</span>
+</div>
+<button type="button" class="press" style="min-height: 56px; border: none; border-top: 1px solid var(--sep); background: transparent; color: var(--danger); font: inherit; font-size: 17px; font-weight: 600; cursor: pointer">Delete transaction</button>
+</div>
+<button type="button" class="press" style="min-height: 56px; border-radius: 20px; border: none; background: rgba(44,44,50,0.96); color: var(--accent); font: inherit; font-size: 17px; font-weight: 650; cursor: pointer">Cancel</button>
+<div style="height: 16px"></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

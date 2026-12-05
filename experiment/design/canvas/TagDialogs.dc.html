@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tags: New tag and Delete tag dialogs</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="--surface2: #26262b; --text: #f4f4f6; --text2: #a4a4ad; --sep: rgba(255,255,255,0.1); --accent: #7fb0ff; --accent-ink: #08172e; --danger: #ff9d8f; width: 1000px; height: 600px; box-sizing: border-box; padding: 40px; background: #060607; color: var(--text); color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 15px; line-height: 1.47; -webkit-font-smoothing: antialiased; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; align-items: start">
+
+<form aria-label="New tag" style="box-sizing: border-box; padding: 28px; border-radius: 28px; background: #1e1e22; border: 1px solid var(--sep); box-shadow: 0 24px 80px rgba(0,0,0,0.6); display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0 0 4px; font-size: 22px; line-height: 1.2; font-weight: 700; letter-spacing: -0.016em">New tag</h2>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="nt-name" style="font-size: 13px; font-weight: 600; color: var(--text2)">Name</label>
+<input id="nt-name" value="Cinema" maxlength="40" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: var(--surface2); color: var(--text); font: inherit; outline: 2px solid var(--accent); outline-offset: -1px">
+<span style="font-size: 13px; color: var(--text2)">Letter case doesn't matter: “cinema” and “Cinema” are one tag.</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span id="nt-color" style="font-size: 13px; font-weight: 600; color: var(--text2)">Colour <span style="font-weight: 400">· optional</span></span>
+<div role="group" aria-labelledby="nt-color" style="display: flex; flex-wrap: wrap; gap: 0; margin: 0 -8px">
+<button type="button" aria-label="No colour" aria-pressed="true" style="width: 44px; height: 44px; padding: 0; border: none; border-radius: 50%; background: transparent; cursor: pointer; display: inline-flex; align-items: center; justify-content: center"><span style="width: 26px; height: 26px; box-sizing: border-box; border-radius: 50%; border: 2px dashed var(--text2); box-shadow: 0 0 0 3px #1e1e22, 0 0 0 5px var(--accent)"></span></button>
+<button type="button" aria-label="Lavender" aria-pressed="false" style="width: 44px; height: 44px; padding: 0; border: none; border-radius: 50%; background: transparent; cursor: pointer; display: inline-flex; align-items: center; justify-content: center"><span style="width: 26px; height: 26px; border-radius: 50%; background: #c3b3ee"></span></button>
+<button type="button" aria-label="Mint" aria-pressed="false" style="width: 44px; height: 44px; padding: 0; border: none; border-radius: 50%; background: transparent; cursor: pointer; display: inline-flex; align-items: center; justify-content: center"><span style="width: 26px; height: 26px; border-radius: 50%; background: #a4d9c6"></span></button>
+<button type="button" aria-label="Sky" aria-pressed="false" style="width: 44px; height: 44px; padding: 0; border: none; border-radius: 50%; background: transparent; cursor: pointer; display: inline-flex; align-items: center; justify-content: center"><span style="width: 26px; height: 26px; border-radius: 50%; background: #a8cdec"></span></button>
+<button type="button" aria-label="Peach" aria-pressed="false" style="width: 44px; height: 44px; padding: 0; border: none; border-radius: 50%; background: transparent; cursor: pointer; display: inline-flex; align-items: center; justify-content: center"><span style="width: 26px; height: 26px; border-radius: 50%; background: #f2c4a0"></span></button>
+<button type="button" aria-label="Rose" aria-pressed="false" style="width: 44px; height: 44px; padding: 0; border: none; border-radius: 50%; background: transparent; cursor: pointer; display: inline-flex; align-items: center; justify-content: center"><span style="width: 26px; height: 26px; border-radius: 50%; background: #eeaabc"></span></button>
+<button type="button" aria-label="Butter" aria-pressed="false" style="width: 44px; height: 44px; padding: 0; border: none; border-radius: 50%; background: transparent; cursor: pointer; display: inline-flex; align-items: center; justify-content: center"><span style="width: 26px; height: 26px; border-radius: 50%; background: #ecdca0"></span></button>
+<button type="button" aria-label="Lilac" aria-pressed="false" style="width: 44px; height: 44px; padding: 0; border: none; border-radius: 50%; background: transparent; cursor: pointer; display: inline-flex; align-items: center; justify-content: center"><span style="width: 26px; height: 26px; border-radius: 50%; background: #d6b0e4"></span></button>
+<button type="button" aria-label="Seafoam" aria-pressed="false" style="width: 44px; height: 44px; padding: 0; border: none; border-radius: 50%; background: transparent; cursor: pointer; display: inline-flex; align-items: center; justify-content: center"><span style="width: 26px; height: 26px; border-radius: 50%; background: #b7dccb"></span></button>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="nt-group" style="font-size: 13px; font-weight: 600; color: var(--text2)">Group <span style="font-weight: 400">· optional</span></label>
+<select id="nt-group" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: var(--surface2); color: var(--text); font: inherit"><option>No group</option><option>Shops</option><option>Occasions</option><option>People</option></select>
+</div>
+<div style="display: flex; justify-content: flex-end; gap: 12px; padding-top: 8px">
+<button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--sep); background: rgba(255,255,255,0.06); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Cancel</button>
+<button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: none; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer">Create tag</button>
+</div>
+</form>
+
+<div role="alertdialog" aria-label="Delete the tag Party" style="box-sizing: border-box; padding: 28px; border-radius: 28px; background: #1e1e22; border: 1px solid var(--sep); box-shadow: 0 24px 80px rgba(0,0,0,0.6); display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 22px; line-height: 1.2; font-weight: 700; letter-spacing: -0.016em">Delete the tag “Party”?</h2>
+<div style="color: var(--text2)">The transactions stay. They lose this tag, and this can't be undone.</div>
+<div style="border-radius: 16px; background: var(--surface2); padding: 4px 16px; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 0"><span>17 transactions</span><span style="color: var(--text2)">lose the tag</span></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; padding-top: 4px">
+<label for="dt-merge" style="font-size: 13px; font-weight: 600; color: var(--text2)">Or keep everything by merging it into another tag</label>
+<div style="display: flex; gap: 12px">
+<select id="dt-merge" style="flex: 1 1 auto; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: var(--surface2); color: var(--text); font: inherit"><option>Choose a tag…</option><option>Eating out</option><option>Alcohol</option><option>Travel</option></select>
+<button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: none; background: rgba(127,176,255,0.16); color: var(--accent); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer">Merge</button>
+</div>
+</div>
+<div style="display: flex; justify-content: flex-end; gap: 12px; padding-top: 8px">
+<button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--sep); background: rgba(255,255,255,0.06); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Cancel</button>
+<button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid rgba(255,157,143,0.4); background: rgba(255,157,143,0.14); color: var(--danger); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer">Delete tag</button>
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1000,"height":600}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

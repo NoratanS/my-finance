@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bulk tagging: picker and result</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="--surface2: #26262b; --text: #f4f4f6; --text2: #a4a4ad; --sep: rgba(255,255,255,0.1); --accent: #7fb0ff; --accent-ink: #08172e; width: 1000px; height: 640px; box-sizing: border-box; padding: 40px; background: #0c0c0e; color: var(--text); color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 15px; line-height: 1.47; -webkit-font-smoothing: antialiased; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; align-items: end">
+
+<div style="display: flex; flex-direction: column; align-items: center; gap: 12px">
+<div role="dialog" aria-label="Add tags to 12 transactions" style="width: 100%; box-sizing: border-box; border-radius: 20px; background: rgba(44,44,50,0.92); border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 16px 48px rgba(0,0,0,0.55); padding: 8px; display: flex; flex-direction: column">
+<div style="padding: 8px 12px 4px; font-weight: 650">Add tags to 12 transactions</div>
+<div style="position: relative; padding: 4px 0">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#a4a4ad" stroke-width="1.6" stroke-linecap="round" style="position: absolute; left: 12px; top: 18px"><circle cx="7" cy="7" r="4.5"></circle><path d="m10.5 10.5 3 3"></path></svg>
+<input aria-label="Find a tag" placeholder="Find a tag" style="width: 100%; min-height: 44px; box-sizing: border-box; padding: 0 12px 0 38px; border: none; border-radius: 10px; background: rgba(255,255,255,0.06); color: var(--text); font: inherit">
+</div>
+<div style="padding: 8px 12px 4px; font-size: 12px; font-weight: 600; color: var(--text2)">Recently used</div>
+<button type="button" role="option" aria-selected="true" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: none; border-radius: 10px; background: rgba(127,176,255,0.16); color: var(--text); font: inherit; text-align: left; cursor: pointer"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #ecdca0; flex: none"></span><span style="flex: 1 1 auto">Biedronka<span style="color: var(--text2)"> · Shops</span></span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#7fb0ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.5 5.5 10.5 11.5 3.5"></path></svg></button>
+<button type="button" role="option" aria-selected="true" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: none; border-radius: 10px; background: rgba(127,176,255,0.16); color: var(--text); font: inherit; text-align: left; cursor: pointer"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #a4d9c6; flex: none"></span><span style="flex: 1 1 auto">Groceries</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#7fb0ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.5 5.5 10.5 11.5 3.5"></path></svg></button>
+<button type="button" role="option" aria-selected="false" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: none; border-radius: 10px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #a8cdec; flex: none"></span><span style="flex: 1 1 auto">Lidl<span style="color: var(--text2)"> · Shops</span></span></button>
+<button type="button" role="option" aria-selected="false" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: none; border-radius: 10px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #a4d9c6; flex: none"></span><span style="flex: 1 1 auto">Food</span></button>
+<button type="button" role="option" aria-selected="false" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: none; border-radius: 10px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #c3b3ee; flex: none"></span><span style="flex: 1 1 auto">Home</span></button>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; padding: 10px 4px 2px 12px; border-top: 1px solid var(--sep)">
+<span style="font-size: 13px; color: var(--text2)">Existing tags stay. Nothing is replaced.</span>
+<button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: none; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer">Add 2 tags</button>
+</div>
+</div>
+<div role="toolbar" aria-label="12 transactions selected" style="display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 22px; border-radius: 999px; background: rgba(44,44,50,0.92); border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 16px 48px rgba(0,0,0,0.55)">
+<span style="font-weight: 600; margin-right: 12px">12 selected</span>
+<button type="button" aria-expanded="true" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: none; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 2v10M2 7h10"></path></svg>Add tags</button>
+<button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: none; background: rgba(255,255,255,0.1); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Remove tags</button>
+<button type="button" aria-label="Clear selection" style="width: 44px; height: 44px; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 2l6 6M8 2 2 8"></path></svg></button>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; align-items: center; gap: 12px">
+<div role="status" style="width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 14px; padding: 14px 8px 14px 20px; border-radius: 20px; background: rgba(44,44,50,0.92); border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 16px 48px rgba(0,0,0,0.55)">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#6fd6ad" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><circle cx="10" cy="10" r="8"></circle><path d="M6.5 10.5 9 13l4.5-5.5"></path></svg>
+<span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 600">Added Biedronka and Groceries to 10 of 12</span><span style="font-size: 13px; color: var(--text2)">2 transactions already have 5 tags.</span></span>
+<button type="button" style="min-height: 44px; padding: 0 12px; border: none; border-radius: 999px; background: transparent; color: var(--accent); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Show them</button>
+<button type="button" style="min-height: 44px; padding: 0 14px; border: none; border-radius: 999px; background: rgba(255,255,255,0.1); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Undo</button>
+</div>
+<div style="font-size: 13px; color: var(--text2); text-align: center">The selection clears after the action; the message leaves on its own after a few seconds.</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1000,"height":640}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

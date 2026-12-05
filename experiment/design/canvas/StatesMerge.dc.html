@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Merging tags: confirmation and rename collision</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="--surface2: #26262b; --text: #f4f4f6; --text2: #a4a4ad; --sep: rgba(255,255,255,0.1); --accent: #7fb0ff; --accent-ink: #08172e; --over: #ffb86b; width: 1000px; height: 600px; box-sizing: border-box; padding: 40px; background: #060607; color: var(--text); color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 15px; line-height: 1.47; -webkit-font-smoothing: antialiased; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; align-items: start">
+
+<div role="alertdialog" aria-label="Merge Restaurant into Eating out" style="box-sizing: border-box; padding: 28px; border-radius: 28px; background: #1e1e22; border: 1px solid var(--sep); box-shadow: 0 24px 80px rgba(0,0,0,0.6); display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 22px; line-height: 1.2; font-weight: 700; letter-spacing: -0.016em">Merge “Restaurant” into “Eating out”?</h2>
+<div style="color: var(--text2)">Everything tagged Restaurant becomes Eating out, and the tag Restaurant is removed. This can't be undone.</div>
+<div style="border-radius: 16px; background: var(--surface2); padding: 4px 16px; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 0"><span>14 transactions</span><span style="color: var(--text2)">move to Eating out</span></div>
+</div>
+<div style="display: flex; justify-content: flex-end; gap: 12px; padding-top: 8px">
+<button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--sep); background: rgba(255,255,255,0.06); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Cancel</button>
+<button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: none; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer">Merge tags</button>
+</div>
+</div>
+
+<div role="dialog" aria-label="Rename tag" style="box-sizing: border-box; padding: 28px; border-radius: 28px; background: #1e1e22; border: 1px solid var(--sep); box-shadow: 0 24px 80px rgba(0,0,0,0.6); display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 22px; line-height: 1.2; font-weight: 700; letter-spacing: -0.016em">Rename tag</h2>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="rn-name" style="font-size: 13px; font-weight: 600; color: var(--text2)">Name</label>
+<input id="rn-name" value="eating out" maxlength="40" aria-describedby="rn-hint" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: var(--surface2); color: var(--text); font: inherit; outline: 2px solid var(--over); outline-offset: -1px">
+<span id="rn-hint" role="status" style="font-size: 13px; color: var(--over); font-weight: 600">A tag named “Eating out” already exists.</span>
+</div>
+<div style="color: var(--text2)">You can merge Restaurant into it instead: its 14 transactions will carry Eating out.</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; padding-top: 8px">
+<button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--sep); background: rgba(255,255,255,0.06); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Cancel</button>
+<button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: none; background: rgba(127,176,255,0.16); color: var(--accent); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer">Merge into Eating out…</button>
+</div>
+<div style="padding-top: 12px; border-top: 1px solid var(--sep); font-size: 13px; color: var(--text2)">“Merge into…” opens the confirmation on the left, so the consequences are shown before anything changes.</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1000,"height":600}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
