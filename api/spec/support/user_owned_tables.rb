@@ -4,6 +4,20 @@ module UserOwnedTables
   # Not entered by the user: a sign-in, and the admin's invites naming other people's emails (grilling 25).
   NOT_BACKED_UP = %w[ sessions invites ].freeze
 
+  # Columns a backup row leaves out, as they aren't entered by the user: a new column fails the spec until the
+  # backup carries it or it is listed here.
+  DERIVED_COLUMNS = {
+    "tags" => %w[ normalized_name ], # the name, folded for uniqueness
+    "tag_groups" => %w[ normalized_name ],
+    "subscriptions" => %w[ charge_day ], # where a step lands, read from the first next charge
+    "transactions" => %w[ advanced_next_charge_to ], # where Mark as paid moved the next charge, to undo it
+    "saved_insights" => %w[ pinned_at ], # carried as pinned
+    "transaction_tags" => %w[ id ], # a join row is its pair of ids
+    "subscription_tags" => %w[ id ]
+  }.freeze
+  # Left out of every row: the user's key (the backup is theirs) and timestamps (grilling 25).
+  DERIVED_EVERYWHERE = %w[ user_id created_at updated_at ].freeze
+
   # Tables with an FK to users, then tables with an FK to one of those, and so on, so join tables count too.
   def self.names(left_out: [])
     owned = [ "users" ]
@@ -20,6 +34,13 @@ module UserOwnedTables
   def self.gaps(table, user, backup)
     user_key = connection.foreign_keys(table).find { it.to_table == "users" }
     user_key ? own_list_gaps(table, user_key.column, user, backup) : nested_gaps(table, backup)
+  end
+
+  # Columns of the table neither carried by the backup nor derived: a list's row keys, or a join table's pair of ids.
+  def self.column_gaps(table, backup)
+    carried = backup.key?(table) ? backup[table].first.to_h.keys : placement(table, backup).to_a.map(&:column)
+    left_out = connection.columns(table).map(&:name) - carried - DERIVED_EVERYWHERE - DERIVED_COLUMNS.fetch(table, [])
+    left_out.map { "#{table}.#{it}: not in the backup, nor on the derived list" }
   end
 
   def self.own_list_gaps(table, column, user, backup)

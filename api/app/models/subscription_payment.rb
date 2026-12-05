@@ -1,7 +1,9 @@
 # GLOSSARY: Mark as paid. Records one due charge as an expense and moves the next charge one step, in one DB transaction (ADR 0007).
 class SubscriptionPayment
   # The charge the page showed is no longer the next one: a double press, or another tab paid it.
-  class AlreadyPaid < StandardError; end
+  class AlreadyPaid < ApplicationError
+    problem :unprocessable_content, "This charge is already marked paid", type: "charge-already-paid"
+  end
 
   # Deletes a charge Mark as paid recorded; when it was the payment that made the next charge, that goes back to its date.
   # Returns whether it went back.

@@ -11,6 +11,15 @@ RSpec.describe Backup do
 
       expect(UserOwnedTables.gaps(table, marta, backup)).to eq([])
     end
+
+    it "carries every #{table} column the user entered" do
+      user = create(:user)
+      seed_everything(user)
+
+      backup = described_class.new(user).to_h.as_json
+
+      expect(UserOwnedTables.column_gaps(table, backup)).to eq([])
+    end
   end
 
   it "finds the join tables, which hold no user id" do

@@ -4,8 +4,12 @@ Insight = Data.define(:metric, :tag_ids, :untagged, :split, :group_id, :split_ta
 
 # A class body, not the define block, so the constants are Insight's rather than top-level.
 class Insight
-  # A plan the page doesn't offer; the API answers it with a 400.
-  class Unknown < ArgumentError; end
+  # A plan the page doesn't offer, naming the field.
+  class Unknown < ApplicationError
+    problem :bad_request, "Pick a plan the page offers", type: "about:blank"
+
+    def members = { errors: { message => [ "isn’t one the page offers" ] } }
+  end
 
   METRICS = %w[ spend income net ].freeze
   RANGES = %w[ this_month last_3_months last_6_months last_12_months year_to_date all_time ].freeze

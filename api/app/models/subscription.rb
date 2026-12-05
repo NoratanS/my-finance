@@ -1,7 +1,9 @@
 # GLOSSARY: Subscription. Price in minor units (ADR 0006); charge_day is the anchor a step clamps to, never sent to the API.
 class Subscription < ApplicationRecord
   # The form was opened on another next charge: a payment or another tab moved it since.
-  class Changed < StandardError; end
+  class Changed < ApplicationError
+    problem :conflict, "This subscription changed meanwhile", type: "subscription-changed"
+  end
 
   # Weekly ×52⁄12, quarterly ÷3, yearly ÷12, rounded half-up per row (ROUND of a numeric), so the rows add up to the total.
   # Raw SQL: ActiveRecord has no CASE; a fixed string, nothing sent.

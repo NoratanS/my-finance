@@ -1,7 +1,7 @@
 # One user's budgets for a timing (active, past or upcoming against today in their time zone), each with what it spent.
 class BudgetList
-  # A timing the page doesn't offer; the API answers it with a 400.
-  class Unknown < ArgumentError; end
+  # A timing the page doesn't offer.
+  class Unknown < TransactionFilter::Unknown; end
 
   TIMINGS = %w[ active past upcoming ].freeze
 

@@ -15,33 +15,13 @@ class ApplicationController < ActionController::API
     render_problem :bad_request, "Send every required field"
   end
 
-  rescue_from TransactionFilter::Unknown, TagTotals::Unknown, BudgetList::Unknown do |unknown|
-    render_problem :bad_request, "Pick a filter the list offers", errors: { unknown.message => [ "isn’t one the list offers" ] }
-  end
-
-  rescue_from Insight::Unknown do |unknown|
-    render_problem :bad_request, "Pick a plan the page offers", errors: { unknown.message => [ "isn’t one the page offers" ] }
+  # Each domain error names its own status, type, title and members (ApplicationError).
+  rescue_from ApplicationError do |error|
+    render_problem error.status, error.title, type: error.type, **error.members
   end
 
   rescue_from ActiveRecord::RecordNotFound do
     render_problem :not_found, "Not found"
-  end
-
-  # Its own type, so the form can tell a deleted tag from the transaction or budget it was saving.
-  rescue_from Tag::NotFound do
-    render_problem :not_found, "A tag was deleted elsewhere", type: "tag-not-found"
-  end
-
-  rescue_from SubscriptionPayment::AlreadyPaid do
-    render_problem :unprocessable_content, "This charge is already marked paid", type: "charge-already-paid"
-  end
-
-  rescue_from TagGroup::NotFound do
-    render_problem :not_found, "A tag group was deleted elsewhere", type: "tag-group-not-found"
-  end
-
-  rescue_from Subscription::Changed do
-    render_problem :conflict, "This subscription changed meanwhile", type: "subscription-changed"
   end
 
   # Every multi-row lock takes rows in one order, so this is a safety net: nothing was written, and a resend goes through.
@@ -59,17 +39,6 @@ class ApplicationController < ActionController::API
 
   rescue_from ActiveRecord::RecordInvalid do |invalid|
     render_problem :unprocessable_content, "Check the highlighted fields", errors: invalid.record.errors.to_hash
-  end
-
-  # tag-name-taken or tag-group-name-taken, carrying the record that has the name so the client can offer it.
-  rescue_from TagName::Taken do |taken|
-    model = taken.existing.model_name
-    render_problem :unprocessable_content, "You already have a #{model.human.downcase} with this name",
-                   type: "#{model.element.dasherize}-name-taken", errors: { name: [ taken.message ] }, existing_id: taken.existing.id
-  end
-
-  rescue_from Invite::NotPending do |not_pending|
-    render_problem :unprocessable_content, not_pending.message
   end
 
   private

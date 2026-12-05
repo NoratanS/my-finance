@@ -3,14 +3,23 @@
 module TagName
   extend ActiveSupport::Concern
 
-  # Another of the user's records already has this name.
-  class Taken < StandardError
+  # Another of the user's records already has this name: tag-name-taken or tag-group-name-taken, carrying the record
+  # that has it so the client can offer it.
+  class Taken < ApplicationError
+    problem :unprocessable_content
+
     attr_reader :existing
 
     def initialize(existing)
       @existing = existing
       super(existing.taken_message)
     end
+
+    def title = "You already have a #{existing.model_name.human.downcase} with this name"
+
+    def type = "#{existing.model_name.element.dasherize}-name-taken"
+
+    def members = { errors: { name: [ message ] }, existing_id: existing.id }
   end
 
   included do

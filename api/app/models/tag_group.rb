@@ -1,7 +1,9 @@
 # GLOSSARY: Tag group. Starts empty; deleting it leaves its tags in no group (the foreign key nullifies them).
 class TagGroup < ApplicationRecord
   # Another user's or a gone group named by a question, so the page can tell it from a missing tag.
-  class NotFound < StandardError; end
+  class NotFound < ApplicationError
+    problem :not_found, "A tag group was deleted elsewhere", type: "tag-group-not-found"
+  end
 
   belongs_to :user
   has_many :tags # rubocop:disable Rails/HasManyOrHasOneDependent

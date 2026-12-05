@@ -1,7 +1,11 @@
 # The transactions a list shows: one ledger narrowed to a period (a month, or all), a kind, tags (or none) and a description search.
 class TransactionFilter
-  # A value the list doesn't offer; the API answers it with a 400.
-  class Unknown < ArgumentError; end
+  # A value the list doesn't offer, named by the message; TagTotals and BudgetList answer theirs the same way.
+  class Unknown < ApplicationError
+    problem :bad_request, "Pick a filter the list offers", type: "about:blank"
+
+    def members = { errors: { message => [ "isn’t one the list offers" ] } }
+  end
 
   # No leading zero, so 5 and 05 can't be two ids for one tag.
   ID = /\A[1-9]\d*\z/

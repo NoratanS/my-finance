@@ -22,7 +22,9 @@ class Tag < ApplicationRecord
   TAG_FREE_JSONB = [].freeze
 
   # An id sent is gone or another user's; the API answers it apart from a missing record.
-  class NotFound < StandardError; end
+  class NotFound < ApplicationError
+    problem :not_found, "A tag was deleted elsewhere", type: "tag-not-found"
+  end
 
   belongs_to :user
   # None is No group.
