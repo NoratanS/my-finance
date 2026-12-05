@@ -19,3 +19,6 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - M5-01: a user whose subscriptions are all cancelled sees 'No subscriptions yet' → M5-05 must handle it
 - M5-02: on a phone the sheet's Tags box has no fill, unlike the other fields (TagField's max-md row style); the card shows TagField's keyboard hint above the board's tags hint → a TagField variant for forms
 - M4-03: editing a budget deleted elsewhere leaves focus undefined after Cancel (its opener is gone) and Save stays enabled → on budget-gone, close the dialog and focus the New budget button
+- M5-02 / app-wide: 'if (saving) return' guards miss two clicks in one tick (act(click;click) sends 2 POSTs); real double-clicks are caught → a ref-based in-flight guard in one shared hook
+- M2-08 review (pre-existing): a letter typed while a Back is landing undoes the Back (useFilterAddress.ts:33-38 replaces the entry Back landed on) → its own slice
+- Transactions search has no debounce: each keystroke replaces the address and refetches → debounce ~250ms if load matters
