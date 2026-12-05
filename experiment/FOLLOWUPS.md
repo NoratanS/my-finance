@@ -53,3 +53,5 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - X-10: useSearchWrite reads React Router's UNSAFE_DataRouterContext to see a Back before render → recheck on every react-router upgrade (a test pins the behaviour)
 - flaky: web 'budgets that fail to load offer to try again inside the card only' failed 1 in 4 full runs (126ms, fails fast → a sync read)
 - M5-05 tests read a list straight after the Current/Cancelled switch (each is its own query); orchestrator wrapped 3 in waitFor at the M6-06 merge
+- M7-02: no guard for a new user-entered column on a table already in the backup → extend backup_coverage_spec to columns (allow-list of derived ones like charge_day)
+- M7-02: saved insights keep pinned_at; 20k transactions = 3.30 MB, 0.11 s, no streaming (PRD production-size follow-up stands)
