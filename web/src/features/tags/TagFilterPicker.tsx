@@ -4,7 +4,7 @@ import { floatingClass } from '@/components/ui/floatingStyles'
 import { PlusIcon } from '@/components/ui/PlusIcon'
 import type { components } from '@/api/schema'
 import { TagDot } from '@/features/tags/TagDot'
-import { tagLimit, tagLimitReached } from '@/features/tags/tagLimit'
+import { limitReached, tagLimit } from '@/features/tags/tagLimit'
 import { matchesSearch } from '@/lib/search'
 import { aToZ } from '@/lib/tagOrder'
 
@@ -22,6 +22,9 @@ export function TagFilterPicker({
   describedBy,
   removeLabel = (name) => `Remove filter ${name}`,
   addLabel,
+  limit = tagLimit,
+  label = 'Filter by tag',
+  hint = 'Shows transactions that carry all chosen tags.',
 }: {
   tags: Tag[]
   value: number[]
@@ -33,6 +36,11 @@ export function TagFilterPicker({
   removeLabel?: (name: string) => string
   // Given, the trigger is a bare "+" with this name, chips or not (Insights' board).
   addLabel?: string
+  // How many may be chosen; past it the other options are off and the foot says why (Insights' split takes 8).
+  limit?: number
+  // The popover's name, and the line at its foot below the limit.
+  label?: string
+  hint?: string
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -41,7 +49,7 @@ export function TagFilterPicker({
 
   const chosen = aToZ(tags.filter((tag) => value.includes(tag.id)))
   const options = aToZ(tags.filter((tag) => matchesSearch(tag.name, query)))
-  const full = value.length >= tagLimit
+  const full = value.length >= limit
 
   const toggle = (tagId: number) => {
     onChange((tagIds) =>
@@ -105,7 +113,7 @@ export function TagFilterPicker({
           <div
             id={pickerId}
             role="dialog"
-            aria-label="Filter by tag"
+            aria-label={label}
             onKeyDown={(event) => {
               if (event.key !== 'Escape') return
               event.stopPropagation()
@@ -194,9 +202,7 @@ export function TagFilterPicker({
               role="status"
               className="mt-1 border-t border-divider px-3 pt-2.5 pb-1 text-[13px] text-text-muted"
             >
-              {full
-                ? tagLimitReached
-                : 'Shows transactions that carry all chosen tags.'}
+              {full ? limitReached(limit) : hint}
             </div>
           </div>
         )}

@@ -31,6 +31,7 @@ export function askedPlan(url: string): InsightPlan {
     untagged: params.get('untagged') === 'true',
     split: (params.get('split') ?? 'none') as InsightPlan['split'],
     group_id: params.has('group_id') ? Number(params.get('group_id')) : null,
+    split_tag_ids: params.getAll('split_tag_ids[]').map(Number),
     range: (params.get('range') ?? 'last_3_months') as InsightPlan['range'],
     interval: (params.get('interval') ?? 'total') as InsightPlan['interval'],
   }

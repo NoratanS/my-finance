@@ -394,6 +394,17 @@ paths:
           type: integer
         description: The tag group to split by, only with split=group; another user's
           or a gone group is a 404 tag-group-not-found
+      - name: split_tag_ids[]
+        in: query
+        required: false
+        schema:
+          type: array
+          items:
+            type: integer
+          minItems: 1
+          maxItems: 8
+        description: The 1–8 tags to split by, only with split=tags, each a series
+          even at 0; another user's or a gone tag is a 404 tag-not-found
       responses:
         '200':
           description: spend tagged Food over the last 3 months, as one total
@@ -2674,6 +2685,7 @@ components:
       enum:
       - none
       - group
+      - tags
     InsightPlan:
       type: object
       properties:
@@ -2690,6 +2702,10 @@ components:
         group_id:
           type: integer
           nullable: true
+        split_tag_ids:
+          type: array
+          items:
+            type: integer
         range:
           "$ref": "#/components/schemas/InsightRange"
         interval:
@@ -2700,6 +2716,7 @@ components:
       - untagged
       - split
       - group_id
+      - split_tag_ids
       - range
       - interval
       additionalProperties: false

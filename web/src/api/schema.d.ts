@@ -730,13 +730,14 @@ export interface components {
         /** @enum {string} */
         InsightInterval: "total" | "day" | "week" | "month" | "quarter" | "year";
         /** @enum {string} */
-        InsightSplit: "none" | "group";
+        InsightSplit: "none" | "group" | "tags";
         InsightPlan: {
             metric: components["schemas"]["InsightMetric"];
             tag_ids: number[];
             untagged: boolean;
             split: components["schemas"]["InsightSplit"];
             group_id: number | null;
+            split_tag_ids: number[];
             range: components["schemas"]["InsightRange"];
             interval: components["schemas"]["InsightInterval"];
         };
@@ -1236,6 +1237,8 @@ export interface operations {
                 split?: components["schemas"]["InsightSplit"];
                 /** @description The tag group to split by, only with split=group; another user's or a gone group is a 404 tag-group-not-found */
                 group_id?: number;
+                /** @description The 1–8 tags to split by, only with split=tags, each a series even at 0; another user's or a gone tag is a 404 tag-not-found */
+                "split_tag_ids[]"?: number[];
             };
             header?: never;
             path?: never;

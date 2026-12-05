@@ -9,11 +9,12 @@ import {
   insightCaption,
   insightSubline,
   insightTitle,
-  overlapNote,
+  restName,
   seriesName,
-  splitGroupName,
+  splitNote,
 } from '@/features/insights/insightWords'
 import { ResultTable } from '@/features/insights/ResultTable'
+import { seriesColours } from '@/features/insights/seriesColours'
 import { SplitRows } from '@/features/insights/SplitRows'
 import { formatAmount, formatNet } from '@/lib/money'
 
@@ -93,12 +94,16 @@ function Answer({
   // The number never breaks inside; on a narrow card the code moves to the next line.
   const codeAt = figure.lastIndexOf(' ')
   const title = insightTitle(plan, tags, groups)
-  const group = splitGroupName(plan, groups)
-  const names = series.map((each) => seriesName(each, group))
+  const rest = restName(plan, groups)
+  const names = series.map((each) => seriesName(each, rest))
   const matched = insight.transaction_count > 0
   // As one total keeps the figure, and its split rows; nothing matching draws nothing.
   const overTime = plan.interval !== 'total' && matched
   const split = plan.split !== 'none' && matched
+  const note = splitNote(plan, tags, groups, {
+    overlaps: insight.overlap_count,
+    rest: series.some((each) => each.kind === 'rest'),
+  })
   const overCap = periods.length * series.length > chartCap
   const view = overCap ? 'table' : chosen
   return (
@@ -165,7 +170,9 @@ function Answer({
         <SplitRows
           series={series}
           total={total}
-          group={group}
+          names={names}
+          // Picked tags are told apart by colour (grilling 17); a group's rows share the accent.
+          colours={plan.split === 'tags' ? seriesColours(series) : undefined}
           shares={plan.metric !== 'net'}
           format={format}
         />
@@ -189,7 +196,7 @@ function Answer({
             format={format}
           />
         ))}
-      {split && group && (
+      {split && note && (
         <p className="m-0 flex items-start gap-2 border-t border-divider pt-4 text-[13px] text-text-muted">
           <svg
             aria-hidden="true"
@@ -205,7 +212,7 @@ function Answer({
             <circle cx="8" cy="8" r="6.25" />
             <path d="M8 7.25v3.5M8 5.1v.1" />
           </svg>
-          <span>{overlapNote(plan, tags, group, insight.overlap_count)}</span>
+          <span>{note}</span>
         </p>
       )}
     </>

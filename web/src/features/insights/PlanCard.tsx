@@ -101,6 +101,7 @@ export function PlanCard({
                 tag_ids: [],
                 split: 'none',
                 group_id: null,
+                split_tag_ids: [],
               }))
             }}
             className="inline-flex min-h-11 press cursor-pointer items-center rounded-full border-0 bg-transparent px-3.5 text-sm text-text-muted aria-pressed:bg-accent-tint aria-pressed:font-semibold aria-pressed:text-text"
@@ -122,8 +123,8 @@ export function PlanCard({
           untagged={draft.untagged}
           tags={tags}
           groups={groups}
-          onChange={(split) => {
-            setDraft((latest) => ({ ...latest, ...split }))
+          onChange={(update) => {
+            setDraft((latest) => ({ ...latest, ...update(latest) }))
           }}
         />
       </PlanRow>
@@ -175,14 +176,21 @@ export function PlanCard({
         <button
           type="button"
           onClick={() => {
-            // A tag or group deleted since it was picked leaves the run, as it leaves the chips.
-            const grouped = groups.some((group) => group.id === draft.group_id)
+            // A tag or group deleted since it was picked leaves the run, as it leaves the chips; a split left with
+            // nothing to split by runs as Nothing.
+            const known = (id: number) => tags.some((tag) => tag.id === id)
+            const split_tag_ids = draft.split_tag_ids.filter(known)
+            const kept =
+              draft.split === 'group'
+                ? groups.some((group) => group.id === draft.group_id)
+                : draft.split === 'tags'
+                  ? split_tag_ids.length > 0
+                  : true
             onRun({
               ...draft,
-              tag_ids: draft.tag_ids.filter((id) =>
-                tags.some((tag) => tag.id === id),
-              ),
-              ...(!grouped && { split: 'none', group_id: null }),
+              tag_ids: draft.tag_ids.filter(known),
+              split_tag_ids,
+              ...(!kept && { split: 'none', group_id: null }),
             })
           }}
           className={`${tintedButtonClass} px-6`}

@@ -16,6 +16,7 @@ export const defaultPlan: InsightPlan = {
   untagged: false,
   split: 'none',
   group_id: null,
+  split_tag_ids: [],
   range: 'last_3_months',
   interval: 'total',
 }
@@ -28,23 +29,35 @@ const offered = <T extends string>(
 const isId = (value: string | null): value is string =>
   value !== null && /^[1-9]\d{0,14}$/.test(value)
 
+// The ids the address lists under `name` that are in `known`, once each, in the order listed, at most `most`.
+const knownIds = (
+  params: URLSearchParams,
+  name: string,
+  known: readonly number[],
+  most: number,
+) =>
+  [
+    ...new Set(
+      params
+        .getAll(name)
+        .filter(isId)
+        .map(Number)
+        .filter((id) => known.includes(id)),
+    ),
+  ].slice(0, most)
+
+// At most as many as there are tag colours, as the API holds (grilling 6).
+export const splitTagLimit = 8
+
 // The plan the address holds; a value the page doesn't offer takes its default, and a tag or group not in
 // `tagIds`/`groupIds` (deleted, or another ledger's link) is dropped, so a stale link still runs: a split left
-// with no group is Nothing. Tags win over Untagged, Untagged over a split, and the range over an interval it doesn't offer.
+// with no group or no tags is Nothing. Tags win over Untagged, Untagged over a split, and the range over an interval it doesn't offer.
 export function readPlan(
   params: URLSearchParams,
   tagIds: readonly number[],
   groupIds: readonly number[],
 ): InsightPlan {
-  const tag_ids = [
-    ...new Set(
-      params
-        .getAll('tag_ids')
-        .filter(isId)
-        .map(Number)
-        .filter((id) => tagIds.includes(id)),
-    ),
-  ].slice(0, tagLimit)
+  const tag_ids = knownIds(params, 'tag_ids', tagIds, tagLimit)
   const pick = <T extends string>(
     values: readonly T[],
     name: string,
@@ -64,6 +77,10 @@ export function readPlan(
     groupIds.includes(Number(groupParam))
       ? Number(groupParam)
       : null
+  const split_tag_ids =
+    !untagged && params.get('split') === 'tags'
+      ? knownIds(params, 'split_tag_ids', tagIds, splitTagLimit)
+      : []
   return {
     metric: pick(
       insightMetrics.map((each) => each.metric),
@@ -72,8 +89,10 @@ export function readPlan(
     ),
     tag_ids,
     untagged,
-    split: group_id === null ? 'none' : 'group',
+    split:
+      group_id !== null ? 'group' : split_tag_ids.length > 0 ? 'tags' : 'none',
     group_id,
+    split_tag_ids,
     range,
     interval: fitInterval(
       range,
@@ -93,6 +112,7 @@ function planEntries({
   untagged,
   split,
   group_id,
+  split_tag_ids,
   range,
   interval,
 }: InsightPlan) {
@@ -102,25 +122,31 @@ function planEntries({
     ...(untagged && { untagged: 'true' as const }),
     ...(split === 'group' &&
       group_id !== null && { split, group_id: String(group_id) }),
+    ...(split === 'tags' &&
+      split_tag_ids.length > 0 && { split, split_tag_ids }),
     ...(range !== defaultPlan.range && { range }),
     ...(interval !== defaultPlan.interval && { interval }),
   }
 }
 
-// The address: ?metric=income&range=last_12_months, ?tag_ids=3&tag_ids=7&split=group&group_id=2; the default plan is bare.
+// The address: ?metric=income&range=last_12_months, ?tag_ids=3&tag_ids=7&split=group&group_id=2,
+// ?split=tags&split_tag_ids=4&split_tag_ids=2; the default plan is bare.
 export function planSearch(plan: InsightPlan) {
-  const { tag_ids, ...rest } = planEntries(plan)
+  const { tag_ids, split_tag_ids, ...rest } = planEntries(plan)
   const search = new URLSearchParams(rest)
   for (const id of tag_ids ?? []) search.append('tag_ids', String(id))
+  for (const id of split_tag_ids ?? [])
+    search.append('split_tag_ids', String(id))
   return search.toString()
 }
 
-// The request: tag_ids[] repeated is the array Rails reads.
+// The request: tag_ids[] and split_tag_ids[] repeated are the arrays Rails reads.
 export function planQuery(plan: InsightPlan) {
-  const { tag_ids, group_id, ...rest } = planEntries(plan)
+  const { tag_ids, group_id, split_tag_ids, ...rest } = planEntries(plan)
   return {
     ...rest,
     ...(group_id && { group_id: Number(group_id) }),
     ...(tag_ids && { 'tag_ids[]': tag_ids }),
+    ...(split_tag_ids && { 'split_tag_ids[]': split_tag_ids }),
   }
 }

@@ -10,6 +10,7 @@ import {
 import { renderApp } from '@/test/renderApp'
 import { server } from '@/test/server'
 import { signedInAs } from '@/test/sessionHandlers'
+import { insightQueries } from '@/features/insights/insightQueries'
 import { tag, tagsFailing, tagsListed } from '@/test/tagHandlers'
 import { tagQueries } from '@/features/tags/tagQueries'
 
@@ -84,6 +85,7 @@ test('the page asks the address’s plan and shows its one total', async () => {
       untagged: false,
       split: 'none',
       group_id: null,
+      split_tag_ids: [],
       range: 'last_3_months',
       interval: 'total',
     },
@@ -288,9 +290,9 @@ test('a failed background refresh of the tags keeps the result up', async () => 
 
   await queryClient.refetchQueries({ queryKey: tagQueries.all() })
   await waitFor(() => {
-    expect(queryClient.getQueryState(tagQueries.list().queryKey)?.status).toBe(
-      'error',
-    )
+    expect(
+      queryClient.getQueryState(insightQueries.tags().queryKey)?.status,
+    ).toBe('error')
   })
 
   expect(result()).toHaveTextContent('2 950,00 PLN')

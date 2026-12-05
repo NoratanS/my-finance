@@ -37,12 +37,13 @@ class InsightResult
   # Every period of the range in order, zero-filled; as one total, a single period over the whole range.
   def periods = buckets.map { it.merge(forecast: false) }
 
-  # Unsplit: one series holding everything that matched. Split: a series per split tag anything in range carries, by total, largest first,
+  # Unsplit: one series holding everything that matched. Split: a series per split tag (a group's only when anything in range carries it), by total, largest first,
   # then A–Z, and last the rest, carrying none of them; a transaction counts in full in every series whose tag it carries.
   def series
     return [ { kind: "all", tag: nil, total:, amounts: buckets.map { sums.fetch(it[:key], 0) } } ] if @insight.split == "none"
 
-    rest = split_sums.key?([ nil, nil ]) ? [ split_series("rest", nil, nil) ] : []
+    # The rest row shows unless it is 0 (grilling 13), so Net that cancels out there hides it too.
+    rest = split_sums.fetch([ nil, nil ], 0).zero? ? [] : [ split_series("rest", nil, nil) ]
     tag_series + rest
   end
 
@@ -66,14 +67,15 @@ class InsightResult
     end
 
     # Indexed A–Z first, so equal totals keep that order.
+    # A group tag with nothing in range is left out; a picked one stays, at 0, as it was asked for (grilling 13).
     def tag_series
-      @split_tags.each_with_index.select { |tag, _| split_sums.key?([ tag[:id], nil ]) }
-        .sort_by { |tag, index| [ -split_sums.fetch([ tag[:id], nil ]), index ] }
+      @split_tags.each_with_index.select { |tag, _| @insight.split == "tags" || split_sums.key?([ tag[:id], nil ]) }
+        .sort_by { |tag, index| [ -split_sums.fetch([ tag[:id], nil ], 0), index ] }
         .map { |tag, _| split_series("tag", tag, tag[:id]) }
     end
 
     def split_series(kind, tag, tag_id)
-      { kind:, tag:, total: split_sums.fetch([ tag_id, nil ]), amounts: buckets.map { split_sums.fetch([ tag_id, it[:key] ], 0) } }
+      { kind:, tag:, total: split_sums.fetch([ tag_id, nil ], 0), amounts: buckets.map { split_sums.fetch([ tag_id, it[:key] ], 0) } }
     end
 
     # One statement for every split row: by [tag id, period start], and by [tag id, nil] the row's total (the rollup's);

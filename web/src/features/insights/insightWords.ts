@@ -80,8 +80,28 @@ export const splitGroupName = (plan: Plan, groups: readonly NamedTag[]) =>
     ? groups.find((group) => group.id === plan.group_id)?.name
     : undefined
 
-// "Food", "Alcohol + Party", "Untagged", or the metric when every transaction counts; " by Shops" split by a group;
-// ", monthly" per month.
+// The picked split tags' names, in the order picked; a tag not in the list is left out.
+const pickedNames = (plan: Plan, tags: readonly NamedTag[]) =>
+  plan.split === 'tags'
+    ? plan.split_tag_ids.flatMap(
+        (id) => tags.find((tag) => tag.id === id)?.name ?? [],
+      )
+    : []
+
+// What the split adds to a title: " by Shops", ": Lidl vs Biedronka", or nothing.
+function splitTitle(
+  plan: Plan,
+  tags: readonly NamedTag[],
+  groups: readonly NamedTag[],
+) {
+  const group = splitGroupName(plan, groups)
+  if (group) return ` by ${group}`
+  const picked = pickedNames(plan, tags)
+  return picked.length > 0 ? `: ${picked.join(' vs ')}` : ''
+}
+
+// "Food", "Alcohol + Party", "Untagged", or the metric when every transaction counts; " by Shops" split by a group,
+// ": Lidl vs Biedronka" by picked tags; ", monthly" per month.
 export function insightTitle(
   plan: Plan,
   tags: readonly NamedTag[],
@@ -94,31 +114,92 @@ export function insightTitle(
       : plan.untagged
         ? 'Untagged'
         : metricLabel(plan.metric)
-  const group = splitGroupName(plan, groups)
-  const split = group ? `${base} by ${group}` : base
+  const split = `${base}${splitTitle(plan, tags, groups)}`
   const adverb = intervalOf(plan.interval)?.adverb
   return adverb ? `${split}, ${adverb}` : split
 }
 
-// A split row's name: its tag's, or for the rest "No Shops tag", the group's name verbatim (grilling 11).
-export const seriesName = (series: Series, group: string | undefined) =>
-  series.tag?.name ?? `No ${group ?? 'group'} tag`
+// The rest row's name: "None of these" for picked tags (grilling 12), else "No Shops tag", the group's name verbatim (grilling 11).
+export const restName = (plan: Plan, groups: readonly NamedTag[]) =>
+  plan.split === 'tags'
+    ? 'None of these'
+    : `No ${splitGroupName(plan, groups) ?? 'group'} tag`
 
-// Why the rows may add up to more than the total (grilling 9): "Food transaction" with one filter tag, else "transaction".
+// A split row's name: its tag's, or the rest's.
+export const seriesName = (series: Series, rest: string) =>
+  series.tag?.name ?? rest
+
+// Why the rows may add up to more than the total (grilling 9), of "Shops tags" or "of the picked tags":
+// "Food transaction" with one filter tag, else "transaction".
 export function overlapNote(
   plan: Plan,
   tags: readonly NamedTag[],
-  group: string,
+  splitTags: string,
   overlaps: number,
 ) {
   const names = tagNames(plan, tags)
   const noun =
     names.length === 1 ? `${names[0] ?? ''} transaction` : 'transaction'
   if (overlaps === 0)
-    return `The rows add up to the total: no ${noun} here carries two ${group} tags.`
+    return `The rows add up to the total: no ${noun} here carries two ${splitTags}.`
   return overlaps === 1
-    ? `1 ${noun} here carries two or more ${group} tags, so it counts in each of those rows and the rows add up to more than the total.`
-    : `${String(overlaps)} ${noun}s here carry two or more ${group} tags, so they count in each of those rows and the rows add up to more than the total.`
+    ? `1 ${noun} here carries two or more ${splitTags}, so it counts in each of those rows and the rows add up to more than the total.`
+    : `${String(overlaps)} ${noun}s here carry two or more ${splitTags}, so they count in each of those rows and the rows add up to more than the total.`
+}
+
+const metricNouns: Record<Plan['metric'], string> = {
+  spend: 'spend',
+  income: 'income',
+  net: 'money in and out',
+}
+
+// "“None of these” is Food spend that carries neither picked tag." (StatesInsights), for one, two or more picked tags.
+function noneOfTheseNote(plan: Plan, tags: readonly NamedTag[]) {
+  const names = tagNames(plan, tags)
+  const subject = [names.join(' + '), metricNouns[plan.metric]]
+    .filter(Boolean)
+    .join(' ')
+  const picked = plan.split_tag_ids.length
+  const clause =
+    picked === 1
+      ? 'doesn’t carry the picked tag'
+      : picked === 2
+        ? 'carries neither picked tag'
+        : 'carries none of the picked tags'
+  return `“None of these” is ${subject} that ${clause}.`
+}
+
+const countWords = [
+  '',
+  'one',
+  'two',
+  'three',
+  'four',
+  'five',
+  'six',
+  'seven',
+  'eight',
+]
+
+// The note under split rows: a group split's says whether the rows add up; picked tags' explains "None of these" when it
+// shows, then the board's colour sentence for two or more picks, and the overlap only when there is one (DECISIONS M6-04).
+export function splitNote(
+  plan: Plan,
+  tags: readonly NamedTag[],
+  groups: readonly NamedTag[],
+  { overlaps, rest }: { overlaps: number; rest: boolean },
+) {
+  const group = splitGroupName(plan, groups)
+  if (group) return overlapNote(plan, tags, `${group} tags`, overlaps)
+  if (plan.split !== 'tags') return undefined
+  const picked = plan.split_tag_ids.length
+  const sentences = [
+    rest && noneOfTheseNote(plan, tags),
+    picked > 1 &&
+      `Picked tags use their own colours so the ${countWords[picked] ?? String(picked)} series can be told apart.`,
+    overlaps > 0 && overlapNote(plan, tags, 'of the picked tags', overlaps),
+  ].filter(Boolean)
+  return sentences.length > 0 ? sentences.join(' ') : undefined
 }
 
 // " tagged Food", " with no tags", or nothing.
@@ -135,7 +216,11 @@ export function insightSummary(
   groups: readonly NamedTag[] = [],
 ) {
   const group = splitGroupName(plan, groups)
-  const split = group ? ` · split by ${group}` : ''
+  const split = group
+    ? ` · split by ${group}`
+    : plan.split === 'tags'
+      ? ' · split by tags I pick'
+      : ''
   const per =
     plan.interval === 'total'
       ? ''
@@ -235,10 +320,12 @@ export function chartLabel(
   groups: readonly NamedTag[] = [],
 ) {
   const adverb = intervalOf(plan.interval)?.adverb ?? ''
+  // Picked tags are named with their values, so only a group joins the subject.
   const group = splitGroupName(plan, groups)
+  const rest = restName(plan, groups)
   const subject = `${adverb.charAt(0).toUpperCase()}${adverb.slice(1)} ${metricLabel(plan.metric).toLowerCase()}${taggedWords(plan, tags)}${group ? ` by ${group}` : ''}`
   const values = series.map((each) => {
-    const named = each.kind === 'all' ? '' : `${seriesName(each, group)}: `
+    const named = each.kind === 'all' ? '' : `${seriesName(each, rest)}: `
     const spoken = periods.map(
       (period, at) =>
         `${periodLabel(period, plan.interval, 'spoken')} ${wholeUnits(each.amounts[at] ?? 0)}`,

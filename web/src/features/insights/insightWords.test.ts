@@ -9,6 +9,7 @@ import {
   insightTitle,
   intervalsFor,
   overlapNote,
+  splitNote,
   periodLabel,
   wholeUnits,
 } from '@/features/insights/insightWords'
@@ -197,16 +198,60 @@ test('a group split names the group in the title and summary', () => {
 })
 
 test('the overlap note says whether the rows add up, naming one filter tag', () => {
-  expect(overlapNote({ ...byShops, tag_ids: [7] }, tags, 'Shops', 0)).toBe(
+  expect(overlapNote({ ...byShops, tag_ids: [7] }, tags, 'Shops tags', 0)).toBe(
     'The rows add up to the total: no Food transaction here carries two Shops tags.',
   )
-  expect(overlapNote({ ...byShops, tag_ids: [3, 9] }, tags, 'Shops', 0)).toBe(
+  expect(
+    overlapNote({ ...byShops, tag_ids: [3, 9] }, tags, 'Shops tags', 0),
+  ).toBe(
     'The rows add up to the total: no transaction here carries two Shops tags.',
   )
-  expect(overlapNote({ ...byShops, tag_ids: [7] }, tags, 'Shops', 1)).toBe(
+  expect(overlapNote({ ...byShops, tag_ids: [7] }, tags, 'Shops tags', 1)).toBe(
     '1 Food transaction here carries two or more Shops tags, so it counts in each of those rows and the rows add up to more than the total.',
   )
-  expect(overlapNote({ ...byShops, tag_ids: [7] }, tags, 'Shops', 3)).toBe(
+  expect(overlapNote({ ...byShops, tag_ids: [7] }, tags, 'Shops tags', 3)).toBe(
     '3 Food transactions here carry two or more Shops tags, so they count in each of those rows and the rows add up to more than the total.',
+  )
+})
+
+const byPicks = (split_tag_ids: number[]) => ({
+  ...defaultPlan,
+  split: 'tags' as const,
+  split_tag_ids,
+})
+
+test('picked tags join the title in the order picked', () => {
+  expect(insightTitle({ ...byPicks([9, 3]), tag_ids: [7] }, tags)).toBe(
+    'Food: Alcohol vs Party',
+  )
+  expect(insightSummary(byPicks([9, 3]), tags)).toBe(
+    'Spend · split by tags I pick · last 3 months',
+  )
+})
+
+const colours =
+  'Picked tags use their own colours so the two series can be told apart.'
+
+test('the picked tags’ note explains None of these by how many were picked, says why the colours differ, and adds an overlap only when there is one', () => {
+  const note = (picks: number[], overlaps: number, rest = true) =>
+    splitNote({ ...byPicks(picks), tag_ids: [7] }, tags, [], { overlaps, rest })
+  expect(note([3], 0)).toBe(
+    '“None of these” is Food spend that doesn’t carry the picked tag.',
+  )
+  expect(note([3, 9], 0)).toBe(
+    `“None of these” is Food spend that carries neither picked tag. ${colours}`,
+  )
+  expect(note([3, 9, 7], 2, false)).toBe(
+    'Picked tags use their own colours so the three series can be told apart. 2 Food transactions here carry two or more of the picked tags, so they count in each of those rows and the rows add up to more than the total.',
+  )
+  expect(note([3, 9], 0, false)).toBe(colours)
+  expect(note([3], 0, false)).toBeUndefined()
+  expect(
+    splitNote({ ...byPicks([3, 9]), metric: 'net' }, tags, [], {
+      overlaps: 0,
+      rest: true,
+    }),
+  ).toBe(
+    `“None of these” is money in and out that carries neither picked tag. ${colours}`,
   )
 })

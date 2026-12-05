@@ -101,7 +101,7 @@ test('the Split by row picks a group, shows its tags, and links to edit it', asy
     within(split)
       .getAllByRole('button')
       .map((button) => button.textContent),
-  ).toEqual(['Nothing', 'Tag group'])
+  ).toEqual(['Nothing', 'Tag group', 'Tags I pick'])
   expect(
     within(plan()).queryByRole('combobox', { name: 'Tag group' }),
   ).not.toBeInTheDocument()

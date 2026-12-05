@@ -436,7 +436,7 @@ RSpec.configure do |config|
           # Whole calendar months ending with this one in the user's time zone; all_time starts at the first transaction's month.
           InsightRange: { type: :string, enum: Insight::RANGES },
           InsightInterval: { type: :string, enum: Insight::INTERVALS },
-          # Nothing, or a row per tag of one tag group plus the rest.
+          # Nothing, a row per tag of one tag group, or a row per tag picked; each plus the rest.
           InsightSplit: { type: :string, enum: Insight::SPLITS },
           # The plan answered, every key filled in, defaults included.
           InsightPlan: {
@@ -448,10 +448,12 @@ RSpec.configure do |config|
               split: { "$ref" => "#/components/schemas/InsightSplit" },
               # The group split by; null unless split is group.
               group_id: { type: :integer, nullable: true },
+              # The tags split by, in the order picked; empty unless split is tags.
+              split_tag_ids: { type: :array, items: { type: :integer } },
               range: { "$ref" => "#/components/schemas/InsightRange" },
               interval: { "$ref" => "#/components/schemas/InsightInterval" }
             },
-            required: %w[ metric tag_ids untagged split group_id range interval ],
+            required: %w[ metric tag_ids untagged split group_id split_tag_ids range interval ],
             additionalProperties: false
           },
           InsightPeriod: {
