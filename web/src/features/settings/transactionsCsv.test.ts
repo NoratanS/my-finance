@@ -12,7 +12,8 @@ const ledger = (
   format: 'my-finance-backup',
   version: 1,
   exported_at: '2026-12-06T00:30:00+01:00',
-  amounts: 'integer minor units (1/100 of the currency); kind gives the sign',
+  amounts:
+    'integer minor units (1/100 of the currency); a transaction’s kind gives its sign',
   account: {
     email: 'marta@example.com',
     currency: 'PLN',
@@ -27,8 +28,12 @@ const ledger = (
     amount: 2399,
     description: 'Spotify Premium',
     tag_ids: [],
+    subscription_id: null,
     ...transaction,
   })),
+  budgets: [],
+  subscriptions: [],
+  saved_insights: [],
 })
 
 const tag = (id: number, name: string) => ({

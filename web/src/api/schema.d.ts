@@ -571,30 +571,67 @@ export interface components {
             /** Format: date-time */
             exported_at: string;
             amounts: string;
-            account: {
-                email: string;
-                currency: components["schemas"]["Currency"];
-                time_zone: components["schemas"]["TimeZone"];
-            };
-            tag_groups: {
-                id: number;
-                name: string;
-            }[];
-            tags: {
-                id: number;
-                name: string;
-                colour: components["schemas"]["TagColour"] | null;
-                tag_group_id: number | null;
-            }[];
-            transactions: {
-                id: number;
-                /** Format: date */
-                date: string;
-                kind: components["schemas"]["Kind"];
-                amount: number;
-                description: string;
-                tag_ids: number[];
-            }[];
+            account: components["schemas"]["BackupAccount"];
+            tag_groups: components["schemas"]["BackupTagGroup"][];
+            tags: components["schemas"]["BackupTag"][];
+            transactions: components["schemas"]["BackupTransaction"][];
+            budgets: components["schemas"]["BackupBudget"][];
+            subscriptions: components["schemas"]["BackupSubscription"][];
+            saved_insights: components["schemas"]["BackupSavedInsight"][];
+        };
+        BackupAccount: {
+            email: string;
+            currency: components["schemas"]["Currency"];
+            time_zone: components["schemas"]["TimeZone"];
+        };
+        BackupTagGroup: {
+            id: number;
+            name: string;
+        };
+        BackupTag: {
+            id: number;
+            name: string;
+            colour: components["schemas"]["TagColour"] | null;
+            tag_group_id: number | null;
+        };
+        BackupTransaction: {
+            id: number;
+            /** Format: date */
+            date: string;
+            kind: components["schemas"]["Kind"];
+            amount: number;
+            description: string;
+            tag_ids: number[];
+            subscription_id: number | null;
+        };
+        BackupBudget: {
+            id: number;
+            tag_id: number;
+            /** Format: date */
+            starts_on: string;
+            /** Format: date */
+            ends_on: string;
+            amount: number;
+        };
+        BackupSubscription: {
+            id: number;
+            name: string;
+            price: number;
+            cadence: components["schemas"]["Cadence"];
+            /** Format: date */
+            next_charge_on: string;
+            status: components["schemas"]["SubscriptionStatus"];
+            notes: string;
+            tag_ids: number[];
+        };
+        BackupSavedInsight: {
+            id: number;
+            name: string;
+            query: components["schemas"]["InsightPlan"];
+            broken: {
+                [key: string]: unknown;
+            } | null;
+            pinned: boolean;
         };
         /** @enum {string} */
         Currency: "PLN" | "EUR" | "USD" | "GBP" | "CHF";

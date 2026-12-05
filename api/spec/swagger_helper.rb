@@ -37,49 +37,98 @@ RSpec.configure do |config|
               exported_at: { type: :string, format: "date-time" },
               # A note for a human reading the file.
               amounts: { type: :string },
-              account: {
-                type: :object,
-                properties: { email: { type: :string }, currency: { "$ref" => "#/components/schemas/Currency" }, time_zone: { "$ref" => "#/components/schemas/TimeZone" } },
-                required: %w[ email currency time_zone ],
-                additionalProperties: false
-              },
-              tag_groups: {
-                type: :array,
-                items: { type: :object, properties: { id: { type: :integer }, name: { type: :string } }, required: %w[ id name ], additionalProperties: false }
-              },
-              tags: {
-                type: :array,
-                items: {
-                  type: :object,
-                  properties: {
-                    id: { type: :integer },
-                    name: { type: :string },
-                    colour: { allOf: [ { "$ref" => "#/components/schemas/TagColour" } ], nullable: true },
-                    tag_group_id: { type: :integer, nullable: true }
-                  },
-                  required: %w[ id name colour tag_group_id ],
-                  additionalProperties: false
-                }
-              },
-              # Oldest first, by date then entry. Amount in minor units, always positive; kind carries the sign.
-              transactions: {
-                type: :array,
-                items: {
-                  type: :object,
-                  properties: {
-                    id: { type: :integer },
-                    date: { type: :string, format: :date },
-                    kind: { "$ref" => "#/components/schemas/Kind" },
-                    amount: { type: :integer },
-                    description: { type: :string },
-                    tag_ids: { type: :array, items: { type: :integer } }
-                  },
-                  required: %w[ id date kind amount description tag_ids ],
-                  additionalProperties: false
-                }
-              }
+              account: { "$ref" => "#/components/schemas/BackupAccount" },
+              tag_groups: { type: :array, items: { "$ref" => "#/components/schemas/BackupTagGroup" } },
+              tags: { type: :array, items: { "$ref" => "#/components/schemas/BackupTag" } },
+              # Oldest first, by date then entry.
+              transactions: { type: :array, items: { "$ref" => "#/components/schemas/BackupTransaction" } },
+              # These three oldest first, by entry.
+              budgets: { type: :array, items: { "$ref" => "#/components/schemas/BackupBudget" } },
+              subscriptions: { type: :array, items: { "$ref" => "#/components/schemas/BackupSubscription" } },
+              saved_insights: { type: :array, items: { "$ref" => "#/components/schemas/BackupSavedInsight" } }
             },
-            required: %w[ format version exported_at amounts account tag_groups tags transactions ],
+            required: %w[ format version exported_at amounts account tag_groups tags transactions budgets subscriptions saved_insights ],
+            additionalProperties: false
+          },
+          BackupAccount: {
+            type: :object,
+            properties: { email: { type: :string }, currency: { "$ref" => "#/components/schemas/Currency" }, time_zone: { "$ref" => "#/components/schemas/TimeZone" } },
+            required: %w[ email currency time_zone ],
+            additionalProperties: false
+          },
+          BackupTagGroup: {
+            type: :object,
+            properties: { id: { type: :integer }, name: { type: :string } },
+            required: %w[ id name ],
+            additionalProperties: false
+          },
+          BackupTag: {
+            type: :object,
+            properties: {
+              id: { type: :integer },
+              name: { type: :string },
+              colour: { allOf: [ { "$ref" => "#/components/schemas/TagColour" } ], nullable: true },
+              tag_group_id: { type: :integer, nullable: true }
+            },
+            required: %w[ id name colour tag_group_id ],
+            additionalProperties: false
+          },
+          # Amount in minor units, always positive; kind carries the sign.
+          BackupTransaction: {
+            type: :object,
+            properties: {
+              id: { type: :integer },
+              date: { type: :string, format: :date },
+              kind: { "$ref" => "#/components/schemas/Kind" },
+              amount: { type: :integer },
+              description: { type: :string },
+              tag_ids: { type: :array, items: { type: :integer } },
+              # The subscription a Mark as paid recorded it from; null when entered by hand.
+              subscription_id: { type: :integer, nullable: true }
+            },
+            required: %w[ id date kind amount description tag_ids subscription_id ],
+            additionalProperties: false
+          },
+          # The limit (amount) in minor units; what was spent isn't kept, the transactions give it.
+          BackupBudget: {
+            type: :object,
+            properties: {
+              id: { type: :integer },
+              tag_id: { type: :integer },
+              starts_on: { type: :string, format: :date },
+              ends_on: { type: :string, format: :date },
+              amount: { type: :integer }
+            },
+            required: %w[ id tag_id starts_on ends_on amount ],
+            additionalProperties: false
+          },
+          # Price in minor units; monthly_equivalent and overdue aren't kept, they follow from the rest.
+          BackupSubscription: {
+            type: :object,
+            properties: {
+              id: { type: :integer },
+              name: { type: :string },
+              price: { type: :integer },
+              cadence: { "$ref" => "#/components/schemas/Cadence" },
+              next_charge_on: { type: :string, format: :date },
+              status: { "$ref" => "#/components/schemas/SubscriptionStatus" },
+              notes: { type: :string },
+              tag_ids: { type: :array, items: { type: :integer } }
+            },
+            required: %w[ id name price cadence next_charge_on status notes tag_ids ],
+            additionalProperties: false
+          },
+          # The plan, not its results; broken is null unless a tag or group the plan named was deleted.
+          BackupSavedInsight: {
+            type: :object,
+            properties: {
+              id: { type: :integer },
+              name: { type: :string },
+              query: { "$ref" => "#/components/schemas/InsightPlan" },
+              broken: { type: :object, additionalProperties: true, nullable: true },
+              pinned: { type: :boolean }
+            },
+            required: %w[ id name query broken pinned ],
             additionalProperties: false
           },
           Currency: { type: :string, enum: User::CURRENCIES },

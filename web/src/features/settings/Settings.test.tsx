@@ -885,7 +885,8 @@ const emptyBackup: Backup = {
   format: 'my-finance-backup',
   version: 1,
   exported_at: '2026-12-06T00:30:00+01:00',
-  amounts: 'integer minor units (1/100 of the currency); kind gives the sign',
+  amounts:
+    'integer minor units (1/100 of the currency); a transaction’s kind gives its sign',
   account: {
     email: 'marta@example.com',
     currency: 'PLN',
@@ -894,6 +895,9 @@ const emptyBackup: Backup = {
   tag_groups: [],
   tags: [],
   transactions: [],
+  budgets: [],
+  subscriptions: [],
+  saved_insights: [],
 }
 
 const backup = () =>
@@ -965,5 +969,49 @@ test('the CSV is named for the user’s today, not UTC’s', async () => {
 
   expect(await within(data).findByRole('status')).toHaveTextContent(
     'Download started: my-finance-transactions-2026-12-06.csv',
+  )
+})
+
+test('preparing the backup busies only its own button', async () => {
+  server.use(
+    signedInAs(),
+    http.get('/api/backup', async () => {
+      await delay('infinite')
+      return HttpResponse.json<Backup>(emptyBackup)
+    }),
+  )
+  const { user } = renderApp('/settings')
+
+  const data = await screen.findByRole('region', { name: 'Your data' })
+  await user.click(
+    within(data).getByRole('button', { name: 'Download backup' }),
+  )
+
+  expect(
+    within(data).getByRole('button', { name: 'Preparing…' }),
+  ).toHaveAttribute('aria-busy', 'true')
+  expect(
+    within(data).getByRole('button', { name: 'Download CSV' }),
+  ).toHaveAttribute('aria-disabled', 'false')
+})
+
+test('the backup is named for the user’s today', async () => {
+  vi.useFakeTimers({
+    now: new Date('2026-12-05T23:30:00.000Z'),
+    toFake: ['Date'],
+  })
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  server.use(signedInAs({ time_zone: 'Europe/Warsaw' }), backup())
+  const { user } = renderApp('/settings')
+
+  const data = await screen.findByRole('region', { name: 'Your data' })
+  await user.click(
+    within(data).getByRole('button', { name: 'Download backup' }),
+  )
+
+  expect(await within(data).findByRole('status')).toHaveTextContent(
+    'Download started: my-finance-backup-2026-12-06.json',
   )
 })

@@ -22,17 +22,43 @@ export function DataSection() {
           Download a copy of your ledger. The app can’t import these files back.
         </p>
       </div>
-      <TransactionsCsvDownload />
+      <DownloadRow
+        label="Transactions (CSV)"
+        hint="Every transaction with its tags, for a spreadsheet."
+        action="Download CSV"
+        toFile={(backup, today) => ({
+          name: `my-finance-transactions-${today}.csv`,
+          type: 'text/csv;charset=utf-8',
+          content: transactionsCsv(backup),
+        })}
+      />
+      <DownloadRow
+        label="Full backup (JSON)"
+        hint="Everything you’ve entered: transactions, tags and groups, budgets, subscriptions and saved insights."
+        action="Download backup"
+        toFile={(backup, today) => ({
+          name: `my-finance-backup-${today}.json`,
+          type: 'application/json',
+          content: JSON.stringify(backup, null, 2),
+        })}
+      />
     </section>
   )
 }
 
-function TransactionsCsvDownload() {
-  const download = useDownload((backup, today) => ({
-    name: `my-finance-transactions-${today}.csv`,
-    type: 'text/csv;charset=utf-8',
-    content: transactionsCsv(backup),
-  }))
+// Each row has its own download, so pressing one doesn't busy the other.
+function DownloadRow({
+  label,
+  hint,
+  action,
+  toFile,
+}: {
+  label: string
+  hint: string
+  action: string
+  toFile: Parameters<typeof useDownload>[0]
+}) {
+  const download = useDownload(toFile)
   const labelId = useId()
   const hintId = useId()
 
@@ -44,10 +70,10 @@ function TransactionsCsvDownload() {
   return (
     <div className="flex flex-col gap-1.5">
       <div id={labelId} className={labelClass}>
-        Transactions (CSV)
+        {label}
       </div>
       <div id={hintId} className={hintClass}>
-        Every transaction with its tags, for a spreadsheet.
+        {hint}
       </div>
       <button
         type="button"
@@ -57,7 +83,7 @@ function TransactionsCsvDownload() {
         aria-describedby={`${labelId} ${hintId}`}
         className={`${tintedButtonClass} mt-1.5 self-start aria-disabled:cursor-progress max-md:self-stretch`}
       >
-        {preparing ? 'Preparing…' : 'Download CSV'}
+        {preparing ? 'Preparing…' : action}
       </button>
       {download.isError && (
         <RetryAlert onRetry={start}>Couldn’t prepare your download.</RetryAlert>

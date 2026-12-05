@@ -2297,82 +2297,31 @@ components:
         amounts:
           type: string
         account:
-          type: object
-          properties:
-            email:
-              type: string
-            currency:
-              "$ref": "#/components/schemas/Currency"
-            time_zone:
-              "$ref": "#/components/schemas/TimeZone"
-          required:
-          - email
-          - currency
-          - time_zone
-          additionalProperties: false
+          "$ref": "#/components/schemas/BackupAccount"
         tag_groups:
           type: array
           items:
-            type: object
-            properties:
-              id:
-                type: integer
-              name:
-                type: string
-            required:
-            - id
-            - name
-            additionalProperties: false
+            "$ref": "#/components/schemas/BackupTagGroup"
         tags:
           type: array
           items:
-            type: object
-            properties:
-              id:
-                type: integer
-              name:
-                type: string
-              colour:
-                allOf:
-                - "$ref": "#/components/schemas/TagColour"
-                nullable: true
-              tag_group_id:
-                type: integer
-                nullable: true
-            required:
-            - id
-            - name
-            - colour
-            - tag_group_id
-            additionalProperties: false
+            "$ref": "#/components/schemas/BackupTag"
         transactions:
           type: array
           items:
-            type: object
-            properties:
-              id:
-                type: integer
-              date:
-                type: string
-                format: date
-              kind:
-                "$ref": "#/components/schemas/Kind"
-              amount:
-                type: integer
-              description:
-                type: string
-              tag_ids:
-                type: array
-                items:
-                  type: integer
-            required:
-            - id
-            - date
-            - kind
-            - amount
-            - description
-            - tag_ids
-            additionalProperties: false
+            "$ref": "#/components/schemas/BackupTransaction"
+        budgets:
+          type: array
+          items:
+            "$ref": "#/components/schemas/BackupBudget"
+        subscriptions:
+          type: array
+          items:
+            "$ref": "#/components/schemas/BackupSubscription"
+        saved_insights:
+          type: array
+          items:
+            "$ref": "#/components/schemas/BackupSavedInsight"
       required:
       - format
       - version
@@ -2382,6 +2331,160 @@ components:
       - tag_groups
       - tags
       - transactions
+      - budgets
+      - subscriptions
+      - saved_insights
+      additionalProperties: false
+    BackupAccount:
+      type: object
+      properties:
+        email:
+          type: string
+        currency:
+          "$ref": "#/components/schemas/Currency"
+        time_zone:
+          "$ref": "#/components/schemas/TimeZone"
+      required:
+      - email
+      - currency
+      - time_zone
+      additionalProperties: false
+    BackupTagGroup:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+      required:
+      - id
+      - name
+      additionalProperties: false
+    BackupTag:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        colour:
+          allOf:
+          - "$ref": "#/components/schemas/TagColour"
+          nullable: true
+        tag_group_id:
+          type: integer
+          nullable: true
+      required:
+      - id
+      - name
+      - colour
+      - tag_group_id
+      additionalProperties: false
+    BackupTransaction:
+      type: object
+      properties:
+        id:
+          type: integer
+        date:
+          type: string
+          format: date
+        kind:
+          "$ref": "#/components/schemas/Kind"
+        amount:
+          type: integer
+        description:
+          type: string
+        tag_ids:
+          type: array
+          items:
+            type: integer
+        subscription_id:
+          type: integer
+          nullable: true
+      required:
+      - id
+      - date
+      - kind
+      - amount
+      - description
+      - tag_ids
+      - subscription_id
+      additionalProperties: false
+    BackupBudget:
+      type: object
+      properties:
+        id:
+          type: integer
+        tag_id:
+          type: integer
+        starts_on:
+          type: string
+          format: date
+        ends_on:
+          type: string
+          format: date
+        amount:
+          type: integer
+      required:
+      - id
+      - tag_id
+      - starts_on
+      - ends_on
+      - amount
+      additionalProperties: false
+    BackupSubscription:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        price:
+          type: integer
+        cadence:
+          "$ref": "#/components/schemas/Cadence"
+        next_charge_on:
+          type: string
+          format: date
+        status:
+          "$ref": "#/components/schemas/SubscriptionStatus"
+        notes:
+          type: string
+        tag_ids:
+          type: array
+          items:
+            type: integer
+      required:
+      - id
+      - name
+      - price
+      - cadence
+      - next_charge_on
+      - status
+      - notes
+      - tag_ids
+      additionalProperties: false
+    BackupSavedInsight:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        query:
+          "$ref": "#/components/schemas/InsightPlan"
+        broken:
+          type: object
+          additionalProperties: true
+          nullable: true
+        pinned:
+          type: boolean
+      required:
+      - id
+      - name
+      - query
+      - broken
+      - pinned
       additionalProperties: false
     Currency:
       type: string
