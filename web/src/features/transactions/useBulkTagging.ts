@@ -1,27 +1,14 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { api, call } from '@/api/client'
+import { useRefresh } from '@/api/refresh'
 import type { components } from '@/api/schema'
-import { budgetQueries } from '@/features/budgets/budgetQueries'
-import { tagQueries } from '@/features/tags/tagQueries'
-import { transactionQueries } from '@/features/transactions/transactionQueries'
 
 type BulkTaggingInput = components['schemas']['BulkTaggingInput']
 export type BulkTagging = components['schemas']['BulkTagging']
 
-// Rows and tags both move: the list shows new chips, the tags new counts and last use.
-const useInvalidate = () => {
-  const queryClient = useQueryClient()
-  return () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: transactionQueries.all() }),
-      queryClient.invalidateQueries({ queryKey: tagQueries.all() }),
-      queryClient.invalidateQueries({ queryKey: budgetQueries.all() }),
-    ])
-}
-
 // GLOSSARY: Bulk tagging. Existing tags stay; a row the tags would take past 5 is skipped.
 export function useAddTags() {
-  const invalidate = useInvalidate()
+  const invalidate = useRefresh('transaction')
   return useMutation({
     mutationFn: bulkTaggingCall.additions,
     onSuccess: invalidate,
@@ -38,7 +25,7 @@ const bulkTaggingCall = {
 
 // GLOSSARY: Bulk tagging. Only the picked tags go; a row that lost nothing is left out of the result.
 export function useRemoveTags() {
-  const invalidate = useInvalidate()
+  const invalidate = useRefresh('transaction')
   return useMutation({
     mutationFn: bulkTaggingCall.removals,
     // Not awaited: the picker is built from the rows, so it must close before they reload without the tags.
@@ -51,7 +38,7 @@ export function useRemoveTags() {
 // Reverses exactly the links an action changed: one call per set of tags, so no row gains or
 // loses a tag the action didn't touch. Rows or tags deleted meanwhile are ignored by the API.
 export function useUndoBulkTagging(action: 'add' | 'remove') {
-  const invalidate = useInvalidate()
+  const invalidate = useRefresh('transaction')
   const inverse =
     action === 'add' ? bulkTaggingCall.removals : bulkTaggingCall.additions
   return useMutation({

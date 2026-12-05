@@ -4,6 +4,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { api, call, isNotFound } from '@/api/client'
+import { useRefresh } from '@/api/refresh'
 import type { components } from '@/api/schema'
 import { subscriptionQueries } from '@/features/subscriptions/subscriptionQueries'
 import { isSubscriptionChanged } from '@/features/subscriptions/useSaveSubscription'
@@ -27,8 +28,7 @@ export function useChangingIds() {
 // which move the next charge, send that too. A stale one is refused (subscription-changed) and the list reloads.
 export function useChangeStatus() {
   const queryClient = useQueryClient()
-  const reloadSubscriptions = () =>
-    queryClient.invalidateQueries({ queryKey: subscriptionQueries.all() })
+  const reloadSubscriptions = useRefresh('subscription')
   return useMutation({
     mutationKey: changeStatusKey,
     mutationFn: ({ subscription, status }: Change) =>

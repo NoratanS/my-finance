@@ -1,13 +1,13 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { api, call, isNotFound } from '@/api/client'
+import { useRefresh } from '@/api/refresh'
 import type { components } from '@/api/schema'
-import { inviteQueries } from '@/features/settings/inviteQueries'
 
 type Invite = components['schemas']['Invite']
 
 // Resolves to whether this call revoked it; false when it was already accepted or gone.
 export function useRevokeInvite() {
-  const queryClient = useQueryClient()
+  const refresh = useRefresh('invite')
   return useMutation({
     mutationFn: async (invite: Invite) => {
       try {
@@ -22,7 +22,6 @@ export function useRevokeInvite() {
         throw error
       }
     },
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: inviteQueries.all() }),
+    onSuccess: refresh,
   })
 }

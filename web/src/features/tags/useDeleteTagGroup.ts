@@ -1,10 +1,9 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { api, call, isNotFound } from '@/api/client'
-import { tagQueries } from '@/features/tags/tagQueries'
-import { transactionQueries } from '@/features/transactions/transactionQueries'
+import { useRefresh } from '@/api/refresh'
 
 export function useDeleteTagGroup() {
-  const queryClient = useQueryClient()
+  const refresh = useRefresh('group')
   return useMutation({
     mutationFn: async (id: number) => {
       try {
@@ -17,10 +16,6 @@ export function useDeleteTagGroup() {
       }
     },
     // Its tags move to No group, and a split by it has nothing left to split by.
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: tagQueries.all() }),
-        queryClient.invalidateQueries({ queryKey: transactionQueries.all() }),
-      ]),
+    onSuccess: refresh,
   })
 }

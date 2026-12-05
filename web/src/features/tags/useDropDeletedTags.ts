@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { useRefresh } from '@/api/refresh'
 import { tagQueries } from '@/features/tags/tagQueries'
 
 // After a save refused for a tag deleted elsewhere: one reload says which tag went, so the next save goes without it.
@@ -8,8 +9,9 @@ export function useDropDeletedTags(
   write: (tagIds: number[]) => void,
 ) {
   const queryClient = useQueryClient()
+  const refresh = useRefresh('tag')
   return async () => {
-    await queryClient.invalidateQueries({ queryKey: tagQueries.all() })
+    await refresh()
     const tags = queryClient.getQueryData(tagQueries.list().queryKey)?.data
     if (tags) write(read().filter((id) => tags.some((tag) => tag.id === id)))
   }

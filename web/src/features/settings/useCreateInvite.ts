@@ -1,13 +1,12 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { api, call } from '@/api/client'
-import { inviteQueries } from '@/features/settings/inviteQueries'
+import { useRefresh } from '@/api/refresh'
 
 export function useCreateInvite() {
-  const queryClient = useQueryClient()
+  const refresh = useRefresh('invite')
   return useMutation({
     mutationFn: (email: string) =>
       call(api.POST('/api/invites', { body: { email } })),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: inviteQueries.all() }),
+    onSuccess: refresh,
   })
 }

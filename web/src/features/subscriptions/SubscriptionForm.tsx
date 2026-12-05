@@ -4,6 +4,7 @@ import { type ReactNode, type RefObject, useId, useState } from 'react'
 import { useController, useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { isTagNotFound, isUnreachable, status } from '@/api/client'
+import { useRefresh } from '@/api/refresh'
 import type { components } from '@/api/schema'
 import { amountField, registerAmount } from '@/components/ui/amountField'
 import { AmountInput } from '@/components/ui/AmountInput'
@@ -143,6 +144,7 @@ export function SubscriptionForm({
     subscription?.next_charge_on,
   )
   const queryClient = useQueryClient()
+  const refreshSubscriptions = useRefresh('subscription')
   const form = useForm<
     z.input<SubscriptionSchema>,
     unknown,
@@ -213,7 +215,7 @@ export function SubscriptionForm({
 
   // The fields I changed stay as typed; the rest, and the next charge the next save says it saw, come from the reload.
   const showLatest = async () => {
-    await queryClient.invalidateQueries({ queryKey: subscriptionQueries.all() })
+    await refreshSubscriptions()
     const latest = queryClient
       .getQueryData(subscriptionQueries.list().queryKey)
       ?.data.find(({ id }) => id === subscription?.id)

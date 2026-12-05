@@ -1,10 +1,10 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { api, call } from '@/api/client'
-import { savedInsightQueries } from '@/features/insights/savedInsightQueries'
+import { useRefresh } from '@/api/refresh'
 
 // The list reloads in its new order: a pinned row moves up to its pin's place.
 export function usePinSavedInsight() {
-  const queryClient = useQueryClient()
+  const refresh = useRefresh('savedInsight')
   return useMutation({
     mutationFn: ({ id, pinned }: { id: number; pinned: boolean }) =>
       call(
@@ -13,7 +13,6 @@ export function usePinSavedInsight() {
           body: { pinned },
         }),
       ),
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: savedInsightQueries.all() }),
+    onSettled: refresh,
   })
 }

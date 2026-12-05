@@ -1,12 +1,12 @@
 import { queryOptions } from '@tanstack/react-query'
 import { api, call } from '@/api/client'
-import { transactionQueries } from '@/features/transactions/transactionQueries'
 
 export const dashboardQueries = {
-  // Under the transactions' all(), so every save, delete and tag change refreshes it too.
+  // Refreshed with transactions: see staleAfter in api/refresh.
+  all: () => ['dashboard'] as const,
   show: (month: string) =>
     queryOptions({
-      queryKey: [...transactionQueries.all(), 'dashboard', month],
+      queryKey: [...dashboardQueries.all(), month],
       queryFn: ({ signal }) =>
         call(
           api.GET('/api/dashboard', { params: { query: { month } }, signal }),

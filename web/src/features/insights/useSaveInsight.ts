@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, call, isTagGroupNotFound, isTagNotFound } from '@/api/client'
+import { useRefresh } from '@/api/refresh'
 import type { components } from '@/api/schema'
 import { savedInsightQueries } from '@/features/insights/savedInsightQueries'
-import { tagQueries } from '@/features/tags/tagQueries'
 
 type SavedInsightInput = components['schemas']['SavedInsightInput']
 type SavedInsightList = components['schemas']['SavedInsightList']
@@ -11,6 +11,9 @@ type SavedInsightList = components['schemas']['SavedInsightList']
 // With no list cached (it failed to load) nothing is seeded: a list of only the new row would hide the others.
 export function useSaveInsight() {
   const queryClient = useQueryClient()
+  const refresh = useRefresh('savedInsight')
+  const refreshTags = useRefresh('tag')
+  const refreshGroups = useRefresh('group')
   return useMutation({
     mutationFn: (body: SavedInsightInput) =>
       call(api.POST('/api/saved_insights', { body })),
@@ -27,14 +30,12 @@ export function useSaveInsight() {
           },
       )
       // Not awaited: the form opens the new row in the address at once, from the cache.
-      void queryClient.invalidateQueries({
-        queryKey: savedInsightQueries.all(),
-      })
+      void refresh()
     },
     // A tag or group of the plan was deleted elsewhere: the tags and groups reload, and the page's plan drops it.
     onError: (error) => {
-      if (isTagNotFound(error) || isTagGroupNotFound(error))
-        void queryClient.invalidateQueries({ queryKey: tagQueries.all() })
+      if (isTagNotFound(error)) void refreshTags()
+      if (isTagGroupNotFound(error)) void refreshGroups()
     },
   })
 }
