@@ -45,7 +45,7 @@ export function createAppRouter(
     },
   })
 
-  const navigate = (to: string, options: { replace: true }) =>
+  const navigate = (to: string, options: { replace: true; flushSync: true }) =>
     router.navigate(to, options)
 
   const router = createRouter([

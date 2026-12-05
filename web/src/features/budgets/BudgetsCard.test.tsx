@@ -170,11 +170,14 @@ test('budgets that fail to load offer to try again inside the card only', async 
   const card = await budgetsCard()
   const alert = await within(card).findByRole('alert')
   expect(alert).toHaveTextContent('Couldn’t load your budgets.')
-  expect(screen.getAllByRole('alert')).toHaveLength(1)
-  expect(screen.getByRole('region', { name: 'This month' })).toBeInTheDocument()
+  // The dashboard is its own request, so it may land after budgets fail.
+  expect(
+    await screen.findByRole('region', { name: 'This month' }),
+  ).toBeInTheDocument()
   expect(
     screen.getByRole('region', { name: 'Recent transactions' }),
   ).toBeInTheDocument()
+  expect(screen.getAllByRole('alert')).toHaveLength(1)
 
   server.use(budgetsListed({ active: board }))
   await user.click(within(alert).getByRole('button', { name: 'Try again' }))

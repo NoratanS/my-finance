@@ -1328,6 +1328,17 @@ const changeStatus = (
 const title = () =>
   screen.getByRole('heading', { level: 1, name: 'Subscriptions' })
 const listSwitch = () => screen.getByRole('group', { name: 'List' })
+// The switch changes the address, which the router commits in a transition, so wait for it before reading the list.
+const switchList = async (
+  user: ReturnType<typeof renderApp>['user'],
+  name: 'Current' | 'Cancelled',
+) => {
+  const button = within(listSwitch()).getByRole('button', { name })
+  await user.click(button)
+  await waitFor(() => {
+    expect(button).toHaveAttribute('aria-pressed', 'true')
+  })
+}
 
 test('Pause greys the row as Paused below the active ones, drops it from the total and Upcoming, and keeps the count', async () => {
   const editing = subscriptionsEditing(board, changeStatus)
@@ -1472,18 +1483,10 @@ test('Cancel subscription moves the row to Cancelled, lands on the title, and th
   expect(screen.getByText('4 current')).toBeInTheDocument()
   expect(within(table()).queryByText('Netflix')).not.toBeInTheDocument()
 
-  await user.click(
-    within(listSwitch()).getByRole('button', { name: 'Cancelled' }),
-  )
+  await switchList(user, 'Cancelled')
 
   expect(router.state.location.search).toBe('?list=cancelled')
-  expect(
-    within(listSwitch()).getByRole('button', { name: 'Cancelled' }),
-  ).toHaveAttribute('aria-pressed', 'true')
-  expect(await screen.findByText('1 cancelled')).toBeInTheDocument()
-  await waitFor(() => {
-    expect(rowOf('Netflix')).toBeInTheDocument()
-  })
+  expect(screen.getByText('1 cancelled')).toBeInTheDocument()
   expect(rowOf('Netflix')).toHaveTextContent(
     'NetflixBills · shared with roommatesCancelled—60,00 PLN / mo—',
   )
@@ -1551,13 +1554,9 @@ test('the Cancelled list is A–Z; ⋯ offers Restore and Delete, and Restore br
   )
   expect(screen.getByText('HBO restored.')).toBeInTheDocument()
   expect(screen.getByText('1 cancelled')).toBeInTheDocument()
-  await user.click(
-    within(listSwitch()).getByRole('button', { name: 'Current' }),
-  )
-  // Current is its own list query, so wait for it to load.
-  await waitFor(() => {
-    expect(rowOf('HBO')).toHaveTextContent(/^HBOActive1 Jan 2027/)
-  })
+  await switchList(user, 'Current')
+
+  expect(rowOf('HBO')).toHaveTextContent(/^HBOActive1 Jan 2027/)
 })
 
 test('an empty Cancelled list says so', async () => {
@@ -1629,18 +1628,11 @@ test('on a phone ⋯ holds Pause or Resume and Mark as paid, and a cancelled row
   await user.click(screen.getByRole('menuitem', { name: 'Pause' }))
   expect(await screen.findByRole('status')).toHaveTextContent('Paused Netflix.')
 
-  await user.click(
-    within(listSwitch()).getByRole('button', { name: 'Cancelled' }),
-  )
+  await switchList(user, 'Cancelled')
 
-  // Cancelled is its own list query, so wait for it to load.
-  const cancelled = await waitFor(() => {
-    const item = within(
-      screen.getByRole('list', { name: 'Subscriptions' }),
-    ).getByRole('listitem')
-    expect(item).toHaveTextContent(/^HBO/)
-    return item
-  })
+  const cancelled = within(
+    screen.getByRole('list', { name: 'Subscriptions' }),
+  ).getByRole('listitem')
   expect(spaced(cancelled.textContent)).toBe('HBOCancelled10,00 PLN / mo')
   expect(
     within(cancelled).queryByRole('button', { name: /^HBO/ }),
