@@ -23,7 +23,7 @@
 - **Monthly equivalent** — the active subscriptions' cost per month: weekly ×52⁄12, quarterly ÷3, yearly ÷12, each rounded to the minor unit, then summed.
 - **Charged this month** — expense transactions recorded from subscriptions in this month, in the user's time zone.
 - **Overdue** — a subscription whose next charge date passed without being marked paid.
-- **Mark as paid** — records the subscription's transaction and moves its next charge forward.
+- **Mark as paid** — records the subscription's transaction and moves its next charge forward. Deleting that transaction while it is the latest, the subscription is active and nothing has moved its next charge since takes the payment back: the next charge returns to its date (Undo on the toast does the same).
 - **Paused** — a subscription not being charged; never overdue; out of the monthly equivalent. Resuming moves a past next charge to the first one on or after today.
 - **Cancelled** — a subscription in the Cancelled list only; can be restored, which works like resuming.
 - **Insight** — a question over transactions: metric (spend / income / net) × tags × split × range × interval, optional 3-month forecast. Its total counts each matching transaction once. Split rows count a transaction in every row whose tag it carries, so they can add up to more than the total.

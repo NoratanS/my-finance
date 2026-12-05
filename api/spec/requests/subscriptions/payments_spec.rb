@@ -14,8 +14,8 @@ RSpec.describe "Subscription payments", type: :request do
       produces "application/json", "application/problem+json"
       parameter name: :payment, in: :body, schema: { "$ref" => "#/components/schemas/SubscriptionPaymentInput" }
 
-      response "201", "recorded, with the subscription's next charge one step on" do
-        schema "$ref" => "#/components/schemas/Subscription"
+      response "201", "recorded: the charge's transaction id, for Undo, and the subscription with its next charge one step on" do
+        schema "$ref" => "#/components/schemas/SubscriptionPayment"
         let(:subscription_id) { 31 }
         let(:payment) { { charge_on: "2026-12-05" } }
 
@@ -28,9 +28,9 @@ RSpec.describe "Subscription payments", type: :request do
         end
 
         run_test! do |response|
-          expect([ response.parsed_body.slice("next_charge_on", "overdue", "monthly_equivalent"),
+          expect([ response.parsed_body["transaction_id"], response.parsed_body["subscription"].slice("next_charge_on", "overdue", "monthly_equivalent"),
                    Transaction.sole.slice(:kind, :amount, :date, :description, :subscription_id), Transaction.sole.tag_ids ])
-            .to eq([ { "next_charge_on" => "2027-12-05", "overdue" => false, "monthly_equivalent" => 499 },
+            .to eq([ Transaction.sole.id, { "next_charge_on" => "2027-12-05", "overdue" => false, "monthly_equivalent" => 499 },
                      { "kind" => "expense", "amount" => 5_988, "date" => Date.new(2026, 12, 5), "description" => "OVH domain", "subscription_id" => 31 }, [ 7 ] ])
         end
       end
@@ -89,6 +89,74 @@ RSpec.describe "Subscription payments", type: :request do
     end
   end
 
+  path "/api/payments/{id}" do
+    parameter name: :id, in: :path, type: :integer, description: "The transaction Mark as paid recorded"
+
+    delete "Undo: deletes a payment's charge, and moves the next charge back when that payment made it" do
+      tags "Subscriptions"
+      operationId "deleteSubscriptionPayment"
+      produces "application/json", "application/problem+json"
+
+      response "200", "deleted, saying whether the next charge went back" do
+        schema "$ref" => "#/components/schemas/SubscriptionPaymentUndo"
+        let(:id) { Transaction.sole.id }
+
+        before do
+          travel_to Time.utc(2026, 12, 5, 12)
+          marta = create(:user, password: "correct horse battery")
+          create(:subscription, id: 31, user: marta, next_charge_on: "2026-12-05").pay!(Date.new(2026, 12, 5))
+          sign_in_as marta, password: "correct horse battery"
+        end
+
+        run_test! do |response|
+          expect([ response.parsed_body, Transaction.count, Subscription.find(31).next_charge_on.iso8601 ])
+            .to eq([ { "next_charge_moved_back" => true }, 0, "2026-12-05" ])
+        end
+      end
+
+      response "401", "no session" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:id) { create(:transaction, subscription: create(:subscription)).id }
+
+        run_test! { expect(Transaction.count).to eq(1) }
+      end
+
+      response "404", "another user's payment, or a transaction no subscription recorded" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:id) { create(:transaction, subscription: create(:subscription)).id }
+
+        before { sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery" }
+
+        run_test! { expect(Transaction.count).to eq(1) }
+      end
+    end
+  end
+
+  describe "DELETE /api/payments/:id" do
+    it "says the next charge stayed when the subscription was paused since, and deletes the charge" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      gym = create(:subscription, user: marta, next_charge_on: "2026-12-05")
+      payment = gym.pay!(Date.new(2026, 12, 5))
+      gym.reload.edit!({ status: "paused" }, tag_ids: nil)
+      sign_in_as marta, password: "correct horse battery"
+
+      delete "/api/payments/#{payment.transaction_id}"
+
+      expect([ response.parsed_body, Transaction.count, gym.reload.next_charge_on.iso8601 ]).to eq([ { "next_charge_moved_back" => false }, 0, "2027-01-05" ])
+    end
+
+    it "answers a transaction no subscription recorded as a 404, and keeps it" do
+      marta = create(:user, password: "correct horse battery")
+      lidl = create(:transaction, user: marta)
+      sign_in_as marta, password: "correct horse battery"
+
+      delete "/api/payments/#{lidl.id}"
+
+      expect([ response.status, Transaction.exists?(lidl.id) ]).to eq([ 404, true ])
+    end
+  end
+
   describe "POST /api/subscriptions/:subscription_id/payments" do
     def pay(subscription, charge_on)
       post "/api/subscriptions/#{subscription.id}/payments", params: { charge_on: }, as: :json
@@ -104,7 +172,7 @@ RSpec.describe "Subscription payments", type: :request do
       gym = create(:subscription, user: marta, cadence: "monthly", next_charge_on: "2026-09-30")
       sign_in_as marta, password: "correct horse battery"
 
-      answers = %w[ 2026-09-30 2026-10-30 2026-11-30 ].map { pay(gym, it) && response.parsed_body.values_at("next_charge_on", "overdue") }
+      answers = %w[ 2026-09-30 2026-10-30 2026-11-30 ].map { pay(gym, it) && response.parsed_body["subscription"].values_at("next_charge_on", "overdue") }
 
       expect([ answers, Transaction.order(:date).pluck(:date).map(&:iso8601) ])
         .to eq([ [ [ "2026-10-30", true ], [ "2026-11-30", true ], [ "2026-12-30", false ] ], %w[ 2026-09-30 2026-10-30 2026-11-30 ] ])

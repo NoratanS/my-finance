@@ -151,8 +151,12 @@ RSpec.configure do |config|
               # The subscription Mark as paid recorded it from; null otherwise, and once that subscription is deleted.
               subscription: {
                 type: :object, nullable: true,
-                properties: { id: { type: :integer }, name: { type: :string } },
-                required: %w[ id name ], additionalProperties: false
+                properties: {
+                  id: { type: :integer }, name: { type: :string },
+                  # Whether deleting it takes the payment back, moving the next charge to its date; the delete decides again.
+                  next_charge_goes_back: { type: :boolean }
+                },
+                required: %w[ id name next_charge_goes_back ], additionalProperties: false
               }
             },
             required: %w[ id amount kind date description tags subscription ],
@@ -651,6 +655,23 @@ RSpec.configure do |config|
             type: :object,
             properties: { charge_on: { type: :string, format: :date } },
             required: %w[ charge_on ]
+          },
+          # Mark as paid's answer: the recorded charge, which Undo deletes, and the subscription stepped on.
+          SubscriptionPayment: {
+            type: :object,
+            properties: {
+              transaction_id: { type: :integer },
+              subscription: { "$ref" => "#/components/schemas/Subscription" }
+            },
+            required: %w[ transaction_id subscription ],
+            additionalProperties: false
+          },
+          # Undo's answer: false when the subscription was edited, paid again, paused or cancelled since, so the next charge stayed.
+          SubscriptionPaymentUndo: {
+            type: :object,
+            properties: { next_charge_moved_back: { type: :boolean } },
+            required: %w[ next_charge_moved_back ],
+            additionalProperties: false
           },
           SubscriptionList: {
             type: :object,

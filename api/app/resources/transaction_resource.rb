@@ -4,7 +4,7 @@ class TransactionResource
   attributes :id, :amount, :kind, :date, :description
   many :tags, resource: TagChipResource
   # Set by Mark as paid; null for every other transaction, and once the subscription is deleted.
-  one :subscription do
-    attributes :id, :name
+  attribute :subscription do |transaction|
+    transaction.subscription&.then { { id: it.id, name: it.name, next_charge_goes_back: transaction.next_charge_goes_back? } }
   end
 end

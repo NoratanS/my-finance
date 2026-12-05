@@ -19,6 +19,7 @@ import {
 import { sessionQueries } from '@/features/auth/sessionQueries'
 import { AddSubscriptionCard } from '@/features/subscriptions/AddSubscriptionCard'
 import { DeleteSubscriptionDialog } from '@/features/subscriptions/DeleteSubscriptionDialog'
+import { PaymentToast } from '@/features/subscriptions/PaymentToast'
 import { SubscriptionDialog } from '@/features/subscriptions/SubscriptionDialog'
 import { overduePauseHint } from '@/features/subscriptions/SubscriptionActions'
 import { SubscriptionList } from '@/features/subscriptions/SubscriptionList'
@@ -45,7 +46,14 @@ import { aToZ } from '@/lib/tagOrder'
 
 type Subscription = components['schemas']['Subscription']
 type Status = components['schemas']['SubscriptionStatus']
-type Notice = { key: number; title: string; detail?: string; failed?: boolean }
+type Notice = {
+  key: number
+  title: string
+  detail?: string
+  failed?: boolean
+  // A payment's toast: Undo deletes the charge it recorded.
+  undo?: { transactionId: number; title: string }
+}
 
 export function SubscriptionsPage() {
   const { data: session } = useSuspenseQuery(sessionQueries.current())
@@ -74,10 +82,14 @@ export function SubscriptionsPage() {
   const markPaid = async (subscription: Subscription) => {
     const price = formatAmount(subscription.price, session.currency)
     try {
-      const shown = await pay.mutateAsync(subscription)
+      const paid = await pay.mutateAsync(subscription)
       notify({
         title: `Recorded ${price} for ${subscription.name}.`,
-        detail: `Next charge ${formatCalendarDate(shown.next_charge_on)}.`,
+        detail: `Next charge ${formatCalendarDate(paid.subscription.next_charge_on)}.`,
+        undo: {
+          transactionId: paid.transaction_id,
+          title: `Undone: deleted the ${price} charge for ${subscription.name}.`,
+        },
       })
     } catch (error) {
       notify({
@@ -255,16 +267,30 @@ export function SubscriptionsPage() {
       </div>
       {/* Bottom centre; on a phone above the tab bar (52px and its padding, plus a gap) and the home indicator. */}
       <div className="pointer-events-none fixed inset-x-0 bottom-6 z-30 flex justify-center px-4 max-md:bottom-[calc(4.5rem+env(safe-area-inset-bottom))]">
-        {notice && (
-          <Toast
+        {notice?.undo ? (
+          <PaymentToast
             key={notice.key}
             title={notice.title}
-            detail={notice.detail}
-            failed={notice.failed}
+            detail={notice.detail ?? ''}
+            transactionId={notice.undo.transactionId}
+            undoneTitle={notice.undo.title}
+            onUndoneFromToast={() => titleRef.current?.focus()}
             onDismiss={() => {
               setNotice(undefined)
             }}
           />
+        ) : (
+          notice && (
+            <Toast
+              key={notice.key}
+              title={notice.title}
+              detail={notice.detail}
+              failed={notice.failed}
+              onDismiss={() => {
+                setNotice(undefined)
+              }}
+            />
+          )
         )}
       </div>
       <SubscriptionDialog

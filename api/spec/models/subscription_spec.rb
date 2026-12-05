@@ -258,13 +258,142 @@ RSpec.describe Subscription, type: :model do
 
       paid = while_another_write(holds: lock.call(bills), then_holds: lock.call(utilities)) { described_class.find(gym.id).pay!(Date.new(2026, 12, 1)) }
 
-      expect([ paid.next_charge_on.iso8601, Transaction.sole.tags.sort_by(&:id) ]).to eq([ "2027-01-01", [ bills, utilities ] ])
+      expect([ paid.subscription.next_charge_on.iso8601, Transaction.sole.tags.sort_by(&:id) ]).to eq([ "2027-01-01", [ bills, utilities ] ])
     end
 
     def refusal_of
       yield
     rescue SubscriptionPayment::AlreadyPaid, Tag::NotFound => refused
       refused.class
+    end
+  end
+
+  describe "taking a payment back (deleting its charge)" do
+    # Two connections only see each other's committed rows, so this group writes for real and cleans up.
+    self.use_transactional_tests = false
+
+    after do
+      [ TransactionTag, Transaction, SubscriptionTag, described_class, Tag, User ].each(&:delete_all)
+    end
+
+    it "waits for a payment in flight, then finds its charge no longer the latest, so only the charge goes" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      gym = create(:subscription, next_charge_on: "2026-12-01")
+      november = create(:transaction, user: gym.user, subscription: gym, date: "2026-11-01", advanced_next_charge_to: "2026-12-01")
+
+      while_another_write(holds: ->(holder) { pay_holding(holder, gym) }) { Transaction.find(november.id).remove! }
+
+      expect([ Transaction.pluck(:date).map(&:iso8601), gym.reload.next_charge_on.iso8601 ]).to eq([ %w[ 2026-12-01 ], "2027-01-01" ])
+    end
+
+    it "makes a payment of the next charge wait, then refuses it as already paid, so the charge taken back is due again" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      gym = create(:subscription, next_charge_on: "2026-12-01")
+      november = create(:transaction, user: gym.user, subscription: gym, date: "2026-11-01", advanced_next_charge_to: "2026-12-01")
+
+      refused = while_another_write(holds: ->(holder) { take_back_holding(holder, november, back_to: "2026-11-01") }) { refusal_of { described_class.find(gym.id).pay!(Date.new(2026, 12, 1)) } }
+
+      expect([ refused, Transaction.count, gym.reload.next_charge_on.iso8601 ]).to eq([ SubscriptionPayment::AlreadyPaid, 0, "2026-11-01" ])
+    end
+
+    it "waits for an edit that moved the next charge within its month, then leaves the edited date" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      gym = create(:subscription, next_charge_on: "2026-12-05")
+      november = create(:transaction, user: gym.user, subscription: gym, date: "2026-11-05", advanced_next_charge_to: "2026-12-05")
+      moving = lambda do |holder|
+        holder.select_value("SELECT id FROM subscriptions WHERE id = $1 FOR UPDATE", "Lock", [ gym.id ])
+        holder.exec_query("UPDATE subscriptions SET next_charge_on = '2026-12-20', charge_day = 20 WHERE id = $1", "Edit", [ gym.id ])
+      end
+
+      while_another_write(holds: moving) { Transaction.find(november.id).remove! }
+
+      expect([ Transaction.count, gym.reload.next_charge_on.iso8601 ]).to eq([ 0, "2026-12-20" ])
+    end
+
+    it "makes an edit opened before it wait, then refuses it as subscription-changed, so the date taken back stands" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      gym = create(:subscription, price: 1_000, next_charge_on: "2026-12-05")
+      november = create(:transaction, user: gym.user, subscription: gym, date: "2026-11-05", advanced_next_charge_to: "2026-12-05")
+
+      editing = -> { described_class.find(gym.id).edit!({ price: 1_200 }, tag_ids: nil, seen: { next_charge_on: Date.new(2026, 12, 5) }) }
+      refused = while_another_write(holds: ->(holder) { take_back_holding(holder, november, back_to: "2026-11-05") }) { refusal_of(&editing) }
+
+      expect([ refused, gym.reload.price, gym.next_charge_on.iso8601 ]).to eq([ described_class::Changed, 1_000, "2026-11-05" ])
+    end
+
+    it "waits for a delete of its subscription, which takes the charge first, then deletes the unlinked charge, not deadlocked" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      gym = create(:subscription, next_charge_on: "2026-12-01")
+      november = create(:transaction, user: gym.user, subscription: gym, date: "2026-11-01", advanced_next_charge_to: "2026-12-01")
+      lock_charge = ->(holder) { holder.select_value("SELECT id FROM transactions WHERE id = $1 FOR UPDATE", "Lock", [ november.id ]) }
+      delete_row = ->(holder) { holder.exec_query("DELETE FROM subscriptions WHERE id = $1", "Delete", [ gym.id ]) }
+
+      while_another_write(holds: lock_charge, then_holds: delete_row) { Transaction.find(november.id).remove! }
+
+      expect([ Transaction.count, described_class.exists?(gym.id) ]).to eq([ 0, false ])
+    end
+
+    it "with the app on both sides, waits for a merge of its charge's tag in flight, then takes the payment back" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      gym, charge, bills, utilities = paid_with_tags
+
+      while_app_write(holds: -> { Tag.find(bills.id).merge_into!(Tag.find(utilities.id)) }) { Transaction.find(charge.id).remove! }
+
+      expect([ gym.reload.tags, Transaction.exists?(charge.id), gym.next_charge_on.iso8601 ]).to eq([ [ utilities ], false, "2026-11-05" ])
+    end
+
+    it "with the app on both sides, makes a merge of its charge's tag wait, which then moves the subscription's tag" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      gym, charge, bills, utilities = paid_with_tags
+
+      while_app_write(holds: -> { Transaction.find(charge.id).remove! }) { Tag.find(bills.id).merge_into!(Tag.find(utilities.id)) }
+
+      expect([ gym.reload.tags, Transaction.exists?(charge.id), gym.next_charge_on.iso8601 ]).to eq([ [ utilities ], false, "2026-11-05" ])
+    end
+
+    it "with the app on both sides, waits for a pause in flight, then deletes the charge and leaves the next charge" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      gym, charge = paid_with_tags
+
+      answers = while_app_write(holds: -> { pausing(gym) }) { Transaction.find(charge.id).remove! }
+
+      expect([ answers, gym.reload.status, gym.next_charge_on.iso8601, Transaction.count ]).to eq([ [ :paused, false ], "paused", "2026-12-05", 0 ])
+    end
+
+    it "with the app on both sides, makes a pause wait, then refuses it as overdue, so no paused row holds a past charge" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      gym, charge = paid_with_tags
+
+      answers = while_app_write(holds: -> { Transaction.find(charge.id).remove! }) { pausing(gym) }
+
+      expect([ answers.last.keys, gym.reload.status, gym.next_charge_on.iso8601 ]).to eq([ [ :status ], "active", "2026-11-05" ])
+    end
+
+    # A subscription tagged Bills, its 5 Nov charge paid (next 5 Dec), and the tag a merge would take it to.
+    def paid_with_tags
+      bills, utilities = create_list(:tag, 2, user: create(:user))
+      gym = create(:subscription, user: bills.user, next_charge_on: "2026-11-05", tags: [ bills ])
+      [ gym, Transaction.find(gym.pay!(Date.new(2026, 11, 5)).transaction_id), bills, utilities ]
+    end
+
+    def pausing(subscription)
+      refusal_of { described_class.find(subscription.id).edit!({ status: "paused" }, tag_ids: nil, seen: { status: "active" }) && :paused }
+    end
+
+    def refusal_of
+      yield
+    rescue SubscriptionPayment::AlreadyPaid, described_class::Changed => refused
+      refused.class
+    rescue ActiveRecord::RecordInvalid => invalid
+      invalid.record.errors.to_hash
+    end
+
+    # What taking a payment back holds until it commits: the charge, then the row, the charge gone and the date moved back.
+    def take_back_holding(holder, charge, back_to:)
+      holder.select_value("SELECT id FROM transactions WHERE id = $1 FOR UPDATE", "Lock", [ charge.id ])
+      holder.select_value("SELECT id FROM subscriptions WHERE id = $1 FOR UPDATE", "Lock", [ charge.subscription_id ])
+      holder.exec_query("DELETE FROM transactions WHERE id = $1", "Delete", [ charge.id ])
+      holder.exec_query("UPDATE subscriptions SET next_charge_on = $2 WHERE id = $1", "Back", [ charge.subscription_id, back_to ])
     end
   end
 

@@ -21,6 +21,8 @@ class Subscription < ApplicationRecord
   belongs_to :user
   # The database cascades a deleted subscription or tag to its links.
   has_many :subscription_tags # rubocop:disable Rails/HasManyOrHasOneDependent
+  # What Mark as paid recorded; the database unlinks them when the subscription goes.
+  has_many :charges, class_name: "Transaction", inverse_of: :subscription # rubocop:disable Rails/HasManyOrHasOneDependent
   # A–Z the Polish way, as every tag list reads.
   has_many :tags, -> { order(Arel.sql('tags.normalized_name COLLATE "pl-x-icu"'), :id) }, through: :subscription_tags
 
@@ -29,6 +31,11 @@ class Subscription < ApplicationRecord
 
   # Every rendered subscription loads through this, so the API's monthly_equivalent is never missing.
   scope :with_monthly_equivalent, -> { select("subscriptions.*", "#{MONTHLY_EQUIVALENT} AS monthly_equivalent").preload(:tags) }
+  # Each with its latest charge's id, so a list of charges asks takes_back? without a query per subscription.
+  scope :with_latest_charge_id, lambda {
+    latest = Transaction.select(:id).where(Transaction.arel_table[:subscription_id].eq(arel_table[:id])).order(date: :desc, id: :desc).limit(1)
+    select(arel_table[Arel.star], Arel::Nodes::Grouping.new(latest.arel).as("latest_charge_id"))
+  }
   # Active first by next charge, then paused, then cancelled; the string order would put cancelled before paused.
   scope :listed, -> { with_monthly_equivalent.in_order_of(:status, STATUS_ORDER).order(:next_charge_on, :id) }
 
@@ -52,6 +59,18 @@ class Subscription < ApplicationRecord
   # GLOSSARY: Overdue. Today in the user's time zone; a charge due today isn't late yet.
   def overdue?
     active? && next_charge_on.before?(Date.current)
+  end
+
+  # Whether deleting the charge takes its payment back: its payment set the next charge, nothing moved it since, it is the
+  # latest, and the subscription is active (a paused or cancelled one moved back would hold a past charge that resume and
+  # restore roll past). A charge recorded before Undo knows no next charge, so it never takes back.
+  def takes_back?(charge)
+    active? && charge.advanced_next_charge_to == next_charge_on && latest_charge_id == charge.id
+  end
+
+  # Selected by with_latest_charge_id, else read now.
+  def latest_charge_id
+    has_attribute?(:latest_charge_id) ? self[:latest_charge_id] : charges.order(date: :desc, id: :desc).pick(:id)
   end
 
   # Returns it as the API renders it.
@@ -86,10 +105,9 @@ class Subscription < ApplicationRecord
     end
   end
 
-  # Mark as paid; returns it as the API renders it.
+  # Mark as paid; returns the payment: the charge recorded and the subscription stepped on.
   def pay!(charge_on)
     SubscriptionPayment.new(self, charge_on).save!
-    user.subscriptions.with_monthly_equivalent.find(id)
   end
 
   private

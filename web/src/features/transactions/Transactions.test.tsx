@@ -69,7 +69,7 @@ test('the list shows this month’s transactions with date, description and amou
 test('a row recorded from a subscription says so under its description, and other rows don’t', async () => {
   const spotify = row(3, 'Spotify', {
     amount: 2399,
-    subscription: { id: 7, name: 'Spotify' },
+    subscription: { id: 7, name: 'Spotify', next_charge_goes_back: false },
   })
   server.use(signedInAs({ currency_locked: true }), listed([spotify, rent]))
 
@@ -1096,6 +1096,34 @@ test('deleting asks first, shows the row, and confirming removes it', async () =
   })
   expect(deleted).toBe('1')
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+})
+
+test('deleting the charge that made a subscription’s next charge says the next charge goes back to its date; an older one doesn’t', async () => {
+  const latest = row(3, 'Netflix', {
+    date: '2026-10-05',
+    subscription: { id: 7, name: 'Netflix', next_charge_goes_back: true },
+  })
+  const older = row(4, 'Netflix (Sept)', {
+    date: '2026-09-05',
+    subscription: { id: 7, name: 'Netflix', next_charge_goes_back: false },
+  })
+  server.use(editable(), listed([latest, older]))
+  const { user } = renderApp('/transactions')
+  const confirmFor = async (name: string) => {
+    await user.click(
+      await screen.findByRole('button', { name: `Delete transaction ${name}` }),
+    )
+    return screen.getByRole('alertdialog', { name: /Delete/ })
+  }
+
+  const latestConfirm = await confirmFor('Netflix')
+  expect(latestConfirm).toHaveAccessibleDescription(
+    /It leaves your totals and tag amounts\. Netflix’s next charge goes back to 5 Oct\. This can’t be undone\./,
+  )
+  await user.keyboard('{Escape}')
+  const olderConfirm = await confirmFor('Netflix (Sept)')
+
+  expect(olderConfirm).not.toHaveAccessibleDescription(/next charge/)
 })
 
 test('deleting a transaction asks for the tags again, since it leaves their amounts', async () => {

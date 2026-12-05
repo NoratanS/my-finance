@@ -449,7 +449,7 @@ RSpec.describe "Transactions", type: :request do
       get "/api/transactions"
 
       expect(response.parsed_body["data"].map { it.values_at("description", "subscription") })
-        .to eq([ [ "Lidl", nil ], [ "Spotify", { "id" => spotify.id, "name" => "Spotify" } ] ])
+        .to eq([ [ "Lidl", nil ], [ "Spotify", { "id" => spotify.id, "name" => "Spotify", "next_charge_goes_back" => true } ] ])
     end
 
     it "names none once the subscription is deleted" do
@@ -463,6 +463,21 @@ RSpec.describe "Transactions", type: :request do
       get "/api/transactions"
 
       expect(response.parsed_body["data"].sole).to include("subscription" => nil)
+    end
+
+    it "runs as many queries for six rows a delete would take back as for one" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      bills = create(:tag, user: marta)
+      paid_one = -> { create(:subscription, user: marta, next_charge_on: "2026-12-05", tags: [ bills ]).pay!(Date.new(2026, 12, 5)) }
+      paid_one.call
+      sign_in_as marta, password: "correct horse battery"
+
+      few = count_queries { get "/api/transactions" }
+      5.times { paid_one.call }
+      many = count_queries { get "/api/transactions" }
+
+      expect([ response.parsed_body["data"].map { it.dig("subscription", "next_charge_goes_back") }.uniq, many ]).to eq([ [ true ], few ])
     end
 
     it "runs as many queries for six rows from subscriptions as for one" do
@@ -863,6 +878,147 @@ RSpec.describe "Transactions", type: :request do
       delete "/api/transactions/#{transaction.id}"
 
       expect(marta).not_to be_currency_locked
+    end
+  end
+
+  describe "deleting a charge recorded from a subscription" do
+    def pay(subscription, charge_on)
+      post "/api/subscriptions/#{subscription.id}/payments", params: { charge_on: }, as: :json
+    end
+
+    it "takes the payment back: the next charge returns to the charge's date, and the charge is payable again" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      netflix = create(:subscription, user: marta, next_charge_on: "2026-12-05")
+      sign_in_as marta, password: "correct horse battery"
+      pay(netflix, "2026-12-05")
+
+      delete "/api/transactions/#{Transaction.sole.id}"
+      restored = [ response.status, Transaction.count, netflix.reload.next_charge_on.iso8601 ]
+      pay(netflix, "2026-12-05")
+
+      expect([ restored, response.status, netflix.reload.next_charge_on.iso8601 ]).to eq([ [ 204, 0, "2026-12-05" ], 201, "2027-01-05" ])
+    end
+
+    it "keeps the anchor, so a 31st charge paid on 28 Feb, taken back and paid again comes next on 31 Mar" do
+      travel_to Time.utc(2027, 3, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      rent = create(:subscription, user: marta, next_charge_on: "2027-01-31")
+      sign_in_as marta, password: "correct horse battery"
+      pay(rent, "2027-01-31")
+      pay(rent, "2027-02-28")
+
+      delete "/api/transactions/#{Transaction.find_by!(date: "2027-02-28").id}"
+      pay(rent, "2027-02-28")
+
+      expect(response.parsed_body.dig("subscription", "next_charge_on")).to eq("2027-03-31")
+    end
+
+    it "leaves the next charge when an older charge goes" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      gym = create(:subscription, user: marta, next_charge_on: "2026-11-05")
+      sign_in_as marta, password: "correct horse battery"
+      pay(gym, "2026-11-05")
+      pay(gym, "2026-12-05")
+
+      delete "/api/transactions/#{Transaction.find_by!(date: "2026-11-05").id}"
+
+      expect([ Transaction.count, gym.reload.next_charge_on.iso8601 ]).to eq([ 1, "2027-01-05" ])
+    end
+
+    it "leaves the next charge when the charge isn't the latest, though a later one on the same day made the next charge" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      gym = create(:subscription, user: marta, next_charge_on: "2026-12-05")
+      sign_in_as marta, password: "correct horse battery"
+      pay(gym, "2026-12-05")
+      patch "/api/subscriptions/#{gym.id}", params: { seen_next_charge_on: "2027-01-05", next_charge_on: "2026-12-05" }, as: :json
+      pay(gym, "2026-12-05")
+
+      delete "/api/transactions/#{Transaction.minimum(:id)}"
+
+      expect([ Transaction.count, gym.reload.next_charge_on.iso8601 ]).to eq([ 1, "2027-01-05" ])
+    end
+
+    it "leaves the next charge when an edit moved it since, even within the month, which re-anchors it" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      gym = create(:subscription, user: marta, next_charge_on: "2026-12-05")
+      sign_in_as marta, password: "correct horse battery"
+      pay(gym, "2026-12-05")
+      patch "/api/subscriptions/#{gym.id}", params: { seen_next_charge_on: "2027-01-05", next_charge_on: "2027-01-20" }, as: :json
+
+      delete "/api/transactions/#{Transaction.sole.id}"
+
+      expect([ Transaction.count, gym.reload.next_charge_on.iso8601 ]).to eq([ 0, "2027-01-20" ])
+    end
+
+    it "leaves a next charge an edit moved to the month's end, though one step from the charge clamps near it" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      gym = create(:subscription, user: marta, next_charge_on: "2026-11-30")
+      sign_in_as marta, password: "correct horse battery"
+      pay(gym, "2026-11-30")
+      patch "/api/subscriptions/#{gym.id}", params: { seen_next_charge_on: "2026-12-30", next_charge_on: "2026-12-31" }, as: :json
+
+      delete "/api/transactions/#{Transaction.sole.id}"
+
+      expect([ Transaction.count, gym.reload.next_charge_on.iso8601 ]).to eq([ 0, "2026-12-31" ])
+    end
+
+    it "leaves the next charge for a charge that doesn't say where its payment moved it, as one recorded before Undo" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      gym = create(:subscription, user: marta, next_charge_on: "2027-01-05")
+      charge = create(:transaction, user: marta, subscription: gym, date: "2026-12-05")
+      sign_in_as marta, password: "correct horse battery"
+
+      delete "/api/transactions/#{charge.id}"
+
+      expect([ Transaction.count, gym.reload.next_charge_on.iso8601 ]).to eq([ 0, "2027-01-05" ])
+    end
+
+    it "deletes the charge of a paused or cancelled subscription but leaves its next charge" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      gym, pool = create_list(:subscription, 2, user: marta, next_charge_on: "2026-12-05")
+      sign_in_as marta, password: "correct horse battery"
+      [ [ gym, "paused" ], [ pool, "cancelled" ] ].each do |subscription, status|
+        pay(subscription, "2026-12-05")
+        patch "/api/subscriptions/#{subscription.id}", params: { status:, seen_status: "active" }, as: :json
+      end
+
+      Transaction.find_each { delete "/api/transactions/#{it.id}" }
+
+      expect([ Transaction.count, gym.reload.next_charge_on.iso8601, pool.reload.next_charge_on.iso8601 ]).to eq([ 0, "2027-01-05", "2027-01-05" ])
+    end
+
+    it "refuses an edit from a tab that saw the next charge before the payment went back" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      gym = create(:subscription, user: marta, next_charge_on: "2026-12-05")
+      sign_in_as marta, password: "correct horse battery"
+      pay(gym, "2026-12-05")
+      delete "/api/transactions/#{Transaction.sole.id}"
+
+      patch "/api/subscriptions/#{gym.id}", params: { seen_next_charge_on: "2027-01-05", price: 1_200 }, as: :json
+
+      expect([ response.status, response.parsed_body["type"], gym.reload.price ]).to eq([ 409, "subscription-changed", 1_000 ])
+    end
+
+    it "says on the list which charge's delete moves the next charge back: the latest of an active one only" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      gym, pool = create_list(:subscription, 2, user: marta, next_charge_on: "2026-11-05")
+      sign_in_as marta, password: "correct horse battery"
+      [ gym, pool ].each { |subscription| %w[ 2026-11-05 2026-12-05 ].each { pay(subscription, it) } }
+      patch "/api/subscriptions/#{pool.id}", params: { status: "paused", seen_status: "active" }, as: :json
+
+      get "/api/transactions?period=all"
+
+      expect(response.parsed_body["data"].map { [ it.dig("subscription", "id"), it["date"], it.dig("subscription", "next_charge_goes_back") ] })
+        .to contain_exactly([ gym.id, "2026-12-05", true ], [ gym.id, "2026-11-05", false ], [ pool.id, "2026-12-05", false ], [ pool.id, "2026-11-05", false ])
     end
   end
 

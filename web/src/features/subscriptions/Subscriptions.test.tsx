@@ -725,6 +725,83 @@ test('every current row has ⋯: Mark as paid only while due, then Edit, Cancel 
   ])
 })
 
+test('Undo on the payment toast deletes the recorded charge, and the row is due again with Mark as paid in its ⋯', async () => {
+  const paying = subscriptionsPaying(board, ovhPaid)
+  server.use(signedInAs(), ...paying.handlers)
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+  const more = () =>
+    within(table()).getByRole('button', { name: 'More actions for OVH domain' })
+  await user.click(more())
+  await user.click(screen.getByRole('menuitem', { name: 'Mark as paid' }))
+  const toast = await screen.findByRole('status')
+
+  await user.click(within(toast).getByRole('button', { name: 'Undo' }))
+
+  expect(
+    await screen.findByText(
+      'Undone: deleted the 59,88 PLN charge for OVH domain.',
+    ),
+  ).toBeVisible()
+  expect(paying.undone).toEqual([900])
+  // Undo left with its toast, so focus goes to the title rather than the body.
+  expect(
+    screen.getByRole('heading', { level: 1, name: 'Subscriptions' }),
+  ).toHaveFocus()
+  await waitFor(() => {
+    expect(rowOf('OVH domain')).toHaveTextContent('27 Nov 2026')
+  })
+  expect(upcoming()).toHaveTextContent('OVH domain')
+  await user.click(more())
+  expect(
+    screen.getByRole('menuitem', { name: 'Mark as paid' }),
+  ).toBeInTheDocument()
+})
+
+test('an Undo after the subscription changed elsewhere says the charge went but the next charge stayed', async () => {
+  const paying = subscriptionsPaying(board, ovhPaid, { changedSince: true })
+  server.use(signedInAs(), ...paying.handlers)
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+  await user.click(
+    within(table()).getByRole('button', {
+      name: 'More actions for OVH domain',
+    }),
+  )
+  await user.click(screen.getByRole('menuitem', { name: 'Mark as paid' }))
+  const toast = await screen.findByRole('status')
+
+  await user.click(within(toast).getByRole('button', { name: 'Undo' }))
+
+  expect(
+    await screen.findByText('Charge removed. Next charge unchanged.'),
+  ).toBeVisible()
+  expect(paying.undone).toEqual([900])
+  expect(rowOf('OVH domain')).toHaveTextContent('27 Nov 2027')
+})
+
+test('an Undo that fails keeps the toast and its Undo, and says so', async () => {
+  const paying = subscriptionsPaying(board, ovhPaid, { undoFails: true })
+  server.use(signedInAs(), ...paying.handlers)
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+  await user.click(
+    within(table()).getByRole('button', {
+      name: 'More actions for OVH domain',
+    }),
+  )
+  await user.click(screen.getByRole('menuitem', { name: 'Mark as paid' }))
+  const toast = await screen.findByRole('status')
+
+  await user.click(within(toast).getByRole('button', { name: 'Undo' }))
+
+  expect(
+    await within(toast).findByText('Couldn’t undo. Try again.'),
+  ).toBeVisible()
+  expect(within(toast).getByRole('button', { name: 'Undo' })).toBeVisible()
+  expect(rowOf('OVH domain')).toHaveTextContent('27 Nov 2027')
+})
+
 test('by keyboard the menu opens, moves, closes back to ⋯, and paying leaves focus on ⋯ while the row is still overdue', async () => {
   const behind = subscription(1, 'Gym', {
     next_charge_on: '2026-10-05',

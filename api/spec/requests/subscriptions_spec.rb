@@ -379,7 +379,7 @@ RSpec.describe "Subscriptions", type: :request do
 
     def pay(subscription)
       post "/api/subscriptions/#{subscription.id}/payments", params: { charge_on: subscription.reload.next_charge_on.iso8601 }, as: :json
-      response.parsed_body["next_charge_on"]
+      response.parsed_body.dig("subscription", "next_charge_on")
     end
 
     it "changes only the fields sent, and leaves the tags when tag_ids isn't sent" do

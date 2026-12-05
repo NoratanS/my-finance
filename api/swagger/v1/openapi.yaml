@@ -1183,14 +1183,15 @@ paths:
       parameters: []
       responses:
         '201':
-          description: recorded, with the subscription's next charge one step on
+          description: 'recorded: the charge''s transaction id, for Undo, and the
+            subscription with its next charge one step on'
           content:
             application/json:
               schema:
-                "$ref": "#/components/schemas/Subscription"
+                "$ref": "#/components/schemas/SubscriptionPayment"
             application/problem+json:
               schema:
-                "$ref": "#/components/schemas/Subscription"
+                "$ref": "#/components/schemas/SubscriptionPayment"
         '422':
           description: already paid (type charge-already-paid), not due yet (charge_on)
             or not active (status)
@@ -1234,6 +1235,48 @@ paths:
           application/json:
             schema:
               "$ref": "#/components/schemas/SubscriptionPaymentInput"
+  "/api/payments/{id}":
+    parameters:
+    - name: id
+      in: path
+      description: The transaction Mark as paid recorded
+      required: true
+      schema:
+        type: integer
+    delete:
+      summary: 'Undo: deletes a payment''s charge, and moves the next charge back
+        when that payment made it'
+      tags:
+      - Subscriptions
+      operationId: deleteSubscriptionPayment
+      responses:
+        '200':
+          description: deleted, saying whether the next charge went back
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/SubscriptionPaymentUndo"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/SubscriptionPaymentUndo"
+        '401':
+          description: no session
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '404':
+          description: another user's payment, or a transaction no subscription recorded
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
   "/api/subscriptions":
     get:
       summary: Lists the signed-in user's subscriptions, active by next charge, then
@@ -2530,9 +2573,12 @@ components:
               type: integer
             name:
               type: string
+            next_charge_goes_back:
+              type: boolean
           required:
           - id
           - name
+          - next_charge_goes_back
           additionalProperties: false
       required:
       - id
@@ -3353,6 +3399,25 @@ components:
           format: date
       required:
       - charge_on
+    SubscriptionPayment:
+      type: object
+      properties:
+        transaction_id:
+          type: integer
+        subscription:
+          "$ref": "#/components/schemas/Subscription"
+      required:
+      - transaction_id
+      - subscription
+      additionalProperties: false
+    SubscriptionPaymentUndo:
+      type: object
+      properties:
+        next_charge_moved_back:
+          type: boolean
+      required:
+      - next_charge_moved_back
+      additionalProperties: false
     SubscriptionList:
       type: object
       properties:

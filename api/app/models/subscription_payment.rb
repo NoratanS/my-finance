@@ -3,6 +3,28 @@ class SubscriptionPayment
   # The charge the page showed is no longer the next one: a double press, or another tab paid it.
   class AlreadyPaid < StandardError; end
 
+  # Deletes a charge Mark as paid recorded; when it was the payment that made the next charge, that goes back to its date.
+  # Returns whether it went back.
+  # Tags (both records', one statement, id order), then the charge, then the row: a merge and a subscription delete take
+  # transactions before subscriptions, so the row first would deadlock against them. All read again under the locks.
+  def self.take_back!(charge)
+    charge.transaction do
+      hold_tags_of(charge)
+      charge.lock!
+      subscription = Subscription.lock.find_by(id: charge.subscription_id)
+      going_back = subscription&.takes_back?(charge)
+      charge.destroy!
+      subscription.update!(next_charge_on: charge.date) if going_back
+      going_back || false
+    end
+  end
+
+  # The charge's tags and its subscription's, in one statement so they come in id order.
+  def self.hold_tags_of(charge)
+    charge.user.tags.hold(charge.tag_ids | SubscriptionTag.where(subscription_id: charge.subscription_id).pluck(:tag_id))
+  end
+  private_class_method :hold_tags_of
+
   def initialize(subscription, charge_on)
     @subscription = subscription
     @charge_on = charge_on
@@ -13,9 +35,21 @@ class SubscriptionPayment
       tag_ids = lock_tags
       @subscription.lock!
       refuse_unless_due
-      record(tag_ids)
-      @subscription.update!(next_charge_on: ChargeSchedule.new(@subscription.cadence, @subscription.charge_day).step(@charge_on))
+      next_on = ChargeSchedule.new(@subscription.cadence, @subscription.charge_day).step(@charge_on)
+      @charge = record(tag_ids, next_on)
+      @subscription.update!(next_charge_on: next_on)
     end
+    self
+  end
+
+  # The recorded charge, which Undo deletes.
+  def transaction_id
+    @charge.id
+  end
+
+  # As the API renders it.
+  def subscription
+    @subscription.user.subscriptions.with_monthly_equivalent.find(@subscription.id)
   end
 
   private
@@ -33,8 +67,10 @@ class SubscriptionPayment
       raise ActiveRecord::RecordInvalid, @subscription if @subscription.errors.any?
     end
 
-    def record(tag_ids)
-      attributes = { kind: "expense", amount: @subscription.price, date: @charge_on, description: @subscription.name, subscription: @subscription }
+    # The charge keeps the next charge it moved to, so Undo rolls back only what this payment did.
+    def record(tag_ids, next_on)
+      attributes = { kind: "expense", amount: @subscription.price, date: @charge_on, description: @subscription.name, subscription: @subscription,
+                     advanced_next_charge_to: next_on }
       @subscription.user.transactions.new.save_with_tags!(attributes, tag_ids:)
     end
 end

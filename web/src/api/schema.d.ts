@@ -312,6 +312,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/payments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The transaction Mark as paid recorded */
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Undo: deletes a payment's charge, and moves the next charge back when that payment made it */
+        delete: operations["deleteSubscriptionPayment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/subscriptions": {
         parameters: {
             query?: never;
@@ -650,6 +670,7 @@ export interface components {
             subscription: {
                 id: number;
                 name: string;
+                next_charge_goes_back: boolean;
             } | null;
         };
         TransactionInput: {
@@ -929,6 +950,13 @@ export interface components {
         SubscriptionPaymentInput: {
             /** Format: date */
             charge_on: string;
+        };
+        SubscriptionPayment: {
+            transaction_id: number;
+            subscription: components["schemas"]["Subscription"];
+        };
+        SubscriptionPaymentUndo: {
+            next_charge_moved_back: boolean;
         };
         SubscriptionList: {
             data: components["schemas"]["Subscription"][];
@@ -2211,14 +2239,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description recorded, with the subscription's next charge one step on */
+            /** @description recorded: the charge's transaction id, for Undo, and the subscription with its next charge one step on */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Subscription"];
-                    "application/problem+json": components["schemas"]["Subscription"];
+                    "application/json": components["schemas"]["SubscriptionPayment"];
+                    "application/problem+json": components["schemas"]["SubscriptionPayment"];
                 };
             };
             /** @description charge_on is missing or not a calendar date */
@@ -2253,6 +2281,50 @@ export interface operations {
             };
             /** @description already paid (type charge-already-paid), not due yet (charge_on) or not active (status) */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteSubscriptionPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The transaction Mark as paid recorded */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description deleted, saying whether the next charge went back */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionPaymentUndo"];
+                    "application/problem+json": components["schemas"]["SubscriptionPaymentUndo"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description another user's payment, or a transaction no subscription recorded */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
