@@ -789,6 +789,176 @@ paths:
             application/problem+json:
               schema:
                 "$ref": "#/components/schemas/Problem"
+  "/api/saved_insights":
+    get:
+      summary: 'Lists the signed-in user''s saved insights: pinned first in pin order,
+        then the rest newest first'
+      tags:
+      - Insights
+      operationId: listSavedInsights
+      responses:
+        '200':
+          description: only mine, each with its plan
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/SavedInsightList"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/SavedInsightList"
+        '401':
+          description: no session
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+    post:
+      summary: Saves the plan on screen under a name
+      tags:
+      - Insights
+      operationId: createSavedInsight
+      parameters: []
+      responses:
+        '201':
+          description: saved, the name trimmed and the plan's defaults written out
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/SavedInsight"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/SavedInsight"
+        '422':
+          description: the name is taken, ignoring letter case and spaces around it
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '400':
+          description: a plan the page doesn't offer, as GET /api/insight refuses
+            it
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '404':
+          description: 'a tag in the plan that is gone or another user''s: type tag-not-found'
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: no session
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/SavedInsightInput"
+  "/api/saved_insights/{id}":
+    parameters:
+    - name: id
+      in: path
+      schema:
+        type: integer
+      required: true
+    patch:
+      summary: Pins or unpins one of the signed-in user's saved insights, or replaces
+        its plan with a fixed one
+      tags:
+      - Insights
+      operationId: updateSavedInsight
+      parameters: []
+      responses:
+        '200':
+          description: pinned
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/SavedInsight"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/SavedInsight"
+        '422':
+          description: a fifth pin
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '400':
+          description: neither pinned nor query sent, or both
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '404':
+          description: another user's saved insight
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: no session
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/SavedInsightUpdate"
+    delete:
+      summary: Deletes one of the signed-in user's saved insights; its transactions
+        don't change
+      tags:
+      - Insights
+      operationId: deleteSavedInsight
+      responses:
+        '204':
+          description: deleted, gone from the list
+        '404':
+          description: another user's saved insight
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: no session
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
   "/api/session":
     get:
       summary: Returns the signed-in user
@@ -2914,6 +3084,58 @@ components:
       - periods
       - series
       - forecast_months
+      additionalProperties: false
+    SavedInsight:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        query:
+          "$ref": "#/components/schemas/InsightPlan"
+        broken:
+          type: object
+          additionalProperties: true
+          nullable: true
+        pinned:
+          type: boolean
+      required:
+      - id
+      - name
+      - query
+      - broken
+      - pinned
+      additionalProperties: false
+    SavedInsightInput:
+      type: object
+      properties:
+        name:
+          type: string
+        query:
+          "$ref": "#/components/schemas/InsightPlan"
+      required:
+      - name
+      - query
+    SavedInsightUpdate:
+      type: object
+      properties:
+        pinned:
+          type: boolean
+        query:
+          "$ref": "#/components/schemas/InsightPlan"
+      minProperties: 1
+      maxProperties: 1
+      additionalProperties: false
+    SavedInsightList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            "$ref": "#/components/schemas/SavedInsight"
+      required:
+      - data
       additionalProperties: false
     Cadence:
       type: string

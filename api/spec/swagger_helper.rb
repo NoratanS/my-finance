@@ -501,6 +501,49 @@ RSpec.configure do |config|
             required: %w[ plan from to transaction_count total overlap_count periods series forecast_months ],
             additionalProperties: false
           },
+          # GLOSSARY: Saved insight. Pinned ones first in pin order, then the rest newest first. broken is null unless a tag or
+          # group the plan named was deleted; such a plan may not run as it stands.
+          SavedInsight: {
+            type: :object,
+            properties: {
+              id: { type: :integer },
+              name: { type: :string },
+              query: { "$ref" => "#/components/schemas/InsightPlan" },
+              broken: { type: :object, additionalProperties: true, nullable: true },
+              pinned: { type: :boolean }
+            },
+            required: %w[ id name query broken pinned ],
+            additionalProperties: false
+          },
+          # A name of 1–60 characters once trimmed, unique ignoring letter case; the plan as GET /api/insight answers it,
+          # a missing key taking its default.
+          SavedInsightInput: {
+            type: :object,
+            properties: {
+              name: { type: :string },
+              query: { "$ref" => "#/components/schemas/InsightPlan" }
+            },
+            required: %w[ name query ]
+          },
+          # One of: pinned (at most 4 pinned; the plan isn't checked), or query (a fixed plan, checked as on create, clearing broken).
+          SavedInsightUpdate: {
+            type: :object,
+            properties: {
+              pinned: { type: :boolean },
+              query: { "$ref" => "#/components/schemas/InsightPlan" }
+            },
+            minProperties: 1,
+            maxProperties: 1,
+            additionalProperties: false
+          },
+          SavedInsightList: {
+            type: :object,
+            properties: {
+              data: { type: :array, items: { "$ref" => "#/components/schemas/SavedInsight" } }
+            },
+            required: %w[ data ],
+            additionalProperties: false
+          },
           Cadence: { type: :string, enum: Subscription.cadences.keys },
           SubscriptionStatus: { type: :string, enum: Subscription.statuses.keys },
           # GLOSSARY: Subscription. Price and monthly_equivalent in minor units; tags A–Z; overdue against today in the user's time zone.

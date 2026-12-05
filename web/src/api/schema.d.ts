@@ -218,6 +218,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/saved_insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the signed-in user's saved insights: pinned first in pin order, then the rest newest first */
+        get: operations["listSavedInsights"];
+        put?: never;
+        /** Saves the plan on screen under a name */
+        post: operations["createSavedInsight"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/saved_insights/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Deletes one of the signed-in user's saved insights; its transactions don't change */
+        delete: operations["deleteSavedInsight"];
+        options?: never;
+        head?: never;
+        /** Pins or unpins one of the signed-in user's saved insights, or replaces its plan with a fixed one */
+        patch: operations["updateSavedInsight"];
+        trace?: never;
+    };
     "/api/session": {
         parameters: {
             query?: never;
@@ -789,6 +827,26 @@ export interface components {
             periods: components["schemas"]["InsightPeriod"][];
             series: components["schemas"]["InsightSeries"][];
             forecast_months: number | null;
+        };
+        SavedInsight: {
+            id: number;
+            name: string;
+            query: components["schemas"]["InsightPlan"];
+            broken: {
+                [key: string]: unknown;
+            } | null;
+            pinned: boolean;
+        };
+        SavedInsightInput: {
+            name: string;
+            query: components["schemas"]["InsightPlan"];
+        };
+        SavedInsightUpdate: {
+            pinned?: boolean;
+            query?: components["schemas"]["InsightPlan"];
+        };
+        SavedInsightList: {
+            data: components["schemas"]["SavedInsight"][];
         };
         /** @enum {string} */
         Cadence: "weekly" | "monthly" | "quarterly" | "yearly";
@@ -1667,6 +1725,207 @@ export interface operations {
             };
             /** @description no such user, or not the admin */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listSavedInsights: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description only mine, each with its plan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedInsightList"];
+                    "application/problem+json": components["schemas"]["SavedInsightList"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createSavedInsight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SavedInsightInput"];
+            };
+        };
+        responses: {
+            /** @description saved, the name trimmed and the plan's defaults written out */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedInsight"];
+                    "application/problem+json": components["schemas"]["SavedInsight"];
+                };
+            };
+            /** @description a plan the page doesn't offer, as GET /api/insight refuses it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description a tag in the plan that is gone or another user's: type tag-not-found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the name is taken, ignoring letter case and spaces around it */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteSavedInsight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description deleted, gone from the list */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description another user's saved insight */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateSavedInsight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SavedInsightUpdate"];
+            };
+        };
+        responses: {
+            /** @description pinned */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedInsight"];
+                    "application/problem+json": components["schemas"]["SavedInsight"];
+                };
+            };
+            /** @description neither pinned nor query sent, or both */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description another user's saved insight */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description a fifth pin */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

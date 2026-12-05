@@ -1403,7 +1403,10 @@ test('Cancel subscription moves the row to Cancelled, lands on the title, and th
   expect(
     within(listSwitch()).getByRole('button', { name: 'Cancelled' }),
   ).toHaveAttribute('aria-pressed', 'true')
-  expect(screen.getByText('1 cancelled')).toBeInTheDocument()
+  expect(await screen.findByText('1 cancelled')).toBeInTheDocument()
+  await waitFor(() => {
+    expect(rowOf('Netflix')).toBeInTheDocument()
+  })
   expect(rowOf('Netflix')).toHaveTextContent(
     'NetflixBills · shared with roommatesCancelled—60,00 PLN / mo—',
   )
@@ -1474,7 +1477,10 @@ test('the Cancelled list is A–Z; ⋯ offers Restore and Delete, and Restore br
   await user.click(
     within(listSwitch()).getByRole('button', { name: 'Current' }),
   )
-  expect(rowOf('HBO')).toHaveTextContent(/^HBOActive1 Jan 2027/)
+  // Current is its own list query, so wait for it to load.
+  await waitFor(() => {
+    expect(rowOf('HBO')).toHaveTextContent(/^HBOActive1 Jan 2027/)
+  })
 })
 
 test('an empty Cancelled list says so', async () => {
@@ -1550,9 +1556,14 @@ test('on a phone ⋯ holds Pause or Resume and Mark as paid, and a cancelled row
     within(listSwitch()).getByRole('button', { name: 'Cancelled' }),
   )
 
-  const cancelled = within(
-    screen.getByRole('list', { name: 'Subscriptions' }),
-  ).getByRole('listitem')
+  // Cancelled is its own list query, so wait for it to load.
+  const cancelled = await waitFor(() => {
+    const item = within(
+      screen.getByRole('list', { name: 'Subscriptions' }),
+    ).getByRole('listitem')
+    expect(item).toHaveTextContent(/^HBO/)
+    return item
+  })
   expect(spaced(cancelled.textContent)).toBe('HBOCancelled10,00 PLN / mo')
   expect(
     within(cancelled).queryByRole('button', { name: /^HBO/ }),

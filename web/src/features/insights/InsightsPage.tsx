@@ -12,14 +12,19 @@ import {
   readPlan,
 } from '@/features/insights/insightAddress'
 import { insightQueries } from '@/features/insights/insightQueries'
+import { insightTitle } from '@/features/insights/insightWords'
 import { PlanCard } from '@/features/insights/PlanCard'
 import { insightCardClass, ResultCard } from '@/features/insights/ResultCard'
+import { SaveInsightForm } from '@/features/insights/SaveInsightForm'
+import { SavedInsights } from '@/features/insights/SavedInsights'
+import { savedInsightQueries } from '@/features/insights/savedInsightQueries'
 import { StarterQuestions } from '@/features/insights/StarterQuestions'
 
 export function InsightsPage() {
   const { data: session } = useSuspenseQuery(sessionQueries.current())
   const [searchParams, setSearchParams] = useSearchParams()
   const tagList = useQuery(insightQueries.tags())
+  const savedList = useQuery(savedInsightQueries.list())
   // A starter's plan for the address it was picked on: Run or Back moves the address on and leaves it behind.
   const [starter, setStarter] = useState<{
     plan: InsightPlan
@@ -27,21 +32,38 @@ export function InsightsPage() {
     count: number
   }>()
   const planArea = useRef<HTMLDivElement>(null)
+  // Why the last save was refused for a tag or group deleted elsewhere; the form remounts with the plan without it.
+  const [goneNotice, setGoneNotice] = useState<string>()
   const search = searchParams.toString()
   const started = starter?.search === search ? starter : undefined
   const tags = tagList.data?.data
   const groups = tagList.data?.groups
   // Only a first load that failed: a background refresh that fails keeps the cached tags, and the page with them.
   const tagsFailed = tagList.isLoadingError
+  // ?saved=<id> runs that saved insight's plan once the list is in; an id not in it, or a list that failed, runs the
+  // default plan (grilling 54).
+  const savedId = searchParams.get('saved')
+  const found =
+    savedId === null
+      ? undefined
+      : savedList.data?.data.find((saved) => String(saved.id) === savedId)
+  // The row last opened stays open while the address still names it, so deleting it can't flash the default plan
+  // before the address moves on.
+  const [lastOpened, setLastOpened] = useState(found)
+  if (found && found !== lastOpened) setLastOpened(found)
+  const opened =
+    found ??
+    (lastOpened && String(lastOpened.id) === savedId ? lastOpened : undefined)
+  const waitingForSaved = savedId !== null && savedList.isPending
   // Read once the tags are in, so a tag the address names that no longer exists drops instead of failing the run.
   const plan =
-    tags &&
-    groups &&
-    readPlan(
-      searchParams,
-      tags.map((tag) => tag.id),
-      groups.map((group) => group.id),
-    )
+    tags && groups && !waitingForSaved
+      ? readPlan(
+          opened ? new URLSearchParams(planSearch(opened.query)) : searchParams,
+          tags.map((tag) => tag.id),
+          groups.map((group) => group.id),
+        )
+      : undefined
   const result = useQuery({
     ...insightQueries.result(plan ?? defaultPlan),
     enabled: plan !== undefined,
@@ -68,6 +90,7 @@ export function InsightsPage() {
               groups={groups}
               plan={started?.plan ?? plan}
               onRun={(next) => {
+                setGoneNotice(undefined)
                 setSearchParams(planSearch(next))
               }}
             />
@@ -97,6 +120,28 @@ export function InsightsPage() {
           )}
         </div>
         <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-6">
+          {result.data && (
+            <SaveInsightForm
+              key={planSearch(result.data.plan)}
+              plan={result.data.plan}
+              title={insightTitle(result.data.plan, tags ?? [], groups ?? [])}
+              notice={goneNotice}
+              onGone={setGoneNotice}
+              // With no list in hand (it failed to load) the address keeps the plan: it can't open what it can't list.
+              onSaved={(id) => {
+                setGoneNotice(undefined)
+                if (savedList.data) setSearchParams({ saved: String(id) })
+              }}
+            />
+          )}
+          <SavedInsights
+            openId={opened?.id}
+            // The result stays on screen; only the address stops naming what no longer exists.
+            onDeleted={(gone) => {
+              if (gone.id === opened?.id && plan)
+                setSearchParams(planSearch(plan), { replace: true })
+            }}
+          />
           <StarterQuestions
             tags={tags}
             groups={groups ?? []}

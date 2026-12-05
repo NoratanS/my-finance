@@ -65,6 +65,10 @@ export const isNotFound = (error: unknown): error is ApiError =>
 export const isTagNotFound = (error: unknown) =>
   isNotFound(error) && error.problem?.type === 'tag-not-found'
 
+// A tag group the save named is gone or not yours (a split by group).
+export const isTagGroupNotFound = (error: unknown) =>
+  isNotFound(error) && error.problem?.type === 'tag-group-not-found'
+
 export const isRateLimited = (error: unknown): error is ApiError =>
   error instanceof ApiError && error.status === status.tooManyRequests
 

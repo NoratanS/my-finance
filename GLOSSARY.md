@@ -29,6 +29,6 @@
 - **Insight** — a question over transactions: metric (spend / income / net) × tags × split × range × interval, optional 3-month forecast. Its total counts each matching transaction once. Split rows count a transaction in every row whose tag it carries, so they can add up to more than the total.
 - **Plan** — the full description of one insight: metric, tags, split, range, interval, forecast. The Insights page edits a plan and runs it; a saved insight stores its plan in `query`.
 - **Forecast** — the average of the last three full months before this one, repeated for each of the next three; per split row. Fewer months when the ledger is younger (none before the first transaction's month), none before one full month. Per month only; never part of a total.
-- **Saved insight** — a named insight; can be pinned to the dashboard.
+- **Saved insight** — a named insight; can be pinned to the dashboard. Up to 50, up to 4 pinned.
 - **Backup** — a JSON file of everything a user entered, downloaded from Settings; the app can't import it. `GET /api/backup` is the one read both downloads are built from.
 - **Transactions CSV** — every transaction, one row each, for a spreadsheet; built in the browser from the backup.

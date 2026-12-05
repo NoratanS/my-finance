@@ -13,6 +13,7 @@ class User < ApplicationRecord
   has_many :budgets, dependent: :delete_all
   has_many :tags, dependent: :delete_all
   has_many :tag_groups, dependent: :delete_all
+  has_many :saved_insights, dependent: :delete_all
 
   normalizes :email, with: ->(email) { email.strip.downcase }
 

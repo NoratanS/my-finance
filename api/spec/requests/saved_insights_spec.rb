@@ -1,0 +1,386 @@
+# frozen_string_literal: true
+
+require "swagger_helper"
+
+RSpec.describe "Saved insights", type: :request do
+  path "/api/saved_insights" do
+    get "Lists the signed-in user's saved insights: pinned first in pin order, then the rest newest first" do
+      tags "Insights"
+      operationId "listSavedInsights"
+      produces "application/json", "application/problem+json"
+
+      response "200", "only mine, each with its plan" do
+        schema "$ref" => "#/components/schemas/SavedInsightList"
+
+        before do
+          marta = create(:user, password: "correct horse battery")
+          create(:saved_insight, id: 31, user: marta, name: "Food by Shops", query: Insight.new(tag_ids: [ 7 ]).to_h)
+          create(:saved_insight, name: "Someone else's")
+          sign_in_as marta, password: "correct horse battery"
+        end
+
+        run_test! do |response|
+          expect(response.parsed_body).to eq(
+            "data" => [ {
+              "id" => 31, "name" => "Food by Shops", "broken" => nil, "pinned" => false,
+              "query" => { "metric" => "spend", "tag_ids" => [ 7 ], "untagged" => false, "split" => "none", "group_id" => nil, "split_tag_ids" => [],
+                           "range" => "last_3_months", "interval" => "total", "forecast" => false }
+            } ]
+          )
+        end
+      end
+
+      response "401", "no session" do
+        schema "$ref" => "#/components/schemas/Problem"
+
+        run_test!
+      end
+    end
+
+    post "Saves the plan on screen under a name" do
+      tags "Insights"
+      operationId "createSavedInsight"
+      consumes "application/json"
+      produces "application/json", "application/problem+json"
+      parameter name: :saved_insight, in: :body, schema: { "$ref" => "#/components/schemas/SavedInsightInput" }
+
+      response "201", "saved, the name trimmed and the plan's defaults written out" do
+        schema "$ref" => "#/components/schemas/SavedInsight"
+        let(:saved_insight) { { name: "  Food by Shops ", query: { tag_ids: [ 7 ], split: "group", group_id: 2 } } }
+
+        before do
+          marta = create(:user, password: "correct horse battery")
+          create(:tag, id: 7, user: marta, name: "Food")
+          create(:tag_group, id: 2, user: marta, name: "Shops")
+          sign_in_as marta, password: "correct horse battery"
+        end
+
+        run_test! do |response|
+          expect(response.parsed_body).to include(
+            "name" => "Food by Shops", "broken" => nil, "pinned" => false,
+            "query" => { "metric" => "spend", "tag_ids" => [ 7 ], "untagged" => false, "split" => "group", "group_id" => 2, "split_tag_ids" => [],
+                         "range" => "last_3_months", "interval" => "total", "forecast" => false }
+          )
+        end
+      end
+
+      response "422", "the name is taken, ignoring letter case and spaces around it" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:saved_insight) { { name: "food by shops ", query: {} } }
+
+        before do
+          marta = create(:user, password: "correct horse battery")
+          create(:saved_insight, user: marta, name: "Food by Shops")
+          sign_in_as marta, password: "correct horse battery"
+        end
+
+        run_test! do |response|
+          expect([ response.parsed_body["errors"], SavedInsight.count ]).to eq([ { "name" => [ "You already have an insight named “Food by Shops”." ] }, 1 ])
+        end
+      end
+
+      response "400", "a plan the page doesn't offer, as GET /api/insight refuses it" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:saved_insight) { { name: "All time, weekly", query: { range: "all_time", interval: "week" } } }
+
+        before { sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery" }
+
+        run_test! do |response|
+          expect([ response.parsed_body["errors"], SavedInsight.count ]).to eq([ { "interval" => [ "isn’t one the page offers" ] }, 0 ])
+        end
+      end
+
+      response "404", "a tag in the plan that is gone or another user's: type tag-not-found" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:saved_insight) { { name: "Food", query: { tag_ids: [ 4242 ] } } }
+
+        before do
+          create(:tag, id: 4242)
+          sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery"
+        end
+
+        run_test! do |response|
+          expect([ response.parsed_body["type"], SavedInsight.count ]).to eq([ "tag-not-found", 0 ])
+        end
+      end
+
+      response "401", "no session" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:saved_insight) { { name: "Food", query: {} } }
+
+        run_test!
+      end
+    end
+  end
+
+  path "/api/saved_insights/{id}" do
+    parameter name: :id, in: :path, schema: { type: :integer }
+
+    patch "Pins or unpins one of the signed-in user's saved insights, or replaces its plan with a fixed one" do
+      tags "Insights"
+      operationId "updateSavedInsight"
+      consumes "application/json"
+      produces "application/json", "application/problem+json"
+      parameter name: :saved_insight, in: :body, schema: { "$ref" => "#/components/schemas/SavedInsightUpdate" }
+
+      response "200", "pinned" do
+        schema "$ref" => "#/components/schemas/SavedInsight"
+        let(:id) { 31 }
+        let(:saved_insight) { { pinned: true } }
+
+        before do
+          marta = create(:user, password: "correct horse battery")
+          create(:saved_insight, id: 31, user: marta)
+          sign_in_as marta, password: "correct horse battery"
+        end
+
+        run_test! do |response|
+          expect(response.parsed_body["pinned"]).to be(true)
+        end
+      end
+
+      response "422", "a fifth pin" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:id) { 31 }
+        let(:saved_insight) { { pinned: true } }
+
+        before do
+          marta = create(:user, password: "correct horse battery")
+          create_list(:saved_insight, 4, :pinned, user: marta)
+          create(:saved_insight, id: 31, user: marta)
+          sign_in_as marta, password: "correct horse battery"
+        end
+
+        run_test! do |response|
+          expect([ response.parsed_body["errors"], SavedInsight.pinned.count ]).to eq([ { "pinned" => [ "Up to four insights can be pinned." ] }, 4 ])
+        end
+      end
+
+      response "400", "neither pinned nor query sent, or both" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:id) { 31 }
+        let(:saved_insight) { { pinned: true, query: {} } }
+
+        before do
+          marta = create(:user, password: "correct horse battery")
+          create(:saved_insight, id: 31, user: marta)
+          sign_in_as marta, password: "correct horse battery"
+        end
+
+        run_test!
+      end
+
+      response "404", "another user's saved insight" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:id) { 31 }
+        let(:saved_insight) { { pinned: true } }
+
+        before do
+          create(:saved_insight, id: 31)
+          sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery"
+        end
+
+        run_test! do
+          expect(SavedInsight.find(31).pinned?).to be(false)
+        end
+      end
+
+      response "401", "no session" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:id) { 31 }
+        let(:saved_insight) { { pinned: true } }
+
+        run_test!
+      end
+    end
+
+    delete "Deletes one of the signed-in user's saved insights; its transactions don't change" do
+      tags "Insights"
+      operationId "deleteSavedInsight"
+      produces "application/problem+json"
+
+      response "204", "deleted, gone from the list" do
+        let(:id) { 31 }
+
+        before do
+          marta = create(:user, password: "correct horse battery")
+          create(:saved_insight, id: 31, user: marta)
+          sign_in_as marta, password: "correct horse battery"
+        end
+
+        run_test! do
+          get "/api/saved_insights"
+          expect(response.parsed_body).to eq("data" => [])
+        end
+      end
+
+      response "404", "another user's saved insight" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:id) { 31 }
+
+        before do
+          create(:saved_insight, id: 31)
+          sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery"
+        end
+
+        run_test! do
+          expect(SavedInsight.exists?(31)).to be(true)
+        end
+      end
+
+      response "401", "no session" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:id) { 31 }
+
+        run_test!
+      end
+    end
+  end
+
+  describe "GET /api/saved_insights" do
+    it "lists the pinned first in the order they were pinned, then the rest newest first" do
+      marta = create(:user, password: "correct horse battery")
+      travel_to(Time.utc(2026, 10, 1)) { create(:saved_insight, user: marta, name: "Oldest") }
+      travel_to(Time.utc(2026, 10, 2)) { create(:saved_insight, user: marta, name: "Pinned second", pinned_at: Time.utc(2026, 10, 9)) }
+      travel_to(Time.utc(2026, 10, 3)) { create(:saved_insight, user: marta, name: "Newest") }
+      travel_to(Time.utc(2026, 10, 4)) { create(:saved_insight, user: marta, name: "Pinned first", pinned_at: Time.utc(2026, 10, 8)) }
+      sign_in_as marta, password: "correct horse battery"
+
+      get "/api/saved_insights"
+
+      expect(response.parsed_body["data"].pluck("name")).to eq([ "Pinned first", "Pinned second", "Newest", "Oldest" ])
+    end
+  end
+
+  describe "POST /api/saved_insights" do
+    def save(name, query)
+      post "/api/saved_insights", params: { name:, query: }, as: :json
+    end
+
+    it "refuses a 51st" do
+      marta = create(:user, password: "correct horse battery")
+      create_list(:saved_insight, 50, user: marta)
+      sign_in_as marta, password: "correct horse battery"
+
+      save("One more", {})
+
+      expect([ response.status, response.parsed_body["errors"], marta.saved_insights.count ])
+        .to eq([ 422, { "base" => [ "You have 50 saved insights. Delete one to save another." ] }, 50 ])
+    end
+
+    it "refuses another user's group as tag-group-not-found" do
+      create(:tag_group, id: 2)
+      sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery"
+
+      save("Spend by Shops", { split: "group", group_id: 2 })
+
+      expect([ response.status, response.parsed_body["type"], SavedInsight.count ]).to eq([ 404, "tag-group-not-found", 0 ])
+    end
+
+    it "refuses another user's split tag as tag-not-found" do
+      marta = create(:user, password: "correct horse battery")
+      create(:tag, id: 7, user: marta)
+      create(:tag, id: 8)
+      sign_in_as marta, password: "correct horse battery"
+
+      save("Lidl vs Biedronka", { split: "tags", split_tag_ids: [ 7, 8 ] })
+
+      expect([ response.status, response.parsed_body["type"] ]).to eq([ 404, "tag-not-found" ])
+    end
+
+    it "refuses a plan that isn't an object, or a key the plan doesn't have" do
+      sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery"
+
+      statuses = [ "spend", { colour: "mint" } ].map { save("Food", it).then { response.status } }
+
+      expect(statuses).to eq([ 400, 400 ])
+    end
+
+    it "refuses a name that is empty once trimmed, over 60 characters or holds a NUL, as a field error" do
+      sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery"
+
+      refusals = [ "   ", "a" * 61, "a\u0000b" ].map { save(it, {}).then { [ response.status, response.parsed_body["errors"].keys ] } }
+
+      expect(refusals).to eq([ [ 422, [ "name" ] ] ] * 3)
+    end
+  end
+
+  describe "PATCH /api/saved_insights/:id" do
+    def change(saved, **body)
+      patch "/api/saved_insights/#{saved.id}", params: body, as: :json
+    end
+
+    it "unpins a pinned one without checking its plan" do
+      marta = create(:user, password: "correct horse battery")
+      saved = create(:saved_insight, :pinned, user: marta, query: Insight.new(split: "tags", split_tag_ids: [ 4242 ]).to_h)
+      sign_in_as marta, password: "correct horse battery"
+
+      change(saved, pinned: false)
+
+      expect([ response.status, response.parsed_body["pinned"] ]).to eq([ 200, false ])
+    end
+
+    it "keeps a pinned one's place when it is pinned again" do
+      marta = create(:user, password: "correct horse battery")
+      saved = create(:saved_insight, user: marta, pinned_at: Time.utc(2026, 10, 8))
+      sign_in_as marta, password: "correct horse battery"
+
+      change(saved, pinned: true)
+
+      expect(saved.reload.pinned_at).to eq(Time.utc(2026, 10, 8))
+    end
+
+    it "replaces the plan with a fixed one, checked, and clears broken" do
+      marta = create(:user, password: "correct horse battery")
+      create(:tag, id: 7, user: marta)
+      saved = create(:saved_insight, user: marta, broken: { tags: [ "Party" ] })
+      sign_in_as marta, password: "correct horse battery"
+
+      change(saved, query: { tag_ids: [ 7 ] })
+
+      expect([ response.status, response.parsed_body["broken"], response.parsed_body.dig("query", "tag_ids") ]).to eq([ 200, nil, [ 7 ] ])
+    end
+
+    it "refuses a fixed plan naming another user's tag, and keeps the old one" do
+      marta = create(:user, password: "correct horse battery")
+      create(:tag, id: 8)
+      saved = create(:saved_insight, user: marta)
+      sign_in_as marta, password: "correct horse battery"
+
+      change(saved, query: { tag_ids: [ 8 ] })
+
+      expect([ response.status, saved.reload.query["tag_ids"] ]).to eq([ 404, [] ])
+    end
+
+    it "refuses pinned that isn't true or false" do
+      marta = create(:user, password: "correct horse battery")
+      saved = create(:saved_insight, user: marta)
+      sign_in_as marta, password: "correct horse battery"
+
+      change(saved, pinned: "yes")
+
+      expect(response.status).to eq(400)
+    end
+
+    describe "while another pin takes the fourth place" do
+      self.use_transactional_tests = false
+
+      after { [ SavedInsight, Session, User ].each(&:delete_all) }
+
+      it "waits for it, then refuses the fifth" do
+        marta = create(:user, password: "correct horse battery")
+        create_list(:saved_insight, 3, :pinned, user: marta)
+        fourth, fifth = create_list(:saved_insight, 2, user: marta)
+        sign_in_as marta, password: "correct horse battery"
+        pin_fourth = lambda do |holder|
+          holder.select_value("SELECT id FROM users WHERE id = $1 FOR UPDATE", "Lock", [ marta.id ])
+          holder.exec_query("UPDATE saved_insights SET pinned_at = now() WHERE id = $1", "Pin", [ fourth.id ])
+        end
+
+        while_another_write(holds: pin_fourth) { change(fifth, pinned: true) }
+
+        expect([ response.status, SavedInsight.pinned.count ]).to eq([ 422, 4 ])
+      end
+    end
+  end
+end
