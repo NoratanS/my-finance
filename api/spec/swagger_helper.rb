@@ -269,6 +269,46 @@ RSpec.configure do |config|
             required: %w[ id name colour transaction_count ],
             additionalProperties: false
           },
+          # GLOSSARY: Budget. When it runs against today in the user's time zone.
+          BudgetTiming: { type: :string, enum: BudgetList::TIMINGS },
+          # Limit (amount) and spent in minor units; spent counts the expenses carrying the tag within the dates, both included.
+          Budget: {
+            type: :object,
+            properties: {
+              id: { type: :integer },
+              tag: { "$ref" => "#/components/schemas/TagChip" },
+              starts_on: { type: :string, format: :date },
+              ends_on: { type: :string, format: :date },
+              amount: { type: :integer },
+              spent: { type: :integer }
+            },
+            required: %w[ id tag starts_on ends_on amount spent ],
+            additionalProperties: false
+          },
+          BudgetList: {
+            type: :object,
+            properties: {
+              data: { type: :array, items: { "$ref" => "#/components/schemas/Budget" } },
+              meta: {
+                type: :object,
+                properties: {
+                  # The timing listed, so a default request learns it too.
+                  timing: { "$ref" => "#/components/schemas/BudgetTiming" },
+                  # How many budgets each timing holds, so an empty one can tell "none yet" from "none here".
+                  counts: {
+                    type: :object,
+                    properties: BudgetList::TIMINGS.index_with { { type: :integer } },
+                    required: BudgetList::TIMINGS,
+                    additionalProperties: false
+                  }
+                },
+                required: %w[ timing counts ],
+                additionalProperties: false
+              }
+            },
+            required: %w[ data meta ],
+            additionalProperties: false
+          },
           Invite: {
             type: :object,
             properties: {

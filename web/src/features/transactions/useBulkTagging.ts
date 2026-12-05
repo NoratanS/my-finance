@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, call } from '@/api/client'
 import type { components } from '@/api/schema'
+import { budgetQueries } from '@/features/budgets/budgetQueries'
 import { tagQueries } from '@/features/tags/tagQueries'
 import { transactionQueries } from '@/features/transactions/transactionQueries'
 
@@ -14,6 +15,7 @@ const useInvalidate = () => {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: transactionQueries.all() }),
       queryClient.invalidateQueries({ queryKey: tagQueries.all() }),
+      queryClient.invalidateQueries({ queryKey: budgetQueries.all() }),
     ])
 }
 

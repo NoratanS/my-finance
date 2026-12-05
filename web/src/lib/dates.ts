@@ -72,6 +72,14 @@ export const formatCalendarDay = (date: string) =>
 export const formatCalendarDate = (date: string) =>
   formatWithShortMonth(calendarDate, utcMidnight(date))
 
+// "1 Oct – 31 Oct 2026"; across years each date carries its own; one day is one date.
+export function formatDateRange(start: string, end: string) {
+  if (start === end) return formatCalendarDate(start)
+  const sameYear = start.slice(0, 4) === end.slice(0, 4)
+  const from = sameYear ? formatCalendarDay(start) : formatCalendarDate(start)
+  return `${from} – ${formatCalendarDate(end)}`
+}
+
 const calendarMonth = new Intl.DateTimeFormat('en-GB', {
   month: 'long',
   year: 'numeric',

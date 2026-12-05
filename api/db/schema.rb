@@ -10,10 +10,25 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_17_184220) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "unaccent"
+
+  create_table "budgets", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "tag_id", null: false
+    t.date "starts_on", null: false
+    t.date "ends_on", null: false
+    t.bigint "amount", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tag_id", "starts_on", "ends_on"], name: "index_budgets_on_tag_id_and_starts_on_and_ends_on", unique: true
+    t.index ["user_id"], name: "index_budgets_on_user_id"
+    t.check_constraint "amount > 0 AND amount <= '99999999999'::bigint", name: "budgets_amount_range"
+    t.check_constraint "ends_on >= starts_on", name: "budgets_ends_after_start"
+    t.check_constraint "starts_on >= '2000-01-01'::date", name: "budgets_start_floor"
+  end
 
   create_table "invites", force: :cascade do |t|
     t.string "email", null: false
@@ -95,6 +110,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_184220) do
     t.index ["email"], name: "index_users_on_email", unique: true
   end
 
+  add_foreign_key "budgets", "tags", on_delete: :cascade
+  add_foreign_key "budgets", "users"
   add_foreign_key "invites", "users", column: "created_by_id"
   add_foreign_key "sessions", "users"
   add_foreign_key "tag_groups", "users"

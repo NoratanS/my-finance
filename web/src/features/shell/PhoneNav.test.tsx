@@ -23,9 +23,10 @@ test('the tab bar marks the current page and links only pages that exist', async
   expect(
     within(tabs).getByRole('link', { name: 'Transactions' }),
   ).toHaveAttribute('href', '/transactions')
-  expect(
-    within(tabs).queryByRole('link', { name: 'Budgets' }),
-  ).not.toBeInTheDocument()
+  expect(within(tabs).getByRole('link', { name: 'Budgets' })).toHaveAttribute(
+    'href',
+    '/budgets',
+  )
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 

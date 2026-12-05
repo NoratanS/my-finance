@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, call, isNotFound } from '@/api/client'
 import { sessionQueries } from '@/features/auth/sessionQueries'
+import { budgetQueries } from '@/features/budgets/budgetQueries'
 import { tagQueries } from '@/features/tags/tagQueries'
 import { transactionQueries } from '@/features/transactions/transactionQueries'
 
@@ -22,6 +23,7 @@ export function useDeleteTransaction() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: transactionQueries.all() }),
         queryClient.invalidateQueries({ queryKey: tagQueries.all() }),
+        queryClient.invalidateQueries({ queryKey: budgetQueries.all() }),
         queryClient.invalidateQueries({
           queryKey: sessionQueries.current().queryKey,
         }),

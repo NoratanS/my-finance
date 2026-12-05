@@ -17,7 +17,7 @@
 - **Tag period** — what span the Tags page's amounts cover: this month, or the last 3 or 12 calendar months counting this one, in the user's time zone. Defaults to this month. Not a Period: it has no single past month and no All time.
 - **Merge** — fold one tag into another; transactions, budgets, subscriptions and saved insights move to the target.
 - **Bulk tagging** — add or remove a tag across selected transactions; never replaces tags, skips ones already at 5.
-- **Budget** — a spending limit for one tag over one date range. Overlaps allowed, identical periods not. Does not repeat.
+- **Budget** — a spending limit for one tag over one date range. Overlaps allowed, identical periods not. Does not repeat. Counts the expenses carrying its tag within its dates; active, past or upcoming against today in the user's time zone.
 - **Subscription** — a recurring charge: price, cadence (weekly / monthly / quarterly / yearly), next charge, status (active / paused / cancelled), tags.
 - **Overdue** — a subscription whose next charge date passed without being marked paid.
 - **Mark as paid** — records the subscription's transaction and moves its next charge forward.

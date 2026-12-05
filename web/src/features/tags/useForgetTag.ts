@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
 import { tagsPageSearch } from '@/features/tags/tagsAddress'
 import type { TagPeriod } from '@/features/tags/tagPeriods'
+import { budgetQueries } from '@/features/budgets/budgetQueries'
 import { tagQueries } from '@/features/tags/tagQueries'
 import { transactionQueries } from '@/features/transactions/transactionQueries'
 
@@ -14,6 +15,7 @@ export function useForgetTag(period: TagPeriod) {
     setSearchParams(tagsPageSearch(period))
     return Promise.all([
       queryClient.invalidateQueries({ queryKey: tagQueries.all() }),
+      queryClient.invalidateQueries({ queryKey: budgetQueries.all() }),
       queryClient.invalidateQueries({ queryKey: transactionQueries.all() }),
     ])
   }

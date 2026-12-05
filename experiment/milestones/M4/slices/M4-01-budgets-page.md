@@ -28,3 +28,40 @@ Read path, end to end. Add the `budgets` table and model with their rules, `GET 
 
 ## Out of scope
 Creating, editing and deleting budgets (M4-02, M4-03). Merge moving budgets (M4-04). The dashboard card (M4-05).
+
+## Design note
+- **Approach.** Migration `create_budgets` exactly per PRD (user FK indexed, tag FK `on_delete: :cascade` with no own index since the unique `(tag_id, starts_on, ends_on)` covers it, three named checks). `Budget` has its associations and the three timing scopes only; the validations mirroring the checks (and the duplicate message) come with M4-02's POST, which tests them; `active_on/past_on/upcoming_on(day)`. `BudgetList` (query object, like `TagTotals`) takes user + timing, raises `BudgetList::Unknown` (→ 400 with the existing filter handler), wraps `Budget.with_spent` (review: a relation-level scope, so M4-02/03 can `current_user.budgets.with_spent.find(id)`; kind and dates in the LEFT JOIN as grilling 42 says) in a subquery, sorted per timing, tag preloaded; counts are three scope counts on `Date.current`. `BudgetsController#index` renders `BudgetResource` (tag via `TagChipResource`) + meta.
+- **Web.** `features/budgets/`: `budgetQueries` (`all`, `list(timing)`), `budgetTimings.ts` (labels, eyebrows, empty lines, URL read/write, `active` omitted), `BudgetCard`, `BudgetsPage`, `budgetUsage.ts` (`percentUsed`: nearest, capped at 99 below the limit). `formatDateRange` in `lib/dates.ts` on `formatCalendarDate/Day`. Header follows `TagsPage`'s grid: segments right at lg, second row at md, full-width 3-col grid on phone.
+- **Rejected.** Drawing the previous timing's cards while the next loads: they'd read wrong under the new eyebrow, so the kept placeholder only supplies counts and the grid shows a skeleton. Showing the segments disabled during the first load: a user with no budgets would still see them vanish; they wait for the counts instead.
+- **Departure.** Empty state is an in-page `section` with h2 (the `NoTags` pattern), not `StateCard`: `StateCard` is the signed-out dead-link card and renders the Brand and a second h1. No "New budget" button in it until M4-02.
+- **Touches.** As the slice lists, plus `api/spec/swagger_helper.rb` (Budget, BudgetList, BudgetTiming schemas), `application_controller.rb` (rescue `BudgetList::Unknown`), `web/src/test/budgetHandlers.ts`.
+- **Tests.** rswag `budgets_spec.rb` (200 shape, 400, 401, foreign budgets absent, expense-only, inclusive edges, two tags, zero spend, Warsaw midnight, three sorts, counts, tag-delete cascade); model spec for the DB checks via `insert`/`update_columns`; `Budgets.test.tsx` (cards, states, segments + URL, invalidation); unit tests for `formatDateRange` and `percentUsed`.
+- **Risks.** Merge now deletes a source tag's budgets (cascade) until M4-04 lands — known, grilling 16. Sorting by `spent` alias inside a grouped query must keep `tags.id` in GROUP BY.
+
+## Verify
+Lane c, `bin/rails runner` data for verify-member (4 board budgets dated 1–31 Dec / 1 Oct–31 Dec, then edge cases), today 2026-12-05 Europe/Warsaw. 12/12.
+- ✅ API shape, 400 and other users' budgets: rswag `budgets_spec.rb` (12 examples) green; OpenAPI regenerated, drift clean.
+- ✅ Spent rules, Warsaw midnight split, sorts and tag-delete cascade: request specs green.
+- ✅ DB refuses bad amount, end before start, start before 2000 and duplicate dates: `spec/models/budget_spec.rb` green.
+- ✅ 1440: header with segments on the right, explainer, 2 columns (558/558, gap 24), Car over in `--color-over` with icon; Groceries/Car/Health/Leisure read "15,70 PLN left 99% used", "12,60 PLN over Over budget", "40,00 PLN left 84% used", "150,00 PLN left 50% used" (screenshot).
+- ✅ At the limit: Pharmacy "0,00 PLN left 100% used"; 99.6%: Fuel "4,00 PLN left 99% used".
+- ✅ Dates: "15 Dec 2026 – 15 Jan 2027" (Upcoming), "1 Oct 2026" (Past).
+- ✅ Segments: Past shows "15,70 PLN under"; Upcoming "0% used" with an empty bar (fill 0px of 494.5px, measured); reload keeps `?timing=upcoming`; Back → `?timing=past`, Forward → upcoming.
+- ✅ States: skeleton cards while delayed, segments hidden until the counts arrive (re-checked after review; a switch keeps them up with a skeleton, Budgets.test.tsx); 404 → "Couldn’t load your budgets." + Try again, which loads the cards; admin with none → "No budgets yet", no segments or explainer; admin with one past budget → "No budget is active today." / "No budget starts later." with segments.
+- ✅ Added a 10,00 PLN Groceries expense on /transactions, clicked Budgets in the nav: "5,70 PLN left", "Spent 1 194,30 PLN" without a reload.
+- ✅ 834: title row, segments second row, one full-width column, scrollWidth 834.
+- ✅ 390: bar reads "Budgets", eyebrow under it, segments 118/118/118, card padding 20px, Budgets tab current, scrollWidth 390. (First pass found 18.75px padding from the 15px root; fixed with px values.)
+- ✅ Keyboard: Tab reaches Active, Tab+Enter presses Past (`aria-pressed`, visible ring in screenshot); every card is an `article` labelled by its h2; bar `aria-hidden`.
+- Console/network: no errors; only the intentionally mocked 404.
+
+## Report
+✅ Budgets read path: table + checks, `GET /api/budgets?timing=` with SQL `spent`, Budgets page with segments and states — branch M4-01-budgets-page
+Verified: 12/12 criteria (1440, 834, 390) · api rspec 367, rubocop, web vitest 321, lint, typecheck, format, openapi-drift
+Commit title: feat(budgets): see my budgets — Active, Past and Upcoming
+Follow-ups: M4-02 adds the `Budget` validations with its POST (deferred here, DECISIONS)
+Follow-ups: `budgetQueries.all()` invalidation is not observable until M4-05 (staleTime 0 refetches on mount)
+Follow-ups: a merge deletes the source tag's budgets until M4-04 lands
+
+## Review
+- [seam] `spent` only on BudgetList rows → `Budget.with_spent` scope with kind and dates in the join; model spec finds one budget with its spent. Fixed.
+- [UX] segments flashed for a user with no budgets → hidden until the counts arrive; the last answer's counts keep them up between segments, with a skeleton. Fixed.

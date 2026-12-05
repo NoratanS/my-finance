@@ -21,6 +21,23 @@ export interface paths {
         patch: operations["updateAccount"];
         trace?: never;
     };
+    "/api/budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the signed-in user's budgets for one timing, each with what its tag's expenses spent within its dates */
+        get: operations["listBudgets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -501,6 +518,29 @@ export interface components {
             colour: components["schemas"]["TagColour"] | null;
             transaction_count: number;
         };
+        /** @enum {string} */
+        BudgetTiming: "active" | "past" | "upcoming";
+        Budget: {
+            id: number;
+            tag: components["schemas"]["TagChip"];
+            /** Format: date */
+            starts_on: string;
+            /** Format: date */
+            ends_on: string;
+            amount: number;
+            spent: number;
+        };
+        BudgetList: {
+            data: components["schemas"]["Budget"][];
+            meta: {
+                timing: components["schemas"]["BudgetTiming"];
+                counts: {
+                    active: number;
+                    past: number;
+                    upcoming: number;
+                };
+            };
+        };
         Invite: {
             id: number;
             email: string;
@@ -602,6 +642,50 @@ export interface operations {
             };
             /** @description a currency the ledger can't use, any currency change once the ledger has a transaction, or an unknown time zone */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listBudgets: {
+        parameters: {
+            query?: {
+                /** @description Against today in the user's time zone; active when absent */
+                timing?: components["schemas"]["BudgetTiming"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description only my active budgets, most spent first, with the counts per timing */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetList"];
+                    "application/problem+json": components["schemas"]["BudgetList"];
+                };
+            };
+            /** @description the timing isn't active, past or upcoming */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

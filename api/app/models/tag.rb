@@ -8,6 +8,8 @@ class Tag < ApplicationRecord
   # The database cascades a deleted tag to its links.
   has_many :transaction_tags # rubocop:disable Rails/HasManyOrHasOneDependent
   has_many :transactions, through: :transaction_tags, source: :ledger_transaction
+  # The database cascades a deleted tag to its budgets.
+  has_many :budgets # rubocop:disable Rails/HasManyOrHasOneDependent
 
   include TagName
 

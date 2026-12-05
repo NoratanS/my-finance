@@ -4,6 +4,7 @@ import { isUnauthorized, isUnreachable } from '@/api/client'
 import { leaveEndedSession } from '@/features/auth/leaveEndedSession'
 import { requireSession } from '@/features/auth/requireSession'
 import { SignInPage } from '@/features/auth/SignInPage'
+import { BudgetsPage } from '@/features/budgets/BudgetsPage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { ResetPasswordPage } from '@/features/password-reset/ResetPasswordPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
@@ -59,6 +60,7 @@ export function createAppRouter(
         { index: true, element: <DashboardPage /> },
         { path: 'transactions', element: <TransactionsPage /> },
         { path: 'tags', element: <TagsPage /> },
+        { path: 'budgets', element: <BudgetsPage /> },
         { path: 'settings', element: <SettingsPage /> },
       ],
     },

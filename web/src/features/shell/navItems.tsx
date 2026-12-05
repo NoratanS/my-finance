@@ -66,7 +66,7 @@ const pages: (NavItem & { live: boolean })[] = [
     to: '/budgets',
     label: 'Budgets',
     phoneSlot: 'tab',
-    live: false,
+    live: true,
     icon: icon(
       <>
         <path d="M4 16.5a8 8 0 1 1 16 0" />

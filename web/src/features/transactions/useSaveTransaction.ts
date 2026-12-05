@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, call, isNotFound } from '@/api/client'
 import type { components } from '@/api/schema'
 import { sessionQueries } from '@/features/auth/sessionQueries'
+import { budgetQueries } from '@/features/budgets/budgetQueries'
 import { tagQueries } from '@/features/tags/tagQueries'
 import { transactionQueries } from '@/features/transactions/transactionQueries'
 
@@ -28,6 +29,7 @@ export function useSaveTransaction(id?: number) {
           queryKey: sessionQueries.current().queryKey,
         }),
         queryClient.invalidateQueries({ queryKey: tagQueries.all() }),
+        queryClient.invalidateQueries({ queryKey: budgetQueries.all() }),
       ]),
     // A transaction or tag deleted elsewhere: the list reloads without it; the tags are the dialog's to reload.
     onError: (error) => {

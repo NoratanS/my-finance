@@ -16,6 +16,7 @@ Rails.application.routes.draw do
       resources :merges, only: :create, controller: "tag_merges"
     end
     resources :tag_groups, only: %i[ create update destroy ]
+    resources :budgets, only: :index
     resources :users, only: :index, shallow: true do
       resources :reset_links, only: :create
     end

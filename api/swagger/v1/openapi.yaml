@@ -61,6 +61,49 @@ paths:
                 time_zone:
                   "$ref": "#/components/schemas/TimeZone"
               minProperties: 1
+  "/api/budgets":
+    get:
+      summary: Lists the signed-in user's budgets for one timing, each with what its
+        tag's expenses spent within its dates
+      tags:
+      - Budgets
+      operationId: listBudgets
+      parameters:
+      - name: timing
+        in: query
+        required: false
+        schema:
+          "$ref": "#/components/schemas/BudgetTiming"
+        description: Against today in the user's time zone; active when absent
+      responses:
+        '200':
+          description: only my active budgets, most spent first, with the counts per
+            timing
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/BudgetList"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/BudgetList"
+        '400':
+          description: the timing isn't active, past or upcoming
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: no session
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
   "/api/health":
     get:
       summary: Checks that the API reaches the database
@@ -1869,6 +1912,71 @@ components:
       - name
       - colour
       - transaction_count
+      additionalProperties: false
+    BudgetTiming:
+      type: string
+      enum:
+      - active
+      - past
+      - upcoming
+    Budget:
+      type: object
+      properties:
+        id:
+          type: integer
+        tag:
+          "$ref": "#/components/schemas/TagChip"
+        starts_on:
+          type: string
+          format: date
+        ends_on:
+          type: string
+          format: date
+        amount:
+          type: integer
+        spent:
+          type: integer
+      required:
+      - id
+      - tag
+      - starts_on
+      - ends_on
+      - amount
+      - spent
+      additionalProperties: false
+    BudgetList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            "$ref": "#/components/schemas/Budget"
+        meta:
+          type: object
+          properties:
+            timing:
+              "$ref": "#/components/schemas/BudgetTiming"
+            counts:
+              type: object
+              properties:
+                active:
+                  type: integer
+                past:
+                  type: integer
+                upcoming:
+                  type: integer
+              required:
+              - active
+              - past
+              - upcoming
+              additionalProperties: false
+          required:
+          - timing
+          - counts
+          additionalProperties: false
+      required:
+      - data
+      - meta
       additionalProperties: false
     Invite:
       type: object
