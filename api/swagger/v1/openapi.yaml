@@ -61,6 +61,32 @@ paths:
                 time_zone:
                   "$ref": "#/components/schemas/TimeZone"
               minProperties: 1
+  "/api/backup":
+    get:
+      summary: Returns the signed-in user's whole ledger in one read, for the Settings
+        downloads
+      tags:
+      - Backup
+      operationId: showBackup
+      responses:
+        '200':
+          description: the caller's ledger, amounts in minor units
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Backup"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Backup"
+        '401':
+          description: no session
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
   "/api/budgets":
     get:
       summary: Lists the signed-in user's budgets for one timing, each with what its
@@ -1528,6 +1554,109 @@ components:
       - currency
       - currency_locked
       - time_zone
+      additionalProperties: false
+    Backup:
+      type: object
+      properties:
+        format:
+          type: string
+          enum:
+          - my-finance-backup
+        version:
+          type: integer
+          enum:
+          - 1
+        exported_at:
+          type: string
+          format: date-time
+        amounts:
+          type: string
+        account:
+          type: object
+          properties:
+            email:
+              type: string
+            currency:
+              "$ref": "#/components/schemas/Currency"
+            time_zone:
+              "$ref": "#/components/schemas/TimeZone"
+          required:
+          - email
+          - currency
+          - time_zone
+          additionalProperties: false
+        tag_groups:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              name:
+                type: string
+            required:
+            - id
+            - name
+            additionalProperties: false
+        tags:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              name:
+                type: string
+              colour:
+                allOf:
+                - "$ref": "#/components/schemas/TagColour"
+                nullable: true
+              tag_group_id:
+                type: integer
+                nullable: true
+            required:
+            - id
+            - name
+            - colour
+            - tag_group_id
+            additionalProperties: false
+        transactions:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              date:
+                type: string
+                format: date
+              kind:
+                "$ref": "#/components/schemas/Kind"
+              amount:
+                type: integer
+              description:
+                type: string
+              tag_ids:
+                type: array
+                items:
+                  type: integer
+            required:
+            - id
+            - date
+            - kind
+            - amount
+            - description
+            - tag_ids
+            additionalProperties: false
+      required:
+      - format
+      - version
+      - exported_at
+      - amounts
+      - account
+      - tag_groups
+      - tags
+      - transactions
       additionalProperties: false
     Currency:
       type: string

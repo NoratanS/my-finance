@@ -61,3 +61,9 @@ if (typeof Element.prototype.scrollIntoView !== 'function') {
 
 // jsdom has no scrolling; opening a tag's details at the top is checked in the browser.
 window.scrollTo = () => undefined
+
+// jsdom has no object URLs; the saved file itself is checked in the browser.
+if (typeof URL.createObjectURL !== 'function') {
+  URL.createObjectURL = () => 'blob:test'
+  URL.revokeObjectURL = () => undefined
+}

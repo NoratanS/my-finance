@@ -11,6 +11,7 @@ type Invite = components['schemas']['Invite']
 type CreatedInvite = components['schemas']['CreatedInvite']
 type User = components['schemas']['User']
 type ResetLink = components['schemas']['ResetLink']
+type Backup = components['schemas']['Backup']
 
 const piotr: Invite = {
   id: 1,
@@ -878,4 +879,91 @@ test('a second reset link for the same user replaces the first', async () => {
       screen.getByLabelText('Reset link for marta@example.com'),
     ).toHaveValue(`${window.location.origin}/reset/token-2`)
   })
+})
+
+const emptyBackup: Backup = {
+  format: 'my-finance-backup',
+  version: 1,
+  exported_at: '2026-12-06T00:30:00+01:00',
+  amounts: 'integer minor units (1/100 of the currency); kind gives the sign',
+  account: {
+    email: 'marta@example.com',
+    currency: 'PLN',
+    time_zone: 'Europe/Warsaw',
+  },
+  tag_groups: [],
+  tags: [],
+  transactions: [],
+}
+
+const backup = () =>
+  http.get('/api/backup', () => HttpResponse.json<Backup>(emptyBackup))
+
+test('downloading the CSV says it is being prepared, busy, until the backup arrives', async () => {
+  server.use(
+    signedInAs(),
+    http.get('/api/backup', async () => {
+      await delay('infinite')
+      return HttpResponse.json<Backup>(emptyBackup)
+    }),
+  )
+  const { user } = renderApp('/settings')
+
+  const data = await screen.findByRole('region', { name: 'Your data' })
+  expect(data).toHaveTextContent(
+    'Download a copy of your ledger. The app can’t import these files back.',
+  )
+  await user.click(within(data).getByRole('button', { name: 'Download CSV' }))
+
+  expect(
+    within(data).getByRole('button', { name: 'Preparing…' }),
+  ).toHaveAttribute('aria-busy', 'true')
+})
+
+test('a CSV that can’t be prepared offers to try again', async () => {
+  server.use(
+    signedInAs(),
+    http.get('/api/backup', () =>
+      HttpResponse.json<Problem>(
+        { type: 'about:blank', title: 'Internal Server Error', status: 500 },
+        { status: 500 },
+      ),
+    ),
+  )
+  const { user } = renderApp('/settings')
+
+  const data = await screen.findByRole('region', { name: 'Your data' })
+  await user.click(within(data).getByRole('button', { name: 'Download CSV' }))
+
+  expect(await within(data).findByRole('alert')).toHaveTextContent(
+    'Couldn’t prepare your download.',
+  )
+
+  server.use(backup())
+  await user.click(within(data).getByRole('button', { name: 'Try again' }))
+
+  expect(await within(data).findByRole('status')).toHaveTextContent(
+    /^Download started: my-finance-transactions-\d{4}-\d{2}-\d{2}\.csv$/,
+  )
+  expect(within(data).queryByRole('alert')).not.toBeInTheDocument()
+})
+
+// At 23:30 UTC on 5 December it is already the 6th in Warsaw.
+test('the CSV is named for the user’s today, not UTC’s', async () => {
+  vi.useFakeTimers({
+    now: new Date('2026-12-05T23:30:00.000Z'),
+    toFake: ['Date'],
+  })
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  server.use(signedInAs({ time_zone: 'Europe/Warsaw' }), backup())
+  const { user } = renderApp('/settings')
+
+  const data = await screen.findByRole('region', { name: 'Your data' })
+  await user.click(within(data).getByRole('button', { name: 'Download CSV' }))
+
+  expect(await within(data).findByRole('status')).toHaveTextContent(
+    'Download started: my-finance-transactions-2026-12-06.csv',
+  )
 })

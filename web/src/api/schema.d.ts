@@ -21,6 +21,23 @@ export interface paths {
         patch: operations["updateAccount"];
         trace?: never;
     };
+    "/api/backup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Returns the signed-in user's whole ledger in one read, for the Settings downloads */
+        get: operations["showBackup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/budgets": {
         parameters: {
             query?: never;
@@ -396,6 +413,39 @@ export interface components {
             currency_locked: boolean;
             time_zone: components["schemas"]["TimeZone"];
         };
+        Backup: {
+            /** @enum {string} */
+            format: "my-finance-backup";
+            /** @enum {integer} */
+            version: 1;
+            /** Format: date-time */
+            exported_at: string;
+            amounts: string;
+            account: {
+                email: string;
+                currency: components["schemas"]["Currency"];
+                time_zone: components["schemas"]["TimeZone"];
+            };
+            tag_groups: {
+                id: number;
+                name: string;
+            }[];
+            tags: {
+                id: number;
+                name: string;
+                colour: components["schemas"]["TagColour"] | null;
+                tag_group_id: number | null;
+            }[];
+            transactions: {
+                id: number;
+                /** Format: date */
+                date: string;
+                kind: components["schemas"]["Kind"];
+                amount: number;
+                description: string;
+                tag_ids: number[];
+            }[];
+        };
         /** @enum {string} */
         Currency: "PLN" | "EUR" | "USD" | "GBP" | "CHF";
         TimeZone: string;
@@ -642,6 +692,37 @@ export interface operations {
             };
             /** @description a currency the ledger can't use, any currency change once the ledger has a transaction, or an unknown time zone */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    showBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the caller's ledger, amounts in minor units */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Backup"];
+                    "application/problem+json": components["schemas"]["Backup"];
+                };
+            };
+            /** @description no session */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

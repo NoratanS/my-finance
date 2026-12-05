@@ -3,6 +3,7 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { pageHeaderLineClass } from '@/components/ui/textStyles'
 import { sessionQueries } from '@/features/auth/sessionQueries'
 import { AdminSection } from '@/features/settings/AdminSection'
+import { DataSection } from '@/features/settings/DataSection'
 import { LedgerSection } from '@/features/settings/LedgerSection'
 import { PasswordSection } from '@/features/settings/PasswordSection'
 
@@ -22,6 +23,7 @@ export function SettingsPage() {
           timeZone={session.time_zone}
         />
         <PasswordSection email={session.email} />
+        <DataSection />
         {session.admin && <AdminSection />}
       </div>
     </>

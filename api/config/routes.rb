@@ -8,6 +8,7 @@ Rails.application.routes.draw do
     resource :password_reset, only: %i[ show update ]
     resource :password, only: :update
     resource :account, only: :update
+    resource :backup, only: :show
     resources :transactions, only: %i[ index create update destroy ]
     resources :transaction_months, only: :index
     resources :transaction_tag_additions, only: :create

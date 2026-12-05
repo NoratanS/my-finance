@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import {
   formatAmount,
   formatAmountInput,
+  formatDecimalAmount,
   formatNet,
   parseAmount,
 } from '@/lib/money'
@@ -54,4 +55,12 @@ test('a typed amount that can’t be recorded names the problem', () => {
   expect(parseAmount('0,00')).toEqual({ problem: 'notPositive' })
   expect(parseAmount('1 000 000 000')).toEqual({ problem: 'tooLarge' })
   expect(parseAmount('99999999999999999999')).toEqual({ problem: 'tooLarge' })
+})
+
+// For a spreadsheet: ASCII minus, dot decimal, no grouping, so SUM() of the column gives Net.
+test('a decimal amount is signed by its kind, with a dot and no grouping', () => {
+  expect(formatDecimalAmount(2399, 'expense')).toBe('-23.99')
+  expect(formatDecimalAmount(120000, 'income')).toBe('1200.00')
+  expect(formatDecimalAmount(1, 'income')).toBe('0.01')
+  expect(formatDecimalAmount(99_999_999_999, 'income')).toBe('999999999.99')
 })

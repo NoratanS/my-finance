@@ -51,3 +51,10 @@ export function parseAmount(
   if (minor > BigInt(maxAmount)) return { problem: 'tooLarge' }
   return { minor: Number(minor) }
 }
+
+// "-23.99", "1200.00": ASCII minus, dot decimal, no grouping, which every spreadsheet reads as a number (grilling 15, 16).
+export function formatDecimalAmount(minor: number, kind: Kind) {
+  const whole = Math.floor(minor / 100).toString()
+  const cents = (minor % 100).toString().padStart(2, '0')
+  return `${kind === 'expense' ? '-' : ''}${whole}.${cents}`
+}
