@@ -58,7 +58,7 @@ export function BudgetsCard({ currency }: { currency: Currency }) {
             </Link>
           </div>
         )
-      ) : list.isError ? (
+      ) : list.isLoadingError ? (
         <RetryAlert onRetry={() => void list.refetch()}>
           Couldn’t load your budgets.
         </RetryAlert>

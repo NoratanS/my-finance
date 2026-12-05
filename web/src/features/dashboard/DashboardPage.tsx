@@ -147,7 +147,7 @@ export function DashboardPage() {
                   />
                 )
               : // A failure is This month's one retry, so Recent's place stays empty.
-                !dashboard.isError && <RecentLoading />}
+                !dashboard.isLoadingError && <RecentLoading />}
           </div>
         </>
       )}

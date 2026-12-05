@@ -12,6 +12,7 @@ import {
   tag,
   tagDetail,
   tagDetailShown,
+  tagDetailsById,
   tagGroup,
   tagList,
   tagsListed,
@@ -341,6 +342,51 @@ test('a background refresh that fails keeps the cards already shown, with no ale
 
   const noGroup = screen.getByRole('region', { name: 'No group' })
   expect(within(noGroup).getByText('Cinema')).toBeInTheDocument()
+  expect(within(noGroup).getByText('Groceries')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('a deleted tag stays gone when the reload after it fails, and no alert replaces the cards', async () => {
+  server.use(
+    signedInAs(),
+    tagsListed([cinema, groceries]),
+    tagDetailsById({ 1: tagDetail(), 2: tagDetail() }),
+    http.delete('/api/tags/:id', () => {
+      server.use(
+        http.get('/api/tags', () =>
+          HttpResponse.json<Problem>(
+            { type: 'about:blank', title: 'Server error', status: 500 },
+            { status: 500 },
+          ),
+        ),
+      )
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const { user, queryClient } = renderApp('/tags?tag=1')
+  const details = await screen.findByRole('complementary', {
+    name: 'Tag details: Cinema',
+  })
+  await user.click(
+    await within(details).findByRole('button', {
+      name: 'More actions for Cinema: rename, change colour, merge, delete',
+    }),
+  )
+  await user.click(screen.getByRole('menuitem', { name: 'Delete tag' }))
+
+  await user.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', {
+      name: 'Delete tag',
+    }),
+  )
+  await waitFor(() => {
+    expect(queryClient.getQueryState(tagQueries.list().queryKey)?.status).toBe(
+      'error',
+    )
+  })
+
+  const noGroup = screen.getByRole('region', { name: 'No group' })
+  expect(within(noGroup).queryByText('Cinema')).not.toBeInTheDocument()
   expect(within(noGroup).getByText('Groceries')).toBeInTheDocument()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })

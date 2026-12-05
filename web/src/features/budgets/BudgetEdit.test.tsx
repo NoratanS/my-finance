@@ -196,7 +196,7 @@ test('Tag shows the budget’s own while my tags load, and keeps it once they do
   expect(patched[0]?.tag_id).toBe(1)
 })
 
-test('a budget deleted elsewhere says so, and its card drops from the list', async () => {
+test('a budget deleted elsewhere closes the dialog, drops its card and puts focus on New budget', async () => {
   freezeOnOctober20()
   stored([budget(11, groceries, 120_000), budget(12, car, 40_000)])
   server.use(
@@ -218,15 +218,85 @@ test('a budget deleted elsewhere says so, and its card drops from the list', asy
 
   await user.click(within(editDialog()).getByRole('button', { name: 'Save' }))
 
+  await waitFor(() => {
+    expect(screen.getByRole('button', { name: 'New budget' })).toHaveFocus()
+  })
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(
-    await within(editDialog()).findByText('This budget was deleted elsewhere.'),
-  ).toBeInTheDocument()
+    screen.queryByRole('article', { name: 'Groceries' }),
+  ).not.toBeInTheDocument()
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'This budget was deleted elsewhere.',
+  )
+})
+
+test('the last budget deleted elsewhere puts focus on the empty state’s New budget', async () => {
+  freezeOnOctober20()
+  stored([budget(11, groceries, 120_000)])
+  server.use(
+    http.patch('/api/budgets/:id', () => {
+      stored([])
+      return HttpResponse.json<Problem>(
+        { type: 'about:blank', title: 'Not found', status: 404 },
+        { status: 404 },
+      )
+    }),
+  )
+  const { user } = renderApp('/budgets')
+  await screen.findByRole('article', { name: 'Groceries' })
+  await user.click(
+    screen.getByRole('button', {
+      name: 'Edit Groceries budget, 1 Oct – 31 Oct 2026',
+    }),
+  )
+
+  await user.click(within(editDialog()).getByRole('button', { name: 'Save' }))
+
+  const empty = await screen.findByRole('region', { name: 'No budgets yet' })
+  await waitFor(() => {
+    expect(
+      within(empty).getByRole('button', { name: 'New budget' }),
+    ).toHaveFocus()
+  })
+})
+
+test('a deleted budget stays gone when the reload after it fails, and no alert replaces the cards', async () => {
+  freezeOnOctober20()
+  stored([budget(11, groceries, 120_000), budget(12, car, 40_000)])
+  server.use(
+    http.delete('/api/budgets/:id', () => {
+      server.use(
+        http.get('/api/budgets', () =>
+          HttpResponse.json<Problem>(
+            { type: 'about:blank', title: 'Server error', status: 500 },
+            { status: 500 },
+          ),
+        ),
+      )
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const { user } = renderApp('/budgets')
+  await screen.findByRole('article', { name: 'Groceries' })
+  await user.click(
+    screen.getByRole('button', {
+      name: 'Delete Groceries budget, 1 Oct – 31 Oct 2026',
+    }),
+  )
+
+  await user.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', {
+      name: 'Delete budget',
+    }),
+  )
+
   await waitFor(() => {
     expect(
       screen.queryByRole('article', { name: 'Groceries' }),
     ).not.toBeInTheDocument()
   })
-  expect(field('Tag')).not.toHaveAccessibleDescription()
+  expect(screen.getByRole('article', { name: 'Car' })).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
 const deleteDialog = () => screen.getByRole('alertdialog')

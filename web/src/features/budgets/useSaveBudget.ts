@@ -3,6 +3,7 @@ import { api, call, isNotFound, isTagNotFound } from '@/api/client'
 import type { components } from '@/api/schema'
 import { budgetQueries } from '@/features/budgets/budgetQueries'
 import { tagQueries } from '@/features/tags/tagQueries'
+import { dropFromLists } from '@/lib/dropFromLists'
 
 type BudgetInput = components['schemas']['BudgetInput']
 
@@ -25,8 +26,10 @@ export function useSaveBudget(id?: number) {
     onError: (error) => {
       if (isTagNotFound(error))
         void queryClient.invalidateQueries({ queryKey: tagQueries.all() })
-      else if (isNotFound(error))
+      else if (isNotFound(error) && id !== undefined) {
+        dropFromLists(queryClient, budgetQueries.lists(), id)
         void queryClient.invalidateQueries({ queryKey: budgetQueries.all() })
+      }
     },
   })
 }

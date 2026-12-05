@@ -4,7 +4,7 @@ import { useEffect, useId, type RefObject } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link } from 'react-router'
 import { z } from 'zod'
-import { isTagNotFound, isUnreachable, status } from '@/api/client'
+import { isNotFound, isTagNotFound, isUnreachable, status } from '@/api/client'
 import type { components } from '@/api/schema'
 import {
   ghostButtonClass,
@@ -120,6 +120,7 @@ export function BudgetDialog({
   currency,
   timeZone,
   onSaved,
+  onGone,
 }: {
   ref: RefObject<HTMLDialogElement | null>
   budget?: Budget
@@ -127,6 +128,8 @@ export function BudgetDialog({
   // The user's, so this month matches the API's today.
   timeZone: string
   onSaved: (budget: Budget) => void
+  // The budget being edited was deleted elsewhere; the dialog has closed.
+  onGone: () => void
 }) {
   const tags = useQuery(tagQueries.list())
   const saveBudget = useSaveBudget(budget?.id)
@@ -162,9 +165,8 @@ export function BudgetDialog({
     ['tag_id', 'amount', 'starts_on', 'ends_on'],
     {
       error: saveBudget.error,
-      // A tag deleted elsewhere is said on its field; any other 404 is the budget being edited, gone.
-      owns: isTagNotFound(saveBudget.error) ? [status.notFound] : [],
-      says: { [status.notFound]: 'This budget was deleted elsewhere.' },
+      // A tag deleted elsewhere is said on its field; the budget gone closes the dialog instead.
+      owns: [status.notFound],
     },
   )
   const titleId = useId()
@@ -190,6 +192,11 @@ export function BudgetDialog({
         onSaved(saved)
       },
       onError: (error) => {
+        if (isNotFound(error) && !isTagNotFound(error)) {
+          close()
+          onGone()
+          return
+        }
         if (!isTagNotFound(error)) {
           refusal.onError(error)
           return

@@ -12,10 +12,12 @@ type ShownList = {
   isError: boolean
 }
 
-// Where focus goes once the list settles: a saved budget's Edit button, or after a delete the card now in its slot.
+// Where focus goes once the list settles: a saved budget's Edit button, after a delete the card now in its slot, or
+// after an edit found its budget deleted elsewhere, New budget.
 type Pending =
   | { after: 'save'; id: number; timing: BudgetTiming }
   | { after: 'delete'; id: number; index: number }
+  | { after: 'gone'; id: number }
 
 // A card that moved segment, or was deleted, takes its buttons with it, so focus would fall to the body: it moves
 // to the saved card's Edit once that shows, or to the next card's Edit after a delete, else to New budget.
@@ -40,7 +42,8 @@ export function useBudgetFocus(list: ShownList, focusNewBudget: () => void) {
     }
     if (there) return
     handled.current = pending
-    const next = failed ? undefined : shown?.[pending.index]
+    const next =
+      failed || pending.after === 'gone' ? undefined : shown?.[pending.index]
     if (next) document.getElementById(editButtonId(next.id))?.focus()
     else focusNewBudget()
   }, [pending, shown, list.data?.meta.timing, settled, failed, focusNewBudget])
@@ -59,6 +62,9 @@ export function useBudgetFocus(list: ShownList, focusNewBudget: () => void) {
     },
     finishDelete: () => {
       setPending(deleting.current)
+    },
+    focusAfterGone: (budget: Budget) => {
+      setPending({ after: 'gone', id: budget.id })
     },
   }
 }

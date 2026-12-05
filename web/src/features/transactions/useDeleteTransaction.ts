@@ -4,6 +4,7 @@ import { sessionQueries } from '@/features/auth/sessionQueries'
 import { budgetQueries } from '@/features/budgets/budgetQueries'
 import { tagQueries } from '@/features/tags/tagQueries'
 import { transactionQueries } from '@/features/transactions/transactionQueries'
+import { dropFromLists } from '@/lib/dropFromLists'
 
 export function useDeleteTransaction() {
   const queryClient = useQueryClient()
@@ -19,14 +20,16 @@ export function useDeleteTransaction() {
       }
     },
     // Deleting the last transaction unlocks the currency, which the session reports; it also leaves the tag totals.
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: (_, id) => {
+      dropFromLists(queryClient, transactionQueries.lists(), id)
+      return Promise.all([
         queryClient.invalidateQueries({ queryKey: transactionQueries.all() }),
         queryClient.invalidateQueries({ queryKey: tagQueries.all() }),
         queryClient.invalidateQueries({ queryKey: budgetQueries.all() }),
         queryClient.invalidateQueries({
           queryKey: sessionQueries.current().queryKey,
         }),
-      ]),
+      ])
+    },
   })
 }

@@ -124,3 +124,4 @@ Calls the run made on the owner's behalf. One line each: `<date> · <where> · <
 - 2026-12-05 · process · M5-07 merged on my read of the diff (read-only field preloaded through the user's own transactions), no separate review.
 - 2026-12-05 · M5-07 · "From a subscription" is a muted 13px line under the description (desktop and tablet) and leads the tag line on the phone, plain text with no name or link — the hidden canvas item gives only the words, and the description already carries the subscription's name.
 - 2026-12-05 · process · X-03 merged on my read + the lane's browser checks (web-only); subscriptions' drop line lands with M5-04.
+- 2026-12-05 · X-03 · Tests zero the query retry delay instead of turning retries off, and a delete's failed reload keeps the old totals and counts (only the record drops) — the retry rule stays under test, and client-side sums would be a second source of truth.

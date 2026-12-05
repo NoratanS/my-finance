@@ -256,20 +256,19 @@ test('screen readers hear that the transaction was deleted', async () => {
   )
 })
 
-test('when the list can’t reload after a delete, focus goes to the heading and stays put after', async () => {
+test('when the list can’t reload after a delete, the row stays gone, focus goes to the heading and stays put after', async () => {
   stored([rent, lidl, cinema])
   server.use(
     http.delete('/api/transactions/:id', () => {
-      // A refusal, which isn't retried, so the list fails at once.
       server.use(
         http.get('/api/transactions', () =>
-          HttpResponse.json(null, { status: 400 }),
+          HttpResponse.json(null, { status: 500 }),
         ),
       )
       return new HttpResponse(null, { status: 204 })
     }),
   )
-  const { user } = renderApp('/transactions')
+  const { user, queryClient } = renderApp('/transactions')
 
   await user.click(
     await screen.findByRole('button', { name: 'Delete transaction Rent' }),
@@ -281,9 +280,15 @@ test('when the list can’t reload after a delete, focus goes to the heading and
       screen.getByRole('heading', { level: 1, name: 'Transactions' }),
     ).toHaveFocus()
   })
+  expect(
+    screen.queryByRole('button', { name: 'Delete transaction Rent' }),
+  ).not.toBeInTheDocument()
+  expect(
+    screen.getByRole('button', { name: 'Delete transaction Lidl' }),
+  ).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   stored([lidl, cinema])
-  await user.click(screen.getByRole('button', { name: 'Try again' }))
-  await screen.findByRole('button', { name: 'Delete transaction Lidl' })
+  await queryClient.refetchQueries({ queryKey: ['transactions'] })
   const search = screen.getByRole('searchbox', { name: 'Search descriptions' })
   await user.type(search, 'l')
 

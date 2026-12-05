@@ -10,6 +10,11 @@ export function renderApp(path: string) {
   const { queryClient, router } = createAppRouter((routes) =>
     createMemoryRouter(routes, { initialEntries: [path] }),
   )
+  // The app's retry rule stays, without its backoff, so a 5xx path costs no seconds.
+  queryClient.setDefaultOptions({
+    ...queryClient.getDefaultOptions(),
+    queries: { ...queryClient.getDefaultOptions().queries, retryDelay: 0 },
+  })
   const user = userEvent.setup()
   render(
     <QueryClientProvider client={queryClient}>

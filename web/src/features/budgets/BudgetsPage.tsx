@@ -59,14 +59,16 @@ export function BudgetsPage() {
   }
   // The empty state's own New budget, for when a delete leaves no budget at all.
   const firstBudgetButton = useRef<HTMLButtonElement>(null)
-  const { focusSaved, startDelete, finishDelete } = useBudgetFocus(list, () => {
-    ;(newBudgetButton.current ?? firstBudgetButton.current)?.focus()
-  })
+  const { focusSaved, startDelete, finishDelete, focusAfterGone } =
+    useBudgetFocus(list, () => {
+      ;(newBudgetButton.current ?? firstBudgetButton.current)?.focus()
+    })
   const budgetDialog = useModal(budgetDialogRef, 'budget')
   // Mounted on first open, so only someone making or editing a budget loads the tags.
   const [dialogMounted, setDialogMounted] = useState(false)
   // The budget the dialog edits; none while it makes one.
   const [editing, setEditing] = useState<Budget>()
+  const [goneAnnouncement, setGoneAnnouncement] = useState('')
   const openBudgetDialog = (budget?: Budget) => {
     budgetDialog.open(() => {
       setDialogMounted(true)
@@ -186,8 +188,15 @@ export function BudgetsPage() {
             if (newBudgetButton.current) newBudgetButton.current.focus()
             else focusNewBudgetOnMount.current = true
           }}
+          onGone={() => {
+            if (editing) focusAfterGone(editing)
+            setGoneAnnouncement('This budget was deleted elsewhere.')
+          }}
         />
       )}
+      <p role="status" className="sr-only">
+        {goneAnnouncement}
+      </p>
       {deleting && (
         <DeleteBudgetDialog
           key={deleteDialog.key}

@@ -215,7 +215,7 @@ export function TransactionsPage() {
           />
           {list.isPending ? (
             <ListLoading />
-          ) : list.isError ? (
+          ) : list.isLoadingError ? (
             <div className="flex flex-col gap-2.5 rounded-3xl bg-surface p-6">
               <RetryAlert onRetry={() => void list.refetch()}>
                 Couldn’t load transactions.

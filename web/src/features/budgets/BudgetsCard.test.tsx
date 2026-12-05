@@ -226,7 +226,7 @@ test('an expense added from the dashboard refreshes the card’s spent figure wi
   })
 })
 
-// The card has its own query, so it neither waits for the dashboard's nor goes with it; 5xx retries take about 7 s.
+// The card has its own query, so it neither waits for the dashboard's nor goes with it.
 test('the card shows while the dashboard fails to load, beside the dashboard’s one retry', async () => {
   server.use(
     signedInAs({ currency_locked: true }),
