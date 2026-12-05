@@ -377,7 +377,9 @@ paths:
         required: false
         schema:
           "$ref": "#/components/schemas/InsightInterval"
-        description: total when absent
+        description: total when absent; otherwise one period per day, ISO week, month,
+          calendar quarter or year, zero-filled and clipped to the range; day and
+          week with all_time are a 400
       responses:
         '200':
           description: spend tagged Food over the last 3 months, as one total
@@ -2538,6 +2540,11 @@ components:
       type: string
       enum:
       - total
+      - day
+      - week
+      - month
+      - quarter
+      - year
     InsightPlan:
       type: object
       properties:

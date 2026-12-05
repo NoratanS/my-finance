@@ -4,9 +4,13 @@ import type { Problem } from '@/test/sessionHandlers'
 
 type Insight = components['schemas']['Insight']
 type InsightPlan = components['schemas']['InsightPlan']
+type Period = components['schemas']['InsightPeriod']
 type Answer = Partial<
-  Pick<Insight, 'from' | 'to' | 'transaction_count' | 'total'>
->
+  Pick<Insight, 'from' | 'to' | 'transaction_count' | 'total' | 'periods'>
+> & {
+  // One per period; one total period holding `total` unless given.
+  amounts?: number[]
+}
 
 // The plan the request asked for, defaults filled in as the API does.
 export function askedPlan(url: string): InsightPlan {
@@ -16,8 +20,30 @@ export function askedPlan(url: string): InsightPlan {
     tag_ids: params.getAll('tag_ids[]').map(Number),
     untagged: params.get('untagged') === 'true',
     range: (params.get('range') ?? 'last_3_months') as InsightPlan['range'],
-    interval: 'total',
+    interval: (params.get('interval') ?? 'total') as InsightPlan['interval'],
   }
+}
+
+const isoDay = (date: Date) => date.toISOString().slice(0, 10)
+
+// `count` calendar months from the first of `month` ("2026-05"), each a whole period.
+export function monthPeriods(month: string, count: number): Period[] {
+  const [year = 0, first = 1] = month.split('-').map(Number)
+  return Array.from({ length: count }, (_, index) => {
+    const from = isoDay(new Date(Date.UTC(year, first - 1 + index, 1)))
+    const to = isoDay(new Date(Date.UTC(year, first + index, 0)))
+    return { key: from, from, to, forecast: false }
+  })
+}
+
+// `count` days from `day` ("2026-08-01"), one period each.
+export function dayPeriods(day: string, count: number): Period[] {
+  return Array.from({ length: count }, (_, index) => {
+    const date = isoDay(
+      new Date(Date.parse(`${day}T00:00:00Z`) + index * 86_400_000),
+    )
+    return { key: date, from: date, to: date, forecast: false }
+  })
 }
 
 // Aug–Oct 2026 with nothing in it unless given; the plan echoes the request.
@@ -30,8 +56,10 @@ export const insightOf = (plan: InsightPlan, answer: Answer = {}): Insight => {
     transaction_count: answer.transaction_count ?? 0,
     total,
     overlap_count: 0,
-    periods: [{ key: 'total', from, to, forecast: false }],
-    series: [{ kind: 'all', tag: null, total, amounts: [total] }],
+    periods: answer.periods ?? [{ key: 'total', from, to, forecast: false }],
+    series: [
+      { kind: 'all', tag: null, total, amounts: answer.amounts ?? [total] },
+    ],
     forecast_months: null,
   }
 }

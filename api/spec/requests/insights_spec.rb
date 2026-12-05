@@ -15,7 +15,9 @@ RSpec.describe "Insights", type: :request do
                 description: "Only transactions with no tags; sending it with tag_ids is a 400"
       parameter name: :range, in: :query, required: false, schema: { "$ref" => "#/components/schemas/InsightRange" },
                 description: "Whole calendar months ending with this one in the user's time zone; last_3_months when absent"
-      parameter name: :interval, in: :query, required: false, schema: { "$ref" => "#/components/schemas/InsightInterval" }, description: "total when absent"
+      parameter name: :interval, in: :query, required: false, schema: { "$ref" => "#/components/schemas/InsightInterval" },
+                description: "total when absent; otherwise one period per day, ISO week, month, calendar quarter or year, zero-filled and clipped to the range; " \
+                             "day and week with all_time are a 400"
 
       response "200", "spend tagged Food over the last 3 months, as one total" do
         schema "$ref" => "#/components/schemas/Insight"
@@ -45,6 +47,7 @@ RSpec.describe "Insights", type: :request do
 
       response "400", "a plan the page doesn't offer" do
         schema "$ref" => "#/components/schemas/Problem"
+        let(:range) { "all_time" }
         let(:interval) { "week" }
 
         before { sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery" }
@@ -140,7 +143,7 @@ RSpec.describe "Insights", type: :request do
       tag = create(:tag, user: marta)
       sign_in_as marta, password: "correct horse battery"
 
-      queries = [ "metric=profit", "range=last_2_months", "interval=week", "interval=", "untagged=false", "untagged=true&tag_ids[]=#{tag.id}",
+      queries = [ "metric=profit", "range=last_2_months", "interval=fortnight", "interval=", "range=all_time&interval=day", "range=all_time&interval=week", "untagged=false", "untagged=true&tag_ids[]=#{tag.id}",
                   (1..6).map { "tag_ids[]=#{it}" }.join("&"), "tag_ids[]=abc", "tag_ids=1", "metric[]=spend" ]
       answers = queries.map { get("/api/insight?#{it}") && [ response.status, response.media_type ] }
 
@@ -180,6 +183,104 @@ RSpec.describe "Insights", type: :request do
       get "/api/insight"
 
       expect(response.parsed_body.values_at("total", "transaction_count")).to eq([ 110, 2 ])
+    end
+
+    it "answers per month with every month of the range in order, zero where nothing happened" do
+      travel_to Time.utc(2026, 10, 20, 12)
+      marta = create(:user, password: "correct horse battery")
+      [ [ 98_000, "2026-05-31" ], [ 1_000, "2026-08-01" ], [ 500, "2026-08-31" ] ].each { |amount, date| create(:transaction, user: marta, amount:, date:) }
+      sign_in_as marta, password: "correct horse battery"
+
+      get "/api/insight", params: { range: "last_6_months", interval: "month" }
+
+      body = response.parsed_body
+      expect(body["periods"].map { it.values_at("key", "from", "to") }.zip(body["series"].first["amounts"])).to eq([
+        [ %w[ 2026-05-01 2026-05-01 2026-05-31 ], 98_000 ], [ %w[ 2026-06-01 2026-06-01 2026-06-30 ], 0 ], [ %w[ 2026-07-01 2026-07-01 2026-07-31 ], 0 ],
+        [ %w[ 2026-08-01 2026-08-01 2026-08-31 ], 1_500 ], [ %w[ 2026-09-01 2026-09-01 2026-09-30 ], 0 ], [ %w[ 2026-10-01 2026-10-01 2026-10-31 ], 0 ]
+      ])
+    end
+
+    it "puts a Sunday and the Monday after it in different weeks" do
+      travel_to Time.utc(2026, 10, 20, 12)
+      marta = create(:user, password: "correct horse battery")
+      create(:transaction, user: marta, amount: 100, date: "2026-10-11")
+      create(:transaction, user: marta, amount: 20, date: "2026-10-12")
+      sign_in_as marta, password: "correct horse battery"
+
+      get "/api/insight", params: { range: "this_month", interval: "week" }
+
+      amounts = response.parsed_body["periods"].pluck("from").zip(response.parsed_body["series"].first["amounts"])
+      expect(amounts).to eq([ [ "2026-10-01", 0 ], [ "2026-10-05", 100 ], [ "2026-10-12", 20 ], [ "2026-10-19", 0 ], [ "2026-10-26", 0 ] ])
+    end
+
+    it "clips the first week of a range starting on Wednesday the 1st, and still counts it" do
+      travel_to Time.utc(2026, 7, 15, 12)
+      marta = create(:user, password: "correct horse battery")
+      create(:transaction, user: marta, amount: 300, date: "2026-07-05")
+      create(:transaction, user: marta, amount: 9, date: "2026-06-30")
+      sign_in_as marta, password: "correct horse battery"
+
+      get "/api/insight", params: { range: "this_month", interval: "week" }
+
+      expect([ response.parsed_body["periods"].first, response.parsed_body["series"].first["amounts"].first ]).to eq(
+        [ { "key" => "2026-06-29", "from" => "2026-07-01", "to" => "2026-07-05", "forecast" => false }, 300 ]
+      )
+    end
+
+    it "takes calendar quarters, the first clipped to the range" do
+      travel_to Time.utc(2026, 10, 20, 12)
+      marta = create(:user, password: "correct horse battery")
+      [ [ 1, "2025-11-01" ], [ 10, "2025-12-31" ], [ 100, "2026-01-01" ], [ 1_000, "2026-09-30" ] ].each { |amount, date| create(:transaction, user: marta, amount:, date:) }
+      sign_in_as marta, password: "correct horse battery"
+
+      get "/api/insight", params: { range: "last_12_months", interval: "quarter" }
+
+      expect(response.parsed_body["periods"].map { it.values_at("from", "to") }.zip(response.parsed_body["series"].first["amounts"])).to eq([
+        [ %w[ 2025-11-01 2025-12-31 ], 11 ], [ %w[ 2026-01-01 2026-03-31 ], 100 ], [ %w[ 2026-04-01 2026-06-30 ], 0 ],
+        [ %w[ 2026-07-01 2026-09-30 ], 1_000 ], [ %w[ 2026-10-01 2026-10-31 ], 0 ]
+      ])
+    end
+
+    it "takes calendar years, the first clipped to the range" do
+      travel_to Time.utc(2026, 10, 20, 12)
+      marta = create(:user, password: "correct horse battery")
+      [ [ 1, "2025-11-01" ], [ 10, "2025-12-31" ], [ 100, "2026-01-01" ] ].each { |amount, date| create(:transaction, user: marta, amount:, date:) }
+      sign_in_as marta, password: "correct horse battery"
+
+      get "/api/insight", params: { range: "last_12_months", interval: "year" }
+
+      expect(response.parsed_body["periods"].map { it.values_at("key", "from", "to") }.zip(response.parsed_body["series"].first["amounts"])).to eq(
+        [ [ %w[ 2025-01-01 2025-11-01 2025-12-31 ], 11 ], [ %w[ 2026-01-01 2026-01-01 2026-10-31 ], 100 ] ]
+      )
+    end
+
+    it "buckets per month by Warsaw's months, where it is already November at 23:30 UTC on 31 October" do
+      travel_to Time.utc(2026, 10, 31, 23, 30)
+      marta = create(:user, password: "correct horse battery")
+      create(:transaction, user: marta, amount: 700, date: "2026-11-01")
+      create(:transaction, user: marta, amount: 40, date: "2026-10-31")
+      sign_in_as marta, password: "correct horse battery"
+
+      get "/api/insight", params: { interval: "month" }
+
+      expect(response.parsed_body["periods"].pluck("key").zip(response.parsed_body["series"].first["amounts"])).to eq(
+        [ [ "2026-09-01", 0 ], [ "2026-10-01", 40 ], [ "2026-11-01", 700 ] ]
+      )
+    end
+
+    it "adds its periods up to the total, at every interval" do
+      travel_to Time.utc(2026, 10, 20, 12)
+      marta = create(:user, password: "correct horse battery")
+      [ [ 3_000, "2025-11-03", "expense" ], [ 1_200, "2026-02-28", "income" ], [ 450, "2026-06-15", "expense" ], [ 99, "2026-10-20", "expense" ] ]
+        .each { |amount, date, kind| create(:transaction, user: marta, amount:, date:, kind:) }
+      sign_in_as marta, password: "correct horse battery"
+
+      sums = %w[ day week month quarter year ].map do |interval|
+        get "/api/insight", params: { metric: "net", range: "last_12_months", interval: }
+        response.parsed_body["series"].first["amounts"].sum
+      end
+
+      expect(sums).to eq([ -2_349 ] * 5)
     end
   end
 end

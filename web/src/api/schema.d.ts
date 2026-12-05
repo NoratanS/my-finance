@@ -695,7 +695,7 @@ export interface components {
         /** @enum {string} */
         InsightRange: "this_month" | "last_3_months" | "last_6_months" | "last_12_months" | "year_to_date" | "all_time";
         /** @enum {string} */
-        InsightInterval: "total";
+        InsightInterval: "total" | "day" | "week" | "month" | "quarter" | "year";
         InsightPlan: {
             metric: components["schemas"]["InsightMetric"];
             tag_ids: number[];
@@ -1189,7 +1189,7 @@ export interface operations {
                 untagged?: "true";
                 /** @description Whole calendar months ending with this one in the user's time zone; last_3_months when absent */
                 range?: components["schemas"]["InsightRange"];
-                /** @description total when absent */
+                /** @description total when absent; otherwise one period per day, ISO week, month, calendar quarter or year, zero-filled and clipped to the range; day and week with all_time are a 400 */
                 interval?: components["schemas"]["InsightInterval"];
             };
             header?: never;

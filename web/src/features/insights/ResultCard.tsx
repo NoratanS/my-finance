@@ -1,16 +1,25 @@
+import { useState } from 'react'
 import type { components } from '@/api/schema'
+import { segmentButtonClass } from '@/components/ui/buttonStyles'
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import { sectionTitleClass } from '@/components/ui/textStyles'
+import { ColumnChart } from '@/features/insights/ColumnChart'
 import {
+  chartLabel,
   insightCaption,
   insightSubline,
   insightTitle,
 } from '@/features/insights/insightWords'
+import { ResultTable } from '@/features/insights/ResultTable'
 import { formatAmount, formatNet } from '@/lib/money'
 
 type Insight = components['schemas']['Insight']
 type Currency = components['schemas']['Currency']
 type NamedTag = { id: number; name: string }
+type View = 'chart' | 'table'
+
+// More periods × series than this would draw columns too thin to read at 390 (about 5 px), so the table shows them (grilling 80).
+const chartCap = 60
 
 // The boards' Insights card: 24 px corners, padded 24/32 from a tablet up and 20 on a phone.
 export const insightCardClass =
@@ -60,20 +69,63 @@ function Answer({
   tags: readonly NamedTag[]
   currency: Currency
 }) {
-  const { plan, total } = insight
-  const figure =
+  const { plan, total, periods, series } = insight
+  // Local and unsaved, Chart first; over the cap the table is the only view.
+  const [chosen, setChosen] = useState<View>('chart')
+  const format = (minor: number) =>
     plan.metric === 'net'
-      ? formatNet(total, currency)
-      : formatAmount(total, currency)
+      ? formatNet(minor, currency)
+      : formatAmount(minor, currency)
+  const figure = format(total)
   // The number never breaks inside; on a narrow card the code moves to the next line.
   const codeAt = figure.lastIndexOf(' ')
+  const title = insightTitle(plan, tags)
+  // As one total keeps only the figure, and nothing matching draws nothing.
+  const overTime = plan.interval !== 'total' && insight.transaction_count > 0
+  const overCap = periods.length * series.length > chartCap
+  const view = overCap ? 'table' : chosen
   return (
     <>
-      <div className="flex flex-col gap-0.5">
-        <h2 className={sectionTitleClass}>{insightTitle(plan, tags)}</h2>
-        <span className="text-[13px] text-text-muted">
-          {insightCaption(insight.from, insight.to, insight.transaction_count)}
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-col gap-0.5">
+          <h2 className={sectionTitleClass}>{title}</h2>
+          <span className="text-[13px] text-text-muted">
+            {insightCaption(
+              insight.from,
+              insight.to,
+              insight.transaction_count,
+            )}
+          </span>
+        </div>
+        {overTime && (
+          <div
+            role="group"
+            aria-label="View"
+            className="inline-flex rounded-xl bg-surface-2 p-[3px]"
+          >
+            <button
+              type="button"
+              aria-pressed={view === 'chart'}
+              disabled={overCap}
+              onClick={() => {
+                setChosen('chart')
+              }}
+              className={`${segmentButtonClass} px-4 disabled:cursor-not-allowed disabled:opacity-50`}
+            >
+              Chart
+            </button>
+            <button
+              type="button"
+              aria-pressed={view === 'table'}
+              onClick={() => {
+                setChosen('table')
+              }}
+              className={`${segmentButtonClass} px-4`}
+            >
+              Table
+            </button>
+          </div>
+        )}
       </div>
       <div className="flex flex-col gap-0.5">
         <div className="text-[40px] leading-[1.08] font-bold tracking-[-0.024em] tabular-nums">
@@ -87,6 +139,28 @@ function Answer({
       {insight.transaction_count === 0 && (
         <p className="m-0 text-text-muted">No transactions match this plan.</p>
       )}
+      {overTime && overCap && (
+        <p className="m-0 text-[13px] text-text-muted">
+          Too many points to chart. The table shows them all.
+        </p>
+      )}
+      {overTime &&
+        (view === 'chart' ? (
+          <ColumnChart
+            label={chartLabel(plan, tags, periods, series, currency)}
+            periods={periods}
+            series={series}
+            interval={plan.interval}
+          />
+        ) : (
+          <ResultTable
+            caption={title}
+            periods={periods}
+            series={series}
+            interval={plan.interval}
+            format={format}
+          />
+        ))}
     </>
   )
 }

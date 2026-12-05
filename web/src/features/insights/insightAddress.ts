@@ -1,6 +1,7 @@
 import type { components } from '@/api/schema'
 import { tagLimit } from '@/features/tags/tagLimit'
 import {
+  fitInterval,
   insightIntervals,
   insightMetrics,
   insightRanges,
@@ -23,7 +24,8 @@ const offered = <T extends string>(
 ) => values.find((each) => each === value)
 
 // The plan the address holds; a value the page doesn't offer takes its default, and a tag not in `tagIds`
-// (deleted, or another ledger's link) is dropped, so a stale link still runs. Tags win over Untagged.
+// (deleted, or another ledger's link) is dropped, so a stale link still runs. Tags win over Untagged, and the
+// range wins over an interval it doesn't offer.
 export function readPlan(
   params: URLSearchParams,
   tagIds: readonly number[],
@@ -42,6 +44,11 @@ export function readPlan(
     name: string,
     fallback: T,
   ) => offered(values, params.get(name)) ?? fallback
+  const range = pick(
+    insightRanges.map((each) => each.range),
+    'range',
+    defaultPlan.range,
+  )
   return {
     metric: pick(
       insightMetrics.map((each) => each.metric),
@@ -50,21 +57,17 @@ export function readPlan(
     ),
     tag_ids,
     untagged: tag_ids.length === 0 && params.get('untagged') === 'true',
-    range: pick(
-      insightRanges.map((each) => each.range),
-      'range',
-      defaultPlan.range,
-    ),
-    interval: pick(
-      insightIntervals.map((each) => each.interval),
-      'interval',
-      defaultPlan.interval,
+    range,
+    interval: fitInterval(
+      range,
+      pick(
+        insightIntervals.map((each) => each.interval),
+        'interval',
+        defaultPlan.interval,
+      ),
     ),
   }
 }
-
-// Generic, so a field with one value offered so far (the interval) still compares.
-const differs = <T>(value: T, fallback: T) => value !== fallback
 
 // What differs from the defaults, with the API's keys; tags as one tag_ids entry each.
 function planEntries({
@@ -79,7 +82,7 @@ function planEntries({
     ...(tag_ids.length > 0 && { tag_ids }),
     ...(untagged && { untagged: 'true' as const }),
     ...(range !== defaultPlan.range && { range }),
-    ...(differs(interval, defaultPlan.interval) && { interval }),
+    ...(interval !== defaultPlan.interval && { interval }),
   }
 }
 

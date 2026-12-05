@@ -1,12 +1,20 @@
 import type { components } from '@/api/schema'
 import { countOf } from '@/lib/countOf'
-import { formatCalendarMonth } from '@/lib/dates'
+import {
+  formatCalendarDate,
+  formatCalendarDay,
+  formatCalendarMonth,
+  formatShortMonth,
+} from '@/lib/dates'
 import { aToZ } from '@/lib/tagOrder'
 
 type Plan = components['schemas']['InsightPlan']
 type Metric = components['schemas']['InsightMetric']
 type Range = components['schemas']['InsightRange']
 type Interval = components['schemas']['InsightInterval']
+type Period = components['schemas']['InsightPeriod']
+type Series = components['schemas']['InsightSeries']
+type Currency = components['schemas']['Currency']
 type NamedTag = { id: number; name: string }
 
 // The Show segment, in the board's order.
@@ -26,9 +34,33 @@ export const insightRanges: { range: Range; label: string }[] = [
   { range: 'all_time', label: 'All time' },
 ]
 
-export const insightIntervals: { interval: Interval; label: string }[] = [
-  { interval: 'total', label: 'As one total' },
+// The Interval select, in the board's order; each but As one total has its adverb for the title.
+export const insightIntervals: {
+  interval: Interval
+  label: string
+  adverb: string
+}[] = [
+  { interval: 'total', label: 'As one total', adverb: '' },
+  { interval: 'day', label: 'Per day', adverb: 'daily' },
+  { interval: 'week', label: 'Per week', adverb: 'weekly' },
+  { interval: 'month', label: 'Per month', adverb: 'monthly' },
+  { interval: 'quarter', label: 'Per quarter', adverb: 'quarterly' },
+  { interval: 'year', label: 'Per year', adverb: 'yearly' },
 ]
+
+// All time per day or per week would run to thousands of periods, so the API refuses them (grilling 27).
+const unbounded = (range: Range, interval: Interval) =>
+  range === 'all_time' && (interval === 'day' || interval === 'week')
+
+export const intervalsFor = (range: Range) =>
+  insightIntervals.filter(({ interval }) => !unbounded(range, interval))
+
+// The interval a range keeps: a day or week plan moved to All time reads per month.
+export const fitInterval = (range: Range, interval: Interval): Interval =>
+  unbounded(range, interval) ? 'month' : interval
+
+const intervalOf = (interval: Interval) =>
+  insightIntervals.find((each) => each.interval === interval)
 
 const metricLabel = (metric: Metric) =>
   insightMetrics.find((each) => each.metric === metric)?.label ?? metric
@@ -42,23 +74,33 @@ const tagNames = (plan: Plan, tags: readonly NamedTag[]) =>
     (tag) => tag.name,
   )
 
-// "Food", "Alcohol + Party", "Untagged", or the metric when every transaction counts.
+// "Food", "Alcohol + Party", "Untagged", or the metric when every transaction counts; ", monthly" per month.
 export function insightTitle(plan: Plan, tags: readonly NamedTag[]) {
   const names = tagNames(plan, tags)
-  if (names.length > 0) return names.join(' + ')
-  return plan.untagged ? 'Untagged' : metricLabel(plan.metric)
+  const base =
+    names.length > 0
+      ? names.join(' + ')
+      : plan.untagged
+        ? 'Untagged'
+        : metricLabel(plan.metric)
+  const adverb = intervalOf(plan.interval)?.adverb
+  return adverb ? `${base}, ${adverb}` : base
 }
 
-// "Spend tagged Food · last 3 months"; describes a plan, run or not.
-export function insightSummary(plan: Plan, tags: readonly NamedTag[]) {
+// " tagged Food", " with no tags", or nothing.
+function taggedWords(plan: Plan, tags: readonly NamedTag[]) {
   const names = tagNames(plan, tags)
-  const tagged =
-    names.length > 0
-      ? ` tagged ${names.join(' + ')}`
-      : plan.untagged
-        ? ' with no tags'
-        : ''
-  return `${metricLabel(plan.metric)}${tagged} · ${rangeLabel(plan.range).toLowerCase()}`
+  if (names.length > 0) return ` tagged ${names.join(' + ')}`
+  return plan.untagged ? ' with no tags' : ''
+}
+
+// "Spend tagged Food · per month · last 3 months"; describes a plan, run or not.
+export function insightSummary(plan: Plan, tags: readonly NamedTag[]) {
+  const per =
+    plan.interval === 'total'
+      ? ''
+      : ` · ${intervalOf(plan.interval)?.label.toLowerCase() ?? plan.interval}`
+  return `${metricLabel(plan.metric)}${taggedWords(plan, tags)}${per} · ${rangeLabel(plan.range).toLowerCase()}`
 }
 
 const monthName = new Intl.DateTimeFormat('en-GB', {
@@ -89,4 +131,74 @@ export function insightSubline(plan: Plan, tags: readonly NamedTag[]) {
   return plan.untagged
     ? 'Every untagged transaction in this range'
     : 'Every transaction in this range'
+}
+
+const quarterOf = (date: string) =>
+  `Q${String(Math.floor((Number(date.slice(5, 7)) - 1) / 3) + 1)}`
+
+// "6–12 Oct 2026", "28 Sep – 4 Oct 2026", one day as its date; across years each end carries its own.
+function spanLabel(from: string, to: string) {
+  if (from === to) return formatCalendarDate(from)
+  if (from.slice(0, 7) === to.slice(0, 7))
+    return `${String(Number(from.slice(8)))}–${formatCalendarDate(to)}`
+  const sameYear = from.slice(0, 4) === to.slice(0, 4)
+  return `${sameYear ? formatCalendarDay(from) : formatCalendarDate(from)} – ${formatCalendarDate(to)}`
+}
+
+// A period as the axis shows it ("Oct", "6 Oct", "Q4 2026", "2026"; the year of months, days and weeks sits under them),
+// as the chart's label says it, always with its year ("October 2026", "6 Oct 2026"), or in full in the table
+// ("Oct 2026", "6–12 Oct 2026"). Days and weeks name their first day in range.
+export function periodLabel(
+  { from, to }: Period,
+  interval: Interval,
+  form: 'axis' | 'spoken' | 'table',
+) {
+  const year = from.slice(0, 4)
+  switch (interval) {
+    case 'day':
+    case 'week':
+      return {
+        axis: formatCalendarDay(from),
+        spoken: formatCalendarDate(from),
+        table: spanLabel(from, to),
+      }[form]
+    case 'month':
+      return {
+        axis: formatShortMonth(from),
+        spoken: `${monthName.format(new Date(`${from}T00:00:00Z`))} ${year}`,
+        table: `${formatShortMonth(from)} ${year}`,
+      }[form]
+    case 'quarter':
+      return `${quarterOf(from)} ${year}`
+    case 'year':
+      return year
+    case 'total':
+      return spanLabel(from, to)
+  }
+}
+
+// "1 184", "−121": whole currency units, half away from zero, grouped as amounts are.
+export function wholeUnits(minor: number) {
+  const whole = Math.round(Math.abs(minor) / 100)
+  const grouped = String(whole).replace(/\B(?=(\d{3})+$)/g, ' ')
+  return whole > 0 && minor < 0 ? `−${grouped}` : grouped
+}
+
+// "Monthly spend tagged Groceries: May 2026 980, June 2026 1 040, … PLN", every value, as the Main board labels its chart.
+// One series is spoken so far; splits arrive with M6-03.
+export function chartLabel(
+  plan: Plan,
+  tags: readonly NamedTag[],
+  periods: readonly Period[],
+  series: readonly Series[],
+  currency: Currency,
+) {
+  const amounts = series[0]?.amounts ?? []
+  const adverb = intervalOf(plan.interval)?.adverb ?? ''
+  const subject = `${adverb.charAt(0).toUpperCase()}${adverb.slice(1)} ${metricLabel(plan.metric).toLowerCase()}${taggedWords(plan, tags)}`
+  const values = periods.map(
+    (period, index) =>
+      `${periodLabel(period, plan.interval, 'spoken')} ${wholeUnits(amounts[index] ?? 0)}`,
+  )
+  return `${subject}: ${values.join(', ')} ${currency}`
 }

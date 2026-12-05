@@ -1,9 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import {
+  dayPeriods,
   insightAnswered,
   insightFailing,
   insightPending,
+  monthPeriods,
 } from '@/test/insightHandlers'
 import { renderApp } from '@/test/renderApp'
 import { server } from '@/test/server'
@@ -308,4 +310,200 @@ test('a tag deleted while it sits in the draft is left out of the run and the ad
   await user.click(within(plan()).getByRole('button', { name: 'Run' }))
 
   expect(router.state.location.search).toBe('?tag_ids=7')
+})
+
+const groceries = tag(11, 'Groceries')
+const groceryMonths = [98_000, 104_000, 112_000, 101_000, 123_000, 118_430]
+const monthlyGroceries = () =>
+  insightAnswered(() => ({
+    from: '2026-05-01',
+    to: '2026-10-31',
+    total: 656_430,
+    transaction_count: 48,
+    periods: monthPeriods('2026-05', 6),
+    amounts: groceryMonths,
+  }))
+
+test('per month draws a column for each month, labelled, with every value in its text', async () => {
+  const insight = monthlyGroceries()
+  server.use(signedInAs(), tagsListed([groceries]), insight.handler)
+
+  renderApp('/insights?tag_ids=11&range=last_6_months&interval=month')
+
+  await resultHeading('Groceries, monthly')
+  expect(insight.asked[0]?.interval).toBe('month')
+  expect(
+    within(plan()).getByRole('combobox', { name: 'Interval' }),
+  ).toHaveDisplayValue('Per month')
+  expect(
+    within(plan()).getByText(
+      'Spend tagged Groceries · per month · last 6 months',
+    ),
+  ).toBeInTheDocument()
+  const view = within(result()).getByRole('group', { name: 'View' })
+  expect(within(view).getByRole('button', { name: 'Chart' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  const chart = within(result()).getByRole('img', {
+    name: 'Monthly spend tagged Groceries: May 2026 980, June 2026 1 040, July 2026 1 120, August 2026 1 010, September 2026 1 230, October 2026 1 184 PLN',
+  })
+  for (const label of ['980', '1 040', '1 120', '1 010', '1 230', '1 184'])
+    expect(within(chart).getByText(label)).toBeInTheDocument()
+  for (const month of ['May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct'])
+    expect(within(chart).getByText(month)).toBeInTheDocument()
+  expect(within(result()).queryByRole('table')).not.toBeInTheDocument()
+})
+
+test('Table shows each period and the total exactly; Chart brings the chart back and keeps focus', async () => {
+  server.use(signedInAs(), tagsListed([groceries]), monthlyGroceries().handler)
+  const { user } = renderApp(
+    '/insights?tag_ids=11&range=last_6_months&interval=month',
+  )
+  await resultHeading('Groceries, monthly')
+
+  await user.click(within(result()).getByRole('button', { name: 'Table' }))
+
+  const table = within(result()).getByRole('table', {
+    name: 'Groceries, monthly',
+  })
+  const rows = within(table)
+    .getAllByRole('row')
+    .map((row) => row.textContent)
+  expect(rows).toEqual([
+    'PeriodAmount',
+    'May 2026980,00 PLN',
+    'Jun 20261 040,00 PLN',
+    'Jul 20261 120,00 PLN',
+    'Aug 20261 010,00 PLN',
+    'Sep 20261 230,00 PLN',
+    'Oct 20261 184,30 PLN',
+    'Total6 564,30 PLN',
+  ])
+  expect(within(result()).queryByRole('img')).not.toBeInTheDocument()
+  expect(
+    within(result()).getByRole('button', { name: 'Table' }),
+  ).toHaveAttribute('aria-pressed', 'true')
+
+  const chartButton = within(result()).getByRole('button', { name: 'Chart' })
+  await user.click(chartButton)
+
+  expect(within(result()).getByRole('img')).toBeInTheDocument()
+  expect(within(result()).queryByRole('table')).not.toBeInTheDocument()
+  expect(chartButton).toHaveFocus()
+  expect(chartButton).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('net below zero hangs under the zero line, labelled with a minus', async () => {
+  server.use(
+    signedInAs(),
+    tagsListed([]),
+    insightAnswered(() => ({
+      from: '2026-09-01',
+      to: '2026-11-30',
+      total: 13_000,
+      transaction_count: 7,
+      periods: monthPeriods('2026-09', 3),
+      amounts: [20_000, -12_000, 5_000],
+    })).handler,
+  )
+
+  renderApp('/insights?metric=net&interval=month')
+
+  await resultHeading('Net, monthly')
+  const chart = within(result()).getByRole('img', {
+    name: 'Monthly net: September 2026 200, October 2026 −120, November 2026 50 PLN',
+  })
+  expect(within(chart).getByText('−120')).toBeInTheDocument()
+})
+
+test('too many points to chart open on Table, with Chart disabled', async () => {
+  server.use(
+    signedInAs(),
+    tagsListed([]),
+    insightAnswered(() => ({
+      total: 9_200,
+      transaction_count: 92,
+      periods: dayPeriods('2026-08-01', 92),
+      amounts: Array.from({ length: 92 }, () => 100),
+    })).handler,
+  )
+
+  renderApp('/insights?interval=day')
+
+  await resultHeading('Spend, daily')
+  expect(within(result()).getByRole('button', { name: 'Chart' })).toBeDisabled()
+  expect(
+    within(result()).getByRole('button', { name: 'Table' }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  expect(
+    within(result()).getByText(
+      'Too many points to chart. The table shows them all.',
+    ),
+  ).toBeInTheDocument()
+  expect(within(result()).queryByRole('img')).not.toBeInTheDocument()
+  // 92 days and the header and Total rows.
+  expect(within(result()).getAllByRole('row')).toHaveLength(94)
+})
+
+test('as one total keeps only the figure, with no switch and no chart', async () => {
+  server.use(
+    signedInAs(),
+    tagsListed([]),
+    insightAnswered(() => ({ total: 100, transaction_count: 1 })).handler,
+  )
+
+  renderApp('/insights')
+
+  await resultHeading('Spend')
+  expect(
+    within(result()).queryByRole('group', { name: 'View' }),
+  ).not.toBeInTheDocument()
+  expect(within(result()).queryByRole('img')).not.toBeInTheDocument()
+  expect(within(result()).queryByRole('table')).not.toBeInTheDocument()
+})
+
+test('All time hides Per day and Per week, and moves a per-week draft to Per month', async () => {
+  const insight = insightAnswered()
+  server.use(signedInAs(), tagsListed([]), insight.handler)
+  const { user, router } = renderApp('/insights')
+  await resultHeading('Spend')
+  const interval = within(plan()).getByRole('combobox', { name: 'Interval' })
+  expect(
+    within(interval)
+      .getAllByRole('option')
+      .map((option) => option.textContent),
+  ).toEqual([
+    'As one total',
+    'Per day',
+    'Per week',
+    'Per month',
+    'Per quarter',
+    'Per year',
+  ])
+
+  await user.selectOptions(interval, 'Per week')
+  await user.selectOptions(
+    within(plan()).getByRole('combobox', { name: 'Range' }),
+    'All time',
+  )
+
+  expect(interval).toHaveDisplayValue('Per month')
+  expect(
+    within(interval)
+      .getAllByRole('option')
+      .map((option) => option.textContent),
+  ).toEqual(['As one total', 'Per month', 'Per quarter', 'Per year'])
+  await user.click(within(plan()).getByRole('button', { name: 'Run' }))
+  expect(router.state.location.search).toBe('?range=all_time&interval=month')
+})
+
+test('an address asking all time per week asks per month', async () => {
+  const insight = insightAnswered()
+  server.use(signedInAs(), tagsListed([]), insight.handler)
+
+  renderApp('/insights?range=all_time&interval=week')
+
+  await resultHeading('Spend, monthly')
+  expect(insight.asked.map((asked) => asked.interval)).toEqual(['month'])
 })

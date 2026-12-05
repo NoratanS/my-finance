@@ -9,7 +9,10 @@ class InsightResult
     "net" => "CASE transactions.kind WHEN 'income' THEN transactions.amount ELSE -transactions.amount END"
   }.freeze
   KINDS = { "spend" => "expense", "income" => "income", "net" => nil }.freeze
-  private_constant :AMOUNTS, :KINDS
+  # Each period's start, as Insight#periods keys it: on the plain date, without a zone, so the session's zone can't move a day.
+  # Raw SQL: ActiveRecord has no date_trunc. Fixed strings, nothing sent.
+  BUCKETS = %w[ day week month quarter year ].index_with { "date_trunc('#{it}', transactions.date::timestamp)::date" }.freeze
+  private_constant :AMOUNTS, :KINDS, :BUCKETS
 
   # Another user's or a gone tag is a 404 (Transaction::TagNotFound) rather than an answer of nothing.
   def initialize(user, insight)
@@ -28,14 +31,12 @@ class InsightResult
 
   def total = totals.last
 
-  # As one total: a single period over the whole range.
-  def periods
-    [ { key: "total", from:, to:, forecast: false } ]
-  end
+  # Every period of the range in order, zero-filled; as one total, a single period over the whole range.
+  def periods = buckets.map { it.merge(forecast: false) }
 
-  # Unsplit: one series holding everything that matched.
+  # Unsplit: one series holding everything that matched, an amount for each period.
   def series
-    [ { kind: "all", tag: nil, total:, amounts: [ total ] } ]
+    [ { kind: "all", tag: nil, total:, amounts: buckets.map { sums.fetch(it[:key], 0) } } ]
   end
 
   # No split yet, so nothing can count in two rows.
@@ -49,10 +50,27 @@ class InsightResult
       @dates ||= @insight.dates(@user.transactions.minimum(:date))
     end
 
+    def buckets
+      @buckets ||= @insight.periods(dates)
+    end
+
     # Count and sum in one aggregate, each matching transaction once.
     def totals
-      @totals ||= matching.pick(Arel.sql("COUNT(*)"), Arel.sql("COALESCE(SUM(#{AMOUNTS.fetch(@insight.metric)}), 0)::bigint"))
+      @totals ||= matching.pick(Arel.sql("COUNT(*)"), sum)
     end
+
+    # The sum of each period that has any, by its start; as one total that is the total, so nothing more is asked.
+    def sums
+      @sums ||=
+        if @insight.interval == "total"
+          { "total" => total }
+        else
+          bucket = Arel.sql(BUCKETS.fetch(@insight.interval))
+          matching.group(bucket).pluck(bucket, sum).to_h
+        end
+    end
+
+    def sum = Arel.sql("COALESCE(SUM(#{AMOUNTS.fetch(@insight.metric)}), 0)::bigint")
 
     # The user's transactions in range, of the metric's kind, carrying every tag or none.
     def matching

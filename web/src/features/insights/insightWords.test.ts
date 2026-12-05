@@ -1,11 +1,24 @@
 import { expect, test } from 'vitest'
 import { defaultPlan } from '@/features/insights/insightAddress'
 import {
+  chartLabel,
+  fitInterval,
   insightCaption,
   insightSubline,
   insightSummary,
   insightTitle,
+  intervalsFor,
+  periodLabel,
+  wholeUnits,
 } from '@/features/insights/insightWords'
+
+// One unsplit series holding these amounts.
+const series = (amounts: number[]) => ({
+  kind: 'all' as const,
+  tag: null,
+  total: amounts.reduce((sum, each) => sum + each, 0),
+  amounts,
+})
 
 const tags = [
   { id: 3, name: 'Party' },
@@ -24,6 +37,18 @@ test('the title names the tags A–Z, or Untagged, or the metric', () => {
   expect(insightTitle({ ...defaultPlan, metric: 'net' }, tags)).toBe('Net')
 })
 
+test('an interval adds its adverb to the title', () => {
+  expect(
+    insightTitle({ ...defaultPlan, tag_ids: [7], interval: 'month' }, tags),
+  ).toBe('Food, monthly')
+  expect(insightTitle({ ...defaultPlan, interval: 'day' }, tags)).toBe(
+    'Spend, daily',
+  )
+  expect(insightTitle({ ...defaultPlan, interval: 'quarter' }, tags)).toBe(
+    'Spend, quarterly',
+  )
+})
+
 test('the summary reads metric, tags and range in lower case', () => {
   expect(insightSummary({ ...defaultPlan, tag_ids: [7] }, tags)).toBe(
     'Spend tagged Food · last 3 months',
@@ -37,6 +62,98 @@ test('the summary reads metric, tags and range in lower case', () => {
   expect(insightSummary({ ...defaultPlan, range: 'year_to_date' }, tags)).toBe(
     'Spend · year to date',
   )
+  expect(
+    insightSummary(
+      {
+        ...defaultPlan,
+        tag_ids: [7],
+        interval: 'month',
+        range: 'last_6_months',
+      },
+      tags,
+    ),
+  ).toBe('Spend tagged Food · per month · last 6 months')
+})
+
+test('all time offers no day or week, and a day or week plan moves to month', () => {
+  expect(intervalsFor('all_time').map((each) => each.label)).toEqual([
+    'As one total',
+    'Per month',
+    'Per quarter',
+    'Per year',
+  ])
+  expect(intervalsFor('last_3_months')).toHaveLength(6)
+  expect(fitInterval('all_time', 'week')).toBe('month')
+  expect(fitInterval('all_time', 'year')).toBe('year')
+  expect(fitInterval('this_month', 'day')).toBe('day')
+})
+
+test('periods read short on the axis, spoken in the label, and in full in the table', () => {
+  const october = { key: '2026-10-01', from: '2026-10-01', to: '2026-10-31' }
+  const week = { key: '2026-10-05', from: '2026-10-06', to: '2026-10-12' }
+  const quarter = { key: '2026-10-01', from: '2026-10-01', to: '2026-12-31' }
+  const forms = (
+    period: typeof october,
+    interval: Parameters<typeof periodLabel>[1],
+  ) =>
+    (['axis', 'spoken', 'table'] as const).map((form) =>
+      periodLabel({ ...period, forecast: false }, interval, form),
+    )
+
+  expect(forms(october, 'month')).toEqual(['Oct', 'October 2026', 'Oct 2026'])
+  expect(forms(week, 'week')).toEqual(['6 Oct', '6 Oct 2026', '6–12 Oct 2026'])
+  expect(
+    forms({ ...week, from: '2026-09-28', to: '2026-10-04' }, 'week'),
+  ).toEqual(['28 Sep', '28 Sep 2026', '28 Sep – 4 Oct 2026'])
+  expect(
+    forms({ ...week, from: '2025-12-29', to: '2026-01-04' }, 'week')[2],
+  ).toBe('29 Dec 2025 – 4 Jan 2026')
+  expect(
+    forms({ ...week, from: '2026-10-10', to: '2026-10-10' }, 'day'),
+  ).toEqual(['10 Oct', '10 Oct 2026', '10 Oct 2026'])
+  expect(forms(quarter, 'quarter')).toEqual(['Q4 2026', 'Q4 2026', 'Q4 2026'])
+  expect(forms({ ...quarter, from: '2026-01-01' }, 'year')).toEqual([
+    '2026',
+    '2026',
+    '2026',
+  ])
+})
+
+test('column values read in whole units, grouped, with a real minus', () => {
+  expect(wholeUnits(118_430)).toBe('1 184')
+  expect(wholeUnits(98_050)).toBe('981')
+  expect(wholeUnits(-12_050)).toBe('−121')
+  expect(wholeUnits(0)).toBe('0')
+})
+
+test('the chart’s label names every value, as the board words it', () => {
+  const months = ['05', '06', '07', '08', '09', '10'].map((month) => ({
+    key: `2026-${month}-01`,
+    from: `2026-${month}-01`,
+    to: `2026-${month}-28`,
+    forecast: false,
+  }))
+
+  expect(
+    chartLabel(
+      { ...defaultPlan, tag_ids: [7], interval: 'month' },
+      tags,
+      months,
+      [series([98_000, 104_000, 112_000, 101_000, 123_000, 118_430])],
+      'PLN',
+    ),
+  ).toBe(
+    'Monthly spend tagged Food: May 2026 980, June 2026 1 040, July 2026 1 120, August 2026 1 010, September 2026 1 230, October 2026 1 184 PLN',
+  )
+  expect(
+    chartLabel(
+      { ...defaultPlan, metric: 'net', interval: 'month' },
+      tags,
+      months.slice(0, 2),
+      [series([5_000, -12_000])],
+      'PLN',
+    ),
+  ).toBe('Monthly net: May 2026 50, June 2026 −120 PLN')
 })
 
 test('the caption names the months, then counts the transactions', () => {

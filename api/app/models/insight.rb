@@ -8,8 +8,7 @@ class Insight
 
   METRICS = %w[ spend income net ].freeze
   RANGES = %w[ this_month last_3_months last_6_months last_12_months year_to_date all_time ].freeze
-  # Per day to per year arrive with the chart.
-  INTERVALS = %w[ total ].freeze
+  INTERVALS = %w[ total day week month quarter year ].freeze
   DEFAULTS = { metric: "spend", tag_ids: [], untagged: false, range: "last_3_months", interval: "total" }.freeze
   # What each field may hold.
   VALID = {
@@ -22,7 +21,9 @@ class Insight
   private_constant :VALID
   # The calendar months each "last N" range covers, this one included.
   LAST_MONTHS = { "this_month" => 1, "last_3_months" => 3, "last_6_months" => 6, "last_12_months" => 12 }.freeze
-  private_constant :LAST_MONTHS
+  # How far one bucket of each interval reaches; weeks are ISO, quarters and years calendar ones.
+  STEPS = { "day" => { days: 1 }, "week" => { weeks: 1 }, "month" => { months: 1 }, "quarter" => { months: 3 }, "year" => { years: 1 } }.freeze
+  private_constant :LAST_MONTHS, :STEPS
 
   # Query values as sent (strings, tag_ids an array of them), turned into the plan's own values; a missing one takes its default.
   def self.parse(params)
@@ -46,8 +47,7 @@ class Insight
   def initialize(**fields)
     plan = DEFAULTS.merge(fields)
     plan.each { |name, value| raise Unknown, name unless VALID[name]&.call(value) }
-    # Together they could only match nothing, so the pair is refused.
-    raise Unknown, :untagged if plan[:untagged] && plan[:tag_ids].any?
+    refuse_mismatched(plan)
 
     super(**plan, tag_ids: plan[:tag_ids].uniq)
   end
@@ -60,4 +60,34 @@ class Insight
     else TagTotals.last_months(LAST_MONTHS.fetch(range))
     end
   end
+
+  # Every bucket the range touches, in order: keyed by its start as date_trunc gives it, its from and to clipped to the range.
+  def periods(dates)
+    return [ { key: "total", from: dates.begin, to: dates.end } ] if interval == "total"
+
+    starts = [ bucket_start(dates.begin) ]
+    starts << next_start(starts.last) while next_start(starts.last) <= dates.end
+    starts.map { |start| { key: start, **clipped(start..next_start(start).prev_day, dates) } }
+  end
+
+  private
+    # Each value is offered, but not together: tags with untagged could only match nothing,
+    # and all time per day or per week could run to thousands of buckets.
+    def refuse_mismatched(plan)
+      raise Unknown, :untagged if plan[:untagged] && plan[:tag_ids].any?
+      raise Unknown, :interval if plan[:range] == "all_time" && %w[ day week ].include?(plan[:interval])
+    end
+
+    # Date#beginning_of_day would be a time, so a day starts at itself.
+    def bucket_start(date)
+      case interval
+      in "day" then date
+      in "week" then date.beginning_of_week(:monday)
+      else date.public_send(:"beginning_of_#{interval}")
+      end
+    end
+
+    def next_start(start) = start.advance(STEPS.fetch(interval))
+
+    def clipped(bucket, dates) = { from: [ bucket.begin, dates.begin ].max, to: [ bucket.end, dates.end ].min }
 end

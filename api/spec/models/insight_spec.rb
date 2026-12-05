@@ -19,7 +19,8 @@ RSpec.describe Insight do
   end
 
   it "refuses a stored plan the page doesn't offer, whoever builds it" do
-    plans = [ { metric: "profit" }, { range: "last_2_months" }, { interval: "week" }, { untagged: "true" }, { tag_ids: [ "7" ] },
+    plans = [ { metric: "profit" }, { range: "last_2_months" }, { interval: "fortnight" }, { range: "all_time", interval: "day" },
+              { range: "all_time", interval: "week" }, { untagged: "true" }, { tag_ids: [ "7" ] },
               { tag_ids: [ 0 ] }, { tag_ids: [ 1, 2, 3, 4, 5, 6 ] }, { tag_ids: 7 }, { untagged: true, tag_ids: [ 7 ] }, { colour: "mint" } ]
 
     accepted = plans.select do |fields|
@@ -29,5 +30,39 @@ RSpec.describe Insight do
     end
 
     expect(accepted).to be_empty
+  end
+
+  describe "#periods" do
+    it "starts weeks on Monday and clips the first and last to the range" do
+      plan = described_class.new(range: "this_month", interval: "week")
+
+      periods = plan.periods(Date.new(2026, 4, 1)..Date.new(2026, 4, 30))
+
+      expect(periods.values_at(0, 1, -1)).to eq([
+        { key: Date.new(2026, 3, 30), from: Date.new(2026, 4, 1), to: Date.new(2026, 4, 5) },
+        { key: Date.new(2026, 4, 6), from: Date.new(2026, 4, 6), to: Date.new(2026, 4, 12) },
+        { key: Date.new(2026, 4, 27), from: Date.new(2026, 4, 27), to: Date.new(2026, 4, 30) }
+      ])
+    end
+
+    it "takes calendar quarters and years, clipped where the range starts mid-way" do
+      quarterly = described_class.new(range: "last_12_months", interval: "quarter")
+      yearly = described_class.new(range: "last_12_months", interval: "year")
+      dates = Date.new(2025, 12, 1)..Date.new(2026, 11, 30)
+
+      periods = [ quarterly.periods(dates), yearly.periods(dates) ].map { |each| each.map { it.values_at(:key, :from, :to).map(&:iso8601) } }
+
+      expect(periods).to eq([
+        [ %w[ 2025-10-01 2025-12-01 2025-12-31 ], %w[ 2026-01-01 2026-01-01 2026-03-31 ], %w[ 2026-04-01 2026-04-01 2026-06-30 ],
+          %w[ 2026-07-01 2026-07-01 2026-09-30 ], %w[ 2026-10-01 2026-10-01 2026-11-30 ] ],
+        [ %w[ 2025-01-01 2025-12-01 2025-12-31 ], %w[ 2026-01-01 2026-01-01 2026-11-30 ] ]
+      ])
+    end
+
+    it "is one period over the whole range as one total" do
+      dates = Date.new(2026, 8, 1)..Date.new(2026, 10, 31)
+
+      expect(described_class.new.periods(dates)).to eq([ { key: "total", from: dates.begin, to: dates.end } ])
+    end
   end
 end

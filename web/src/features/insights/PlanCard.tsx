@@ -9,10 +9,11 @@ import { sectionTitleClass } from '@/components/ui/textStyles'
 import type { InsightPlan } from '@/features/insights/insightAddress'
 import { insightCardClass } from '@/features/insights/ResultCard'
 import {
-  insightIntervals,
+  fitInterval,
   insightMetrics,
   insightRanges,
   insightSummary,
+  intervalsFor,
 } from '@/features/insights/insightWords'
 import { TagFilterPicker } from '@/features/tags/TagFilterPicker'
 
@@ -116,7 +117,12 @@ export function PlanCard({
             const range = insightRanges.find(
               (each) => each.range === event.target.value,
             )?.range
-            if (range) setDraft((latest) => ({ ...latest, range }))
+            if (range)
+              setDraft((latest) => ({
+                ...latest,
+                range,
+                interval: fitInterval(range, latest.interval),
+              }))
           }}
           className={selectClass}
         >
@@ -130,14 +136,14 @@ export function PlanCard({
           aria-label="Interval"
           value={draft.interval}
           onChange={(event) => {
-            const interval = insightIntervals.find(
+            const interval = intervalsFor(draft.range).find(
               (each) => each.interval === event.target.value,
             )?.interval
             if (interval) setDraft((latest) => ({ ...latest, interval }))
           }}
           className={selectClass}
         >
-          {insightIntervals.map(({ interval, label }) => (
+          {intervalsFor(draft.range).map(({ interval, label }) => (
             <option key={interval} value={interval}>
               {label}
             </option>
