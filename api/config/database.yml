@@ -3,7 +3,7 @@ default: &default
   encoding: unicode
   max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
 
-# Dev and test talk to the compose.yaml Postgres.
+# Dev and test talk to the compose.yaml Postgres. DB_SUFFIX gives a parallel lane its own databases.
 local: &local
   <<: *default
   host: 127.0.0.1
@@ -13,11 +13,11 @@ local: &local
 
 development:
   <<: *local
-  database: api_development
+  database: api_development<%= ENV["DB_SUFFIX"] %>
 
 test:
   <<: *local
-  database: api_test
+  database: api_test<%= ENV["DB_SUFFIX"] %>
 
 # Neon's pooled URL at runtime; CI swaps in the direct URL to migrate (ADR 0013).
 production:

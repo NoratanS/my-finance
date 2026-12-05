@@ -9,10 +9,11 @@ export default defineConfig({
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   server: {
-    port: 5173,
+    // Parallel lanes each run their own Vite and Rails, so both ports can be overridden.
+    port: Number(process.env.VITE_PORT ?? 5173),
     strictPort: true,
     // Rails serves /api itself, so the path passes through unchanged.
-    proxy: { '/api': 'http://127.0.0.1:3000' },
+    proxy: { '/api': `http://127.0.0.1:${process.env.API_PORT ?? 3000}` },
   },
   test: {
     environment: 'jsdom',

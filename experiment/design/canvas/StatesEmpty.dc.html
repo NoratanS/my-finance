@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Empty states: Tags page and pinned insights</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:#a9c9ff}
+</style>
+</helmet>
+<div style="--bg: #0c0c0e; --surface: #1a1a1d; --surface2: #26262b; --text: #f4f4f6; --text2: #a4a4ad; --sep: rgba(255,255,255,0.09); --accent: #7fb0ff; --accent-ink: #08172e; width: 1000px; height: 520px; box-sizing: border-box; padding: 40px; background: var(--bg); color: var(--text); color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 15px; line-height: 1.47; -webkit-font-smoothing: antialiased; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; align-items: stretch">
+
+<section aria-label="Tags page with no tags" style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 13px; font-weight: 600; color: var(--text2)">No tags yet</div>
+<h1 style="margin: 0; font-size: 40px; line-height: 1.08; font-weight: 700; letter-spacing: -0.024em">Tags</h1>
+</div>
+<div style="flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 32px; border-radius: 24px; background: var(--surface); text-align: center">
+<h2 style="margin: 0; font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em">Build your own set of tags</h2>
+<p style="margin: 0; max-width: 340px; color: var(--text2)">A tag is any label you want to total up later: a topic, a shop, an occasion. Transactions can wait untagged until you've decided.</p>
+<button type="button" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 4px; padding: 0 20px; border-radius: 999px; border: none; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 2v10M2 7h10"></path></svg>New tag</button>
+<a href="Transactions.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--accent); text-decoration: none">Look through 37 untagged transactions first</a>
+</div>
+</section>
+
+<section aria-label="Dashboard with no pinned insights" style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 13px; font-weight: 600; color: var(--text2)">Dashboard · nothing pinned</div>
+<h2 style="margin: 0; padding-top: 22px; font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em">Pinned insights</h2>
+</div>
+<div style="flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 32px; border-radius: 24px; border: 1px dashed rgba(255,255,255,0.22); text-align: center">
+<h3 style="margin: 0; font-size: 17px; line-height: 1.25; font-weight: 650; letter-spacing: -0.008em">Pin an insight to see it here</h3>
+<p style="margin: 0; max-width: 340px; color: var(--text2)">Ask a question in Insights, save it, then pin it. Up to four show here with their full chart or table.</p>
+<a href="Insights.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; padding: 0 20px; border-radius: 999px; background: rgba(127,176,255,0.16); color: var(--accent); font-size: 14px; font-weight: 650; text-decoration: none">Open Insights</a>
+</div>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1000,"height":520}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dashboard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:#a9c9ff}
+.press{transition:transform 100ms ease-out}
+.press:active{transform:scale(0.97)}
+a:focus-visible,button:focus-visible{outline:2px solid #7fb0ff;outline-offset:2px}
+.row:hover{background:rgba(255,255,255,0.04)}
+@media (prefers-reduced-transparency: reduce){.glass{background:#0c0c0e !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}}
+@media (prefers-reduced-motion: reduce){.press{transition:none}.press:active{transform:none}}
+</style>
+</helmet>
+<div style="--bg: #0c0c0e; --surface: #1a1a1d; --surface2: #26262b; --text: #f4f4f6; --text2: #a4a4ad; --sep: rgba(255,255,255,0.09); --accent: #7fb0ff; --accent-ink: #08172e; --pos: #6fd6ad; --over: #ffb86b; --track: rgba(255,255,255,0.08); min-height: 1420px; background: var(--bg); color: var(--text); color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 15px; line-height: 1.47; font-optical-sizing: auto; -webkit-font-smoothing: antialiased">
+
+<nav class="glass" aria-label="Main" style="position: sticky; top: 0; z-index: 10; background: rgba(12,12,14,0.72); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); border-bottom: 1px solid var(--sep)">
+<div style="max-width: 1200px; margin: 0 auto; padding: 12px 32px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+<span style="font-size: 15px; font-weight: 650; letter-spacing: -0.01em; margin-right: 8px">my-finance</span>
+<div style="display: flex; gap: 2px; flex-wrap: wrap; flex: 1 1 auto">
+<a href="Main.dc.html" aria-current="page" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 600; text-decoration: none; color: var(--text); background: rgba(255,255,255,0.1)">Dashboard</a>
+<a href="Transactions.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; color: var(--text2)">Transactions</a>
+<a href="Tags.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; color: var(--text2)">Tags</a>
+<a href="Budgets.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; color: var(--text2)">Budgets</a>
+<a href="Subscriptions.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; color: var(--text2)">Subscriptions</a>
+<a href="Insights.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; color: var(--text2)">Insights</a>
+</div>
+<a href="UserMenu.dc.html" class="press" aria-haspopup="menu" aria-expanded="false" aria-label="chris@example.com, account menu" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; max-width: 240px; box-sizing: border-box; padding: 0 14px 0 8px; border-radius: 999px; border: 1px solid var(--sep); background: rgba(255,255,255,0.06); color: var(--text); font-size: 14px; text-decoration: none">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex: none; border-radius: 50%; background: var(--surface2); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 650">C</span>
+<span style="font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">chris@example.com</span>
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M3 4.5 6 7.5 9 4.5"></path></svg>
+</a>
+<button type="button" class="press" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: none; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 2v10M2 7h10"></path></svg>
+Add transaction
+</button>
+</div>
+</nav>
+
+<main style="max-width: 1200px; margin: 0 auto; padding: 40px 32px 64px; display: flex; flex-direction: column; gap: 24px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 13px; font-weight: 600; color: var(--text2); letter-spacing: 0.01em">October 2026</div>
+<h1 style="margin: 0; font-size: 40px; line-height: 1.08; font-weight: 700; letter-spacing: -0.024em">Dashboard</h1>
+</div>
+<a href="Transactions.dc.html" class="press" style="display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px dashed rgba(255,255,255,0.22); font-size: 14px; text-decoration: none; color: var(--text2)"><span style="color: var(--text); font-weight: 600">3 untagged</span>142,30 PLN<span style="color: var(--accent); font-weight: 600">Add tags</span></a>
+</header>
+
+<section aria-label="This month" style="background: var(--surface); border-radius: 24px; padding: 28px 32px; display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-end">
+<div style="flex: 999 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 13px; font-weight: 600; color: var(--text2)">Net this month</div>
+<div style="font-size: 56px; line-height: 1.04; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums">+3 913,60 PLN</div>
+<div style="font-size: 13px; color: var(--text2)">Income minus expenses · 37 transactions this month</div>
+</div>
+<div style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 2px; padding-left: 24px; border-left: 1px solid var(--sep)">
+<div style="font-size: 13px; font-weight: 600; color: var(--text2)">Spent</div>
+<div style="font-size: 28px; line-height: 1.14; font-weight: 650; letter-spacing: -0.018em; font-variant-numeric: tabular-nums">4 286,40 PLN</div>
+</div>
+<div style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 2px; padding-left: 24px; border-left: 1px solid var(--sep)">
+<div style="font-size: 13px; font-weight: 600; color: var(--text2)">Income</div>
+<div style="font-size: 28px; line-height: 1.14; font-weight: 650; letter-spacing: -0.018em; font-variant-numeric: tabular-nums">8 200,00 PLN</div>
+</div>
+</section>
+
+<section aria-label="Pinned insights" style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 0 8px">
+<h2 style="margin: 0; font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em">Pinned insights</h2>
+<a href="Insights.dc.html" style="font-size: 14px; font-weight: 600; color: var(--accent); text-decoration: none">All insights</a>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 24px">
+
+<article style="background: var(--surface); border-radius: 24px; padding: 24px 32px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><h3 style="margin: 0; font-size: 17px; line-height: 1.25; font-weight: 650; letter-spacing: -0.008em">Food by shop</h3><span style="font-size: 13px; color: var(--text2)">Spend tagged Food · split by Shops · last 3 months</span></div>
+<a href="Insights.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; margin: -10px 0; font-size: 14px; font-weight: 600; color: var(--accent); text-decoration: none">Open</a>
+</div>
+<div style="font-size: 28px; line-height: 1.14; font-weight: 650; letter-spacing: -0.018em; font-variant-numeric: tabular-nums">2 950,00 PLN</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: grid; grid-template-columns: 96px minmax(0, 1fr) 96px; gap: 12px; align-items: center"><span style="font-weight: 500">Lidl</span><span aria-hidden="true" style="height: 10px; border-radius: 4px; background: var(--track)"><span style="display: block; width: 100%; height: 100%; border-radius: 4px; background: var(--accent)"></span></span><span style="text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">1 420,00 PLN</span></div>
+<div style="display: grid; grid-template-columns: 96px minmax(0, 1fr) 96px; gap: 12px; align-items: center"><span style="font-weight: 500">Biedronka</span><span aria-hidden="true" style="height: 10px; border-radius: 4px; background: var(--track)"><span style="display: block; width: 69%; height: 100%; border-radius: 4px; background: var(--accent)"></span></span><span style="text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">980,00 PLN</span></div>
+<div style="display: grid; grid-template-columns: 96px minmax(0, 1fr) 96px; gap: 12px; align-items: center"><span style="font-weight: 500">Żabka</span><span aria-hidden="true" style="height: 10px; border-radius: 4px; background: var(--track)"><span style="display: block; width: 21.8%; height: 100%; border-radius: 4px; background: var(--accent)"></span></span><span style="text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">310,00 PLN</span></div>
+<div style="display: grid; grid-template-columns: 96px minmax(0, 1fr) 96px; gap: 12px; align-items: center"><span style="font-weight: 500; color: var(--text2)">No shop tag</span><span aria-hidden="true" style="height: 10px; border-radius: 4px; background: var(--track)"><span style="display: block; width: 16.9%; height: 100%; border-radius: 4px; background: #6b6b75"></span></span><span style="text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text2)">240,00 PLN</span></div>
+</div>
+</article>
+
+<article style="background: var(--surface); border-radius: 24px; padding: 24px 32px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><h3 style="margin: 0; font-size: 17px; line-height: 1.25; font-weight: 650; letter-spacing: -0.008em">Groceries, monthly</h3><span style="font-size: 13px; color: var(--text2)">Spend tagged Groceries · per month · last 6 months</span></div>
+<a href="Insights.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; margin: -10px 0; font-size: 14px; font-weight: 600; color: var(--accent); text-decoration: none">Open</a>
+</div>
+<div role="img" aria-label="Monthly spend tagged Groceries: May 980, June 1 040, July 1 120, August 1 010, September 1 230, October 1 184 PLN" style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: end; justify-items: center; height: 150px; margin-top: 22px; border-bottom: 1px solid rgba(255,255,255,0.22)">
+<div style="width: 44%; max-width: 40px; height: 79.7%; border-radius: 4px 4px 0 0; background: var(--accent); position: relative"><span style="position: absolute; left: 50%; top: -20px; transform: translateX(-50%); font-size: 12px; font-weight: 600; white-space: nowrap">980</span></div>
+<div style="width: 44%; max-width: 40px; height: 84.6%; border-radius: 4px 4px 0 0; background: var(--accent); position: relative"><span style="position: absolute; left: 50%; top: -20px; transform: translateX(-50%); font-size: 12px; font-weight: 600; white-space: nowrap">1 040</span></div>
+<div style="width: 44%; max-width: 40px; height: 91.1%; border-radius: 4px 4px 0 0; background: var(--accent); position: relative"><span style="position: absolute; left: 50%; top: -20px; transform: translateX(-50%); font-size: 12px; font-weight: 600; white-space: nowrap">1 120</span></div>
+<div style="width: 44%; max-width: 40px; height: 82.1%; border-radius: 4px 4px 0 0; background: var(--accent); position: relative"><span style="position: absolute; left: 50%; top: -20px; transform: translateX(-50%); font-size: 12px; font-weight: 600; white-space: nowrap">1 010</span></div>
+<div style="width: 44%; max-width: 40px; height: 100%; border-radius: 4px 4px 0 0; background: var(--accent); position: relative"><span style="position: absolute; left: 50%; top: -20px; transform: translateX(-50%); font-size: 12px; font-weight: 600; white-space: nowrap">1 230</span></div>
+<div style="width: 44%; max-width: 40px; height: 96.3%; border-radius: 4px 4px 0 0; background: var(--accent); position: relative"><span style="position: absolute; left: 50%; top: -20px; transform: translateX(-50%); font-size: 12px; font-weight: 600; white-space: nowrap">1 184</span></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); font-size: 12px; color: var(--text2); text-align: center; margin-top: -8px"><span>May</span><span>Jun</span><span>Jul</span><span>Aug</span><span>Sep</span><span>Oct</span></div>
+</article>
+
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+
+<section style="flex: 1 1 400px; min-width: 0; background: var(--surface); border-radius: 24px; padding: 24px 32px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding-bottom: 16px">
+<h2 style="margin: 0; font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em">Budgets</h2>
+<a href="Budgets.dc.html" style="font-size: 14px; font-weight: 600; color: var(--accent); text-decoration: none">All budgets</a>
+</div>
+<div style="display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><span style="font-weight: 500">Car</span><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--over); white-space: nowrap"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 1.75 13 12.25H1L7 1.75Z"></path><path d="M7 5.75v3M7 10.4v.1"></path></svg>Over by 12,60 PLN</span></div>
+<span aria-hidden="true" style="height: 6px; border-radius: 3px; background: var(--track)"><span style="display: block; width: 100%; height: 100%; border-radius: 3px; background: var(--over)"></span></span>
+<span style="font-size: 13px; color: var(--text2); font-variant-numeric: tabular-nums">412,60 of 400,00 PLN</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><span style="font-weight: 500">Groceries</span><span style="font-size: 13px; color: var(--text2); white-space: nowrap; font-variant-numeric: tabular-nums">15,70 PLN left</span></div>
+<span aria-hidden="true" style="height: 6px; border-radius: 3px; background: var(--track)"><span style="display: block; width: 98.7%; height: 100%; border-radius: 3px; background: var(--accent)"></span></span>
+<span style="font-size: 13px; color: var(--text2); font-variant-numeric: tabular-nums">1 184,30 of 1 200,00 PLN</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><span style="font-weight: 500">Health</span><span style="font-size: 13px; color: var(--text2); white-space: nowrap; font-variant-numeric: tabular-nums">40,00 PLN left</span></div>
+<span aria-hidden="true" style="height: 6px; border-radius: 3px; background: var(--track)"><span style="display: block; width: 84%; height: 100%; border-radius: 3px; background: var(--accent)"></span></span>
+<span style="font-size: 13px; color: var(--text2); font-variant-numeric: tabular-nums">210,00 of 250,00 PLN</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><span style="font-weight: 500">Bills</span><span style="font-size: 13px; color: var(--text2); white-space: nowrap; font-variant-numeric: tabular-nums">70,50 PLN left</span></div>
+<span aria-hidden="true" style="height: 6px; border-radius: 3px; background: var(--track)"><span style="display: block; width: 76.5%; height: 100%; border-radius: 3px; background: var(--accent)"></span></span>
+<span style="font-size: 13px; color: var(--text2); font-variant-numeric: tabular-nums">229,50 of 300,00 PLN</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><span style="font-weight: 500">Party</span><span style="font-size: 13px; color: var(--text2); white-space: nowrap; font-variant-numeric: tabular-nums">214,00 PLN left</span></div>
+<span aria-hidden="true" style="height: 6px; border-radius: 3px; background: var(--track)"><span style="display: block; width: 64.3%; height: 100%; border-radius: 3px; background: var(--accent)"></span></span>
+<span style="font-size: 13px; color: var(--text2); font-variant-numeric: tabular-nums">386,00 of 600,00 PLN</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><span style="font-weight: 500">Eating out</span><span style="font-size: 13px; color: var(--text2); white-space: nowrap; font-variant-numeric: tabular-nums">282,00 PLN left</span></div>
+<span aria-hidden="true" style="height: 6px; border-radius: 3px; background: var(--track)"><span style="display: block; width: 53%; height: 100%; border-radius: 3px; background: var(--accent)"></span></span>
+<span style="font-size: 13px; color: var(--text2); font-variant-numeric: tabular-nums">318,00 of 600,00 PLN</span>
+</div>
+</div>
+</section>
+
+<section style="flex: 1.4 1 480px; min-width: 0; background: var(--surface); border-radius: 24px; padding: 24px 24px 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 0 8px 8px">
+<h2 style="margin: 0; font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em">Recent transactions</h2>
+<a href="Transactions.dc.html" style="font-size: 14px; font-weight: 600; color: var(--accent); text-decoration: none">View all</a>
+</div>
+<div style="display: flex; flex-direction: column">
+<a href="Transactions.dc.html" class="row" style="display: flex; align-items: center; gap: 14px; padding: 10px 8px; border-radius: 12px; text-decoration: none; color: var(--text)"><span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 500">Weekly groceries</span><span style="font-size: 13px; color: var(--text2)">Biedronka · Groceries · 10 Oct</span></span><span style="font-variant-numeric: tabular-nums; white-space: nowrap">−86,40 PLN</span></a>
+<a href="Transactions.dc.html" class="row" style="display: flex; align-items: center; gap: 14px; padding: 10px 8px; border-radius: 12px; border-top: 1px solid var(--sep); text-decoration: none; color: var(--text)"><span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 500">Drinks for Saturday</span><span style="font-size: 13px; color: var(--text2)">Alcohol · Lidl · Party · 9 Oct</span></span><span style="font-variant-numeric: tabular-nums; white-space: nowrap">−84,20 PLN</span></a>
+<a href="Transactions.dc.html" class="row" style="display: flex; align-items: center; gap: 14px; padding: 10px 8px; border-radius: 12px; border-top: 1px solid var(--sep); text-decoration: none; color: var(--text)"><span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 500">Fuel</span><span style="font-size: 13px; color: var(--text2)">Car · Orlen · 9 Oct</span></span><span style="font-variant-numeric: tabular-nums; white-space: nowrap">−240,00 PLN</span></a>
+<a href="Transactions.dc.html" class="row" style="display: flex; align-items: center; gap: 14px; padding: 10px 8px; border-radius: 12px; border-top: 1px solid var(--sep); text-decoration: none; color: var(--text)"><span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 500">Spotify Premium</span><span style="font-size: 13px; color: var(--text2)">Bills · 8 Oct</span></span><span style="font-variant-numeric: tabular-nums; white-space: nowrap">−23,99 PLN</span></a>
+<a href="Transactions.dc.html" class="row" style="display: flex; align-items: center; gap: 14px; padding: 10px 8px; border-radius: 12px; border-top: 1px solid var(--sep); text-decoration: none; color: var(--text)"><span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 500">Dinner</span><span style="font-size: 13px; color: var(--text2)">Eating out · Party · 7 Oct</span></span><span style="font-variant-numeric: tabular-nums; white-space: nowrap">−64,00 PLN</span></a>
+<a href="Transactions.dc.html" class="row" style="display: flex; align-items: center; gap: 14px; padding: 10px 8px; border-radius: 12px; border-top: 1px solid var(--sep); text-decoration: none; color: var(--text)"><span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 500">October salary</span><span style="font-size: 13px; color: var(--text2)">Salary · 5 Oct</span></span><span style="font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--pos); font-weight: 600">+8 200,00 PLN</span></a>
+<a href="Transactions.dc.html" class="row" style="display: flex; align-items: center; gap: 14px; padding: 10px 8px; border-radius: 12px; border-top: 1px solid var(--sep); text-decoration: none; color: var(--text)"><span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 500">Rent</span><span style="font-size: 13px; color: var(--text2)">Bills · Home · 3 Oct</span></span><span style="font-variant-numeric: tabular-nums; white-space: nowrap">−2 100,00 PLN</span></a>
+<a href="Transactions.dc.html" class="row" style="display: flex; align-items: center; gap: 14px; padding: 10px 8px; border-radius: 12px; border-top: 1px solid var(--sep); text-decoration: none; color: var(--text)"><span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 500">Prescription</span><span style="font-size: 13px; color: var(--text2)">No tags · 2 Oct</span></span><span style="font-variant-numeric: tabular-nums; white-space: nowrap">−58,20 PLN</span></a>
+</div>
+</section>
+
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1420}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

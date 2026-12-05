@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Insights states: picked tags and broken plans</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="--bg: #0c0c0e; --surface: #1a1a1d; --surface2: #26262b; --text: #f4f4f6; --text2: #a4a4ad; --sep: rgba(255,255,255,0.09); --accent: #7fb0ff; --over: #ffb86b; --track: rgba(255,255,255,0.08); width: 1440px; height: 700px; box-sizing: border-box; padding: 48px; background: var(--bg); color: var(--text); color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 15px; line-height: 1.47; -webkit-font-smoothing: antialiased; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: start">
+
+<section aria-label="Result for tags I pick" style="background: var(--surface); border-radius: 24px; padding: 24px 32px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h2 style="margin: 0; font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em">Food: Lidl vs Biedronka</h2>
+<span style="font-size: 13px; color: var(--text2)">Spend tagged Food · split by tags I pick · last 3 months</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<span style="font-size: 13px; font-weight: 600; color: var(--text2); margin-right: 4px">Split by</span>
+<span style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border-radius: 999px; background: var(--surface2); font-size: 14px; font-weight: 600"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #a8cdec"></span>Lidl</span>
+<span style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border-radius: 999px; background: var(--surface2); font-size: 14px; font-weight: 600"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #ecdca0"></span>Biedronka</span>
+<span style="font-size: 13px; color: var(--text2)">2 of 8</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<div style="font-size: 40px; line-height: 1.08; font-weight: 700; letter-spacing: -0.024em; font-variant-numeric: tabular-nums">2 950,00 PLN</div>
+<div style="font-size: 13px; color: var(--text2)">Everything tagged Food in this range</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: grid; grid-template-columns: 110px minmax(0, 1fr) 104px; gap: 12px; align-items: center"><span style="display: inline-flex; align-items: center; gap: 8px; font-weight: 500"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #a8cdec"></span>Lidl</span><span aria-hidden="true" style="height: 12px; border-radius: 4px; background: var(--track)"><span style="display: block; width: 100%; height: 100%; border-radius: 4px; background: #a8cdec"></span></span><span style="text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">1 420,00 PLN</span></div>
+<div style="display: grid; grid-template-columns: 110px minmax(0, 1fr) 104px; gap: 12px; align-items: center"><span style="display: inline-flex; align-items: center; gap: 8px; font-weight: 500"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #ecdca0"></span>Biedronka</span><span aria-hidden="true" style="height: 12px; border-radius: 4px; background: var(--track)"><span style="display: block; width: 69%; height: 100%; border-radius: 4px; background: #ecdca0"></span></span><span style="text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">980,00 PLN</span></div>
+<div style="display: grid; grid-template-columns: 110px minmax(0, 1fr) 104px; gap: 12px; align-items: center"><span style="font-weight: 500; color: var(--text2)">None of these</span><span aria-hidden="true" style="height: 12px; border-radius: 4px; background: var(--track)"><span style="display: block; width: 38.7%; height: 100%; border-radius: 4px; background: #6b6b75"></span></span><span style="text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text2)">550,00 PLN</span></div>
+</div>
+<div style="padding-top: 12px; border-top: 1px solid var(--sep); font-size: 13px; color: var(--text2)">“None of these” is Food spend that carries neither picked tag. Picked tags use their own colours so the two series can be told apart.</div>
+</section>
+
+<section aria-label="Saved insight with a deleted tag" style="background: var(--surface); border-radius: 24px; padding: 24px 32px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h2 style="margin: 0; font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em">Alcohol + Party, monthly</h2>
+<span style="font-size: 13px; color: var(--text2)">Saved insight · opened after the tag Party was deleted</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<span style="font-size: 13px; font-weight: 600; color: var(--text2); margin-right: 4px">Tagged</span>
+<span style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border-radius: 999px; background: var(--surface2); font-size: 14px; font-weight: 600"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #eeaabc"></span>Alcohol</span>
+<span style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px dashed var(--over); font-size: 14px; font-weight: 600; color: var(--over)"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 1.75 13 12.25H1L7 1.75Z"></path><path d="M7 5.75v3M7 10.4v.1"></path></svg>Party · deleted</span>
+</div>
+<div role="alert" style="display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 16px; border: 1px solid rgba(255,184,107,0.35); background: rgba(255,184,107,0.08)">
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">The tag “Party” no longer exists</span><span style="font-size: 13px; color: var(--text2)">This insight can't run until its plan is fixed. Nothing else about it has changed.</span></span>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" style="min-height: 44px; padding: 0 16px; border-radius: 999px; border: none; background: rgba(127,176,255,0.16); color: var(--accent); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer">Choose another tag</button>
+<button type="button" style="min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--sep); background: rgba(255,255,255,0.06); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Remove it from the plan</button>
+</div>
+</div>
+<button type="button" disabled style="align-self: flex-start; min-height: 44px; padding: 0 24px; border-radius: 999px; border: none; background: rgba(255,255,255,0.06); color: var(--text2); font: inherit; font-size: 14px; font-weight: 650; opacity: 0.6">Run</button>
+<div style="padding-top: 12px; border-top: 1px solid var(--sep); display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 13px; font-weight: 600; color: var(--text2)">The same insight as a pinned tile on the dashboard</span>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-radius: 16px; background: var(--surface2)"><span style="display: flex; flex-direction: column"><span style="font-weight: 500">Alcohol + Party, monthly</span><span style="font-size: 13px; color: var(--over); font-weight: 600">Needs fixing: a tag was deleted</span></span><span style="font-size: 14px; font-weight: 600; color: var(--accent)">Open</span></div>
+</div>
+</section>
+
+<section aria-label="Saved insight with a deleted group" style="background: var(--surface); border-radius: 24px; padding: 24px 32px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h2 style="margin: 0; font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em">Food by shop</h2>
+<span style="font-size: 13px; color: var(--text2)">Saved insight · opened after the group Shops was deleted</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<span style="font-size: 13px; font-weight: 600; color: var(--text2); margin-right: 4px">Split by</span>
+<span style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px dashed var(--over); font-size: 14px; font-weight: 600; color: var(--over)"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 1.75 13 12.25H1L7 1.75Z"></path><path d="M7 5.75v3M7 10.4v.1"></path></svg>Group Shops · deleted</span>
+</div>
+<div role="alert" style="display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 16px; border: 1px solid rgba(255,184,107,0.35); background: rgba(255,184,107,0.08)">
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">The group “Shops” no longer exists</span><span style="font-size: 13px; color: var(--text2)">Its tags are still there, in No group: Lidl, Biedronka, Żabka, Orlen.</span></span>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" style="min-height: 44px; padding: 0 16px; border-radius: 999px; border: none; background: rgba(127,176,255,0.16); color: var(--accent); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer">Split by these 4 tags</button>
+<button type="button" style="min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--sep); background: rgba(255,255,255,0.06); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Choose another group</button>
+<button type="button" style="min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--sep); background: rgba(255,255,255,0.06); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Don't split</button>
+</div>
+</div>
+<button type="button" disabled style="align-self: flex-start; min-height: 44px; padding: 0 24px; border-radius: 999px; border: none; background: rgba(255,255,255,0.06); color: var(--text2); font: inherit; font-size: 14px; font-weight: 650; opacity: 0.6">Run</button>
+<div style="padding-top: 12px; border-top: 1px solid var(--sep); font-size: 13px; color: var(--text2)">“Split by these 4 tags” keeps the question the same by switching the plan to “Tags I pick” with the group's former tags.</div>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":700}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
