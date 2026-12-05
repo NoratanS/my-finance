@@ -63,7 +63,7 @@ const refusal = (errors: Record<string, string[]>) =>
   )
 
 // The API's rules over a list held here: names unique ignoring case, at most four pinned, pinned first in pin
-// order, then the rest newest first. `requests` keeps what was sent, in order.
+// order, then the rest newest first; a PATCHed plan clears broken. `requests` keeps what was sent, in order.
 export function savedInsightsServer(initial: SavedInsight[] = []) {
   let rows = initial.map((row, at) => ({
     row,
@@ -111,6 +111,9 @@ export function savedInsightsServer(initial: SavedInsight[] = []) {
       }
       if (body.pinned === false) found.pinnedAt = null
       found.row = { ...found.row, pinned: found.pinnedAt !== null }
+      // A fixed plan replaces the old one, and the insight runs again.
+      if (body.query)
+        found.row = { ...found.row, query: body.query, broken: null }
       return HttpResponse.json(found.row)
     }),
     http.delete('/api/saved_insights/:id', ({ params }) => {

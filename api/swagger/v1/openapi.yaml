@@ -849,7 +849,8 @@ paths:
       operationId: listSavedInsights
       responses:
         '200':
-          description: only mine, each with its plan
+          description: only mine, each with its plan, and what a delete took from
+            it
           content:
             application/json:
               schema:
@@ -3301,8 +3302,8 @@ components:
         query:
           "$ref": "#/components/schemas/InsightPlan"
         broken:
-          type: object
-          additionalProperties: true
+          allOf:
+          - "$ref": "#/components/schemas/BrokenPlan"
           nullable: true
         pinned:
           type: boolean
@@ -3312,6 +3313,31 @@ components:
       - query
       - broken
       - pinned
+      additionalProperties: false
+    BrokenPlan:
+      type: object
+      properties:
+        tags:
+          type: array
+          items:
+            type: string
+        split_tags:
+          type: array
+          items:
+            type: string
+        group:
+          type: object
+          properties:
+            name:
+              type: string
+            tag_ids:
+              type: array
+              items:
+                type: integer
+          required:
+          - name
+          - tag_ids
+          additionalProperties: false
       additionalProperties: false
     SavedInsightInput:
       type: object

@@ -9,23 +9,25 @@ RSpec.describe "Saved insights", type: :request do
       operationId "listSavedInsights"
       produces "application/json", "application/problem+json"
 
-      response "200", "only mine, each with its plan" do
+      response "200", "only mine, each with its plan, and what a delete took from it" do
         schema "$ref" => "#/components/schemas/SavedInsightList"
 
         before do
           marta = create(:user, password: "correct horse battery")
+          create(:saved_insight, id: 30, user: marta, name: "Party by shop", created_at: 1.day.ago,
+                                 query: Insight::DEFAULTS.merge(split: "group"), broken: { tags: [ "Party" ], group: { name: "Shops", tag_ids: [ 8 ] } })
           create(:saved_insight, id: 31, user: marta, name: "Food by Shops", query: Insight.new(tag_ids: [ 7 ]).to_h)
           create(:saved_insight, name: "Someone else's")
           sign_in_as marta, password: "correct horse battery"
         end
 
         run_test! do |response|
-          expect(response.parsed_body).to eq(
-            "data" => [ {
+          expect(response.parsed_body["data"]).to match(
+            [ {
               "id" => 31, "name" => "Food by Shops", "broken" => nil, "pinned" => false,
               "query" => { "metric" => "spend", "tag_ids" => [ 7 ], "untagged" => false, "split" => "none", "group_id" => nil, "split_tag_ids" => [],
                            "range" => "last_3_months", "interval" => "total", "forecast" => false }
-            } ]
+            }, include("id" => 30, "broken" => { "tags" => [ "Party" ], "group" => { "name" => "Shops", "tag_ids" => [ 8 ] } }) ]
           )
         end
       end

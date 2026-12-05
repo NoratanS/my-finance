@@ -280,7 +280,7 @@ test('opening ?saved= runs that saved plan and marks its row; Run with an edit p
   })
 })
 
-test('opening a broken saved insight says it needs fixing and runs nothing', async () => {
+test('opening a broken saved insight says what broke and runs nothing', async () => {
   const insight = insightAnswered()
   const savedList = savedInsightsServer([
     savedInsight(5, 'Party, monthly', {
@@ -296,10 +296,10 @@ test('opening a broken saved insight says it needs fixing and runs nothing', asy
   )
   renderApp('/insights?saved=5')
 
-  const card = await screen.findByRole('region', {
-    name: 'This insight needs fixing',
-  })
-  expect(card).toHaveTextContent('A tag or group it uses was deleted.')
+  const card = await screen.findByRole('region', { name: 'Party, monthly' })
+  expect(within(card).getByRole('alert')).toHaveTextContent(
+    'The tag “Party” no longer exists',
+  )
   expect(screen.getByRole('link', { name: 'Party, monthly' })).toHaveAttribute(
     'aria-current',
     'page',

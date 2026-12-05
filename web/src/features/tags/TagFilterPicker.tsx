@@ -30,6 +30,7 @@ export function TagFilterPicker({
   limit = tagLimit,
   label = 'Filter by tag',
   hint = 'Shows transactions that carry all chosen tags.',
+  startOpen = false,
 }: {
   tags: Tag[]
   value: number[]
@@ -46,8 +47,10 @@ export function TagFilterPicker({
   // The popover's name, and the line at its foot below the limit.
   label?: string
   hint?: string
+  // Shown at once, its search focused: the picker is what the button that revealed it asked for.
+  startOpen?: boolean
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(startOpen)
   const [query, setQuery] = useState('')
   const trigger = useRef<HTMLButtonElement>(null)
   const pickerId = useId()

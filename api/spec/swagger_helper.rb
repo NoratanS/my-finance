@@ -566,10 +566,29 @@ RSpec.configure do |config|
               id: { type: :integer },
               name: { type: :string },
               query: { "$ref" => "#/components/schemas/InsightPlan" },
-              broken: { type: :object, additionalProperties: true, nullable: true },
+              broken: { allOf: [ { "$ref" => "#/components/schemas/BrokenPlan" } ], nullable: true },
               pinned: { type: :boolean }
             },
             required: %w[ id name query broken pinned ],
+            additionalProperties: false
+          },
+          # What a delete took from a saved plan (grilling 62, 63): the deleted tags' last names, by the list that held them,
+          # and a deleted group's name with its former tags that still exist (A–Z when it went).
+          BrokenPlan: {
+            type: :object,
+            properties: {
+              tags: { type: :array, items: { type: :string } },
+              split_tags: { type: :array, items: { type: :string } },
+              group: {
+                type: :object,
+                properties: {
+                  name: { type: :string },
+                  tag_ids: { type: :array, items: { type: :integer } }
+                },
+                required: %w[ name tag_ids ],
+                additionalProperties: false
+              }
+            },
             additionalProperties: false
           },
           # A name of 1–60 characters once trimmed, unique ignoring letter case; the plan as GET /api/insight answers it,

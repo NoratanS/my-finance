@@ -893,10 +893,16 @@ export interface components {
             id: number;
             name: string;
             query: components["schemas"]["InsightPlan"];
-            broken: {
-                [key: string]: unknown;
-            } | null;
+            broken: components["schemas"]["BrokenPlan"] | null;
             pinned: boolean;
+        };
+        BrokenPlan: {
+            tags?: string[];
+            split_tags?: string[];
+            group?: {
+                name: string;
+                tag_ids: number[];
+            };
         };
         SavedInsightInput: {
             name: string;
@@ -1874,7 +1880,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description only mine, each with its plan */
+            /** @description only mine, each with its plan, and what a delete took from it */
             200: {
                 headers: {
                     [name: string]: unknown;

@@ -11,7 +11,7 @@ import {
   planSearch,
   readPlan,
 } from '@/features/insights/insightAddress'
-import { BrokenInsightCard } from '@/features/insights/BrokenInsightCard'
+import { BrokenPlanAlert } from '@/features/insights/BrokenPlanAlert'
 import { insightQueries } from '@/features/insights/insightQueries'
 import { insightTitle } from '@/features/insights/insightWords'
 import { PlanCard } from '@/features/insights/PlanCard'
@@ -35,6 +35,8 @@ export function InsightsPage() {
   const planArea = useRef<HTMLDivElement>(null)
   // Why the last save was refused for a tag or group deleted elsewhere; the form remounts with the plan without it.
   const [goneNotice, setGoneNotice] = useState<string>()
+  // The saved insight whose plan was just fixed: its result takes focus as it shows.
+  const [fixedId, setFixedId] = useState<number>()
   const search = searchParams.toString()
   const started = starter?.search === search ? starter : undefined
   const tags = tagList.data?.data
@@ -56,7 +58,7 @@ export function InsightsPage() {
     found ??
     (lastOpened && String(lastOpened.id) === savedId ? lastOpened : undefined)
   const waitingForSaved = savedId !== null && savedList.isPending
-  // A tag or group it named was deleted: it isn't run until its plan is fixed (grilling 93).
+  // A tag or group it named was deleted: it isn't run until its plan is fixed (grilling 64).
   const broken = opened?.broken != null
   // Read once the tags are in, so a tag the address names that no longer exists drops instead of failing the run.
   const plan =
@@ -86,7 +88,19 @@ export function InsightsPage() {
           ref={planArea}
           className="flex min-w-0 flex-[999_1_600px] flex-col gap-6"
         >
-          {tags && groups && plan ? (
+          {opened?.broken && tags && groups ? (
+            // The board's broken state stands in for Plan and Result: its own chips, and Run off.
+            <BrokenPlanAlert
+              key={opened.id}
+              saved={opened}
+              broken={opened.broken}
+              tags={tags}
+              groups={groups}
+              onFixed={() => {
+                setFixedId(opened.id)
+              }}
+            />
+          ) : tags && groups && plan ? (
             <PlanCard
               key={`${search}#${String(started?.count ?? 0)}`}
               tags={tags}
@@ -110,20 +124,17 @@ export function InsightsPage() {
               className={`${insightCardClass} min-h-[300px]`}
             />
           )}
-          {broken ? (
-            <BrokenInsightCard />
-          ) : (
-            !tagsFailed && (
-              <ResultCard
-                insight={result.data}
-                stale={result.isPlaceholderData}
-                failed={result.isLoadingError}
-                onRetry={() => void result.refetch()}
-                tags={tags ?? []}
-                groups={groups ?? []}
-                currency={session.currency}
-              />
-            )
+          {!(broken && tags && groups) && !tagsFailed && (
+            <ResultCard
+              insight={result.data}
+              stale={result.isPlaceholderData}
+              failed={result.isLoadingError}
+              onRetry={() => void result.refetch()}
+              tags={tags ?? []}
+              groups={groups ?? []}
+              currency={session.currency}
+              focusTitle={fixedId !== undefined && fixedId === opened?.id}
+            />
           )}
         </div>
         <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-6">
@@ -155,9 +166,11 @@ export function InsightsPage() {
             failed={tagsFailed}
             onRetry={() => void tagList.refetch()}
             onPick={(picked) => {
+              // A broken insight is left for a plain page, where the Plan takes the starter.
+              if (broken) setSearchParams({})
               setStarter((last) => ({
                 plan: picked,
-                search,
+                search: broken ? '' : search,
                 count: (last?.count ?? 0) + 1,
               }))
               if ((planArea.current?.getBoundingClientRect().top ?? 0) < 0)

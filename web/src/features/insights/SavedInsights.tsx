@@ -88,14 +88,22 @@ export function SavedInsights({
                 key={row.id}
                 className="flex min-h-[52px] items-center gap-1 border-divider not-first:border-t"
               >
-                <Link
-                  id={linkId(row.id)}
-                  to={`/insights?saved=${String(row.id)}`}
-                  aria-current={row.id === openId ? 'page' : undefined}
-                  className="inline-flex min-h-11 min-w-0 flex-auto items-center font-medium wrap-anywhere text-text no-underline aria-[current=page]:text-accent"
-                >
-                  {row.name}
-                </Link>
+                {/* A broken plan says so under its name, outside the link, so the link and buttons stay named by it. */}
+                <div className="flex min-w-0 flex-auto flex-col">
+                  <Link
+                    id={linkId(row.id)}
+                    to={`/insights?saved=${String(row.id)}`}
+                    aria-current={row.id === openId ? 'page' : undefined}
+                    className={`inline-flex min-w-0 items-center font-medium wrap-anywhere text-text no-underline aria-[current=page]:text-accent ${row.broken ? 'min-h-8 pt-2' : 'min-h-11'}`}
+                  >
+                    {row.name}
+                  </Link>
+                  {row.broken && (
+                    <span className="pb-2 text-[13px] font-semibold text-over">
+                      Needs fixing
+                    </span>
+                  )}
+                </div>
                 <button
                   type="button"
                   aria-pressed={row.pinned}

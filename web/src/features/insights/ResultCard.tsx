@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { components } from '@/api/schema'
 import { segmentButtonClass } from '@/components/ui/buttonStyles'
 import { RetryAlert } from '@/components/ui/RetryAlert'
@@ -40,6 +40,7 @@ export function ResultCard({
   tags,
   groups,
   currency,
+  focusTitle = false,
 }: {
   insight: Insight | undefined
   // The previous answer, shown while the next run loads.
@@ -49,6 +50,8 @@ export function ResultCard({
   tags: readonly NamedTag[]
   groups: readonly NamedTag[]
   currency: Currency
+  // Its title takes focus as the answer shows (after a broken plan's fix).
+  focusTitle?: boolean
 }) {
   // One region throughout, so its name and place hold while it loads, fails or answers.
   return (
@@ -67,6 +70,7 @@ export function ResultCard({
           tags={tags}
           groups={groups}
           currency={currency}
+          focusTitle={focusTitle}
         />
       )}
     </section>
@@ -78,12 +82,18 @@ function Answer({
   tags,
   groups,
   currency,
+  focusTitle,
 }: {
   insight: Insight
   tags: readonly NamedTag[]
   groups: readonly NamedTag[]
   currency: Currency
+  focusTitle: boolean
 }) {
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (focusTitle) heading.current?.focus()
+  }, [focusTitle])
   const { plan, total, periods, series } = insight
   // Local and unsaved, Chart first; over the cap the table is the only view.
   const [chosen, setChosen] = useState<View>('chart')
@@ -119,7 +129,9 @@ function Answer({
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-0.5">
-          <h2 className={sectionTitleClass}>{title}</h2>
+          <h2 ref={heading} tabIndex={-1} className={sectionTitleClass}>
+            {title}
+          </h2>
           <span className="text-[13px] text-text-muted">
             {insightCaption(
               insight.from,

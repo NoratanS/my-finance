@@ -978,7 +978,9 @@ test('after a group is deleted, the saved insight splitting by it opens to the g
   await act(() => router.navigate('/insights?saved=5'))
 
   expect(
-    await screen.findByRole('region', { name: 'This insight needs fixing' }),
+    await screen.findByRole('heading', {
+      name: 'The group “Occasions” no longer exists',
+    }),
   ).toBeInTheDocument()
   expect(insight.asked).toEqual([byOccasion])
 })
