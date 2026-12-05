@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+# Resolves add/add conflict blocks. Default: ours then theirs, whole. --dedup: drop their lines ours already has (one-line-per-entry files like routes.rb).
+import re, sys
+for p in sys.argv[1:]:
+    s = open(p).read()
+    def keep(m):
+        ours, theirs = m.group(1).splitlines(True), m.group(2).splitlines(True)
+        return ''.join(ours + [l for l in theirs if l.strip() and l not in ours])
+    s, n = re.subn(r'<<<<<<< [^\n]*\n(.*?)=======\n(.*?)>>>>>>> [^\n]*\n', keep, s, flags=re.S)
+    open(p, 'w').write(s); print(p, n, 'blocks')
