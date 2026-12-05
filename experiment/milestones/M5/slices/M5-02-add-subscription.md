@@ -32,3 +32,4 @@ Editing (M5-04: reuses this form), Mark as paid (M5-03).
 
 ## Orchestrator notes (from the M5-01 bug-hunt)
 - Nothing in the models stops a subscription_tag linking to another user's tag, or a transaction taking another user's subscription_id (proven in a runner). Every write here loads tags and subscriptions through `Current.user`, and a request spec proves another user's tag or subscription id gets a 404.
+- After M5-01: render every mutated subscription through `Current.user.subscriptions.with_monthly_equivalent.find(id)`, so `monthly_equivalent` is never null.

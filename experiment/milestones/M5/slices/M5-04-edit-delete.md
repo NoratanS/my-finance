@@ -34,3 +34,7 @@ The ⋯ menu gains "Edit" and "Delete", so every row now has ⋯. At 390 a row t
 
 ## Out of scope
 Status changes (M5-05).
+
+## Orchestrator notes
+- subscription_spec.rb:4 pins "a later move keeps charge_day". Rewrite that example to match the grilling-10 edit rule; don't add a contradicting one.
+- Render through `with_monthly_equivalent`.

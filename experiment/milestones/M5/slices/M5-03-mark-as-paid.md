@@ -59,3 +59,5 @@ Undo, skipping a charge, paying early (grilling 14, 18). Edit, Delete, Pause and
 
 ## Orchestrator notes (from the M5-01 bug-hunt)
 - Nothing in the models stops a subscription_tag linking to another user's tag, or a transaction taking another user's subscription_id (proven in a runner). Every write here loads tags and subscriptions through `Current.user`, and a request spec proves another user's tag or subscription id gets a 404.
+- After M5-01: render every mutated subscription through `Current.user.subscriptions.with_monthly_equivalent.find(id)`, so `monthly_equivalent` is never null.
+- Upcoming renewals is the third copy of the status word, icon and overdue line (SubscriptionList.tsx:156-223, plus warningIcon = BudgetCard.tsx:97): extract `ChargeStatus` and the icon into components/ui.
