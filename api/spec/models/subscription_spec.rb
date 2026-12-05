@@ -155,6 +155,60 @@ RSpec.describe Subscription, type: :model do
     end
   end
 
+  describe "a status change" do
+    # Two connections only see each other's committed rows, so this group writes for real and cleans up.
+    self.use_transactional_tests = false
+
+    after do
+      [ Transaction, described_class, User ].each(&:delete_all)
+    end
+
+    it "waits for a payment in flight, then pauses the stepped subscription, keeping the one charge" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      gym = create(:subscription, next_charge_on: "2026-12-01")
+
+      while_another_write(holds: ->(holder) { pay_holding(holder, gym) }) { described_class.find(gym.id).edit!({ status: "paused" }, tag_ids: nil) }
+
+      expect([ gym.reload.status, gym.next_charge_on.iso8601, Transaction.count ]).to eq([ "paused", "2027-01-01", 1 ])
+    end
+
+    it "makes a payment in flight behind it find the subscription paused, so nothing is recorded" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      gym = create(:subscription, next_charge_on: "2026-12-01")
+      pausing = lambda do |holder|
+        holder.select_value("SELECT id FROM subscriptions WHERE id = $1 FOR UPDATE", "Lock", [ gym.id ])
+        holder.exec_query("UPDATE subscriptions SET status = 'paused' WHERE id = $1", "Pause", [ gym.id ])
+      end
+
+      refused = while_another_write(holds: pausing) { refusal_of { described_class.find(gym.id).pay!(Date.new(2026, 12, 1)) } }
+
+      expect([ refused, Transaction.count, gym.reload.next_charge_on.iso8601 ]).to eq([ { status: [ "isn’t active" ] }, 0, "2026-12-01" ])
+    end
+
+    it "refuses a resume waiting behind an edit that moved the next charge, so the edited date stands" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      gym = create(:subscription, status: "paused", next_charge_on: "2026-11-20")
+      moving = lambda do |holder|
+        holder.select_value("SELECT id FROM subscriptions WHERE id = $1 FOR UPDATE", "Lock", [ gym.id ])
+        holder.exec_query("UPDATE subscriptions SET next_charge_on = '2026-12-15', charge_day = 15 WHERE id = $1", "Edit", [ gym.id ])
+      end
+
+      resuming = -> { described_class.find(gym.id).edit!({ status: "active" }, tag_ids: nil, seen: { next_charge_on: Date.new(2026, 11, 20), status: "paused" }) }
+
+      refused = while_another_write(holds: moving) { refusal_of(&resuming) }
+
+      expect([ refused, gym.reload.status, gym.next_charge_on.iso8601 ]).to eq([ described_class::Changed, "paused", "2026-12-15" ])
+    end
+
+    def refusal_of
+      yield
+    rescue ActiveRecord::RecordInvalid => invalid
+      invalid.record.errors.to_hash
+    rescue described_class::Changed => changed
+      changed.class
+    end
+  end
+
   describe "#pay!" do
     # Two connections only see each other's committed rows, so this group writes for real and cleans up.
     self.use_transactional_tests = false
@@ -212,17 +266,17 @@ RSpec.describe Subscription, type: :model do
     rescue SubscriptionPayment::AlreadyPaid, Tag::NotFound => refused
       refused.class
     end
+  end
 
-    # What a payment holds until it commits: its tag key-shared, then the row, the charge recorded and the next charge stepped.
-    def pay_holding(holder, subscription, tag: nil)
-      holder.select_value("SELECT id FROM tags WHERE id = $1 FOR KEY SHARE", "Lock", [ tag.id ]) if tag
-      holder.select_value("SELECT id FROM subscriptions WHERE id = $1 FOR UPDATE", "Lock", [ subscription.id ])
-      holder.exec_query("UPDATE subscriptions SET next_charge_on = '2027-01-01' WHERE id = $1", "Step", [ subscription.id ])
-      payment = holder.select_value(<<~SQL.squish, "Record", [ subscription.user_id, subscription.id ])
-        INSERT INTO transactions (user_id, subscription_id, kind, amount, date, description, created_at, updated_at)
-        VALUES ($1, $2, 'expense', 1000, '2026-12-01', 'Gym', now(), now()) RETURNING id
-      SQL
-      holder.exec_query("INSERT INTO transaction_tags (transaction_id, tag_id, created_at) VALUES ($1, $2, now())", "Link", [ payment, tag.id ]) if tag
-    end
+  # What a payment holds until it commits: its tag key-shared, then the row, the charge recorded and the next charge stepped.
+  def pay_holding(holder, subscription, tag: nil)
+    holder.select_value("SELECT id FROM tags WHERE id = $1 FOR KEY SHARE", "Lock", [ tag.id ]) if tag
+    holder.select_value("SELECT id FROM subscriptions WHERE id = $1 FOR UPDATE", "Lock", [ subscription.id ])
+    holder.exec_query("UPDATE subscriptions SET next_charge_on = '2027-01-01' WHERE id = $1", "Step", [ subscription.id ])
+    payment = holder.select_value(<<~SQL.squish, "Record", [ subscription.user_id, subscription.id ])
+      INSERT INTO transactions (user_id, subscription_id, kind, amount, date, description, created_at, updated_at)
+      VALUES ($1, $2, 'expense', 1000, '2026-12-01', 'Gym', now(), now()) RETURNING id
+    SQL
+    holder.exec_query("INSERT INTO transaction_tags (transaction_id, tag_id, created_at) VALUES ($1, $2, now())", "Link", [ payment, tag.id ]) if tag
   end
 end

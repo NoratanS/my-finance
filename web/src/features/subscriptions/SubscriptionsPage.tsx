@@ -1,7 +1,11 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import type { components } from '@/api/schema'
-import { primaryButtonClass } from '@/components/ui/buttonStyles'
+import {
+  primaryButtonClass,
+  segmentButtonClass,
+} from '@/components/ui/buttonStyles'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { PlusIcon } from '@/components/ui/PlusIcon'
 import { RetryAlert } from '@/components/ui/RetryAlert'
@@ -16,10 +20,20 @@ import { sessionQueries } from '@/features/auth/sessionQueries'
 import { AddSubscriptionCard } from '@/features/subscriptions/AddSubscriptionCard'
 import { DeleteSubscriptionDialog } from '@/features/subscriptions/DeleteSubscriptionDialog'
 import { SubscriptionDialog } from '@/features/subscriptions/SubscriptionDialog'
+import { overduePauseHint } from '@/features/subscriptions/SubscriptionActions'
 import { SubscriptionList } from '@/features/subscriptions/SubscriptionList'
 import { subscriptionQueries } from '@/features/subscriptions/subscriptionQueries'
+import {
+  readShownList,
+  type ShownList,
+  shownListSearch,
+} from '@/features/subscriptions/subscriptionsAddress'
 import { SubscriptionSummary } from '@/features/subscriptions/SubscriptionSummary'
 import { UpcomingRenewals } from '@/features/subscriptions/UpcomingRenewals'
+import {
+  useChangeStatus,
+  useChangingIds,
+} from '@/features/subscriptions/useChangeStatus'
 import {
   isAlreadyPaid,
   useMarkPaid,
@@ -27,21 +41,32 @@ import {
 } from '@/features/subscriptions/useMarkPaid'
 import { formatCalendarDate, todayIn } from '@/lib/dates'
 import { formatAmount } from '@/lib/money'
+import { aToZ } from '@/lib/tagOrder'
 
 type Subscription = components['schemas']['Subscription']
+type Status = components['schemas']['SubscriptionStatus']
 type Notice = { key: number; title: string; detail?: string; failed?: boolean }
 
 export function SubscriptionsPage() {
   const { data: session } = useSuspenseQuery(sessionQueries.current())
   const list = useQuery(subscriptionQueries.list())
-  // Active and paused; cancelled ones wait for M5-05's Cancelled switch.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const shownList = readShownList(searchParams)
+  // Active and paused, as the API orders them; the summary and right column always describe these.
   const current = list.data?.data.filter(({ status }) => status !== 'cancelled')
+  // No live date to order by, so A–Z (grilling 26).
+  const cancelled =
+    list.data &&
+    aToZ(list.data.data.filter(({ status }) => status === 'cancelled'))
+  const shown = shownList === 'cancelled' ? cancelled : current
   const today = todayIn(session.time_zone)
 
   const titleRef = useRef<HTMLHeadingElement>(null)
   const pay = useMarkPaid()
   const payingIds = usePayingIds()
   const [notice, setNotice] = useState<Notice>()
+  // Said when a row leaves the list and focus moves to the title.
+  const [announcement, setAnnouncement] = useState('')
   const notify = (message: Omit<Notice, 'key'>) => {
     setNotice((shown) => ({ ...message, key: (shown?.key ?? 0) + 1 }))
   }
@@ -64,6 +89,43 @@ export function SubscriptionsPage() {
     }
   }
 
+  const statusChange = useChangeStatus()
+  const changingIds = useChangingIds()
+  const changeStatus = async (subscription: Subscription, status: Status) => {
+    if (status === 'paused' && subscription.overdue) {
+      notify({ title: overduePauseHint, failed: true })
+      return
+    }
+    const change = changeNames(subscription.status, status)
+    // Pause or Resume, or ⋯ once its menu closed: the row moves when the list reorders, which drops focus.
+    const control = document.activeElement
+    const refocus = () => {
+      if (control instanceof HTMLElement && control.isConnected) control.focus()
+    }
+    setAnnouncement('')
+    try {
+      const saved = await statusChange.mutateAsync({ subscription, status })
+      notify({
+        title: `${change.done} ${subscription.name}.`,
+        detail:
+          status === 'active'
+            ? `Next charge ${formatCalendarDate(saved.next_charge_on)}.`
+            : undefined,
+      })
+      // Cancel and Restore take the row out of the list shown, and its controls with it.
+      if (status === 'cancelled' || subscription.status === 'cancelled') {
+        titleRef.current?.focus()
+        setAnnouncement(`${subscription.name} ${change.done.toLowerCase()}.`)
+      } else refocus()
+    } catch {
+      refocus()
+      notify({
+        title: `Couldn’t ${change.verb} ${subscription.name}.`,
+        failed: true,
+      })
+    }
+  }
+
   const cardRef = useRef<HTMLDivElement>(null)
   const serviceRef = useRef<HTMLInputElement>(null)
   const sheetRef = useRef<HTMLDialogElement>(null)
@@ -79,10 +141,9 @@ export function SubscriptionsPage() {
   const deleteRef = useRef<HTMLDialogElement>(null)
   const deleteDialog = useModal(deleteRef, 'delete-subscription')
   const [deleting, setDeleting] = useState<Subscription>()
-  const [deleteAnnouncement, setDeleteAnnouncement] = useState('')
   const openDelete = (subscription: Subscription) => {
     // Cleared, so a second delete is announced too.
-    setDeleteAnnouncement('')
+    setAnnouncement('')
     deleteDialog.open(() => {
       setDeleting(subscription)
     })
@@ -90,7 +151,7 @@ export function SubscriptionsPage() {
   // The row and its ⋯ are gone, so focus would fall to the body.
   const finishDelete = () => {
     titleRef.current?.focus()
-    setDeleteAnnouncement('Subscription deleted.')
+    setAnnouncement('Subscription deleted.')
   }
   // The card shows from a tablet up; a phone has the sheet.
   const startAdding = () => {
@@ -104,7 +165,7 @@ export function SubscriptionsPage() {
         title="Subscriptions"
         titleRef={titleRef}
         titleTabIndex={-1}
-        className="flex flex-col gap-1"
+        className="flex flex-col gap-3 md:grid md:grid-cols-[minmax(0,1fr)_auto] md:items-end md:gap-x-4 md:gap-y-1"
         actions={
           <button
             type="button"
@@ -117,14 +178,23 @@ export function SubscriptionsPage() {
             <PlusIcon size={18} />
           </button>
         }
+        controls={
+          <ListSwitch
+            value={shownList}
+            onChange={(next) => {
+              setSearchParams(shownListSearch(next))
+            }}
+          />
+        }
       >
         <div className={`${pageHeaderLineClass} max-md:px-1`}>
-          {current ? `${String(current.length)} current` : ' '}
+          {shown ? `${String(shown.length)} ${shownList}` : ' '}
         </div>
       </PageHeader>
-      {/* The board's two columns; below 600 + 24 + 340 the right one wraps under the left at full width. */}
+      {/* The board's two columns. The left one starts at the table card's own minimum (its 680px table and padding, 712),
+          not the board's 600, so below 712 + 24 + 340 the right one wraps under it before the table can overflow. */}
       <div className="flex flex-wrap items-start gap-6">
-        <div className="flex min-w-0 flex-[999_1_600px] flex-col gap-6">
+        <div className="flex min-w-0 shrink grow-999 basis-178 flex-col gap-6">
           {list.isPending ? (
             <SubscriptionsLoading />
           ) : list.isLoadingError ? (
@@ -140,18 +210,29 @@ export function SubscriptionsPage() {
                 totals={list.data.meta}
                 currency={session.currency}
               />
-              {current?.length ? (
+              {shown?.length ? (
                 <SubscriptionList
-                  subscriptions={current}
+                  subscriptions={shown}
                   currency={session.currency}
                   today={today}
                   payingIds={payingIds}
+                  changingIds={changingIds}
                   onMarkPaid={markPaid}
                   onEdit={openSheet}
+                  onChangeStatus={(subscription, status) =>
+                    void changeStatus(subscription, status)
+                  }
                   onDelete={openDelete}
                 />
+              ) : shownList === 'cancelled' ? (
+                <p className="m-0 rounded-3xl bg-surface p-6 text-text-muted">
+                  Nothing cancelled.
+                </p>
               ) : (
-                <NoSubscriptions onAdd={startAdding} />
+                <NoSubscriptions
+                  onAdd={startAdding}
+                  someCancelled={Boolean(cancelled?.length)}
+                />
               )}
             </>
           )}
@@ -203,13 +284,66 @@ export function SubscriptionsPage() {
       )}
       {/* aria-live, not role="status": the toast holds that role. */}
       <p aria-live="polite" className="sr-only">
-        {deleteAnnouncement}
+        {announcement}
       </p>
     </>
   )
 }
 
-function NoSubscriptions({ onAdd }: { onAdd: () => void }) {
+const listSwitchButtonClass = `${segmentButtonClass} px-4 max-md:min-h-10`
+
+// The board's Current / Cancelled switch; on a phone full width under the title, as Tags' period switch.
+function ListSwitch({
+  value,
+  onChange,
+}: {
+  value: ShownList
+  onChange: (list: ShownList) => void
+}) {
+  const lists = [
+    { list: 'current', label: 'Current' },
+    { list: 'cancelled', label: 'Cancelled' },
+  ] as const
+  return (
+    <div
+      role="group"
+      aria-label="List"
+      className="inline-flex rounded-xl bg-surface p-[3px] max-md:grid max-md:w-full max-md:grid-cols-2 md:col-start-2 md:row-span-2 md:row-start-1 md:self-end"
+    >
+      {lists.map(({ list, label }) => (
+        <button
+          key={list}
+          type="button"
+          aria-pressed={value === list}
+          onClick={() => {
+            onChange(list)
+          }}
+          className={listSwitchButtonClass}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// What a status change is called: back to active is Restore from cancelled, Resume from paused.
+const changeNames = (from: Status, to: Status) => {
+  if (to === 'paused') return { verb: 'pause', done: 'Paused' }
+  if (to === 'cancelled') return { verb: 'cancel', done: 'Cancelled' }
+  return from === 'cancelled'
+    ? { verb: 'restore', done: 'Restored' }
+    : { verb: 'resume', done: 'Resumed' }
+}
+
+function NoSubscriptions({
+  onAdd,
+  someCancelled,
+}: {
+  onAdd: () => void
+  // All of them cancelled: there are some, just none current.
+  someCancelled: boolean
+}) {
   const titleId = useId()
   return (
     <section
@@ -217,11 +351,12 @@ function NoSubscriptions({ onAdd }: { onAdd: () => void }) {
       className="flex flex-col items-center gap-3 rounded-3xl bg-surface px-8 py-10 text-center"
     >
       <h2 id={titleId} className={sectionTitleClass}>
-        No subscriptions yet
+        {someCancelled ? 'No current subscriptions' : 'No subscriptions yet'}
       </h2>
       <p className="m-0 max-w-[360px] text-text-muted">
-        Add one, then mark each charge paid when it lands. It records the
-        transaction for you.
+        {someCancelled
+          ? 'Yours are all under Cancelled, where you can restore one, or add a new one here.'
+          : 'Add one, then mark each charge paid when it lands. It records the transaction for you.'}
       </p>
       <button
         type="button"

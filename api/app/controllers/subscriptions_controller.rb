@@ -2,6 +2,8 @@
 class SubscriptionsController < ApplicationController
   # Each field a subscription takes, with the check its value must pass.
   FIELDS = { name: :text, price: :expect_integer, cadence: :text, next_charge_on: :expect_date, notes: :optional_text }.freeze
+  # A new one starts active; pause, resume, cancel and restore change it (GLOSSARY: Paused, Cancelled).
+  EDIT_FIELDS = FIELDS.merge(status: :text).freeze
 
   def index
     subscriptions = Current.user.subscriptions.listed
@@ -15,7 +17,7 @@ class SubscriptionsController < ApplicationController
 
   # The same rules as create; another user's subscription is a 404.
   def update
-    subscription = find_subscription.edit!(changes, tag_ids: (tag_ids if params.key?(:tag_ids)), seen_next_charge_on:)
+    subscription = find_subscription.edit!(changes, tag_ids: (tag_ids if params.key?(:tag_ids)), seen:)
     render json: SubscriptionResource.new(subscription).serialize
   end
 
@@ -36,7 +38,7 @@ class SubscriptionsController < ApplicationController
 
     # Only the fields sent; none at all, tags included, is a 400.
     def changes
-      FIELDS.filter_map { |name, check| [ name, send(check, name) ] if params.key?(name) }.to_h.tap do
+      EDIT_FIELDS.filter_map { |name, check| [ name, send(check, name) ] if params.key?(name) }.to_h.tap do
         raise ActionController::ParameterMissing, :subscription if it.empty? && !params.key?(:tag_ids)
       end
     end
@@ -51,7 +53,12 @@ class SubscriptionsController < ApplicationController
       params[name].tap { raise ActionController::ParameterMissing, name unless it.nil? || it.is_a?(String) }.to_s
     end
 
-    # The next charge the form was opened with, if sent; a real calendar date.
+    # What the tab showed: the next charge, if sent, and the status, which every status change sends.
+    def seen
+      { next_charge_on: seen_next_charge_on, status: (text(:seen_status) if params.key?(:status) || params.key?(:seen_status)) }.compact
+    end
+
+    # A real calendar date.
     def seen_next_charge_on
       Date.iso8601(expect_date(:seen_next_charge_on)) if params.key?(:seen_next_charge_on)
     rescue Date::Error

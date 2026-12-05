@@ -13,6 +13,8 @@ class Subscription < ApplicationRecord
       ELSE subscriptions.price END)::bigint
   SQL
   STATUS_ORDER = %w[ active paused cancelled ].freeze
+  # Where each status may go; cancelled comes back only through Restore, to active.
+  STATUS_MOVES = { "active" => %w[ paused cancelled ], "paused" => %w[ active cancelled ], "cancelled" => %w[ active ] }.freeze
 
   include Taggable
 
@@ -42,6 +44,8 @@ class Subscription < ApplicationRecord
   # A year typo (2062); no check constraint, since now() isn't immutable.
   validate { errors.add(:next_charge_on, "can’t be more than 2 years away") if next_charge_on&.after?(Date.current + 2.years) }
   validates :notes, length: { maximum: 200 }
+  # Only on an edit: the seeds and the factories set a status outright.
+  validate :status_move_allowed, on: :edit, if: -> { status_changed? && self.class.statuses.key?(status) }
   # Postgres text can't hold NUL; refuse it as a field error instead of a 500, as Transaction does.
   validate { %i[ name notes ].each { errors.add(it, "can’t contain a NUL character") if self[it]&.include?("\u0000") } }
 
@@ -57,15 +61,15 @@ class Subscription < ApplicationRecord
   end
 
   # Only the attributes given change; tag_ids nil leaves the tags. Tags, then the row, as a payment takes them.
-  # seen_next_charge_on is the next charge the form showed: a stale one would write a paid charge back (Changed).
-  # Returns it as the API renders it.
-  def edit!(attributes, tag_ids:, seen_next_charge_on: nil)
+  # seen is what the tab showed, next_charge_on and status: a stale next charge would write a paid charge back, a stale
+  # status would resume a row cancelled meanwhile (Changed). Returns it as the API renders it.
+  def edit!(attributes, tag_ids:, seen: {})
     transaction do
       wanted = user.tags.hold!(tag_ids) unless tag_ids.nil?
       lock!
-      refuse_if_moved(seen_next_charge_on)
+      refuse_if_moved(seen)
       assign_edit(attributes)
-      save!
+      save!(context: :edit)
       relink!(wanted) unless wanted.nil?
     end
     user.subscriptions.with_monthly_equivalent.find(id)
@@ -90,8 +94,17 @@ class Subscription < ApplicationRecord
 
   private
     # Read after the row lock, so a payment that went first is seen.
-    def refuse_if_moved(seen_next_charge_on)
-      raise Changed if seen_next_charge_on && seen_next_charge_on != next_charge_on
+    def refuse_if_moved(seen)
+      raise Changed if seen.any? { |field, value| value != public_send(field) }
+    end
+
+    # Pausing an overdue one would let a resume roll past the charge owed, so that charge is settled first.
+    def status_move_allowed
+      if STATUS_MOVES.fetch(status_was).exclude?(status)
+        errors.add(:status, "can’t go from #{status_was} to #{status}")
+      elsif paused? && next_charge_on&.before?(Date.current)
+        errors.add(:status, "Mark the overdue charge paid, or change its next charge, before pausing.")
+      end
     end
 
     # A next charge moved to another date re-anchors the day; the same date sent back, as the form sends every field,
@@ -99,5 +112,15 @@ class Subscription < ApplicationRecord
     def assign_edit(attributes)
       assign_attributes(attributes)
       self.charge_day = next_charge_on.day if next_charge_on_changed? && next_charge_on
+      roll_forward if active? && status_changed? && !next_charge_on_changed?
+    end
+
+    # Resume and restore: the charges a paused or cancelled one skipped weren't made, so none is owed (grilling 22, 24).
+    # Only the stored date rolls; one sent with the resume is taken as given, so its rules still apply. The anchor is kept,
+    # so 29 Feb comes back. A broken cadence is left to the 422.
+    def roll_forward
+      return unless self.class.cadences.key?(cadence)
+
+      self.next_charge_on = ChargeSchedule.new(cadence, charge_day).first_on_or_after(next_charge_on, Date.current)
     end
 end

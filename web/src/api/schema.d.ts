@@ -820,6 +820,7 @@ export interface components {
         SubscriptionUpdate: {
             /** Format: date */
             seen_next_charge_on?: string;
+            seen_status?: components["schemas"]["SubscriptionStatus"];
             name?: string;
             /** @description Minor units (grosze, cents), above 0 */
             price?: number;
@@ -828,6 +829,7 @@ export interface components {
             next_charge_on?: string;
             notes?: string;
             tag_ids?: number[] | null;
+            status?: components["schemas"]["SubscriptionStatus"];
         };
         SubscriptionPaymentInput: {
             /** Format: date */

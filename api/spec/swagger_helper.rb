@@ -542,12 +542,14 @@ RSpec.configure do |config|
             type: :object,
             properties: {
               seen_next_charge_on: { type: :string, format: :date },
+              seen_status: { "$ref" => "#/components/schemas/SubscriptionStatus" },
               name: { type: :string },
               price: { type: :integer, description: "Minor units (grosze, cents), above 0" },
               cadence: { "$ref" => "#/components/schemas/Cadence" },
               next_charge_on: { type: :string, format: :date },
               notes: { type: :string },
-              tag_ids: { type: :array, items: { type: :integer }, nullable: true }
+              tag_ids: { type: :array, items: { type: :integer }, nullable: true },
+              status: { "$ref" => "#/components/schemas/SubscriptionStatus" }
             },
             minProperties: 1,
             additionalProperties: false

@@ -423,7 +423,7 @@ RSpec.describe "Subscriptions", type: :request do
       marta = create(:user, password: "correct horse battery")
       netflix = create(:subscription, user: marta, name: "Netflix")
       sign_in_as marta, password: "correct horse battery"
-      broken = [ {}, { status: "paused" }, { name: 5 }, { name: nil }, { price: "60" }, { cadence: 1 }, { next_charge_on: "08.12.2026" }, { notes: 5 }, { tag_ids: [ "1" ] } ]
+      broken = [ {}, { status: 5 }, { name: 5 }, { name: nil }, { price: "60" }, { cadence: 1 }, { next_charge_on: "08.12.2026" }, { notes: 5 }, { tag_ids: [ "1" ] } ]
 
       statuses = broken.map { patch("/api/subscriptions/#{netflix.id}", params: it, as: :json) }
 
@@ -500,6 +500,187 @@ RSpec.describe "Subscriptions", type: :request do
       edit(netflix, price: 6_700)
 
       expect([ response.parsed_body["price"], Transaction.sole.amount ]).to eq([ 6_700, 6_000 ])
+    end
+  end
+
+  describe "PATCH /api/subscriptions/:id with a status" do
+    def edit(subscription, **fields)
+      patch "/api/subscriptions/#{subscription.id}", params: fields, as: :json
+    end
+
+    it "pauses one, which leaves the monthly equivalent and is no longer overdue" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      netflix = create(:subscription, user: marta, price: 6_000, next_charge_on: "2026-12-12")
+      create(:subscription, user: marta, price: 2_000, next_charge_on: "2026-12-20")
+      sign_in_as marta, password: "correct horse battery"
+
+      edit(netflix, status: "paused", seen_status: "active")
+      paused = response.parsed_body.slice("status", "overdue", "next_charge_on")
+      get "/api/subscriptions"
+
+      expect([ paused, response.parsed_body["meta"]["monthly_equivalent"] ])
+        .to eq([ { "status" => "paused", "overdue" => false, "next_charge_on" => "2026-12-12" }, 2_000 ])
+    end
+
+    it "resumes a monthly one paused since its charge on 31 Aug, on 15 Oct, at 31 Oct, recording nothing and keeping the 31st" do
+      travel_to Time.utc(2026, 10, 15, 12)
+      marta = create(:user, password: "correct horse battery")
+      gym = create(:subscription, user: marta, status: "paused", cadence: "monthly", next_charge_on: "2026-08-31")
+      sign_in_as marta, password: "correct horse battery"
+
+      edit(gym, status: "active", seen_status: "paused", seen_next_charge_on: "2026-08-31")
+
+      expect([ response.parsed_body.slice("status", "next_charge_on", "overdue"), Transaction.count, gym.reload.charge_day ])
+        .to eq([ { "status" => "active", "next_charge_on" => "2026-10-31", "overdue" => false }, 0, 31 ])
+    end
+
+    it "restores a yearly 29 Feb 2028 one on 1 Mar 2029 at 28 Feb 2030, keeping 29 Feb for the leap year after" do
+      travel_to Time.utc(2028, 1, 10, 12)
+      marta = create(:user, password: "correct horse battery")
+      domain = create(:subscription, user: marta, status: "cancelled", cadence: "yearly", next_charge_on: "2028-02-29")
+      travel_to Time.utc(2029, 3, 1, 12)
+      sign_in_as marta, password: "correct horse battery"
+
+      edit(domain, status: "active", seen_status: "cancelled", seen_next_charge_on: "2028-02-29")
+
+      expect([ response.parsed_body["next_charge_on"], domain.reload.charge_day ]).to eq([ "2030-02-28", 29 ])
+    end
+
+    it "cancels one and keeps its next charge and its recorded charges" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      netflix = create(:subscription, user: marta, next_charge_on: "2026-12-12")
+      charge = create(:transaction, user: marta, subscription: netflix)
+      sign_in_as marta, password: "correct horse battery"
+
+      edit(netflix, status: "cancelled", seen_status: "active")
+
+      expect([ response.parsed_body.slice("status", "next_charge_on"), charge.reload.subscription_id ])
+        .to eq([ { "status" => "cancelled", "next_charge_on" => "2026-12-12" }, netflix.id ])
+    end
+
+    it "leaves an active one's past charge when active is sent again, so an overdue charge isn't skipped" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      gym = create(:subscription, user: marta, next_charge_on: "2026-11-05")
+      sign_in_as marta, password: "correct horse battery"
+
+      edit(gym, status: "active", seen_status: "active")
+
+      expect(response.parsed_body.slice("next_charge_on", "overdue")).to eq("next_charge_on" => "2026-11-05", "overdue" => true)
+    end
+
+    it "takes a next charge sent with a resume as given, so a date before 2000 is still refused" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      gym = create(:subscription, user: marta, status: "paused", next_charge_on: "2026-11-20")
+      sign_in_as marta, password: "correct horse battery"
+
+      edit(gym, status: "active", seen_status: "paused", next_charge_on: "1999-12-31")
+
+      expect([ response.status, response.parsed_body["errors"].keys, gym.reload.status ]).to eq([ 422, [ "next_charge_on" ], "paused" ])
+    end
+
+    it "refuses each move the status rules don't allow as a field error, and allows the rest" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      sign_in_as marta, password: "correct horse battery"
+      moves = Subscription::STATUS_ORDER.product(Subscription::STATUS_ORDER).reject { |from, to| from == to }
+
+      outcomes = moves.map do |from, to|
+        edit(create(:subscription, user: marta, status: from, next_charge_on: "2026-12-20"), status: to, seen_status: from)
+        "#{from} → #{to}: #{response.status}"
+      end
+
+      expect(outcomes).to eq([ "active → paused: 200", "active → cancelled: 200", "paused → active: 200",
+                               "paused → cancelled: 200", "cancelled → active: 200", "cancelled → paused: 422" ])
+    end
+
+    it "refuses pausing an overdue subscription, so a resume can't skip the charge owed" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      gym = create(:subscription, user: marta, next_charge_on: "2026-12-01")
+      sign_in_as marta, password: "correct horse battery"
+
+      edit(gym, status: "paused", seen_status: "active")
+
+      expect([ response.status, response.parsed_body["errors"], gym.reload.status ])
+        .to eq([ 422, { "status" => [ "Mark the overdue charge paid, or change its next charge, before pausing." ] }, "active" ])
+    end
+
+    it "pauses one whose next charge is moved past today in the same edit" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      gym = create(:subscription, user: marta, next_charge_on: "2026-12-01")
+      sign_in_as marta, password: "correct horse battery"
+
+      edit(gym, status: "paused", seen_status: "active", seen_next_charge_on: "2026-12-01", next_charge_on: "2027-01-01")
+
+      expect([ response.status, gym.reload.status ]).to eq([ 200, "paused" ])
+    end
+
+    it "refuses a status change from a tab that saw another status as subscription-changed, so a cancelled row isn't resumed" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      gym = create(:subscription, user: marta, status: "cancelled", next_charge_on: "2026-11-20")
+      sign_in_as marta, password: "correct horse battery"
+
+      edit(gym, status: "active", seen_status: "paused", seen_next_charge_on: "2026-11-20")
+
+      expect([ response.status, response.parsed_body["type"], gym.reload.status ]).to eq([ 409, "subscription-changed", "cancelled" ])
+    end
+
+    it "refuses a status change without the status the tab saw as a 400" do
+      marta = create(:user, password: "correct horse battery")
+      gym = create(:subscription, user: marta)
+      sign_in_as marta, password: "correct horse battery"
+
+      edit(gym, status: "paused")
+
+      expect([ response.status, gym.reload.status ]).to eq([ 400, "active" ])
+    end
+
+    it "refuses an unknown status as a field error and changes nothing" do
+      marta = create(:user, password: "correct horse battery")
+      gym = create(:subscription, user: marta)
+      sign_in_as marta, password: "correct horse battery"
+
+      edit(gym, status: "archived", seen_status: "active")
+
+      expect([ response.status, response.parsed_body["errors"].keys, gym.reload.status ]).to eq([ 422, [ "status" ], "active" ])
+    end
+
+    it "answers another user's subscription as a 404 and leaves its status" do
+      gym = create(:subscription)
+      sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery"
+
+      edit(gym, status: "paused", seen_status: "active")
+
+      expect([ response.status, gym.reload.status ]).to eq([ 404, "active" ])
+    end
+
+    it "refuses a resume whose seen next charge moved meanwhile as subscription-changed" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      gym = create(:subscription, user: marta, status: "paused", next_charge_on: "2026-11-20")
+      sign_in_as marta, password: "correct horse battery"
+
+      edit(gym, status: "active", seen_status: "paused", seen_next_charge_on: "2026-10-20")
+
+      expect([ response.status, response.parsed_body["type"], gym.reload.status ]).to eq([ 409, "subscription-changed", "paused" ])
+    end
+
+    it "refuses an edit opened before a resume, so the paused date isn't written back" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      gym = create(:subscription, user: marta, status: "paused", next_charge_on: "2026-11-20")
+      sign_in_as marta, password: "correct horse battery"
+      edit(gym, status: "active", seen_status: "paused", seen_next_charge_on: "2026-11-20")
+
+      edit(gym, seen_next_charge_on: "2026-11-20", price: 1_200, next_charge_on: "2026-11-20")
+
+      expect([ response.status, gym.reload.next_charge_on.iso8601 ]).to eq([ 409, "2026-12-20" ])
     end
   end
 

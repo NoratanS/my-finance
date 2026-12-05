@@ -16,7 +16,8 @@ const sentenceCase = (text: string) =>
   text.charAt(0).toUpperCase() + text.slice(1)
 
 // GLOSSARY: Overdue. A subscription's next-charge line, never colour alone: under the table's date "Overdue" or "in 4 days";
-// dated, as the phone row and Upcoming renewals write it, "Overdue · 27 Nov 2026", "In 4 days · 9 Dec 2026", "Paused · 1 Nov 2026".
+// dated, as the phone row and Upcoming renewals write it, "Overdue · 27 Nov 2026", "In 4 days · 9 Dec 2026", "Paused · 1 Nov 2026",
+// "Cancelled".
 export function ChargeStatus({
   status,
   overdue,
@@ -43,12 +44,17 @@ export function ChargeStatus({
         {on('Overdue')}
       </span>
     )
-  if (status !== 'active')
+  // A cancelled one has no live date, so its line is the word alone.
+  if (status === 'cancelled')
+    return (
+      dated && <span className={`${lineClass} text-text-muted`}>Cancelled</span>
+    )
+  if (status === 'paused')
     return (
       dated && (
         <span className={`${lineClass} text-text-muted`}>
-          {status === 'paused' && pauseIcon}
-          {on(status === 'paused' ? 'Paused' : 'Cancelled')}
+          {pauseIcon}
+          {on('Paused')}
         </span>
       )
     )

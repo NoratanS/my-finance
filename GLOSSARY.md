@@ -24,6 +24,8 @@
 - **Charged this month** — expense transactions recorded from subscriptions in this month, in the user's time zone.
 - **Overdue** — a subscription whose next charge date passed without being marked paid.
 - **Mark as paid** — records the subscription's transaction and moves its next charge forward.
+- **Paused** — a subscription not being charged; never overdue; out of the monthly equivalent. Resuming moves a past next charge to the first one on or after today.
+- **Cancelled** — a subscription in the Cancelled list only; can be restored, which works like resuming.
 - **Insight** — a question over transactions: metric (spend / income / net) × tags × split × range × interval, optional 3-month forecast. Its total counts each matching transaction once. Split rows count a transaction in every row whose tag it carries, so they can add up to more than the total.
 - **Plan** — the full description of one insight: metric, tags, split, range, interval, forecast. The Insights page edits a plan and runs it; a saved insight stores its plan in `query`.
 - **Forecast** — the average of the last three full months before this one, repeated for each of the next three; per split row. Fewer months when the ledger is younger (none before the first transaction's month), none before one full month. Per month only; never part of a total.

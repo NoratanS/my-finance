@@ -692,7 +692,7 @@ test('a due row’s ⋯ marks it paid: the charge it showed is sent, a toast say
   expect(screen.queryByRole('menu')).not.toBeInTheDocument()
 })
 
-test('every row has ⋯: Mark as paid only while due, then Edit and Delete', async () => {
+test('every current row has ⋯: Mark as paid only while due, then Edit, Cancel subscription and Delete', async () => {
   server.use(signedInAs(), subscriptionsListed(board, totals))
   const { user } = renderApp('/subscriptions')
   await screen.findByRole('table')
@@ -710,10 +710,19 @@ test('every row has ⋯: Mark as paid only while due, then Edit and Delete', asy
   expect(await itemsFor('OVH domain')).toEqual([
     'Mark as paid',
     'Edit',
+    'Cancel subscription',
     'Delete',
   ])
-  expect(await itemsFor('Netflix')).toEqual(['Edit', 'Delete'])
-  expect(await itemsFor('Zdrofit gym')).toEqual(['Edit', 'Delete'])
+  expect(await itemsFor('Netflix')).toEqual([
+    'Edit',
+    'Cancel subscription',
+    'Delete',
+  ])
+  expect(await itemsFor('Zdrofit gym')).toEqual([
+    'Edit',
+    'Cancel subscription',
+    'Delete',
+  ])
 })
 
 test('by keyboard the menu opens, moves, closes back to ⋯, and paying leaves focus on ⋯ while the row is still overdue', async () => {
@@ -844,6 +853,52 @@ test('a charge already paid elsewhere reloads the list and says so', async () =>
   )
   // The other tab's payment shows: the row moved on.
   expect(rowOf('OVH domain')).toHaveTextContent('27 Nov 2027')
+})
+
+test('a charge whose row was paused elsewhere is refused, and the list reloads without Mark as paid', async () => {
+  const paused = board.map((row) =>
+    row.id === 11 ? { ...row, status: 'paused' as const, overdue: false } : row,
+  )
+  server.use(
+    signedInAs(),
+    subscriptionsListed(board, totals),
+    http.post('/api/subscriptions/:subscription_id/payments', () => {
+      server.use(subscriptionsListed(paused, totals))
+      return HttpResponse.json<Problem>(
+        {
+          type: 'about:blank',
+          title: 'Unprocessable',
+          status: 422,
+          errors: { status: ['isn’t active'] },
+        },
+        { status: 422 },
+      )
+    }),
+  )
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+
+  await user.click(
+    within(table()).getByRole('button', {
+      name: 'More actions for OVH domain',
+    }),
+  )
+  await user.click(screen.getByRole('menuitem', { name: 'Mark as paid' }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent(
+    'Couldn’t mark OVH domain paid.',
+  )
+  await waitFor(() => {
+    expect(rowOf('OVH domain')).toHaveTextContent('Paused')
+  })
+  await user.click(
+    within(table()).getByRole('button', {
+      name: 'More actions for OVH domain',
+    }),
+  )
+  expect(
+    screen.queryByRole('menuitem', { name: 'Mark as paid' }),
+  ).not.toBeInTheDocument()
 })
 
 test('any other failure names the service and leaves the row as it was', async () => {
@@ -1049,7 +1104,7 @@ test('Escape closes the edit dialog and the delete confirmation, back on the ⋯
   }
 })
 
-test('on a phone tapping a row opens the edit sheet, and its ⋯ offers Edit and Delete', async () => {
+test('on a phone tapping a row opens the edit sheet, and its ⋯ offers Pause, Edit, Cancel subscription and Delete', async () => {
   server.use(signedInAs(), subscriptionsListed(board, totals))
   const { user } = renderApp('/subscriptions')
   const list = await screen.findByRole('list', { name: 'Subscriptions' })
@@ -1066,7 +1121,7 @@ test('on a phone tapping a row opens the edit sheet, and its ⋯ offers Edit and
     within(screen.getByRole('menu'))
       .getAllByRole('menuitem')
       .map((item) => item.textContent),
-  ).toEqual(['Edit', 'Delete'])
+  ).toEqual(['Pause', 'Edit', 'Cancel subscription', 'Delete'])
 })
 
 test('an edit opened before the charge moved is refused; the form reloads the next charge, keeps my price and saves on the next try', async () => {
@@ -1176,4 +1231,351 @@ test('a deleted subscription stays gone when the reload after it fails', async (
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
   expect(screen.queryByText('Netflix')).not.toBeInTheDocument()
+})
+
+// What the API does to a row for each status sent: Resume and Restore roll a past next charge to 1 Jan 2027.
+const changeStatus = (
+  row: Subscription,
+  { status }: RequestBody<'updateSubscription'>,
+): Subscription => {
+  const next = status ?? row.status
+  const rolled = next === 'active' && row.status !== 'active'
+  return {
+    ...row,
+    status: next,
+    next_charge_on: rolled ? '2027-01-01' : row.next_charge_on,
+    overdue: next === 'active' && !rolled && row.overdue,
+  }
+}
+
+const title = () =>
+  screen.getByRole('heading', { level: 1, name: 'Subscriptions' })
+const listSwitch = () => screen.getByRole('group', { name: 'List' })
+
+test('Pause greys the row as Paused below the active ones, drops it from the total and Upcoming, and keeps the count', async () => {
+  const editing = subscriptionsEditing(board, changeStatus)
+  server.use(signedInAs(), ...editing.handlers)
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+
+  await user.click(screen.getByRole('button', { name: 'Pause Netflix' }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent('Paused Netflix.')
+  expect(editing.edits).toEqual([{ status: 'paused', seen_status: 'active' }])
+  expect(rowOf('Netflix')).toHaveTextContent(
+    'NetflixBills · shared with roommatesPaused9 Dec 202660,00 PLN / mo60,00 PLN',
+  )
+  expect(
+    within(table())
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => row.firstElementChild?.firstElementChild?.textContent),
+  ).toEqual(['OVH domain', 'iCloud+', 'Spotify', 'Zdrofit gym', 'Netflix'])
+  expect(
+    screen.getByRole('region', { name: 'Monthly equivalent' }),
+  ).toHaveTextContent('Monthly equivalent41,97 PLN')
+  expect(upcoming()).not.toHaveTextContent('Netflix')
+  expect(screen.getByText('5 current')).toBeInTheDocument()
+  // The row moved below the active ones; focus stays on its button, now Resume.
+  expect(screen.getByRole('button', { name: 'Resume Netflix' })).toHaveFocus()
+})
+
+test('a double click on Pause sends one request', async () => {
+  const editing = subscriptionsEditing(board, changeStatus)
+  server.use(signedInAs(), ...editing.handlers)
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+
+  await user.dblClick(screen.getByRole('button', { name: 'Pause Netflix' }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent('Paused Netflix.')
+  expect(editing.edits).toEqual([{ status: 'paused', seen_status: 'active' }])
+})
+
+test('Resume sends the next charge it showed, and the row turns Active on its rolled next charge', async () => {
+  const editing = subscriptionsEditing(board, changeStatus)
+  server.use(signedInAs(), ...editing.handlers)
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+
+  await user.click(screen.getByRole('button', { name: 'Resume Zdrofit gym' }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent(
+    'Resumed Zdrofit gym.Next charge 1 Jan 2027.',
+  )
+  expect(editing.edits).toEqual([
+    {
+      status: 'active',
+      seen_status: 'paused',
+      seen_next_charge_on: '2026-11-01',
+    },
+  ])
+  expect(rowOf('Zdrofit gym')).toHaveTextContent(
+    /^Zdrofit gymHealth · on hold until springActive1 Jan 2027in 27 days/,
+  )
+  // Active again and due within 30 days, so it joins Upcoming renewals.
+  expect(upcoming()).toHaveTextContent('Zdrofit gymIn 27 days · 1 Jan 2027')
+})
+
+test('a Resume whose next charge moved elsewhere is refused, and the list reloads with the moved date', async () => {
+  const moved = board.map((row) =>
+    row.id === 15 ? { ...row, next_charge_on: '2026-11-20' } : row,
+  )
+  server.use(
+    signedInAs(),
+    subscriptionsListed(board, totals),
+    http.patch('/api/subscriptions/:id', () => {
+      server.use(subscriptionsListed(moved, totals))
+      return HttpResponse.json<Problem>(
+        {
+          type: 'subscription-changed',
+          title: 'This subscription changed meanwhile',
+          status: 409,
+        },
+        { status: 409 },
+      )
+    }),
+  )
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+
+  await user.click(screen.getByRole('button', { name: 'Resume Zdrofit gym' }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent(
+    'Couldn’t resume Zdrofit gym.',
+  )
+  await waitFor(() => {
+    expect(rowOf('Zdrofit gym')).toHaveTextContent('Paused20 Nov 2026')
+  })
+})
+
+test('a status change that fails names the service and leaves the row', async () => {
+  server.use(
+    signedInAs(),
+    subscriptionsListed(board, totals),
+    http.patch('/api/subscriptions/:id', () =>
+      HttpResponse.json<Problem>(
+        { type: 'about:blank', title: 'Server error', status: 500 },
+        { status: 500 },
+      ),
+    ),
+  )
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+
+  await user.click(screen.getByRole('button', { name: 'Pause Netflix' }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent(
+    'Couldn’t pause Netflix.',
+  )
+  expect(rowOf('Netflix')).toHaveTextContent(/Active/)
+})
+
+test('Cancel subscription moves the row to Cancelled, lands on the title, and the switch keeps the list in the address', async () => {
+  const editing = subscriptionsEditing(board, changeStatus)
+  server.use(signedInAs(), ...editing.handlers)
+  const { user, router } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+
+  await user.click(
+    within(table()).getByRole('button', { name: 'More actions for Netflix' }),
+  )
+  await user.click(
+    screen.getByRole('menuitem', { name: 'Cancel subscription' }),
+  )
+
+  await waitFor(() => {
+    expect(title()).toHaveFocus()
+  })
+  expect(editing.edits).toEqual([
+    { status: 'cancelled', seen_status: 'active' },
+  ])
+  expect(screen.getByText('Cancelled Netflix.')).toBeInTheDocument()
+  expect(screen.getByText('Netflix cancelled.')).toBeInTheDocument()
+  expect(screen.getByText('4 current')).toBeInTheDocument()
+  expect(within(table()).queryByText('Netflix')).not.toBeInTheDocument()
+
+  await user.click(
+    within(listSwitch()).getByRole('button', { name: 'Cancelled' }),
+  )
+
+  expect(router.state.location.search).toBe('?list=cancelled')
+  expect(
+    within(listSwitch()).getByRole('button', { name: 'Cancelled' }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByText('1 cancelled')).toBeInTheDocument()
+  expect(rowOf('Netflix')).toHaveTextContent(
+    'NetflixBills · shared with roommatesCancelled—60,00 PLN / mo—',
+  )
+  // The summary and the right column still describe the current ones.
+  expect(
+    screen.getByRole('region', { name: 'Monthly equivalent' }),
+  ).toHaveTextContent('Monthly equivalent41,97 PLN')
+
+  await router.navigate(-1)
+
+  expect(await screen.findByText('4 current')).toBeInTheDocument()
+  expect(
+    within(listSwitch()).getByRole('button', { name: 'Current' }),
+  ).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('the Cancelled list is A–Z; ⋯ offers Restore and Delete, and Restore brings the row back to Current', async () => {
+  const editing = subscriptionsEditing(
+    [
+      ...board,
+      subscription(21, 'Ł-Kino', { status: 'cancelled' }),
+      subscription(22, 'HBO', {
+        status: 'cancelled',
+        next_charge_on: '2026-10-02',
+      }),
+    ],
+    changeStatus,
+  )
+  server.use(signedInAs(), ...editing.handlers)
+  const { user } = renderApp('/subscriptions?list=cancelled')
+  await screen.findByRole('table')
+
+  expect(screen.getByText('2 cancelled')).toBeInTheDocument()
+  expect(
+    within(table())
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => row.firstElementChild?.firstElementChild?.textContent),
+  ).toEqual(['HBO', 'Ł-Kino'])
+  expect(
+    screen.queryByRole('button', { name: /^(Pause|Resume) / }),
+  ).not.toBeInTheDocument()
+  await user.click(
+    within(table()).getByRole('button', { name: 'More actions for HBO' }),
+  )
+  expect(
+    within(screen.getByRole('menu'))
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent),
+  ).toEqual(['Restore', 'Delete'])
+  await user.click(screen.getByRole('menuitem', { name: 'Restore' }))
+
+  await waitFor(() => {
+    expect(title()).toHaveFocus()
+  })
+  expect(editing.edits).toEqual([
+    {
+      status: 'active',
+      seen_status: 'cancelled',
+      seen_next_charge_on: '2026-10-02',
+    },
+  ])
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Restored HBO.Next charge 1 Jan 2027.',
+  )
+  expect(screen.getByText('HBO restored.')).toBeInTheDocument()
+  expect(screen.getByText('1 cancelled')).toBeInTheDocument()
+  await user.click(
+    within(listSwitch()).getByRole('button', { name: 'Current' }),
+  )
+  expect(rowOf('HBO')).toHaveTextContent(/^HBOActive1 Jan 2027/)
+})
+
+test('an empty Cancelled list says so', async () => {
+  server.use(signedInAs(), subscriptionsListed(board, totals))
+
+  renderApp('/subscriptions?list=cancelled')
+
+  expect(await screen.findByText('Nothing cancelled.')).toBeInTheDocument()
+  expect(screen.getByText('0 cancelled')).toBeInTheDocument()
+  expect(screen.queryByRole('table')).not.toBeInTheDocument()
+})
+
+test('with every subscription cancelled, Current says none is current, not that there are none', async () => {
+  server.use(
+    signedInAs(),
+    subscriptionsListed([subscription(1, 'HBO', { status: 'cancelled' })]),
+  )
+
+  renderApp('/subscriptions')
+
+  expect(
+    await screen.findByRole('heading', {
+      level: 2,
+      name: 'No current subscriptions',
+    }),
+  ).toBeInTheDocument()
+  expect(
+    screen.queryByRole('heading', { name: 'No subscriptions yet' }),
+  ).not.toBeInTheDocument()
+  expect(screen.getByText('0 current')).toBeInTheDocument()
+})
+
+test('on a phone ⋯ holds Pause or Resume and Mark as paid, and a cancelled row reads Cancelled and offers Restore and Delete', async () => {
+  const editing = subscriptionsEditing(
+    [...board, subscription(21, 'HBO', { status: 'cancelled' })],
+    changeStatus,
+  )
+  server.use(signedInAs(), ...editing.handlers)
+  const { user } = renderApp('/subscriptions')
+  const phoneItems = async (name: string) => {
+    const list = await screen.findByRole('list', { name: 'Subscriptions' })
+    await user.click(
+      within(list).getByRole('button', { name: `More actions for ${name}` }),
+    )
+    const items = within(screen.getByRole('menu'))
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent)
+    await user.keyboard('{Escape}')
+    return items
+  }
+
+  expect(await phoneItems('OVH domain')).toEqual([
+    'Pause',
+    'Mark as paid',
+    'Edit',
+    'Cancel subscription',
+    'Delete',
+  ])
+  expect(await phoneItems('Zdrofit gym')).toEqual([
+    'Resume',
+    'Edit',
+    'Cancel subscription',
+    'Delete',
+  ])
+  const list = screen.getByRole('list', { name: 'Subscriptions' })
+  await user.click(
+    within(list).getByRole('button', { name: 'More actions for Netflix' }),
+  )
+  await user.click(screen.getByRole('menuitem', { name: 'Pause' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('Paused Netflix.')
+
+  await user.click(
+    within(listSwitch()).getByRole('button', { name: 'Cancelled' }),
+  )
+
+  const cancelled = within(
+    screen.getByRole('list', { name: 'Subscriptions' }),
+  ).getByRole('listitem')
+  expect(spaced(cancelled.textContent)).toBe('HBOCancelled10,00 PLN / mo')
+  expect(
+    within(cancelled).queryByRole('button', { name: /^HBO/ }),
+  ).not.toBeInTheDocument()
+  expect(await phoneItems('HBO')).toEqual(['Restore', 'Delete'])
+})
+
+test('Pause is unavailable on an overdue row: it says to settle the charge first and sends nothing', async () => {
+  const editing = subscriptionsEditing(board, changeStatus)
+  server.use(signedInAs(), ...editing.handlers)
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+  const hint =
+    'Mark the overdue charge paid, or change its next charge, before pausing.'
+
+  const pause = screen.getByRole('button', { name: 'Pause OVH domain' })
+  expect(pause).toHaveAttribute('aria-disabled', 'true')
+  expect(pause).toHaveAccessibleDescription(hint)
+  await user.click(pause)
+
+  expect(await screen.findByRole('status')).toHaveTextContent(hint)
+  expect(editing.edits).toEqual([])
+  expect(
+    screen.getByRole('button', { name: 'Pause Netflix' }),
+  ).not.toHaveAttribute('aria-disabled', 'true')
 })

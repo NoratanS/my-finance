@@ -9,4 +9,10 @@ class ChargeSchedule < Data.define(:cadence, :charge_day)
     month = date >> MONTHS.fetch(cadence)
     month.change(day: [ charge_day, month.end_of_month.day ].min)
   end
+
+  # Resume and restore: the charges missed meanwhile weren't charged, so they're skipped, not owed (grilling 22).
+  def first_on_or_after(date, day)
+    date = step(date) while date.before?(day)
+    date
+  end
 end

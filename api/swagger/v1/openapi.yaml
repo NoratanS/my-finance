@@ -2997,6 +2997,8 @@ components:
         seen_next_charge_on:
           type: string
           format: date
+        seen_status:
+          "$ref": "#/components/schemas/SubscriptionStatus"
         name:
           type: string
         price:
@@ -3014,6 +3016,8 @@ components:
           items:
             type: integer
           nullable: true
+        status:
+          "$ref": "#/components/schemas/SubscriptionStatus"
       minProperties: 1
       additionalProperties: false
     SubscriptionPaymentInput:

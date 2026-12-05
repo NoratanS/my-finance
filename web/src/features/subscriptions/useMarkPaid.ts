@@ -17,6 +17,10 @@ type Subscription = components['schemas']['Subscription']
 export const isAlreadyPaid = (error: unknown) =>
   error instanceof ApiError && error.problem?.type === 'charge-already-paid'
 
+// Paused or cancelled in another tab since the list loaded.
+const isNotActive = (error: unknown) =>
+  error instanceof ApiError && error.problem?.errors?.status !== undefined
+
 const markPaidKey = [...subscriptionQueries.all(), 'payment'] as const
 
 // Every subscription with a payment on its way, not only the latest: each row's item waits for its own.
@@ -53,6 +57,8 @@ export function useMarkPaid() {
         queryClient.invalidateQueries({ queryKey: budgetQueries.all() }),
       ]),
     onError: (error) =>
-      isAlreadyPaid(error) ? reloadSubscriptions() : undefined,
+      isAlreadyPaid(error) || isNotActive(error)
+        ? reloadSubscriptions()
+        : undefined,
   })
 }

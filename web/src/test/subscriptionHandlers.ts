@@ -91,8 +91,20 @@ export function subscriptionsPaying(
 
 type Edit = RequestBody<'updateSubscription'>
 
-// A list that Edit and Delete change: an edit answers with edit(row, body) and the list shows it from then on; a delete
-// drops the row. The summary adds up the active rows shown. edits holds every body sent, deleted every id.
+const statusOrder = ['active', 'paused', 'cancelled']
+
+// As the API lists them: active, paused, then cancelled, each by next charge, then id.
+const listed = (rows: Subscription[]) =>
+  rows.toSorted(
+    (a, b) =>
+      statusOrder.indexOf(a.status) - statusOrder.indexOf(b.status) ||
+      a.next_charge_on.localeCompare(b.next_charge_on) ||
+      a.id - b.id,
+  )
+
+// A list that Edit, a status change and Delete change: an edit answers with edit(row, body) and the list shows it from
+// then on, in the API's order; a delete drops the row. The summary adds up the active rows shown. edits holds every body
+// sent, deleted every id.
 export function subscriptionsEditing(
   rows: Subscription[],
   edit: (row: Subscription, body: Edit) => Subscription,
@@ -103,7 +115,7 @@ export function subscriptionsEditing(
   const handlers = [
     http.get('/api/subscriptions', () =>
       HttpResponse.json<SubscriptionList>({
-        data: shown,
+        data: listed(shown),
         meta: {
           monthly_equivalent: shown
             .filter(({ status }) => status === 'active')
