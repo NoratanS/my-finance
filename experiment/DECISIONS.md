@@ -156,3 +156,4 @@ Calls the run made on the owner's behalf. One line each: `<date> · <where> · <
 - 2026-12-05 · engineering · X-08: undo is exact, not inferred — approved one migration (transactions.advanced_next_charge_to) because the inferred rule couldn't tell an edited next charge from a paid one at month ends (proven by the review). Lock order tags → charges → subscription row confirmed cycle-free across all writers.
 - 2026-12-05 · process · M7-02 merged on my read (every query through @user; coverage + row-count specs prove no other user's rows).
 - 2026-12-05 · M7-02 · The backup coverage spec walks the FK closure from `users` (so join tables count) and checks the real output's row counts; budgets carry `tag_id` and saved insights `pinned` (no pin order) — a users-only scan misses `transaction_tags`/`subscription_tags`, and timestamps stay out (grilling 25).
+- 2026-12-06 · process · X-14 merged on my read + the lane's browser check (web-only refactor).
