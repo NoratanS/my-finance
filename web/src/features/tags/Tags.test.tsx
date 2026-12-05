@@ -841,6 +841,43 @@ test('deleting a group asks first, naming the tags that move, then moves them to
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
 })
 
+test('after a group is deleted, focus moves to the Tags heading and a status says where its tags went', async () => {
+  server.use(
+    signedInAs(),
+    tagsListed(grouped, {}, [occasions, shops]),
+    http.delete('/api/tag_groups/:id', () => {
+      server.use(
+        tagsListed(
+          grouped.map((each) =>
+            each.group_id === occasions.id ? { ...each, group_id: null } : each,
+          ),
+          {},
+          [shops],
+        ),
+      )
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const { user } = renderApp('/tags')
+
+  const menu = await openGroupMenu(user, 'Occasions')
+  await user.click(within(menu).getByRole('menuitem', { name: 'Delete group' }))
+  await user.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', {
+      name: 'Delete group',
+    }),
+  )
+
+  await waitFor(() => {
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Tags' }),
+    ).toHaveFocus()
+  })
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Deleted the group “Occasions”. Its tags are in No group.',
+  )
+})
+
 test('Cancel keeps the group', async () => {
   server.use(signedInAs(), tagsListed(grouped, {}, [people]))
   const { user } = renderApp('/tags')
@@ -922,6 +959,36 @@ test('New group… in New tag opens New group, and the group it creates is picke
     screen.queryByRole('dialog', { name: 'New group' }),
   ).not.toBeInTheDocument()
   expect(newTag).toBeVisible()
+})
+
+test('New group from New tag says the tag goes in it, and focus comes back to Group once it is made', async () => {
+  server.use(
+    signedInAs(),
+    tagsListed(grouped, {}, [shops]),
+    http.post('/api/tag_groups', () => {
+      server.use(tagsListed(grouped, {}, [people, shops]))
+      return HttpResponse.json<TagGroup>(
+        { id: people.id, name: 'People' },
+        { status: 201 },
+      )
+    }),
+  )
+  const { user } = renderApp('/tags')
+
+  await user.click(await screen.findByRole('button', { name: 'New tag' }))
+  const newTag = screen.getByRole('dialog', { name: 'New tag' })
+  await user.selectOptions(groupSelect(newTag), 'New group…')
+  const newGroup = screen.getByRole('dialog', { name: 'New group' })
+  expect(newGroup).toHaveTextContent('This tag goes in it.')
+  expect(newGroup).not.toHaveTextContent('Starts empty')
+  await user.type(within(newGroup).getByLabelText('Name'), 'People')
+  await user.click(
+    within(newGroup).getByRole('button', { name: 'Create group' }),
+  )
+
+  await waitFor(() => {
+    expect(groupSelect(newTag)).toHaveFocus()
+  })
 })
 
 test('cancelling New group from New tag keeps the group picked before', async () => {

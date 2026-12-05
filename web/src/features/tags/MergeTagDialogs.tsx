@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useId, useState, type RefObject } from 'react'
+import { useId, useRef, useState, type RefObject } from 'react'
 import { isNotFound } from '@/api/client'
 import type { components } from '@/api/schema'
 import { Alert } from '@/components/ui/Alert'
@@ -11,11 +11,12 @@ import {
   dialogTitleClass,
   dialogWidthClass,
 } from '@/components/ui/dialogStyles'
-import { fieldClass, labelClass } from '@/components/ui/fieldStyles'
+import { errorClass, fieldClass, labelClass } from '@/components/ui/fieldStyles'
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import { CountRows } from '@/features/tags/CountRows'
 import { type BudgetClash, mergeOutcome } from '@/features/tags/tagDependents'
 import { tagQueries } from '@/features/tags/tagQueries'
+import { transactionQueries } from '@/features/transactions/transactionQueries'
 import type { TagPeriod } from '@/features/tags/tagPeriods'
 import { useMergeTag } from '@/features/tags/useMergeTag'
 import { formatDateRange } from '@/lib/dates'
@@ -44,9 +45,12 @@ export function MergePickerDialog({
   const others = aToZ(
     tags.filter((other) => other.id !== tag.id && other.id !== gone?.id),
   )
-  const [targetId, setTargetId] = useState(others[0]?.id)
+  // None until picked: the board's "Choose a tag…".
+  const [targetId, setTargetId] = useState<number>()
+  const [unpicked, setUnpicked] = useState(false)
   const titleId = useId()
   const selectId = useId()
+  const selectRef = useRef<HTMLSelectElement>(null)
 
   const close = () => {
     ref.current?.close()
@@ -63,7 +67,12 @@ export function MergePickerDialog({
         aria-labelledby={titleId}
         onSubmit={(event) => {
           event.preventDefault()
-          if (target) onPicked(target)
+          if (target) {
+            onPicked(target)
+            return
+          }
+          setUnpicked(true)
+          selectRef.current?.focus()
         }}
         className="flex flex-col gap-4 p-7"
       >
@@ -78,19 +87,31 @@ export function MergePickerDialog({
             Tag to keep
           </label>
           <select
+            ref={selectRef}
             id={selectId}
-            value={targetId === undefined ? '' : String(targetId)}
+            aria-invalid={unpicked || undefined}
+            aria-describedby={unpicked ? `${selectId}-error` : undefined}
+            value={target === undefined ? '' : String(target.id)}
             onChange={(event) => {
               setTargetId(Number(event.target.value))
+              setUnpicked(false)
             }}
             className={fieldClass}
           >
+            <option value="" disabled>
+              Choose a tag…
+            </option>
             {others.map((other) => (
               <option key={other.id} value={String(other.id)}>
                 {other.name}
               </option>
             ))}
           </select>
+          {unpicked && (
+            <div id={`${selectId}-error`} className={errorClass}>
+              Choose the tag to keep.
+            </div>
+          )}
         </div>
         <p className="m-0 text-sm text-text-muted">
           {tag.name}’s transactions get the tag you keep. {tag.name} is then
@@ -118,6 +139,7 @@ export function MergeConfirmDialog({
   currency,
   period,
   onTargetGone,
+  onMerged,
 }: {
   ref: RefObject<HTMLDialogElement | null>
   tag: Tag
@@ -126,6 +148,7 @@ export function MergeConfirmDialog({
   currency: Currency
   period: TagPeriod
   onTargetGone: () => void
+  onMerged: (kept: Tag) => void
 }) {
   const mergeTag = useMergeTag(tag.id, period)
   // The target's budgets, only when there are budgets to compare them with.
@@ -138,10 +161,22 @@ export function MergeConfirmDialog({
   // Deleted elsewhere: TagActions sends the merge back to the picker, so no retry is offered.
   const targetGone = isNotFound(targetDetail.error)
   const targetBudgets = hasBudgets ? targetDetail.data?.budgets : []
+  // The transactions that already carry both, all time: they gain nothing.
+  const both = useQuery({
+    ...transactionQueries.list({
+      period: 'all',
+      tags: [tag.id, target?.id ?? -1],
+      q: '',
+      page: 1,
+    }),
+    enabled: target !== undefined,
+  })
+  const carryingBoth = both.data?.meta.total_count
   const { lines, clashes } = mergeOutcome(
     detail,
     target?.name ?? '',
     targetBudgets,
+    carryingBoth,
   )
   const titleId = useId()
   const descriptionId = useId()
@@ -152,12 +187,16 @@ export function MergeConfirmDialog({
   const merging = mergeTag.isPending
   const confirm = () => {
     if (!target || merging) return
-    // A 404 means a tag is gone: retrying can't help, so the picker opens again.
-    mergeTag.mutate(target.id, {
-      onError: (error) => {
+    // A 404 means a tag is gone: retrying can't help, so the picker opens again. A promise, not mutate's callbacks:
+    // the merge closes the details this dialog sits in, and only the promise still settles once they are gone.
+    mergeTag.mutateAsync(target.id).then(
+      () => {
+        onMerged(target)
+      },
+      (error: unknown) => {
         if (isNotFound(error)) onTargetGone()
       },
-    })
+    )
   }
 
   return (
@@ -177,6 +216,16 @@ export function MergeConfirmDialog({
           {tag.name} is removed. This can’t be undone.
         </p>
         <CountRows lines={lines} />
+        {carryingBoth === undefined &&
+          (both.isLoadingError ? (
+            <RetryAlert onRetry={() => void both.refetch()}>
+              Couldn’t count what moves to {target?.name}.
+            </RetryAlert>
+          ) : (
+            <p className="m-0 text-sm text-text-muted">
+              Checking transactions…
+            </p>
+          ))}
         {targetBudgets === undefined &&
           (targetDetail.isLoadingError ? (
             !targetGone && (

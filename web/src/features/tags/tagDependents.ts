@@ -39,13 +39,15 @@ export function deleteLines(detail: TagDetail): CountLine[] {
   return lines
 }
 
-// What merging moves to the target, and the budgets it drops. Until the target's budgets are known (undefined),
-// the budgets get no row: a count before the clashes are known could be wrong.
-// Subscriptions sit under transactions, so that late budget row never pushes them down.
+// What merging moves to the target, and the budgets it drops. A transaction already carrying the target gains
+// nothing, so only the rest count, and none is no row. Until those (carryingBoth) are known, there are no rows at
+// all; until the target's budgets are known, the budgets get none: a count before the clashes are known could be
+// wrong. Subscriptions sit under transactions, so that late budget row never pushes them down.
 export function mergeOutcome(
   source: TagDetail,
   targetName: string,
   targetBudgets: TagBudget[] | undefined,
+  carryingBoth: number | undefined,
 ) {
   const clashes: BudgetClash[] = []
   const moving: TagBudget[] = []
@@ -60,13 +62,11 @@ export function mergeOutcome(
   }
   const movesTo = (count: number) =>
     `${inTheNumber(count, 'moves', 'move')} to ${targetName}`
-  const lines: CountLine[] = [
-    {
-      noun: 'transaction',
-      count: source.transaction_count,
-      says: movesTo(source.transaction_count),
-    },
-  ]
+  if (carryingBoth === undefined) return { lines: [], clashes }
+  const lines: CountLine[] = []
+  const gaining = source.transaction_count - carryingBoth
+  if (gaining > 0)
+    lines.push({ noun: 'transaction', count: gaining, says: movesTo(gaining) })
   if (source.subscription_count > 0)
     lines.push({
       noun: 'subscription',

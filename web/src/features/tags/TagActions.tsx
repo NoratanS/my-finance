@@ -11,6 +11,7 @@ import {
   MergePickerDialog,
 } from '@/features/tags/MergeTagDialogs'
 import { RenameTagDialog } from '@/features/tags/RenameTagDialog'
+import { tagCard } from '@/features/tags/TagCard'
 import { TagColourDialog } from '@/features/tags/TagColourDialog'
 import type { TagPeriod } from '@/features/tags/tagPeriods'
 import { tagQueries } from '@/features/tags/tagQueries'
@@ -26,6 +27,7 @@ export function TagActions({
   detail,
   currency,
   period,
+  onRemoved,
 }: {
   tag: Tag
   tags: Tag[]
@@ -33,6 +35,8 @@ export function TagActions({
   detail: TagDetail
   currency: Currency
   period: TagPeriod
+  // The tag is gone, deleted or merged: what to say, and where focus goes (the page's heading when none).
+  onRemoved: (says: string, focus: HTMLElement | undefined) => void
 }) {
   const renameRef = useRef<HTMLDialogElement>(null)
   const rename = useModal(renameRef, 'rename-tag')
@@ -171,6 +175,12 @@ export function TagActions({
         onTargetGone={() => {
           sendBackToPicker(target)
         }}
+        onMerged={(kept) => {
+          onRemoved(
+            `Merged “${tag.name}” into “${kept.name}”.`,
+            tagCard(kept.id),
+          )
+        }}
       />
       <DeleteTagDialog
         key={deleteDialog.key}
@@ -186,6 +196,9 @@ export function TagActions({
               }
             : undefined
         }
+        onDeleted={(nextCard) => {
+          onRemoved(`Deleted the tag “${tag.name}”.`, nextCard)
+        }}
       />
     </>
   )

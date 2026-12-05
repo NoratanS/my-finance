@@ -6,6 +6,7 @@ import { server } from '@/test/server'
 import { renderApp } from '@/test/renderApp'
 import { type Problem, signedInAs } from '@/test/sessionHandlers'
 import {
+  carryingBoth,
   type Tag,
   tag,
   tagDetail,
@@ -14,6 +15,7 @@ import {
   tagDetailUntilGone,
   tagsListed,
 } from '@/test/tagHandlers'
+import { transactionPage } from '@/test/transactionHandlers'
 
 const restaurant = tag(7, 'Restaurant', { colour: 'sky', transaction_count: 3 })
 const eatingOut = tag(8, 'Eating out')
@@ -87,6 +89,7 @@ test('renaming to a name I already have offers to merge into that tag, confirms 
   let merged: { id: string; body: RequestBody<'mergeTag'> } | undefined
   server.use(
     signedInAs(),
+    carryingBoth(0),
     tagsListed([restaurant, eatingOut]),
     handler,
     http.patch('/api/tags/:id', () =>
@@ -163,6 +166,7 @@ test('renaming to a name I already have offers to merge into that tag, confirms 
 test('Merge into… picks the tag to keep from my other tags A–Z, then confirms', async () => {
   server.use(
     signedInAs(),
+    carryingBoth(0),
     tagsListed([restaurant, eatingOut, alcohol]),
     tagDetailShown(tagDetail({ transaction_count: 3 })),
   )
@@ -178,7 +182,7 @@ test('Merge into… picks the tag to keep from my other tags A–Z, then confirm
     within(keep)
       .getAllByRole('option')
       .map((option) => option.textContent),
-  ).toEqual(['Alcohol', 'Eating out'])
+  ).toEqual(['Choose a tag…', 'Alcohol', 'Eating out'])
   await user.selectOptions(keep, 'Eating out')
   await user.click(within(picker).getByRole('button', { name: 'Continue' }))
 
@@ -355,6 +359,7 @@ const confirmMergeIntoEatingOut = async (
 test('the merge confirmation says which budgets move, names a budget both tags have for the same dates, and has no subscription row for a tag on none', async () => {
   server.use(
     signedInAs(),
+    carryingBoth(0),
     tagsListed([restaurant, eatingOut]),
     tagDetailsById({
       7: tagDetail({
@@ -399,6 +404,7 @@ test('the merge confirmation says which budgets move, names a budget both tags h
 test('the merge confirmation says how many subscriptions move, under the transactions', async () => {
   server.use(
     signedInAs(),
+    carryingBoth(0),
     tagsListed([restaurant, eatingOut]),
     tagDetailsById({
       7: tagDetail({ transaction_count: 14, subscription_count: 1 }),
@@ -417,6 +423,7 @@ test('the merge confirmation says how many subscriptions move, under the transac
 test('with only overlapping budgets, the merge confirmation counts them all as moving and names no clash', async () => {
   server.use(
     signedInAs(),
+    carryingBoth(0),
     tagsListed([restaurant, eatingOut, alcohol]),
     tagDetailsById({
       7: tagDetail({
@@ -457,6 +464,7 @@ test('with only overlapping budgets, the merge confirmation counts them all as m
 test('when the target’s budgets can’t load, the merge confirmation counts no budgets and offers a retry', async () => {
   server.use(
     signedInAs(),
+    carryingBoth(0),
     tagsListed([restaurant, eatingOut]),
     http.get('/api/tags/:id', ({ params }) =>
       params.id === '7'
@@ -486,6 +494,7 @@ test('when the target’s budgets can’t load, the merge confirmation counts no
 test('until the target’s budgets load, the merge confirmation says it is checking them and counts no budgets', async () => {
   server.use(
     signedInAs(),
+    carryingBoth(0),
     tagsListed([restaurant, eatingOut]),
     http.get('/api/tags/:id', async ({ params }) => {
       if (params.id !== '7') await delay('infinite')
@@ -511,6 +520,7 @@ test('until the target’s budgets load, the merge confirmation says it is check
 test('a target deleted elsewhere before its budgets load sends the merge back to the picker, which says so', async () => {
   server.use(
     signedInAs(),
+    carryingBoth(0),
     tagsListed([restaurant, eatingOut, alcohol]),
     http.get('/api/tags/:id', ({ params }) =>
       params.id === '7'
@@ -605,6 +615,7 @@ test('Merge into… is off when there is no other tag to keep', async () => {
 test('a target deleted elsewhere sends the merge back to the picker, which says so and no longer offers it', async () => {
   server.use(
     signedInAs(),
+    carryingBoth(0),
     tagsListed([restaurant, eatingOut, alcohol]),
     tagDetailShown(),
     http.post('/api/tags/:tagId/merges', () => {
@@ -642,6 +653,269 @@ test('a target deleted elsewhere sends the merge back to the picker, which says 
     within(within(again).getByLabelText('Tag to keep'))
       .getAllByRole('option')
       .map((option) => option.textContent),
-  ).toEqual(['Alcohol'])
+  ).toEqual(['Choose a tag…', 'Alcohol'])
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+})
+
+const tagsStatus = () => screen.getByRole('status')
+
+test('after a tag is deleted, focus moves to the card after it and a status says so', async () => {
+  const { state: detail, handler } = tagDetailUntilGone(restaurant.id, 3)
+  server.use(
+    signedInAs(),
+    tagsListed([restaurant, eatingOut]),
+    handler,
+    http.delete('/api/tags/:id', () => {
+      detail.gone = true
+      server.use(tagsListed([eatingOut]))
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const { user } = renderApp('/tags?tag=7')
+
+  const menu = await openTagMenu(user, 'Restaurant')
+  await user.click(within(menu).getByRole('menuitem', { name: 'Delete tag' }))
+  await user.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', {
+      name: 'Delete tag',
+    }),
+  )
+
+  await waitFor(() => {
+    expect(screen.getByRole('link', { name: /^Eating out/ })).toHaveFocus()
+  })
+  expect(tagsStatus()).toHaveTextContent('Deleted the tag “Restaurant”.')
+})
+
+test('after the last card’s tag is deleted, focus moves to the Tags heading', async () => {
+  const { state: detail, handler } = tagDetailUntilGone(restaurant.id, 3)
+  server.use(
+    signedInAs(),
+    tagsListed([eatingOut, restaurant]),
+    handler,
+    http.delete('/api/tags/:id', () => {
+      detail.gone = true
+      server.use(tagsListed([eatingOut]))
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const { user } = renderApp('/tags?tag=7')
+
+  const menu = await openTagMenu(user, 'Restaurant')
+  await user.click(within(menu).getByRole('menuitem', { name: 'Delete tag' }))
+  await user.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', {
+      name: 'Delete tag',
+    }),
+  )
+
+  await waitFor(() => {
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Tags' }),
+    ).toHaveFocus()
+  })
+  expect(tagsStatus()).toHaveTextContent('Deleted the tag “Restaurant”.')
+})
+
+test('after a merge, focus moves to the kept tag’s card and a status says so', async () => {
+  const { state: detail, handler } = tagDetailUntilGone(restaurant.id, 3)
+  server.use(
+    signedInAs(),
+    carryingBoth(0),
+    tagsListed([restaurant, alcohol, eatingOut]),
+    handler,
+    http.post('/api/tags/:tagId/merges', () => {
+      detail.gone = true
+      server.use(tagsListed([alcohol, { ...eatingOut, transaction_count: 3 }]))
+      return HttpResponse.json<Tag>(eatingOut, { status: 201 })
+    }),
+  )
+  const { user } = renderApp('/tags?tag=7')
+
+  const menu = await openTagMenu(user, 'Restaurant')
+  await user.click(within(menu).getByRole('menuitem', { name: 'Merge into…' }))
+  const picker = screen.getByRole('dialog', {
+    name: 'Merge “Restaurant” into…',
+  })
+  await user.selectOptions(
+    within(picker).getByLabelText('Tag to keep'),
+    'Eating out',
+  )
+  await user.click(within(picker).getByRole('button', { name: 'Continue' }))
+  await user.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', {
+      name: 'Merge tags',
+    }),
+  )
+
+  await waitFor(() => {
+    expect(screen.getByRole('link', { name: /^Eating out/ })).toHaveFocus()
+  })
+  expect(tagsStatus()).toHaveTextContent(
+    'Merged “Restaurant” into “Eating out”.',
+  )
+})
+
+test('the merge confirmation counts only the transactions that gain the kept tag', async () => {
+  let asked: URLSearchParams | undefined
+  server.use(
+    signedInAs(),
+    tagsListed([restaurant, eatingOut]),
+    tagDetailShown(tagDetail({ transaction_count: 3 })),
+    http.get('/api/transactions', ({ request }) => {
+      asked = new URL(request.url).searchParams
+      return HttpResponse.json(
+        transactionPage([], { total_count: 2, period: 'all' }),
+      )
+    }),
+  )
+  const { user } = renderApp('/tags?tag=7')
+
+  const menu = await openTagMenu(user, 'Restaurant')
+  await user.click(within(menu).getByRole('menuitem', { name: 'Merge into…' }))
+  const picker = screen.getByRole('dialog', {
+    name: 'Merge “Restaurant” into…',
+  })
+  await user.selectOptions(
+    within(picker).getByLabelText('Tag to keep'),
+    'Eating out',
+  )
+  await user.click(within(picker).getByRole('button', { name: 'Continue' }))
+
+  const confirm = screen.getByRole('alertdialog', {
+    name: 'Merge “Restaurant” into “Eating out”?',
+  })
+  await waitFor(() => {
+    expect(confirm).toHaveTextContent('1 transactionmoves to Eating out')
+  })
+  expect(asked?.get('period')).toBe('all')
+  expect(asked?.getAll('tag_ids[]')).toEqual(['7', '8'])
+})
+
+test('when every transaction already carries the kept tag, the merge confirmation has no transactions row', async () => {
+  server.use(
+    signedInAs(),
+    tagsListed([restaurant, eatingOut]),
+    tagDetailShown(tagDetail({ transaction_count: 3 })),
+    carryingBoth(3),
+  )
+  const { user } = renderApp('/tags?tag=7')
+
+  const menu = await openTagMenu(user, 'Restaurant')
+  await user.click(within(menu).getByRole('menuitem', { name: 'Merge into…' }))
+  const picker = screen.getByRole('dialog', {
+    name: 'Merge “Restaurant” into…',
+  })
+  await user.selectOptions(
+    within(picker).getByLabelText('Tag to keep'),
+    'Eating out',
+  )
+  await user.click(within(picker).getByRole('button', { name: 'Continue' }))
+
+  const confirm = screen.getByRole('alertdialog', {
+    name: 'Merge “Restaurant” into “Eating out”?',
+  })
+  await waitFor(() => {
+    expect(confirm).not.toHaveTextContent('Checking')
+  })
+  expect(confirm).not.toHaveTextContent('transaction')
+})
+
+test('Tag to keep starts on Choose a tag…, and Continue asks for one', async () => {
+  server.use(
+    signedInAs(),
+    tagsListed([restaurant, eatingOut, alcohol]),
+    tagDetailShown(tagDetail({ transaction_count: 3 })),
+  )
+  const { user } = renderApp('/tags?tag=7')
+
+  const menu = await openTagMenu(user, 'Restaurant')
+  await user.click(within(menu).getByRole('menuitem', { name: 'Merge into…' }))
+  const picker = screen.getByRole('dialog', {
+    name: 'Merge “Restaurant” into…',
+  })
+  const keep = within(picker).getByLabelText('Tag to keep')
+  expect(keep).toHaveDisplayValue('Choose a tag…')
+  await user.click(within(picker).getByRole('button', { name: 'Continue' }))
+
+  expect(keep).toHaveAccessibleDescription('Choose the tag to keep.')
+  expect(keep).toHaveFocus()
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+})
+
+test('renaming a tag with no transactions to a taken name offers the merge without counting', async () => {
+  const empty = tag(7, 'Restaurant', { transaction_count: 0 })
+  server.use(
+    signedInAs(),
+    tagsListed([empty, eatingOut]),
+    tagDetailShown(tagDetail({ transaction_count: 0 })),
+    http.patch('/api/tags/:id', () =>
+      HttpResponse.json<Problem>(
+        {
+          type: 'tag-name-taken',
+          title: 'You already have a tag with this name',
+          status: 422,
+          existing_id: eatingOut.id,
+          errors: { name: ['taken'] },
+        },
+        { status: 422 },
+      ),
+    ),
+  )
+  const { user } = renderApp('/tags?tag=7')
+
+  const menu = await openTagMenu(user, 'Restaurant')
+  await user.click(within(menu).getByRole('menuitem', { name: 'Rename' }))
+  const rename = screen.getByRole('dialog', { name: 'Rename tag' })
+  await user.clear(within(rename).getByLabelText('Name'))
+  await user.type(within(rename).getByLabelText('Name'), 'Eating out')
+  await user.click(within(rename).getByRole('button', { name: 'Save name' }))
+
+  await within(rename).findByRole('button', { name: 'Merge into Eating out…' })
+  expect(rename).toHaveTextContent('You can merge Restaurant into it instead.')
+  expect(rename).not.toHaveTextContent('0 transactions')
+})
+
+test('until the transactions both tags carry are counted, the merge confirmation says it is checking; a failed count offers a retry', async () => {
+  let fail = true
+  server.use(
+    signedInAs(),
+    tagsListed([restaurant, eatingOut]),
+    tagDetailShown(tagDetail({ transaction_count: 3 })),
+    http.get('/api/transactions', async () => {
+      await delay(50)
+      if (fail)
+        return HttpResponse.json<Problem>(
+          { type: 'about:blank', title: 'Bad request', status: 400 },
+          { status: 400 },
+        )
+      return HttpResponse.json(
+        transactionPage([], { total_count: 1, period: 'all' }),
+      )
+    }),
+  )
+  const { user } = renderApp('/tags?tag=7')
+
+  const menu = await openTagMenu(user, 'Restaurant')
+  await user.click(within(menu).getByRole('menuitem', { name: 'Merge into…' }))
+  const picker = screen.getByRole('dialog', {
+    name: 'Merge “Restaurant” into…',
+  })
+  await user.selectOptions(
+    within(picker).getByLabelText('Tag to keep'),
+    'Eating out',
+  )
+  await user.click(within(picker).getByRole('button', { name: 'Continue' }))
+
+  const confirm = screen.getByRole('alertdialog')
+  expect(confirm).toHaveTextContent('Checking transactions…')
+  expect(confirm).not.toHaveTextContent('move to')
+  const alert = await within(confirm).findByRole('alert')
+  expect(alert).toHaveTextContent('Couldn’t count what moves to Eating out.')
+  fail = false
+  await user.click(within(alert).getByRole('button', { name: 'Try again' }))
+
+  await waitFor(() => {
+    expect(confirm).toHaveTextContent('2 transactionsmove to Eating out')
+  })
 })

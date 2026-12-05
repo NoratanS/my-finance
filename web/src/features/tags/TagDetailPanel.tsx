@@ -55,6 +55,7 @@ export function TagDetailPanel({
   period,
   currency,
   listScrollY,
+  onRemoved,
 }: {
   tag: Tag
   // Every tag in the list, for Merge into… and a rename to a taken name.
@@ -65,6 +66,7 @@ export function TagDetailPanel({
   currency: Currency
   // Where the list was scrolled, for a phone's Back to return to.
   listScrollY: RefObject<number>
+  onRemoved: (says: string, focus: HTMLElement | undefined) => void
 }) {
   const detail = useQuery(tagQueries.detail(tag.id, period))
 
@@ -129,6 +131,7 @@ export function TagDetailPanel({
           detail={detail.data}
           currency={currency}
           period={period}
+          onRemoved={onRemoved}
         />
       }
     >

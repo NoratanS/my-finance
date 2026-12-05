@@ -28,12 +28,13 @@ type Picker = 'add' | 'remove'
 const quietButtonClass =
   'cursor-pointer rounded-full border-0 bg-white/10 font-semibold text-text disabled:cursor-not-allowed disabled:opacity-50'
 
-// alreadyTagged: every row showed every picked tag, so an empty result means there was nothing to add.
+// alreadyHad: the rows that showed every picked tag; all of them means an empty result had nothing to add.
 type Added = {
   result: Result
   tagNames: string
+  tagCount: number
   rows: number
-  alreadyTagged: boolean
+  alreadyHad: number
 }
 type Removed = { result: Result; removedLabel: string }
 type Outcome = { key: number } & (
@@ -81,9 +82,9 @@ export function BulkTagging({
   }
   const addTags = (tagIds: number[]) => {
     const rows = selected.length
-    const alreadyTagged = selected.every((row) =>
+    const alreadyHad = selected.filter((row) =>
       tagIds.every((tagId) => row.tags.some((chip) => chip.id === tagId)),
-    )
+    ).length
     const names = aToZ(
       (tags.data?.data ?? []).filter((tag) => tagIds.includes(tag.id)),
     ).map((tag) => tag.name)
@@ -97,8 +98,9 @@ export function BulkTagging({
             action: 'add',
             result,
             tagNames: and.format(names),
+            tagCount: tagIds.length,
             rows,
-            alreadyTagged,
+            alreadyHad,
           }))
           setPicking(undefined)
           onSelect([])
@@ -253,7 +255,7 @@ export function BulkTagging({
 
 // What an addition did, with Show them for the skipped rows and Undo for the links it made.
 function AddResult({
-  outcome: { result, tagNames, rows, alreadyTagged },
+  outcome: { result, tagNames, tagCount, rows, alreadyHad },
   onShow,
   onDismiss,
 }: {
@@ -264,6 +266,7 @@ function AddResult({
   const undo = useUndoBulkTagging('add')
   const changed = result.changed.length
   const skipped = result.skipped_ids.length
+  const alreadyTagged = alreadyHad === rows
   const showSkipped = () => {
     onShow(result.skipped_ids)
     // The rows are on the page already; focusing the first scrolls to it, and keyboard users land there.
@@ -299,7 +302,9 @@ function AddResult({
             ? `Skipped ${countOf(skipped, 'transaction')} that would pass ${String(tagLimit)} tags.`
             : changed === 0 && !alreadyTagged
               ? 'The transactions or tags changed elsewhere.'
-              : undefined
+              : changed > 0 && alreadyHad > 0
+                ? `${String(alreadyHad)} already had ${tagCount === 1 ? 'it' : 'them'}.`
+                : undefined
       }
       onDismiss={onDismiss}
     >

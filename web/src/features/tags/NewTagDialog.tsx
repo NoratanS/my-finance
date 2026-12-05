@@ -79,6 +79,7 @@ export function NewTagDialog({
   const colourId = `${fieldId}-colour`
   const groupFieldId = `${fieldId}-group`
   const newGroupRef = useRef<HTMLDialogElement>(null)
+  const groupSelectRef = useRef<HTMLSelectElement>(null)
   // Its own key, so a fresh New group form leaves what's typed here.
   const newGroup = useModal(newGroupRef, 'new-group')
 
@@ -171,6 +172,7 @@ export function NewTagDialog({
             </label>
             {/* Controlled: picking New group… leaves the last group shown until the new one is created. */}
             <select
+              ref={groupSelectRef}
               id={groupFieldId}
               disabled={saving}
               aria-invalid={errors.group_id ? true : undefined}
@@ -224,6 +226,7 @@ export function NewTagDialog({
         ref={newGroupRef}
         onSaved={(group) => {
           setValue('group_id', group.id)
+          groupSelectRef.current?.focus()
         }}
       />
     </>

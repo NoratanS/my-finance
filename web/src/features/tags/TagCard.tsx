@@ -9,6 +9,18 @@ import { countOf } from '@/lib/countOf'
 type Currency = components['schemas']['Currency']
 type Tag = components['schemas']['Tag']
 
+// A tag's card on the page, found by the id it carries; focus goes here after a dialog acts on the tag.
+export const tagCard = (id: number) =>
+  document.querySelector<HTMLElement>(`[data-tag-id="${String(id)}"]`) ??
+  undefined
+
+// The card after this tag's in reading order, while the tag's own card is still there.
+export function tagCardAfter(id: number) {
+  const cards = [...document.querySelectorAll<HTMLElement>('[data-tag-id]')]
+  const at = cards.findIndex((card) => card.dataset.tagId === String(id))
+  return at < 0 ? undefined : cards[at + 1]
+}
+
 // One line, shrinking with a narrow card (two to a phone row) so 999 999,99 PLN still fits.
 const totalClass =
   'text-[length:min(1.25rem,11cqi)] leading-[1.2] font-[650] tracking-[-0.012em] whitespace-nowrap tabular-nums'
@@ -32,7 +44,7 @@ export function TagCard({
       <Link
         to={{ search: tagsPageSearch(period, selected ? undefined : tag.id) }}
         aria-current={selected || undefined}
-        // Where focus returns when the tablet's details sheet closes.
+        // Where focus returns when the tablet's details sheet closes, or after a delete or merge (tagCard).
         data-tag-id={tag.id}
         className="@container flex flex-auto flex-col gap-0.5 rounded-[20px] bg-surface px-5 py-4 text-text no-underline hover:bg-surface-hover aria-[current=true]:shadow-[inset_0_0_0_2px_var(--color-accent)]"
       >

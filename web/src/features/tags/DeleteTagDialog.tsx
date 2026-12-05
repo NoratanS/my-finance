@@ -1,19 +1,10 @@
-import { useId, type RefObject } from 'react'
+import { useId, useRef, type RefObject } from 'react'
 import type { components } from '@/api/schema'
-import { autofocus } from '@/components/ui/autofocus'
-import {
-  dangerButtonClass,
-  ghostButtonClass,
-  tintedButtonClass,
-} from '@/components/ui/buttonStyles'
-import {
-  dialogClass,
-  dialogTitleClass,
-  dialogWidthClass,
-} from '@/components/ui/dialogStyles'
+import { tintedButtonClass } from '@/components/ui/buttonStyles'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { labelClass } from '@/components/ui/fieldStyles'
-import { RetryAlert } from '@/components/ui/RetryAlert'
 import { CountRows } from '@/features/tags/CountRows'
+import { tagCardAfter } from '@/features/tags/TagCard'
 import { deleteLines } from '@/features/tags/tagDependents'
 import type { TagPeriod } from '@/features/tags/tagPeriods'
 import { useDeleteTag } from '@/features/tags/useDeleteTag'
@@ -28,6 +19,7 @@ export function DeleteTagDialog({
   detail,
   period,
   onMerge,
+  onDeleted,
 }: {
   ref: RefObject<HTMLDialogElement | null>
   tag: Tag
@@ -35,74 +27,45 @@ export function DeleteTagDialog({
   period: TagPeriod
   // None when there is no other tag to merge into.
   onMerge: (() => void) | undefined
+  // With the card that followed the tag's, for focus to move to; none when it was the last.
+  onDeleted: (nextCard: HTMLElement | undefined) => void
 }) {
   const deleteTag = useDeleteTag(tag.id, period)
-  const titleId = useId()
-  const descriptionId = useId()
   const mergeId = useId()
-
-  const close = () => {
-    ref.current?.close()
-  }
-  const deleting = deleteTag.isPending
-  const confirm = () => {
-    if (deleting) return
-    deleteTag.mutate()
-  }
-
+  // Found as Delete is pressed: once the tag is gone, so is its card and its place in the list.
+  const nextCard = useRef<HTMLElement>(undefined)
   return (
-    <dialog
+    <ConfirmDialog
       ref={ref}
-      role="alertdialog"
-      aria-labelledby={titleId}
-      aria-describedby={descriptionId}
-      className={`${dialogClass} ${dialogWidthClass} p-7`}
+      layout="centred"
+      title={`Delete the tag “${tag.name}”?`}
+      description="The transactions stay. They lose this tag, and this can’t be undone."
+      confirmLabel="Delete tag"
+      failure="Couldn’t delete the tag."
+      onConfirm={() => {
+        nextCard.current = tagCardAfter(tag.id)
+        return deleteTag.mutateAsync()
+      }}
+      onDone={() => {
+        onDeleted(nextCard.current)
+      }}
     >
-      <div className="flex flex-col gap-4" aria-busy={deleting}>
-        <h2 id={titleId} className={dialogTitleClass}>
-          Delete the tag “{tag.name}”?
-        </h2>
-        <p id={descriptionId} className="m-0 text-text-muted">
-          The transactions stay. They lose this tag, and this can’t be undone.
-        </p>
-        <CountRows lines={deleteLines(detail)} />
-        {onMerge && (
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <span id={mergeId} className={labelClass}>
-              Or keep everything by merging it into another tag
-            </span>
-            <button
-              type="button"
-              aria-describedby={mergeId}
-              onClick={onMerge}
-              className={tintedButtonClass}
-            >
-              Merge…
-            </button>
-          </div>
-        )}
-        {deleteTag.isError && (
-          <RetryAlert onRetry={confirm}>Couldn’t delete the tag.</RetryAlert>
-        )}
-        <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
-          <button
-            ref={autofocus}
-            type="button"
-            onClick={close}
-            className={ghostButtonClass}
-          >
-            Cancel
-          </button>
+      <CountRows lines={deleteLines(detail)} />
+      {onMerge && (
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <span id={mergeId} className={labelClass}>
+            Or keep everything by merging it into another tag
+          </span>
           <button
             type="button"
-            aria-disabled={deleting}
-            onClick={confirm}
-            className={dangerButtonClass}
+            aria-describedby={mergeId}
+            onClick={onMerge}
+            className={tintedButtonClass}
           >
-            {deleting ? 'Deleting…' : 'Delete tag'}
+            Merge…
           </button>
         </div>
-      </div>
-    </dialog>
+      )}
+    </ConfirmDialog>
   )
 }

@@ -1,16 +1,6 @@
 import { useId, type RefObject } from 'react'
 import type { components } from '@/api/schema'
-import { autofocus } from '@/components/ui/autofocus'
-import {
-  dangerButtonClass,
-  ghostButtonClass,
-} from '@/components/ui/buttonStyles'
-import {
-  dialogClass,
-  dialogTitleClass,
-  dialogWidthClass,
-} from '@/components/ui/dialogStyles'
-import { RetryAlert } from '@/components/ui/RetryAlert'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { TagChips } from '@/features/tags/TagChips'
 import { useDeleteTagGroup } from '@/features/tags/useDeleteTagGroup'
 
@@ -22,70 +12,38 @@ export function DeleteGroupDialog({
   ref,
   group,
   tags,
+  onDeleted,
 }: {
   ref: RefObject<HTMLDialogElement | null>
   group: TagGroup | undefined
   tags: TagChip[]
+  onDeleted: (group: TagGroup) => void
 }) {
   const deleteGroup = useDeleteTagGroup()
-  const titleId = useId()
-  const descriptionId = useId()
   const movesId = useId()
-
-  const close = () => {
-    ref.current?.close()
-  }
-  const deleting = deleteGroup.isPending
-  const confirm = () => {
-    if (!group || deleting) return
-    deleteGroup.mutate(group.id, { onSuccess: close })
-  }
-
   return (
-    <dialog
+    <ConfirmDialog
       ref={ref}
-      role="alertdialog"
-      aria-labelledby={titleId}
-      aria-describedby={descriptionId}
-      className={`${dialogClass} ${dialogWidthClass} p-7`}
+      layout="centred"
+      title={`Delete the group “${group?.name ?? ''}”?`}
+      description="Its tags move to No group. No tag or transaction is deleted."
+      confirmLabel="Delete group"
+      failure="Couldn’t delete the group."
+      onConfirm={async () => {
+        if (group) await deleteGroup.mutateAsync(group.id)
+      }}
+      onDone={() => {
+        if (group) onDeleted(group)
+      }}
     >
-      <div className="flex flex-col gap-4" aria-busy={deleting}>
-        <h2 id={titleId} className={dialogTitleClass}>
-          Delete the group “{group?.name}”?
-        </h2>
-        <p id={descriptionId} className="m-0 text-text-muted">
-          Its tags move to No group. No tag or transaction is deleted.
-        </p>
-        {tags.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 rounded-2xl bg-surface-2 px-4 py-3">
-            <span id={movesId} className="mr-1 text-[13px] text-text-muted">
-              Moves to No group
-            </span>
-            <TagChips tags={tags} labelledBy={movesId} />
-          </div>
-        )}
-        {deleteGroup.isError && (
-          <RetryAlert onRetry={confirm}>Couldn’t delete the group.</RetryAlert>
-        )}
-        <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
-          <button
-            ref={autofocus}
-            type="button"
-            onClick={close}
-            className={ghostButtonClass}
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            aria-disabled={deleting}
-            onClick={confirm}
-            className={dangerButtonClass}
-          >
-            {deleting ? 'Deleting…' : 'Delete group'}
-          </button>
+      {tags.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 rounded-2xl bg-surface-2 px-4 py-3">
+          <span id={movesId} className="mr-1 text-[13px] text-text-muted">
+            Moves to No group
+          </span>
+          <TagChips tags={tags} labelledBy={movesId} />
         </div>
-      </div>
-    </dialog>
+      )}
+    </ConfirmDialog>
   )
 }

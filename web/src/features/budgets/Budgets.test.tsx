@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import type { components } from '@/api/schema'
@@ -677,4 +677,36 @@ test('the first budget, made from the empty state, leaves focus on the header’
   await waitFor(() => {
     expect(screen.getByRole('button', { name: 'New budget' })).toHaveFocus()
   })
+})
+
+test('two clicks on Delete in one tick send one DELETE', async () => {
+  let deletes = 0
+  server.use(
+    signedInAs(),
+    budgetsListed({ active: board }),
+    http.delete('/api/budgets/:id', async () => {
+      deletes += 1
+      await delay(50)
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const { user } = renderApp('/budgets')
+  await screen.findByRole('article', { name: 'Groceries' })
+  await user.click(
+    screen.getByRole('button', { name: /^Delete Groceries budget/ }),
+  )
+  const confirm = within(screen.getByRole('alertdialog')).getByRole('button', {
+    name: 'Delete budget',
+  })
+
+  // Both in one act, so no render lands between them: a guard read from render state would let the second through.
+  act(() => {
+    fireEvent.click(confirm)
+    fireEvent.click(confirm)
+  })
+
+  await waitFor(() => {
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+  expect(deletes).toBe(1)
 })

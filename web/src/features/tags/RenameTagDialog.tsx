@@ -163,8 +163,10 @@ export function RenameTagDialog({
         </div>
         {offer && (
           <p className={`m-0 ${hintClass}`}>
-            You can merge {tag.name} into it instead: its{' '}
-            {countOf(transactionCount, 'transaction')} will carry {offer.name}.
+            You can merge {tag.name} into it instead
+            {transactionCount > 0
+              ? `: its ${countOf(transactionCount, 'transaction')} will carry ${offer.name}.`
+              : '.'}
           </p>
         )}
 

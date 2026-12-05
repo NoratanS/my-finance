@@ -59,6 +59,13 @@ export function TagsPage() {
   const deleteDialogRef = useRef<HTMLDialogElement>(null)
   const deleteDialog = useModal(deleteDialogRef, 'delete-group')
   const [deleting, setDeleting] = useState<TagGroupSummary>()
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  // What a delete or merge did, said politely; focus moves where the page can still be read from.
+  const [removal, setRemoval] = useState('')
+  const afterRemoval = (says: string, focus?: HTMLElement) => {
+    setRemoval(says)
+    ;(focus?.isConnected ? focus : headingRef.current)?.focus()
+  }
   // Where the list was scrolled before a tag opened, for a phone's Back to return to.
   // A layout effect, so it stops listening before the hidden list's clamped scroll can land.
   const listScrollY = useRef(0)
@@ -81,6 +88,8 @@ export function TagsPage() {
           On a phone a selected tag's details take the page, list and all. */}
       <PageHeader
         title="Tags"
+        titleRef={headingRef}
+        titleTabIndex={-1}
         className={`grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-3 md:grid-cols-[minmax(0,1fr)_auto_auto] lg:grid-cols-[minmax(0,1fr)_auto_auto_auto] ${selected ? 'max-md:hidden' : ''}`}
         actions={
           // The empty state offers New tag itself; loading or failed, it stays up here.
@@ -207,10 +216,14 @@ export function TagsPage() {
               period={period}
               currency={session.currency}
               listScrollY={listScrollY}
+              onRemoved={afterRemoval}
             />
           )}
         </div>
       )}
+      <p role="status" className="sr-only">
+        {removal}
+      </p>
       {dropTag && <Navigate replace to={{ search: tagsPageSearch(period) }} />}
       <NewTagDialog key={newTag.key} ref={newTagRef} groups={groups ?? []} />
       <GroupDialog
@@ -223,6 +236,12 @@ export function TagsPage() {
         ref={deleteDialogRef}
         group={deleting}
         tags={tags?.filter((tag) => tag.group_id === deleting?.id) ?? []}
+        // Its tags remount under No group, so no card keeps its place: the heading takes focus.
+        onDeleted={(group) => {
+          afterRemoval(
+            `Deleted the group “${group.name}”. Its tags are in No group.`,
+          )
+        }}
       />
     </>
   )

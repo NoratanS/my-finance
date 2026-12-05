@@ -265,6 +265,32 @@ test('when every row has the tags already, the toast says nothing was added and 
   expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
 })
 
+test('when some rows had the tag already, the toast says how many', async () => {
+  const chip = {
+    id: groceries.id,
+    name: groceries.name,
+    colour: groceries.colour,
+  }
+  server.use(twoPages([{ ...rent, tags: [chip] }, lidl]))
+  bulkAsked('transaction_tag_additions', {
+    changed: [{ id: 2, tag_ids: [3] }],
+    skipped_ids: [],
+  })
+  const { user } = renderApp('/transactions')
+
+  await user.click(await screen.findByRole('checkbox', { name: 'Select Rent' }))
+  await user.click(screen.getByRole('checkbox', { name: 'Select Lidl' }))
+  await user.click(within(toolbar()).getByRole('button', { name: 'Add tags' }))
+  const picker = screen.getByRole('dialog', { name: /^Add tags/ })
+  await user.click(within(picker).getByRole('option', { name: 'Groceries' }))
+  await user.click(within(picker).getByRole('button', { name: 'Add 1 tag' }))
+
+  expect(
+    await screen.findByText('Added Groceries to 1 of 2'),
+  ).toBeInTheDocument()
+  expect(screen.getByText('1 already had it.')).toBeInTheDocument()
+})
+
 test('when every row is skipped, the toast says no tags were added and offers Show them', async () => {
   server.use(twoPages())
   bulkAsked('transaction_tag_additions', { changed: [], skipped_ids: [1, 2] })

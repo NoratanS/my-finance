@@ -1,3 +1,4 @@
+import { transactionPage } from '@/test/transactionHandlers'
 import { delay, http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
 import type { Problem } from '@/test/sessionHandlers'
@@ -112,3 +113,11 @@ export const tagDetailUntilGone = (id: number, transactionCount: number) => {
   })
   return { state, handler }
 }
+
+// How many transactions, all time, already carry both tags of a merge: the transactions list's count.
+export const carryingBoth = (count: number) =>
+  http.get('/api/transactions', () =>
+    HttpResponse.json(
+      transactionPage([], { total_count: count, period: 'all' }),
+    ),
+  )
