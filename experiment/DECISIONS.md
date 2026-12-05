@@ -14,3 +14,5 @@ Calls the run made on the owner's behalf. One line each: `<date> · <where> · <
 - 2026-12-05 · M3 dashboard · Large net, spent and income values wrap before the currency code rather than overflow, at every width — a 40px "+12 345 678,90 PLN" can't fit a 390 card on one line.
 - 2026-12-05 · M3 dashboard · Add transaction sits in the dashboard header (with "+" in the phone bar), not in the TopBar as Main draws it, and is hidden in first run, where the first-run button opens the dialog — that matches Transactions, and the screen keeps one primary.
 - 2026-12-05 · M2-06 · Also switched Signup's and Transactions' `vi.waitFor` calls, beyond #94's two files — the slice AC asks for none left in `web/src`, and it is the same one-line change.
+- 2026-12-05 · M2-06 · Also switched Signup's and Transactions' `vi.waitFor` calls, beyond #94's two files — the slice AC asks for none left in `web/src`, and it is the same one-line change.
+- 2026-12-05 · M2-07 · `scroll-padding-top` takes two TopBar heights (57.25px md, 64.75px lg), not one — the TopBar's padding changes at lg, and #102 asks for the bar's height.

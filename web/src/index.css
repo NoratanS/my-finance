@@ -39,6 +39,14 @@
     line-height: 1.47;
     font-optical-sizing: auto;
     -webkit-font-smoothing: antialiased;
+    /* Bars are fixed, so focus would land under them. Phone: PageHeader min-h. md+: TopBar py-2/py-3 + UserMenu min-h-11 + border; change these with them. */
+    scroll-padding-top: calc(57px + env(safe-area-inset-top));
+    @variant md {
+      scroll-padding-top: calc(3.75rem + 1px);
+    }
+    @variant lg {
+      scroll-padding-top: calc(4.25rem + 1px);
+    }
   }
 
   a:hover {
