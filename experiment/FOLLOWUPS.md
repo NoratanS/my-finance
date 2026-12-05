@@ -28,3 +28,7 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - M4-04: spec helper ConcurrentWrite never rolls back its holder transaction when the write doesn't wait, so a failing race spec hangs instead of failing → rollback in ensure, plus a timeout
 - M4-04: the warning-triangle icon is copied in 3 files (BudgetCard, SubscriptionList, MergeTagDialogs) → components/ui/WarningIcon
 - M4-04: the Transaction#retag! race spec failed once in a full run (seed unknown) → watch for flakiness
+- X-01: BudgetCard.tsx (`size-[44px]`, px card padding + "root is 15px" comment) and SubscriptionsPage.tsx (`size-[44px]`, `min-h-[44px]`) still carry 15px-root pins, left because M5-03 edits both → `size-11`/`min-h-11`/`p-5 md:py-6 md:pr-6 md:pl-8`, no visual change at 16px
+- X-01 regression, for M6-03 to carry: Insights at 390, the Range and Interval selects no longer share a row now that `max-md:text-base` is a real 16px (PlanCard selectClass) → let them share the row (`flex-1 min-w-0`), keeping 16px so iOS doesn't zoom
+- X-01: with the browser font at 20px the desktop TopBar's nav runs under the user menu at 1440 → let the nav scroll or collapse when it doesn't fit
+- X-01: px spacing pins that equal the scale at 16px (`px-[18px]` in dialogs and popovers, `p-[3px]` segments) can go back to scale classes when their files are next touched

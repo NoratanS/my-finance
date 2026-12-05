@@ -205,7 +205,7 @@ function TagSection({
         <h2 id={titleId} className={`${sectionTitleClass} wrap-anywhere`}>
           {title}
         </h2>
-        <span className="flex-auto text-[13px] text-text-muted">{summary}</span>
+        <span className="flex-1 text-[13px] text-text-muted">{summary}</span>
         {actions}
       </div>
       {tags.length > 0 ? (

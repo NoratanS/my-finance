@@ -38,7 +38,7 @@ export function MonthSummaryCard({
   return (
     <section
       aria-label="This month"
-      className={`grid grid-cols-2 gap-x-4 gap-y-4 rounded-3xl bg-surface p-[20px] md:gap-x-6 md:gap-y-6 md:px-[32px] md:py-[28px] ${long ? '' : rowClass}`}
+      className={`grid grid-cols-2 gap-x-4 gap-y-4 rounded-3xl bg-surface p-5 md:gap-x-6 md:gap-y-6 md:px-8 md:py-7 ${long ? '' : rowClass}`}
     >
       <div className="col-span-2 flex min-w-0 flex-col gap-1 border-divider max-md:border-b max-md:pb-4 xl:min-w-auto xl:flex-[999_1_auto]">
         <span className={labelClass}>Net this month</span>

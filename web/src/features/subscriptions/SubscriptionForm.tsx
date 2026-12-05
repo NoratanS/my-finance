@@ -86,9 +86,9 @@ const subscriptionSchema = (currency: Currency, timeZone: string) => {
   }) satisfies z.ZodType<SubscriptionInput>
 }
 
-// The board's tinted button, pinned at 44px: min-h-11 is 41.25 at the 15px root.
+// The board's tinted button.
 const submitClass =
-  'min-h-[44px] press cursor-pointer self-start rounded-full border-0 bg-accent-tint px-5 text-sm font-[650] text-accent aria-disabled:cursor-progress'
+  'min-h-11 press cursor-pointer self-start rounded-full border-0 bg-accent-tint px-5 text-sm font-[650] text-accent aria-disabled:cursor-progress'
 
 type SubscriptionSchema = ReturnType<typeof subscriptionSchema>
 

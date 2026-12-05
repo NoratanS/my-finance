@@ -35,7 +35,6 @@
     background: var(--color-bg);
     color: var(--color-text);
     font-family: var(--font-sans);
-    font-size: 15px;
     line-height: 1.47;
     font-optical-sizing: auto;
     -webkit-font-smoothing: antialiased;
@@ -47,6 +46,11 @@
     @variant lg {
       scroll-padding-top: calc(4.25rem + 1px);
     }
+  }
+
+  /* The root keeps the browser's size, so rem follows the user's setting; body text is the boards' 15px at the default 16. */
+  body {
+    font-size: 0.9375rem;
   }
 
   a:hover {

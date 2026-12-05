@@ -78,7 +78,7 @@ export function DashboardPage() {
               type="button"
               aria-label="Add transaction"
               onClick={openAdd}
-              className={`${primaryButtonClass} inline-flex size-[44px] flex-none items-center justify-center p-0 md:hidden`}
+              className={`${primaryButtonClass} inline-flex size-11 flex-none items-center justify-center p-0 md:hidden`}
             >
               <PlusIcon size={18} />
             </button>
@@ -98,7 +98,7 @@ export function DashboardPage() {
                 ref={setAdd}
                 type="button"
                 onClick={openAdd}
-                className={`${primaryButtonClass} inline-flex min-h-11 flex-none items-center justify-center px-[18px] text-sm max-md:hidden md:col-start-3 md:row-span-2 md:row-start-1`}
+                className={`${primaryButtonClass} inline-flex min-h-11 flex-none items-center justify-center px-4.5 text-sm max-md:hidden md:col-start-3 md:row-span-2 md:row-start-1`}
               >
                 Add transaction
               </button>
@@ -124,7 +124,7 @@ export function DashboardPage() {
               {/* Empty only for the moment between deleting the last one and first run's refetch. */}
               {dashboard.data.recent.length > 0 && (
                 // Main's wrapping row: Budgets (M4) joins Recent here.
-                <div className="flex flex-wrap items-start gap-[24px]">
+                <div className="flex flex-wrap items-start gap-6">
                   <RecentTransactions
                     recent={dashboard.data.recent}
                     currency={session.currency}

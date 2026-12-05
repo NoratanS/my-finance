@@ -14,7 +14,7 @@ const untaggedSearch = filterSearch({
   page: 1,
 }).toString()
 
-// Main's dashed header pill, its sizes in px as the board draws them (the root is 15px); the spaces between its parts keep its accessible name in words.
+// Main's dashed header pill; the spaces between its parts keep its accessible name in words.
 export function UntaggedNudge({
   untagged,
   currency,
@@ -28,7 +28,7 @@ export function UntaggedNudge({
   return (
     <Link
       to={{ pathname: '/transactions', search: untaggedSearch }}
-      className={`box-border inline-flex min-h-[44px] max-w-full press flex-wrap items-center gap-x-[10px] rounded-full border border-dashed border-white/22 px-[16px] py-[6px] text-[14px] text-text-muted no-underline ${className}`}
+      className={`box-border inline-flex min-h-11 max-w-full press flex-wrap items-center gap-x-2.5 rounded-full border border-dashed border-white/22 px-4 py-1.5 text-[14px] text-text-muted no-underline ${className}`}
     >
       <span className="font-semibold text-text">{untagged.count} untagged</span>{' '}
       <span>{formatAmount(untagged.amount, currency)}</span>{' '}

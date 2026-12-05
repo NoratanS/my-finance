@@ -30,9 +30,9 @@ export function RecentTransactions({
     <section
       aria-labelledby="recent-transactions"
       // Main's flex share, so Budgets (M4) can sit beside it; alone it takes the row.
-      className="min-w-0 flex-[1.4_1_480px] rounded-3xl bg-surface px-[12px] pt-[20px] pb-[8px] md:px-[24px] md:pt-[24px] md:pb-[12px]"
+      className="min-w-0 flex-[1.4_1_480px] rounded-3xl bg-surface px-3 pt-5 pb-2 md:px-6 md:pt-6 md:pb-3"
     >
-      <div className="flex items-baseline justify-between gap-4 px-[8px] pb-[8px]">
+      <div className="flex items-baseline justify-between gap-4 px-2 pb-2">
         <h2
           id="recent-transactions"
           className="m-0 text-[20px] leading-[1.2] font-[650] tracking-[-0.012em]"
@@ -54,7 +54,7 @@ export function RecentTransactions({
           >
             <Link
               to={transactionsIn(transaction.date.slice(0, 7))}
-              className="flex min-h-11 items-center gap-[14px] rounded-xl px-[8px] py-[10px] text-text no-underline hover:bg-white/4"
+              className="flex min-h-11 items-center gap-3.5 rounded-xl px-2 py-2.5 text-text no-underline hover:bg-white/4"
             >
               <span className="flex min-w-0 flex-auto flex-col">
                 {transaction.description ? (
