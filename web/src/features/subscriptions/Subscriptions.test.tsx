@@ -11,6 +11,7 @@ import {
   subscription,
   subscriptionsFailing,
   subscriptionsListed,
+  subscriptionsPaying,
   subscriptionsPending,
 } from '@/test/subscriptionHandlers'
 
@@ -64,6 +65,9 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+// The dated line keeps its date together with non-breaking spaces.
+const spaced = (text: string) => text.replaceAll('\u00a0', ' ')
+
 const rowOf = (name: string) =>
   screen.getByRole('row', { name: new RegExp(`^${name}`) })
 
@@ -113,12 +117,12 @@ test('on a phone each subscription is a row with its status line and price', asy
   expect(
     within(list)
       .getAllByRole('listitem')
-      .map((row) => row.textContent),
+      .map((row) => spaced(row.textContent)),
   ).toEqual([
     'OVH domainBills · renews automaticallyOverdue · 27 Nov 202659,88 PLN / yr',
-    'NetflixBills · shared with roommatesin 4 days · 9 Dec 202660,00 PLN / mo',
-    'iCloud+Billsin 9 days · 14 Dec 202612,99 PLN / mo',
-    'SpotifyBillsin 29 days · 3 Jan 202723,99 PLN / mo',
+    'NetflixBills · shared with roommatesIn 4 days · 9 Dec 202660,00 PLN / mo',
+    'iCloud+BillsIn 9 days · 14 Dec 202612,99 PLN / mo',
+    'SpotifyBillsIn 29 days · 3 Jan 202723,99 PLN / mo',
     'Zdrofit gymHealth · on hold until springPaused · 1 Nov 2026129,00 PLN / mo',
   ])
 })
@@ -600,4 +604,252 @@ test('refused tags and notes focus Tags, which comes first on the board', async 
   await waitFor(() => {
     expect(within(form).getByRole('combobox', { name: 'Tags' })).toHaveFocus()
   })
+})
+
+// OVH paid once: a year on from its charge date, no longer overdue.
+const ovhPaid = (row: Subscription) => ({
+  ...row,
+  next_charge_on: '2027-11-27',
+  overdue: false,
+})
+const table = () => screen.getByRole('table')
+const upcoming = () => screen.getByRole('region', { name: 'Upcoming renewals' })
+
+test('Upcoming renewals lists the active charges due within 30 days, overdue first, with their prices', async () => {
+  server.use(
+    signedInAs(),
+    subscriptionsListed([
+      ...board,
+      subscription(16, 'Later', { next_charge_on: '2027-01-05' }),
+    ]),
+  )
+
+  renderApp('/subscriptions')
+
+  await screen.findByRole('table')
+  expect(
+    within(upcoming())
+      .getAllByRole('listitem')
+      .map((row) => spaced(row.textContent)),
+  ).toEqual([
+    'OVH domainOverdue · 27 Nov 202659,88 PLN',
+    'NetflixIn 4 days · 9 Dec 202660,00 PLN',
+    'iCloud+In 9 days · 14 Dec 202612,99 PLN',
+    'SpotifyIn 29 days · 3 Jan 202723,99 PLN',
+  ])
+  // A narrow row wraps before the date, never inside it.
+  expect(within(upcoming()).getByText(/^Overdue/).textContent).toBe(
+    'Overdue · 27\u00a0Nov\u00a02026',
+  )
+})
+
+test('with nothing due in 30 days Upcoming renewals says so', async () => {
+  server.use(
+    signedInAs(),
+    subscriptionsListed([
+      subscription(1, 'Later', { next_charge_on: '2027-01-05' }),
+    ]),
+  )
+
+  renderApp('/subscriptions')
+
+  await screen.findByRole('table')
+  expect(upcoming()).toHaveTextContent(
+    'Upcoming renewalsNothing due in the next 30 days.',
+  )
+})
+
+test('a due row’s ⋯ marks it paid: the charge it showed is sent, a toast says what was recorded, the row moves on', async () => {
+  const paying = subscriptionsPaying(board, ovhPaid)
+  server.use(signedInAs(), ...paying.handlers)
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+
+  await user.click(
+    within(table()).getByRole('button', {
+      name: 'More actions for OVH domain',
+    }),
+  )
+  await user.click(screen.getByRole('menuitem', { name: 'Mark as paid' }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent(
+    'Recorded 59,88 PLN for OVH domain.Next charge 27 Nov 2027.',
+  )
+  expect(paying.sent).toEqual([{ charge_on: '2026-11-27' }])
+  expect(rowOf('OVH domain')).toHaveTextContent(
+    'OVH domainBills · renews automaticallyActive27 Nov 2027in 357 days59,88 PLN / yr4,99 PLN',
+  )
+  expect(upcoming()).not.toHaveTextContent('OVH domain')
+  // Its ⋯ went with its due charge, so focus waits on the title.
+  expect(
+    screen.getByRole('heading', { level: 1, name: 'Subscriptions' }),
+  ).toHaveFocus()
+})
+
+test('a row not yet due has no ⋯, so no menu opens empty', async () => {
+  server.use(signedInAs(), subscriptionsListed(board, totals))
+
+  renderApp('/subscriptions')
+
+  await screen.findByRole('table')
+  expect(
+    screen.queryByRole('button', { name: /^More actions for (?!OVH)/ }),
+  ).not.toBeInTheDocument()
+})
+
+test('by keyboard the menu opens, moves, closes back to ⋯, and paying leaves focus on ⋯ while the row is still overdue', async () => {
+  const behind = subscription(1, 'Gym', {
+    next_charge_on: '2026-10-05',
+    overdue: true,
+  })
+  const paying = subscriptionsPaying([behind], (row) => ({
+    ...row,
+    next_charge_on: '2026-11-05',
+  }))
+  server.use(signedInAs(), ...paying.handlers)
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+  const more = within(table()).getByRole('button', {
+    name: 'More actions for Gym',
+  })
+
+  more.focus()
+  await user.keyboard('{Enter}')
+  expect(screen.getByRole('menuitem', { name: 'Mark as paid' })).toHaveFocus()
+  await user.keyboard('{ArrowDown}{Escape}')
+  expect(more).toHaveFocus()
+  await user.keyboard(' ')
+  await user.keyboard('{Enter}')
+
+  expect(await screen.findByRole('status')).toHaveTextContent(
+    'Recorded 10,00 PLN for Gym.Next charge 5 Nov 2026.',
+  )
+  await waitFor(() => {
+    expect(more).toHaveFocus()
+  })
+  expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+})
+
+test('a double click on Mark as paid sends one request, as the item waits disabled', async () => {
+  let answer = () => {}
+  const paying = subscriptionsPaying(board, ovhPaid, {
+    wait: new Promise((resolve) => {
+      answer = resolve
+    }),
+  })
+  server.use(signedInAs(), ...paying.handlers)
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+
+  await user.click(
+    within(table()).getByRole('button', {
+      name: 'More actions for OVH domain',
+    }),
+  )
+  const item = screen.getByRole('menuitem', { name: 'Mark as paid' })
+  await user.dblClick(item)
+
+  expect(item).toBeDisabled()
+  answer()
+  await screen.findByRole('status')
+  expect(paying.sent).toHaveLength(1)
+})
+
+test('a row whose payment is still on its way keeps Mark as paid disabled while another row pays', async () => {
+  const paying = subscriptionsPaying(
+    [
+      subscription(1, 'Gym', { next_charge_on: '2026-12-01', overdue: true }),
+      subscription(2, 'Paper', { next_charge_on: '2026-12-02', overdue: true }),
+    ],
+    (row) => row,
+    { wait: new Promise(() => {}) },
+  )
+  server.use(signedInAs(), ...paying.handlers)
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+  const payFrom = async (name: string) => {
+    await user.click(
+      within(table()).getByRole('button', { name: `More actions for ${name}` }),
+    )
+    await user.click(screen.getByRole('menuitem', { name: 'Mark as paid' }))
+  }
+
+  await payFrom('Gym')
+  await payFrom('Paper')
+  await user.click(
+    within(table()).getByRole('button', { name: 'More actions for Gym' }),
+  )
+
+  expect(screen.getByRole('menuitem', { name: 'Mark as paid' })).toBeDisabled()
+  expect(paying.sent).toHaveLength(2)
+})
+
+test('on a phone the row’s ⋯ marks it paid the same way', async () => {
+  const paying = subscriptionsPaying(board, ovhPaid)
+  server.use(signedInAs(), ...paying.handlers)
+  const { user } = renderApp('/subscriptions')
+  const list = await screen.findByRole('list', { name: 'Subscriptions' })
+
+  await user.click(
+    within(list).getByRole('button', { name: 'More actions for OVH domain' }),
+  )
+  await user.click(screen.getByRole('menuitem', { name: 'Mark as paid' }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent(
+    'Recorded 59,88 PLN for OVH domain.',
+  )
+  expect(paying.sent).toEqual([{ charge_on: '2026-11-27' }])
+})
+
+test('a charge already paid elsewhere reloads the list and says so', async () => {
+  const refused = subscriptionsPaying(board, ovhPaid, {
+    refusal: {
+      type: 'charge-already-paid',
+      title: 'This charge is already marked paid',
+      status: 422,
+    },
+  })
+  server.use(signedInAs(), ...refused.handlers)
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+
+  await user.click(
+    within(table()).getByRole('button', {
+      name: 'More actions for OVH domain',
+    }),
+  )
+  await user.click(screen.getByRole('menuitem', { name: 'Mark as paid' }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent(
+    'Already marked paid.',
+  )
+  // The other tab's payment shows: the row moved on.
+  expect(rowOf('OVH domain')).toHaveTextContent('27 Nov 2027')
+})
+
+test('any other failure names the service and leaves the row as it was', async () => {
+  server.use(
+    signedInAs(),
+    subscriptionsListed(board, totals),
+    http.post('/api/subscriptions/:subscription_id/payments', () =>
+      HttpResponse.json<Problem>(
+        { type: 'about:blank', title: 'Server error', status: 500 },
+        { status: 500 },
+      ),
+    ),
+  )
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+
+  await user.click(
+    within(table()).getByRole('button', {
+      name: 'More actions for OVH domain',
+    }),
+  )
+  await user.click(screen.getByRole('menuitem', { name: 'Mark as paid' }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent(
+    'Couldn’t mark OVH domain paid.',
+  )
+  expect(rowOf('OVH domain')).toHaveTextContent('27 Nov 2026Overdue')
 })

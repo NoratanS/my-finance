@@ -85,7 +85,7 @@ export function BudgetCard({
         </div>
         {over ? (
           <div className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-over">
-            <WarningIcon />
+            <WarningIcon size={14} />
             Over budget
           </div>
         ) : (

@@ -255,6 +255,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/subscriptions/{subscription_id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscription_id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marks the subscription's due charge paid: records it as an expense and moves the next charge one step */
+        post: operations["createSubscriptionPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/subscriptions": {
         parameters: {
             query?: never;
@@ -766,6 +785,10 @@ export interface components {
             next_charge_on: string;
             notes?: string;
             tag_ids?: number[] | null;
+        };
+        SubscriptionPaymentInput: {
+            /** Format: date */
+            charge_on: string;
         };
         SubscriptionList: {
             data: components["schemas"]["Subscription"][];
@@ -1815,6 +1838,73 @@ export interface operations {
                 headers: {
                     /** @description Seconds to wait before trying again */
                     "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createSubscriptionPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscription_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SubscriptionPaymentInput"];
+            };
+        };
+        responses: {
+            /** @description recorded, with the subscription's next charge one step on */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subscription"];
+                    "application/problem+json": components["schemas"]["Subscription"];
+                };
+            };
+            /** @description charge_on is missing or not a calendar date */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description another user's subscription, or a tag that is gone or another user's (type tag-not-found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description already paid (type charge-already-paid), not due yet (charge_on) or not active (status) */
+            422: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {

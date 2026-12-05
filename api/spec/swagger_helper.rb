@@ -516,6 +516,12 @@ RSpec.configure do |config|
             },
             required: %w[ name price cadence next_charge_on ]
           },
+          # The charge the page showed; any other date is already paid (charge-already-paid), so a double press pays once.
+          SubscriptionPaymentInput: {
+            type: :object,
+            properties: { charge_on: { type: :string, format: :date } },
+            required: %w[ charge_on ]
+          },
           SubscriptionList: {
             type: :object,
             properties: {

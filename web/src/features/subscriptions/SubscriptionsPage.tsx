@@ -1,10 +1,16 @@
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
+import {
+  useQuery,
+  useQueryClient,
+  useSuspenseQuery,
+} from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import type { components } from '@/api/schema'
 import { primaryButtonClass } from '@/components/ui/buttonStyles'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { PlusIcon } from '@/components/ui/PlusIcon'
 import { RetryAlert } from '@/components/ui/RetryAlert'
+import { Toast } from '@/components/ui/Toast'
 import { isShown } from '@/components/ui/useSheetDrag'
 import {
   pageHeaderLineClass,
@@ -13,16 +19,64 @@ import {
 import { sessionQueries } from '@/features/auth/sessionQueries'
 import { AddSubscriptionCard } from '@/features/subscriptions/AddSubscriptionCard'
 import { SubscriptionDialog } from '@/features/subscriptions/SubscriptionDialog'
+import { isDue } from '@/features/subscriptions/SubscriptionActions'
 import { SubscriptionList } from '@/features/subscriptions/SubscriptionList'
 import { subscriptionQueries } from '@/features/subscriptions/subscriptionQueries'
 import { SubscriptionSummary } from '@/features/subscriptions/SubscriptionSummary'
-import { todayIn } from '@/lib/dates'
+import { UpcomingRenewals } from '@/features/subscriptions/UpcomingRenewals'
+import {
+  isAlreadyPaid,
+  useMarkPaid,
+  usePayingIds,
+} from '@/features/subscriptions/useMarkPaid'
+import { formatCalendarDate, todayIn } from '@/lib/dates'
+import { formatAmount } from '@/lib/money'
+
+type Subscription = components['schemas']['Subscription']
+type Notice = { key: number; title: string; detail?: string; failed?: boolean }
 
 export function SubscriptionsPage() {
   const { data: session } = useSuspenseQuery(sessionQueries.current())
   const list = useQuery(subscriptionQueries.list())
   // Active and paused; cancelled ones wait for M5-05's Cancelled switch.
   const current = list.data?.data.filter(({ status }) => status !== 'cancelled')
+  const today = todayIn(session.time_zone)
+
+  const queryClient = useQueryClient()
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  const pay = useMarkPaid()
+  const payingIds = usePayingIds()
+  const [notice, setNotice] = useState<Notice>()
+  const notify = (message: Omit<Notice, 'key'>) => {
+    setNotice((shown) => ({ ...message, key: (shown?.key ?? 0) + 1 }))
+  }
+  // Here, not in the row: a row that is no longer due loses its ⋯ before a callback there could run.
+  // Answers whether the row is still due, so its ⋯ keeps focus; otherwise focus goes to the title.
+  const markPaid = async (subscription: Subscription) => {
+    const price = formatAmount(subscription.price, session.currency)
+    let shown: Subscription | undefined
+    try {
+      shown = await pay.mutateAsync(subscription)
+      notify({
+        title: `Recorded ${price} for ${subscription.name}.`,
+        detail: `Next charge ${formatCalendarDate(shown.next_charge_on)}.`,
+      })
+    } catch (error) {
+      notify({
+        title: isAlreadyPaid(error)
+          ? 'Already marked paid.'
+          : `Couldn’t mark ${subscription.name} paid.`,
+        failed: true,
+      })
+      shown = queryClient
+        .getQueryData(subscriptionQueries.list().queryKey)
+        ?.data.find(({ id }) => id === subscription.id)
+    }
+    const staysDue =
+      shown !== undefined && isDue(shown, todayIn(session.time_zone))
+    if (!staysDue) titleRef.current?.focus()
+    return staysDue
+  }
 
   const cardRef = useRef<HTMLDivElement>(null)
   const serviceRef = useRef<HTMLInputElement>(null)
@@ -45,13 +99,15 @@ export function SubscriptionsPage() {
     <>
       <PageHeader
         title="Subscriptions"
+        titleRef={titleRef}
+        titleTabIndex={-1}
         className="flex flex-col gap-1"
         actions={
           <button
             type="button"
             aria-label="Add subscription"
             onClick={openSheet}
-            className={`${primaryButtonClass} inline-flex size-[44px] flex-none items-center justify-center p-0 md:hidden`}
+            className={`${primaryButtonClass} inline-flex size-11 flex-none items-center justify-center p-0 md:hidden`}
           >
             <PlusIcon size={18} />
           </button>
@@ -83,7 +139,9 @@ export function SubscriptionsPage() {
                 <SubscriptionList
                   subscriptions={current}
                   currency={session.currency}
-                  today={todayIn(session.time_zone)}
+                  today={today}
+                  payingIds={payingIds}
+                  onMarkPaid={markPaid}
                 />
               ) : (
                 <NoSubscriptions onAdd={startAdding} />
@@ -92,6 +150,13 @@ export function SubscriptionsPage() {
           )}
         </div>
         <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-6 max-md:contents">
+          {current && (
+            <UpcomingRenewals
+              subscriptions={current}
+              currency={session.currency}
+              today={today}
+            />
+          )}
           <AddSubscriptionCard
             ref={cardRef}
             currency={session.currency}
@@ -99,6 +164,20 @@ export function SubscriptionsPage() {
             serviceRef={serviceRef}
           />
         </div>
+      </div>
+      {/* Bottom centre; on a phone above the tab bar (52px and its padding, plus a gap) and the home indicator. */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-6 z-30 flex justify-center px-4 max-md:bottom-[calc(4.5rem+env(safe-area-inset-bottom))]">
+        {notice && (
+          <Toast
+            key={notice.key}
+            title={notice.title}
+            detail={notice.detail}
+            failed={notice.failed}
+            onDismiss={() => {
+              setNotice(undefined)
+            }}
+          />
+        )}
       </div>
       <SubscriptionDialog
         key={sheetKey}
@@ -127,7 +206,7 @@ function NoSubscriptions({ onAdd }: { onAdd: () => void }) {
       <button
         type="button"
         onClick={onAdd}
-        className={`${primaryButtonClass} min-h-[44px] px-[18px] text-sm`}
+        className={`${primaryButtonClass} min-h-11 px-4.5 text-sm`}
       >
         Add subscription
       </button>

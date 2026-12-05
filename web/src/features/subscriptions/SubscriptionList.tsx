@@ -1,4 +1,9 @@
 import type { components } from '@/api/schema'
+import { ChargeStatus, pauseIcon } from '@/components/ui/ChargeStatus'
+import {
+  isDue,
+  SubscriptionActions,
+} from '@/features/subscriptions/SubscriptionActions'
 import { formatCalendarDate } from '@/lib/dates'
 import { formatAmount } from '@/lib/money'
 
@@ -17,20 +22,6 @@ const cadenceSuffix: Record<Cadence, string> = {
   yearly: '/ yr',
 }
 
-// Whole days between two calendar dates, read at UTC midnight so no zone shifts a day.
-const daysFrom = (today: string, date: string) =>
-  (Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) /
-  86_400_000
-
-// "Today", "Tomorrow" or "in N days" for an active charge not yet due; overdue and paused rows say their own.
-export function nextChargeLabel(date: string, today: string) {
-  const days = daysFrom(today, date)
-  if (days < 0) return undefined
-  if (days === 0) return 'Today'
-  if (days === 1) return 'Tomorrow'
-  return `in ${String(days)} days`
-}
-
 // Tags A–Z as the API sends them, then the notes: "Bills · renews automatically".
 const subtitle = ({ tags, notes }: Subscription) =>
   [...tags.map(({ name }) => name), notes].filter(Boolean).join(' · ')
@@ -40,11 +31,26 @@ export function SubscriptionList({
   subscriptions,
   currency,
   today,
+  payingIds,
+  onMarkPaid,
 }: {
   subscriptions: Subscription[]
   currency: Currency
   today: string
+  payingIds: number[]
+  onMarkPaid: (subscription: Subscription) => Promise<boolean>
 }) {
+  // Only a due row has an action yet, so no menu opens empty (M5-04 puts ⋯ on every row).
+  const actions = (subscription: Subscription, place: 'table' | 'list') =>
+    isDue(subscription, today) && (
+      <SubscriptionActions
+        subscription={subscription}
+        place={place}
+        paying={payingIds.includes(subscription.id)}
+        onMarkPaid={onMarkPaid}
+      />
+    )
+
   const price = (subscription: Subscription) => (
     <>
       {formatAmount(subscription.price, currency)}{' '}
@@ -100,8 +106,10 @@ export function SubscriptionList({
                       <div>
                         {formatCalendarDate(subscription.next_charge_on)}
                       </div>
-                      <NextChargeLabel
-                        subscription={subscription}
+                      <ChargeStatus
+                        status={subscription.status}
+                        overdue={subscription.overdue}
+                        date={subscription.next_charge_on}
                         today={today}
                       />
                     </td>
@@ -115,8 +123,9 @@ export function SubscriptionList({
                     >
                       {formatAmount(subscription.monthly_equivalent, currency)}
                     </td>
-                    {/* Row actions arrive with M5-03 to M5-05. */}
-                    <td className="p-1" />
+                    <td className="p-1 text-right whitespace-nowrap">
+                      {actions(subscription, 'table')}
+                    </td>
                   </tr>
                 )
               })}
@@ -139,11 +148,19 @@ export function SubscriptionList({
                 <span className="text-[13px] wrap-anywhere text-text-muted">
                   {subtitle(subscription)}
                 </span>
-                <PhoneChargeLine subscription={subscription} today={today} />
+                <ChargeStatus
+                  status={subscription.status}
+                  overdue={subscription.overdue}
+                  date={subscription.next_charge_on}
+                  today={today}
+                  dated
+                  className="mt-1"
+                />
               </span>
               <span className="flex-none text-right whitespace-nowrap tabular-nums">
                 {price(subscription)}
               </span>
+              {actions(subscription, 'list')}
             </li>
           ))}
         </ul>
@@ -169,89 +186,3 @@ function Status({ subscription: { status } }: { subscription: Subscription }) {
     </span>
   )
 }
-
-function NextChargeLabel({
-  subscription,
-  today,
-}: {
-  subscription: Subscription
-  today: string
-}) {
-  if (subscription.overdue)
-    return (
-      <div className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-over">
-        {warningIcon}
-        Overdue
-      </div>
-    )
-  const label =
-    subscription.status === 'active' &&
-    nextChargeLabel(subscription.next_charge_on, today)
-  return label && <div className="text-[13px] text-text-muted">{label}</div>
-}
-
-// "Overdue · 27 Nov 2026", "in 4 days · 9 Dec 2026", "Paused · 1 Nov 2026".
-function PhoneChargeLine({
-  subscription,
-  today,
-}: {
-  subscription: Subscription
-  today: string
-}) {
-  const date = formatCalendarDate(subscription.next_charge_on)
-  const lineClass = 'mt-1 inline-flex items-center gap-1.5 text-[13px]'
-  if (subscription.overdue)
-    return (
-      <span className={`${lineClass} font-semibold text-over`}>
-        {warningIcon}
-        {`Overdue · ${date}`}
-      </span>
-    )
-  if (subscription.status !== 'active')
-    return (
-      <span className={`${lineClass} text-text-muted`}>
-        {subscription.status === 'paused' && pauseIcon}
-        {`${subscription.status === 'paused' ? 'Paused' : 'Cancelled'} · ${date}`}
-      </span>
-    )
-  const label = nextChargeLabel(subscription.next_charge_on, today)
-  return (
-    <span className={`${lineClass} text-text-muted`}>
-      {[label, date].filter(Boolean).join(' · ')}
-    </span>
-  )
-}
-
-const warningIcon = (
-  <svg
-    aria-hidden="true"
-    width="12"
-    height="12"
-    viewBox="0 0 14 14"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.6"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className="flex-none"
-  >
-    <path d="M7 1.75 13 12.25H1L7 1.75Z" />
-    <path d="M7 5.75v3M7 10.4v.1" />
-  </svg>
-)
-
-const pauseIcon = (
-  <svg
-    aria-hidden="true"
-    width="10"
-    height="10"
-    viewBox="0 0 16 16"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="3"
-    strokeLinecap="round"
-    className="flex-none"
-  >
-    <path d="M5 3v10M11 3v10" />
-  </svg>
-)

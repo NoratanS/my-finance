@@ -1,17 +1,24 @@
 # Two connections only see each other's committed rows, so examples using this write for real and clean up.
 module ConcurrentWrite
   # The other write (holds, on its own connection) commits only once the block's write is seen waiting, so the order is certain without sleeps.
-  def while_another_write(holds:, &write)
-    pool = ActiveRecord::Base.connection_pool
-    holder = pool.checkout.tap(&:begin_db_transaction)
+  # then_holds runs on the other write's connection after that wait, before it commits: a second lock, as a statement taking rows one by one would.
+  def while_another_write(holds:, then_holds: nil, &write)
+    holder = ActiveRecord::Base.connection_pool.checkout.tap(&:begin_db_transaction)
     holds.call(holder)
-    writer = Thread.new { pool.with_connection(&write) }.tap { it.report_on_exception = false }
+    writer = write_in_thread(&write)
     wait_until_blocked_by(holder)
+    then_holds&.call(holder)
     holder.commit_db_transaction
     writer.value
   ensure
-    holder.rollback_db_transaction if holder&.transaction_open?
-    pool.checkin(holder) if holder
+    # Begun raw, so transaction_open? can't see it; ask Postgres, so a write that never waited still frees the held locks and cleanup doesn't hang.
+    holder.rollback_db_transaction if holder && holder.raw_connection.transaction_status != PG::PQTRANS_IDLE
+    ActiveRecord::Base.connection_pool.checkin(holder) if holder
+  end
+
+  # Its exception comes back through value, so the example reports it.
+  def write_in_thread(&write)
+    Thread.new { ActiveRecord::Base.connection_pool.with_connection(&write) }.tap { it.report_on_exception = false }
   end
 
   # A deadline, so a write that never waits fails the example instead of hanging it.
@@ -26,4 +33,7 @@ module ConcurrentWrite
   end
 end
 
-RSpec.configure { |config| config.include ConcurrentWrite, type: :model }
+RSpec.configure do |config|
+  config.include ConcurrentWrite, type: :model
+  config.include ConcurrentWrite, type: :request
+end

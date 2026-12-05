@@ -85,7 +85,7 @@ function BudgetRow({
         <span className="min-w-0 truncate font-medium">{tag.name}</span>
         {over ? (
           <Status className="inline-flex items-center gap-1.5 font-semibold text-over">
-            <WarningIcon />
+            <WarningIcon size={14} />
             Over by {formatAmount(spent - amount, currency)}
           </Status>
         ) : (

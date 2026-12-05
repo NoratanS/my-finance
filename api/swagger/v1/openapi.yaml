@@ -961,6 +961,73 @@ paths:
               - token
               - password
               - currency
+  "/api/subscriptions/{subscription_id}/payments":
+    parameters:
+    - name: subscription_id
+      in: path
+      required: true
+      schema:
+        type: integer
+    post:
+      summary: 'Marks the subscription''s due charge paid: records it as an expense
+        and moves the next charge one step'
+      tags:
+      - Subscriptions
+      operationId: createSubscriptionPayment
+      parameters: []
+      responses:
+        '201':
+          description: recorded, with the subscription's next charge one step on
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Subscription"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Subscription"
+        '422':
+          description: already paid (type charge-already-paid), not due yet (charge_on)
+            or not active (status)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '400':
+          description: charge_on is missing or not a calendar date
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: no session
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '404':
+          description: another user's subscription, or a tag that is gone or another
+            user's (type tag-not-found)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/SubscriptionPaymentInput"
   "/api/subscriptions":
     get:
       summary: Lists the signed-in user's subscriptions, active by next charge, then
@@ -2749,6 +2816,14 @@ components:
       - price
       - cadence
       - next_charge_on
+    SubscriptionPaymentInput:
+      type: object
+      properties:
+        charge_on:
+          type: string
+          format: date
+      required:
+      - charge_on
     SubscriptionList:
       type: object
       properties:

@@ -16,7 +16,7 @@ RSpec.describe Transaction, type: :model do
 
       retagged = while_another_write_adds(tags[4], to: transaction) { described_class.find(transaction.id).retag!(tags.values_at(0, 1, 2, 3, 5).map(&:id)) }
 
-      expect([ retagged.tags.count, transaction.tags.reload ]).to eq([ 5, tags.values_at(0, 1, 2, 3, 5) ])
+      expect([ retagged.tags.count, transaction.tags.reload.sort_by(&:id) ]).to eq([ 5, tags.values_at(0, 1, 2, 3, 5) ])
     end
 
     it "says the tag is gone when it is deleted while the write waits for it, rather than failing on the foreign key" do
@@ -58,7 +58,7 @@ RSpec.describe Transaction, type: :model do
         invalid.record.errors.to_hash
       end
 
-      expect([ refused, transaction.tags.reload ]).to eq([ { tag_ids: [ "can’t be more than 5" ] }, tags.first(5) ])
+      expect([ refused, transaction.tags.reload.sort_by(&:id) ]).to eq([ { tag_ids: [ "can’t be more than 5" ] }, tags.first(5) ])
     end
 
     def while_another_write_adds(tag, to:, &)

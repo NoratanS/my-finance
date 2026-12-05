@@ -54,6 +54,12 @@ class Subscription < ApplicationRecord
     user.subscriptions.with_monthly_equivalent.find(id)
   end
 
+  # Mark as paid; returns it as the API renders it.
+  def pay!(charge_on)
+    SubscriptionPayment.new(self, charge_on).save!
+    user.subscriptions.with_monthly_equivalent.find(id)
+  end
+
   # Transaction#retag!'s lock-and-recount: the row lock makes a concurrent write wait, so the re-count sees its links too.
   def retag!(tag_ids)
     transaction do
@@ -69,7 +75,7 @@ class Subscription < ApplicationRecord
   private
     # Key-share locks before the row lock, as Transaction#owned_tag_ids takes them; only the user's own tags.
     def owned_tag_ids(wanted)
-      user.tags.where(id: wanted).lock("FOR KEY SHARE").ids.tap { raise Transaction::TagNotFound if it.size < wanted.size }
+      user.tags.where(id: wanted).order(:id).lock("FOR KEY SHARE").ids.tap { raise Transaction::TagNotFound if it.size < wanted.size }
     end
 
     def replace_links(wanted)

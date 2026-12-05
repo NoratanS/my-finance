@@ -126,3 +126,7 @@ export function formatterIn(
 // "2026-09" → "Sep", for chart axes.
 export const formatShortMonth = (month: string) =>
   shortMonths[Number(month.slice(5, 7)) - 1] ?? month
+
+// Whole days from one calendar date to another, read at UTC midnight so no zone shifts a day.
+export const daysBetween = (from: string, to: string) =>
+  (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000

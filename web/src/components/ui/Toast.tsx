@@ -6,6 +6,7 @@ import {
   useState,
 } from 'react'
 import { floatingClass } from '@/components/ui/floatingStyles'
+import { WarningIcon } from '@/components/ui/WarningIcon'
 
 // Long enough to reach Undo; held while the pointer is on it, or once a key is pressed in it until focus leaves.
 const shownFor = 8000
@@ -15,11 +16,14 @@ const shownFor = 8000
 export function Toast({
   title,
   detail,
+  failed = false,
   children,
   onDismiss,
 }: {
   title: string
   detail?: string
+  // A refusal or failure: the warning icon, not the tick.
+  failed?: boolean
   children?: ReactNode
   onDismiss: () => void
 }) {
@@ -57,21 +61,27 @@ export function Toast({
       onBlur={release}
       className={`pointer-events-auto box-border flex w-[440px] max-w-full items-center gap-3.5 rounded-[20px] py-3.5 pr-2 pl-5 ${floatingClass}`}
     >
-      <svg
-        aria-hidden="true"
-        width="20"
-        height="20"
-        viewBox="0 0 20 20"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className="flex-none text-income"
-      >
-        <circle cx="10" cy="10" r="8" />
-        <path d="M6.5 10.5 9 13l4.5-5.5" />
-      </svg>
+      {failed ? (
+        <span className="flex size-5 flex-none items-center justify-center text-over">
+          <WarningIcon size={18} />
+        </span>
+      ) : (
+        <svg
+          aria-hidden="true"
+          width="20"
+          height="20"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="flex-none text-income"
+        >
+          <circle cx="10" cy="10" r="8" />
+          <path d="M6.5 10.5 9 13l4.5-5.5" />
+        </svg>
+      )}
       <span className="flex min-w-0 flex-auto flex-col">
         <span className="font-semibold">{title}</span>
         {detail && (
