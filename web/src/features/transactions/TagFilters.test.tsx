@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, expect, test } from 'vitest'
 import type { components } from '@/api/schema'
@@ -75,18 +76,15 @@ const totals = () =>
 
 test('picking tags narrows the list to all of them, keeps them in the address and names them in the caption', async () => {
   const asked = listAsked()
-  const { user, router } = renderApp('/transactions')
+  const { router } = renderApp('/transactions')
+  // No pause between actions: the second pick lands before the first one's navigation settles (#92).
+  const user = userEvent.setup({ delay: null })
 
   await user.click(await screen.findByRole('button', { name: 'Filter by tag' }))
   const picker = screen.getByRole('dialog', { name: 'Filter by tag' })
-  await user.click(within(picker).getByRole('option', { name: 'Groceries' }))
-  // Let the first pick show before the next, as a user would; a pick builds on the filters the page last rendered.
-  // This steps around #92 and can go once it is fixed.
-  await waitFor(() => {
-    expect(
-      within(picker).getByRole('option', { name: 'Groceries' }),
-    ).toHaveAttribute('aria-selected', 'true')
-  })
+  await user.click(
+    await within(picker).findByRole('option', { name: 'Groceries' }),
+  )
   await user.click(within(picker).getByRole('option', { name: 'Biedronka' }))
 
   await waitFor(() => {
@@ -103,6 +101,32 @@ test('picking tags narrows the list to all of them, keeps them in the address an
     expect(totals()).toHaveTextContent(
       'October 2026 · all types · Biedronka + Groceries',
     )
+  })
+})
+
+test('after Back, a filter change builds on the address Back showed', async () => {
+  listAsked()
+  const { user, router } = renderApp('/transactions')
+
+  await user.click(await screen.findByRole('button', { name: 'Filter by tag' }))
+  await user.click(
+    within(screen.getByRole('dialog', { name: 'Filter by tag' })).getByRole(
+      'option',
+      { name: 'Groceries' },
+    ),
+  )
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('?tag=3')
+  })
+  await act(() => router.navigate(-1))
+  await user.click(
+    within(screen.getByRole('group', { name: 'Type' })).getByRole('button', {
+      name: 'Income',
+    }),
+  )
+
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('?kind=income')
   })
 })
 

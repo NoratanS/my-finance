@@ -1,4 +1,5 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import type { RequestBody } from '@/api/client'
@@ -211,24 +212,18 @@ test('choosing a period, a type and a search narrows the list and keeps them in 
   const period = screen.getByRole('combobox', { name: 'Time period' })
   await screen.findByRole('option', { name: 'September 2026' })
 
-  // Each change shows before the next, as a user would; a change builds on the filters the page last rendered.
-  // This steps around #92 and can go once it is fixed.
-  await user.selectOptions(period, 'September 2026')
-  await waitFor(() => {
-    expect(period).toHaveValue('2026-09')
-  })
-  await user.click(
+  // No pause between the two: the type lands before the period's navigation settles (#92).
+  const quick = userEvent.setup({ delay: null })
+  await quick.selectOptions(period, 'September 2026')
+  await quick.click(
     within(screen.getByRole('group', { name: 'Type' })).getByRole('button', {
       name: 'Income',
     }),
   )
   await waitFor(() => {
-    expect(
-      within(screen.getByRole('group', { name: 'Type' })).getByRole('button', {
-        name: 'Income',
-      }),
-    ).toHaveAttribute('aria-pressed', 'true')
+    expect(router.state.location.search).toBe('?period=2026-09&kind=income')
   })
+  // Typing starts once the address shows both: any other change remounts the search box (searchKey).
   const search = screen.getByLabelText('Search descriptions')
   await user.type(search, 'zabka')
 

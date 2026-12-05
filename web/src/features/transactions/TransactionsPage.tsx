@@ -5,7 +5,7 @@ import {
 } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { useLocation, useSearchParams } from 'react-router'
+import { useLocation } from 'react-router'
 import type { components } from '@/api/schema'
 import { primaryButtonClass } from '@/components/ui/buttonStyles'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -25,14 +25,16 @@ import {
   TransactionList,
 } from '@/features/transactions/TransactionList'
 import {
-  filterSearch,
   hasFilters,
   filtersCaption,
   formatPeriod,
-  readFilters,
   type TransactionFilters,
 } from '@/features/transactions/transactionFilters'
 import { transactionQueries } from '@/features/transactions/transactionQueries'
+import {
+  type FiltersChange,
+  useFilterAddress,
+} from '@/features/transactions/useFilterAddress'
 import { useFocusAfterDelete } from '@/features/transactions/useFocusAfterDelete'
 import { useRowSelection } from '@/features/transactions/useRowSelection'
 import { aToZ } from '@/lib/tagOrder'
@@ -41,8 +43,7 @@ type Transaction = components['schemas']['Transaction']
 
 export function TransactionsPage() {
   const { data: session } = useSuspenseQuery(sessionQueries.current())
-  const [searchParams, setSearchParams] = useSearchParams()
-  const filters = readFilters(searchParams)
+  const { filters, showFilters } = useFilterAddress()
   const tags = useQuery(tagQueries.list())
   const list = useQuery(transactionQueries.list(filters))
   const months = useQuery(transactionQueries.months())
@@ -65,19 +66,19 @@ export function TransactionsPage() {
   // Once the tags load, a tag gone (deleted, or never this user's) drops from the address, which it only empties.
   const tagList = tags.data?.data
   useEffect(() => {
-    if (!tagList) return
-    const shown = readFilters(searchParams)
-    if (!Array.isArray(shown.tags)) return
-    const kept = shown.tags.filter((id) => tagList.some((tag) => tag.id === id))
-    if (kept.length < shown.tags.length)
-      setSearchParams(
-        filterSearch({ ...shown, tags: kept.length > 0 ? kept : undefined }),
-        {
-          replace: true,
-          state: { searchKey },
-        },
-      )
-  }, [tagList, searchParams, setSearchParams, searchKey])
+    if (!tagList || !Array.isArray(filters.tags)) return
+    const known = (id: number) => tagList.some((tag) => tag.id === id)
+    if (filters.tags.every(known)) return
+    // Pruned from the latest tags, so a pick not yet in the address stays.
+    showFilters(
+      (latest) => {
+        if (!Array.isArray(latest.tags)) return latest
+        const kept = latest.tags.filter(known)
+        return { ...latest, tags: kept.length > 0 ? kept : undefined }
+      },
+      { replace: true, state: { searchKey } },
+    )
+  }, [tagList, filters, showFilters, searchKey])
   const dialogRef = useRef<HTMLDialogElement>(null)
   // A new key per opening: a fresh form, dated today even if the page stayed open past midnight.
   const [dialogKey, setDialogKey] = useState(0)
@@ -114,25 +115,22 @@ export function TransactionsPage() {
     deleteRef.current?.showModal()
   }
 
-  const showFilters = (next: TransactionFilters) => {
-    setSearchParams(filterSearch(next))
-  }
   // Any filter change starts again from page 1.
-  const changeFilters = (change: Partial<TransactionFilters>) => {
-    showFilters({ ...filters, ...change, page: 1 })
+  const changeFilters = (change: FiltersChange) => {
+    showFilters((latest) => ({ ...latest, ...change(latest), page: 1 }))
   }
   // A keystroke replaces the address entry, so Back skips half-typed words, and keeps the box's key.
   const changeSearch = (q: string) => {
-    setSearchParams(filterSearch({ ...filters, q, page: 1 }), {
+    showFilters((latest) => ({ ...latest, q, page: 1 }), {
       replace: true,
       state: { searchKey },
     })
   }
   const showPage = (page: number) => {
-    showFilters({ ...filters, page })
+    showFilters((latest) => ({ ...latest, page }))
   }
   const clearFilters = () => {
-    showFilters({ q: '', page: 1 })
+    showFilters(() => ({ q: '', page: 1 }))
   }
   // The caption names the tags the shown results were filtered by, A–Z, once the tags are known.
   const tagNames = ({ tags: chosen }: TransactionFilters) =>
@@ -254,7 +252,7 @@ export function TransactionsPage() {
                       : undefined
                   }
                   onShowAllTime={() => {
-                    changeFilters({ period: 'all' })
+                    changeFilters(() => ({ period: 'all' }))
                   }}
                 />
               )}

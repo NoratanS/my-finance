@@ -8,6 +8,7 @@ import {
   type Period,
   type TransactionFilters,
 } from '@/features/transactions/transactionFilters'
+import type { FiltersChange } from '@/features/transactions/useFilterAddress'
 
 type Kind = components['schemas']['Kind']
 type Tag = components['schemas']['Tag']
@@ -41,7 +42,7 @@ export function TransactionFilterBar({
   untaggedCount: number | undefined
   searchKey: string
   onSearch: (q: string) => void
-  onChange: (next: Partial<TransactionFilters>) => void
+  onChange: (change: FiltersChange) => void
 }) {
   const untaggedHintId = useId()
   const untagged = filters.tags === 'untagged'
@@ -92,7 +93,7 @@ export function TransactionFilterBar({
             type="button"
             aria-pressed={filters.kind === kind}
             onClick={() => {
-              onChange({ kind })
+              onChange(() => ({ kind }))
             }}
             className={typeButtonClass}
           >
@@ -106,7 +107,8 @@ export function TransactionFilterBar({
           value={period ?? ''}
           disabled={period === undefined}
           onChange={(event) => {
-            onChange({ period: event.target.value })
+            const chosen = event.target.value
+            onChange(() => ({ period: chosen }))
           }}
           className="min-h-11 cursor-pointer rounded-xl border border-transparent bg-surface px-3 text-text field disabled:cursor-wait max-md:appearance-none max-md:rounded-full max-md:pr-8 max-md:pl-3.5 max-md:text-[15px]"
         >
@@ -144,8 +146,13 @@ export function TransactionFilterBar({
         <TagFilterPicker
           tags={tags}
           value={Array.isArray(filters.tags) ? filters.tags : []}
-          onChange={(tagIds) => {
-            onChange({ tags: tagIds.length > 0 ? tagIds : undefined })
+          onChange={(update) => {
+            onChange((latest) => {
+              const tagIds = update(
+                Array.isArray(latest.tags) ? latest.tags : [],
+              )
+              return { tags: tagIds.length > 0 ? tagIds : undefined }
+            })
           }}
           disabled={untagged}
           describedBy={untagged ? untaggedHintId : undefined}
@@ -155,7 +162,9 @@ export function TransactionFilterBar({
           aria-pressed={untagged}
           disabled={Array.isArray(filters.tags)}
           onClick={() => {
-            onChange({ tags: untagged ? undefined : 'untagged' })
+            onChange((latest) => ({
+              tags: latest.tags === 'untagged' ? undefined : 'untagged',
+            }))
           }}
           className="inline-flex min-h-11 press cursor-pointer items-center rounded-full border-0 bg-surface px-3.5 text-sm text-text-muted disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:bg-accent-tint aria-pressed:font-semibold aria-pressed:text-text"
         >

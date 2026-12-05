@@ -6,3 +6,4 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - M2-04: FiltersChange vs FiltersUpdate are two updater shapes → one full-updater changeFilters
 - M7-02: `GET /api/backup` size/time on prod is unchecked (Vercel 4.5 MB non-streamed limit; unknown whether measured before compression) → after deploy, time a throwaway 20k-transaction account (never the smoke user) and add Rack::Deflater or streaming if near the limit; also confirm `DELETE /api/account` keeps its JSON body through the rewrite (M7-03)
 - M7-01: Blob download inside an installed iOS PWA (standalone) can't be verified by Playwright → check by hand on an iPhone before launch (M8)
+- M2-04: the search box remounts when any other filter change commits (searchKey falls back to location.key), so keystrokes typed in that instant are lost → give the box a key only Clear and Back/Forward change

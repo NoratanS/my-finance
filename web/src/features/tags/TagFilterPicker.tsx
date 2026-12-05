@@ -23,7 +23,8 @@ export function TagFilterPicker({
 }: {
   tags: Tag[]
   value: number[]
-  onChange: (tagIds: number[]) => void
+  // Given the latest chosen ids, which a quick second pick may not have rendered yet.
+  onChange: (update: (tagIds: number[]) => number[]) => void
   disabled: boolean
   describedBy?: string
 }) {
@@ -37,10 +38,10 @@ export function TagFilterPicker({
   const full = value.length >= tagLimit
 
   const toggle = (tagId: number) => {
-    onChange(
-      value.includes(tagId)
-        ? value.filter((kept) => kept !== tagId)
-        : [...value, tagId],
+    onChange((tagIds) =>
+      tagIds.includes(tagId)
+        ? tagIds.filter((kept) => kept !== tagId)
+        : [...tagIds, tagId],
     )
   }
   const close = () => {
