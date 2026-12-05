@@ -126,6 +126,7 @@ Planner, 2026-12-05. No owner is present, so every answer below binds the slices
     - (c) the overlap count;
     - (d) the forecast.
     The `(user_id, date, id)` and `transaction_tags (transaction_id, tag_id)` indexes serve them, so no index is added for the query.
+    - Revised in M6-03 review: the budget counts every statement, not just aggregates. With a split it is at most 5: the filter tags' ownership folded into the one statement loading the split's tags, then (a), (b) and (c), and the first transaction's date only for All time; (d) makes 6 with a forecast. Without a split, (b) is the plain per-period sum.
 39. **What is a 400?**
     - An unknown metric, range, interval or split.
     - Tag ids malformed or more than 5.

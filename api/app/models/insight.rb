@@ -1,5 +1,5 @@
-# GLOSSARY: Insight. The plan of one question, as a value: what to sum, which transactions, over which months, in which buckets.
-Insight = Data.define(:metric, :tag_ids, :untagged, :range, :interval)
+# GLOSSARY: Insight. The plan of one question, as a value: what to sum, which transactions, split how, over which months, in which buckets.
+Insight = Data.define(:metric, :tag_ids, :untagged, :split, :group_id, :range, :interval)
 
 # A class body, not the define block, so the constants are Insight's rather than top-level.
 class Insight
@@ -9,12 +9,16 @@ class Insight
   METRICS = %w[ spend income net ].freeze
   RANGES = %w[ this_month last_3_months last_6_months last_12_months year_to_date all_time ].freeze
   INTERVALS = %w[ total day week month quarter year ].freeze
-  DEFAULTS = { metric: "spend", tag_ids: [], untagged: false, range: "last_3_months", interval: "total" }.freeze
+  # Nothing, or a row per tag of one tag group.
+  SPLITS = %w[ none group ].freeze
+  DEFAULTS = { metric: "spend", tag_ids: [], untagged: false, split: "none", group_id: nil, range: "last_3_months", interval: "total" }.freeze
   # What each field may hold.
   VALID = {
     metric: ->(value) { METRICS.include?(value) },
     tag_ids: ->(value) { value.is_a?(Array) && value.size <= Transaction::MAX_TAGS && value.all? { it.is_a?(Integer) && it.positive? } },
     untagged: ->(value) { [ true, false ].include?(value) },
+    split: ->(value) { SPLITS.include?(value) },
+    group_id: ->(value) { value.nil? || (value.is_a?(Integer) && value.positive?) },
     range: ->(value) { RANGES.include?(value) },
     interval: ->(value) { INTERVALS.include?(value) }
   }.freeze
@@ -27,9 +31,9 @@ class Insight
 
   # Query values as sent (strings, tag_ids an array of them), turned into the plan's own values; a missing one takes its default.
   def self.parse(params)
-    sent = { metric: params[:metric], range: params[:range], interval: params[:interval] }
-    sent[:tag_ids] = ids_from(params[:tag_ids]) unless params[:tag_ids].nil?
-    sent[:untagged] = params[:untagged] == "true" || raise(Unknown, :untagged) unless params[:untagged].nil?
+    sent = %i[ metric split range interval ].index_with { params[it] }
+    { tag_ids: method(:ids_from), group_id: method(:id_from), untagged: method(:untagged_from) }
+      .each { |name, read| sent[name] = read.call(params[name]) unless params[name].nil? }
     new(**sent.compact)
   end
 
@@ -40,7 +44,16 @@ class Insight
 
     values.map(&:to_i)
   end
-  private_class_method :ids_from
+
+  def self.id_from(value)
+    raise Unknown, :group_id unless value.is_a?(String) && value.match?(TransactionFilter::ID)
+
+    value.to_i
+  end
+
+  # Only "true" is sent; leaving it out is false.
+  def self.untagged_from(value) = value == "true" || raise(Unknown, :untagged)
+  private_class_method :ids_from, :id_from, :untagged_from
 
   # Every way in (a query, a JSON body, a stored jsonb read back) passes here, so no plan the page doesn't offer exists;
   # a key it doesn't know is refused too, so a stored plan of another shape can't pass silently.
@@ -53,10 +66,12 @@ class Insight
   end
 
   # Month-aligned and ending with this month in the user's time zone; all time starts at the first transaction's month, or this one.
-  def dates(first_date)
+  # The block gives the first transaction's date, asked only for all time.
+  def dates(&first_date)
+    this_month = Month.current
     case range
-    in "year_to_date" then Month.current.first_day.beginning_of_year..Month.current.dates.end
-    in "all_time" then Month.from(first_date || Date.current).first_day..Month.current.dates.end
+    in "year_to_date" then this_month.first_day.beginning_of_year..this_month.dates.end
+    in "all_time" then Month.from(first_date.call || Date.current).first_day..this_month.dates.end
     else TagTotals.last_months(LAST_MONTHS.fetch(range))
     end
   end
@@ -71,10 +86,11 @@ class Insight
   end
 
   private
-    # Each value is offered, but not together: tags with untagged could only match nothing,
-    # and all time per day or per week could run to thousands of buckets.
+    # Each value is offered, but not together: tags with untagged could only match nothing, untagged split by tags
+    # could only fill the rest row, a group belongs to a group split alone, and all time per day or per week could run to thousands of buckets.
     def refuse_mismatched(plan)
-      raise Unknown, :untagged if plan[:untagged] && plan[:tag_ids].any?
+      raise Unknown, :untagged if plan[:untagged] && (plan[:tag_ids].any? || plan[:split] != "none")
+      raise Unknown, :group_id if plan[:group_id].nil? == (plan[:split] == "group")
       raise Unknown, :interval if plan[:range] == "all_time" && %w[ day week ].include?(plan[:interval])
     end
 

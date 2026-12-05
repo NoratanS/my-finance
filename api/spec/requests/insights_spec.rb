@@ -18,6 +18,10 @@ RSpec.describe "Insights", type: :request do
       parameter name: :interval, in: :query, required: false, schema: { "$ref" => "#/components/schemas/InsightInterval" },
                 description: "total when absent; otherwise one period per day, ISO week, month, calendar quarter or year, zero-filled and clipped to the range; " \
                              "day and week with all_time are a 400"
+      parameter name: :split, in: :query, required: false, schema: { "$ref" => "#/components/schemas/InsightSplit" },
+                description: "none when absent; group gives a series per tag of group_id with anything in range, then the rest; with untagged it is a 400"
+      parameter name: :group_id, in: :query, required: false, schema: { type: :integer },
+                description: "The tag group to split by, only with split=group; another user's or a gone group is a 404 tag-group-not-found"
 
       response "200", "spend tagged Food over the last 3 months, as one total" do
         schema "$ref" => "#/components/schemas/Insight"
@@ -36,7 +40,7 @@ RSpec.describe "Insights", type: :request do
 
         run_test! do |response|
           expect(response.parsed_body).to eq(
-            "plan" => { "metric" => "spend", "tag_ids" => [ 7 ], "untagged" => false, "range" => "last_3_months", "interval" => "total" },
+            "plan" => { "metric" => "spend", "tag_ids" => [ 7 ], "untagged" => false, "split" => "none", "group_id" => nil, "range" => "last_3_months", "interval" => "total" },
             "from" => "2026-08-01", "to" => "2026-10-31", "transaction_count" => 2, "total" => 295_000, "overlap_count" => 0,
             "periods" => [ { "key" => "total", "from" => "2026-08-01", "to" => "2026-10-31", "forecast" => false } ],
             "series" => [ { "kind" => "all", "tag" => nil, "total" => 295_000, "amounts" => [ 295_000 ] } ],
@@ -65,6 +69,18 @@ RSpec.describe "Insights", type: :request do
 
         run_test! do |response|
           expect(response.parsed_body["type"]).to eq("tag-not-found")
+        end
+      end
+
+      response "404", "a tag group that is another user's or gone" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:split) { "group" }
+        let(:group_id) { create(:tag_group).id }
+
+        before { sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery" }
+
+        run_test! do |response|
+          expect(response.parsed_body["type"]).to eq("tag-group-not-found")
         end
       end
 
@@ -148,6 +164,19 @@ RSpec.describe "Insights", type: :request do
       answers = queries.map { get("/api/insight?#{it}") && [ response.status, response.media_type ] }
 
       expect(answers).to all(eq([ 400, "application/problem+json" ]))
+    end
+
+    it "refuses a split the page doesn't offer, and a split of untagged transactions" do
+      marta = create(:user, password: "correct horse battery")
+      shops = create(:tag_group, user: marta)
+      sign_in_as marta, password: "correct horse battery"
+
+      queries = [ "split=group&group_id=#{shops.id}&untagged=true", "split=group", "group_id=#{shops.id}", "split=none&group_id=#{shops.id}",
+                  "split=group&group_id=abc", "split=group&group_id[]=#{shops.id}", "split=tags", "split=everything" ]
+      answers = queries.map { get("/api/insight?#{it}") && [ response.status, response.parsed_body["errors"]&.keys ] }
+
+      expect(answers).to eq([ [ 400, [ "untagged" ] ], [ 400, [ "group_id" ] ], [ 400, [ "group_id" ] ], [ 400, [ "group_id" ] ],
+                              [ 400, [ "group_id" ] ], [ 400, [ "group_id" ] ], [ 400, [ "split" ] ], [ 400, [ "split" ] ] ])
     end
 
     it "decides this month in Warsaw, where it is already November at 23:30 UTC on 31 October" do
@@ -281,6 +310,161 @@ RSpec.describe "Insights", type: :request do
       end
 
       expect(sums).to eq([ -2_349 ] * 5)
+    end
+  end
+
+  describe "GET /api/insight split by a tag group" do
+    it "counts a transaction carrying two of the group's tags in full in both rows, once in the total, and as one overlap" do
+      travel_to Time.utc(2026, 10, 20, 12)
+      marta = create(:user, password: "correct horse battery")
+      shops, food = create(:tag_group, user: marta, name: "Shops"), create(:tag, user: marta, name: "Food")
+      lidl, biedronka = [ %w[ Lidl sky ], %w[ Biedronka butter ] ].map { |name, colour| create(:tag, user: marta, name:, colour:, tag_group: shops) }
+      [ [ 5_000, [ food, lidl, biedronka ] ], [ 700, [ food, lidl ] ] ].each { |amount, tags| create(:transaction, user: marta, amount:, tags:) }
+      sign_in_as marta, password: "correct horse battery"
+
+      get "/api/insight", params: { "tag_ids[]" => [ food.id ], split: "group", group_id: shops.id }
+
+      expect(response.parsed_body).to include("total" => 5_700, "transaction_count" => 2, "overlap_count" => 1, "series" => [
+        { "kind" => "tag", "tag" => { "id" => lidl.id, "name" => "Lidl", "colour" => "sky" }, "total" => 5_700, "amounts" => [ 5_700 ] },
+        { "kind" => "tag", "tag" => { "id" => biedronka.id, "name" => "Biedronka", "colour" => "butter" }, "total" => 5_000, "amounts" => [ 5_000 ] } ])
+    end
+
+    it "puts the matching transactions with none of the group's tags in the rest row, each once" do
+      travel_to Time.utc(2026, 10, 20, 12)
+      marta = create(:user, password: "correct horse battery")
+      shops = create(:tag_group, user: marta)
+      food, party = %w[ Food Party ].map { create(:tag, user: marta, name: it) }
+      lidl = create(:tag, user: marta, tag_group: shops)
+      [ [ 1_000, [ food, lidl ] ], [ 240, [ food ] ], [ 60, [ food, party ] ], [ 9_000, [ party ] ] ].each { |amount, tags| create(:transaction, user: marta, amount:, tags:) }
+      sign_in_as marta, password: "correct horse battery"
+
+      get "/api/insight", params: { "tag_ids[]" => [ food.id ], split: "group", group_id: shops.id }
+
+      expect(response.parsed_body["series"].map { it.values_at("kind", "tag", "total") }.last).to eq([ "rest", nil, 300 ])
+    end
+
+    it "leaves out a group tag with nothing in range, and the rest row when nothing lands there" do
+      travel_to Time.utc(2026, 10, 20, 12)
+      marta = create(:user, password: "correct horse battery")
+      shops = create(:tag_group, user: marta)
+      lidl, orlen = %w[ Lidl Orlen ].map { create(:tag, user: marta, name: it, tag_group: shops) }
+      create(:transaction, user: marta, amount: 1_000, tags: [ lidl ])
+      create(:transaction, user: marta, amount: 400, date: "2026-07-31", tags: [ orlen ])
+      sign_in_as marta, password: "correct horse battery"
+
+      get "/api/insight", params: { split: "group", group_id: shops.id }
+
+      expect(response.parsed_body["series"].map { it.dig("tag", "name") }).to eq([ "Lidl" ])
+    end
+
+    it "keeps a group tag whose net is zero, since something in range carries it" do
+      travel_to Time.utc(2026, 10, 20, 12)
+      marta = create(:user, password: "correct horse battery")
+      shops = create(:tag_group, user: marta)
+      lidl = create(:tag, user: marta, name: "Lidl", tag_group: shops)
+      create(:transaction, user: marta, amount: 500, kind: "expense", tags: [ lidl ])
+      create(:transaction, user: marta, amount: 500, kind: "income", tags: [ lidl ])
+      sign_in_as marta, password: "correct horse battery"
+
+      get "/api/insight", params: { metric: "net", split: "group", group_id: shops.id }
+
+      expect(response.parsed_body["series"].map { it.values_at("kind", "total") }).to eq([ [ "tag", 0 ] ])
+    end
+
+    it "orders rows by total, largest first, ties A–Z the Polish way, and the rest last whatever its size" do
+      travel_to Time.utc(2026, 10, 20, 12)
+      marta = create(:user, password: "correct horse battery")
+      shops = create(:tag_group, user: marta)
+      dom, cma, lidl = %w[ Dom Ćma Lidl ].map { create(:tag, user: marta, name: it, tag_group: shops) }
+      [ [ 300, dom ], [ 300, cma ], [ 900, lidl ] ].each { |amount, tag| create(:transaction, user: marta, amount:, tags: [ tag ]) }
+      create(:transaction, user: marta, amount: 50_000)
+      sign_in_as marta, password: "correct horse battery"
+
+      get "/api/insight", params: { split: "group", group_id: shops.id }
+
+      expect(response.parsed_body["series"].map { it["tag"]&.fetch("name") || it["kind"] }).to eq(%w[ Lidl Ćma Dom rest ])
+    end
+
+    it "gives every series an amount for every period, zero where it had nothing, and its own total" do
+      travel_to Time.utc(2026, 10, 20, 12)
+      marta = create(:user, password: "correct horse battery")
+      shops = create(:tag_group, user: marta)
+      lidl = create(:tag, user: marta, name: "Lidl", tag_group: shops)
+      create(:transaction, user: marta, amount: 1_000, date: "2026-08-03", tags: [ lidl ])
+      create(:transaction, user: marta, amount: 200, date: "2026-10-03", tags: [ lidl ])
+      create(:transaction, user: marta, amount: 30, date: "2026-09-03")
+      sign_in_as marta, password: "correct horse battery"
+
+      get "/api/insight", params: { split: "group", group_id: shops.id, interval: "month" }
+
+      expect(response.parsed_body["series"].map { it.values_at("kind", "total", "amounts") }).to eq([ [ "tag", 1_200, [ 1_000, 0, 200 ] ], [ "rest", 30, [ 0, 30, 0 ] ] ])
+    end
+
+    it "reads the group's tags at each run, so a tag moved out stops counting in its own row" do
+      travel_to Time.utc(2026, 10, 20, 12)
+      marta = create(:user, password: "correct horse battery")
+      shops = create(:tag_group, user: marta)
+      lidl, orlen = %w[ Lidl Orlen ].map { create(:tag, user: marta, name: it, tag_group: shops) }
+      [ [ 1_000, lidl ], [ 80, orlen ] ].each { |amount, tag| create(:transaction, user: marta, amount:, tags: [ tag ]) }
+      sign_in_as marta, password: "correct horse battery"
+      get "/api/insight", params: { split: "group", group_id: shops.id }
+      before = response.parsed_body["series"].map { it["tag"]&.fetch("name") || it["kind"] }
+
+      orlen.update!(tag_group: nil) && get("/api/insight", params: { split: "group", group_id: shops.id })
+
+      expect([ before, response.parsed_body["series"].map { it.values_at("kind", "total") } ]).to eq([ %w[ Lidl Orlen ], [ [ "tag", 1_000 ], [ "rest", 80 ] ] ])
+    end
+
+    it "splits an empty group into the rest row alone" do
+      travel_to Time.utc(2026, 10, 20, 12)
+      marta = create(:user, password: "correct horse battery")
+      shops = create(:tag_group, user: marta)
+      create(:transaction, user: marta, amount: 450)
+      sign_in_as marta, password: "correct horse battery"
+
+      get "/api/insight", params: { split: "group", group_id: shops.id }
+
+      expect(response.parsed_body.values_at("overlap_count", "series")).to eq([ 0, [ { "kind" => "rest", "tag" => nil, "total" => 450, "amounts" => [ 450 ] } ] ])
+    end
+
+    it "gives a filter tag that sits in the group a row equal to the total" do
+      travel_to Time.utc(2026, 10, 20, 12)
+      marta = create(:user, password: "correct horse battery")
+      shops = create(:tag_group, user: marta)
+      lidl, zabka = %w[ Lidl Żabka ].map { create(:tag, user: marta, name: it, tag_group: shops) }
+      create(:transaction, user: marta, amount: 1_000, tags: [ lidl ])
+      create(:transaction, user: marta, amount: 30, tags: [ lidl, zabka ])
+      sign_in_as marta, password: "correct horse battery"
+
+      get "/api/insight", params: { "tag_ids[]" => [ lidl.id ], split: "group", group_id: shops.id }
+
+      body = response.parsed_body
+      expect([ body.values_at("total", "overlap_count"), body["series"].map { it.values_at("kind", "total") } ]).to eq([ [ 1_030, 1 ], [ [ "tag", 1_030 ], [ "tag", 30 ] ] ])
+    end
+
+    it "answers a filter tag that is another user's with tag-not-found, though the group is the user's" do
+      marta = create(:user, password: "correct horse battery")
+      shops = create(:tag_group, user: marta)
+      create(:tag, user: marta, tag_group: shops)
+      sign_in_as marta, password: "correct horse battery"
+
+      get "/api/insight", params: { "tag_ids[]" => [ create(:tag).id ], split: "group", group_id: shops.id }
+
+      expect([ response.status, response.parsed_body["type"] ]).to eq([ 404, "tag-not-found" ])
+    end
+
+    it "never counts another user's transactions carrying a tag of the same name" do
+      travel_to Time.utc(2026, 10, 20, 12)
+      marta = create(:user, password: "correct horse battery")
+      shops = create(:tag_group, user: marta)
+      lidl = create(:tag, user: marta, name: "Lidl", tag_group: shops)
+      create(:transaction, user: marta, amount: 100, tags: [ lidl ])
+      create(:transaction, amount: 9_900, tags: [ create(:tag, name: "Lidl") ])
+      sign_in_as marta, password: "correct horse battery"
+
+      get "/api/insight", params: { split: "group", group_id: shops.id }
+
+      expect(response.parsed_body["series"].map { it.values_at("kind", "total") }).to eq([ [ "tag", 100 ] ])
     end
   end
 end

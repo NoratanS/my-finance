@@ -380,6 +380,20 @@ paths:
         description: total when absent; otherwise one period per day, ISO week, month,
           calendar quarter or year, zero-filled and clipped to the range; day and
           week with all_time are a 400
+      - name: split
+        in: query
+        required: false
+        schema:
+          "$ref": "#/components/schemas/InsightSplit"
+        description: none when absent; group gives a series per tag of group_id with
+          anything in range, then the rest; with untagged it is a 400
+      - name: group_id
+        in: query
+        required: false
+        schema:
+          type: integer
+        description: The tag group to split by, only with split=group; another user's
+          or a gone group is a 404 tag-group-not-found
       responses:
         '200':
           description: spend tagged Food over the last 3 months, as one total
@@ -400,7 +414,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Problem"
         '404':
-          description: a tag that is another user's or gone
+          description: a tag group that is another user's or gone
           content:
             application/json:
               schema:
@@ -2637,6 +2651,11 @@ components:
       - month
       - quarter
       - year
+    InsightSplit:
+      type: string
+      enum:
+      - none
+      - group
     InsightPlan:
       type: object
       properties:
@@ -2648,6 +2667,11 @@ components:
             type: integer
         untagged:
           type: boolean
+        split:
+          "$ref": "#/components/schemas/InsightSplit"
+        group_id:
+          type: integer
+          nullable: true
         range:
           "$ref": "#/components/schemas/InsightRange"
         interval:
@@ -2656,6 +2680,8 @@ components:
       - metric
       - tag_ids
       - untagged
+      - split
+      - group_id
       - range
       - interval
       additionalProperties: false
@@ -2685,6 +2711,8 @@ components:
           type: string
           enum:
           - all
+          - tag
+          - rest
         tag:
           allOf:
           - "$ref": "#/components/schemas/TagChip"

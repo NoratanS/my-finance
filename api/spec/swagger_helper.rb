@@ -428,6 +428,8 @@ RSpec.configure do |config|
           # Whole calendar months ending with this one in the user's time zone; all_time starts at the first transaction's month.
           InsightRange: { type: :string, enum: Insight::RANGES },
           InsightInterval: { type: :string, enum: Insight::INTERVALS },
+          # Nothing, or a row per tag of one tag group plus the rest.
+          InsightSplit: { type: :string, enum: Insight::SPLITS },
           # The plan answered, every key filled in, defaults included.
           InsightPlan: {
             type: :object,
@@ -435,10 +437,13 @@ RSpec.configure do |config|
               metric: { "$ref" => "#/components/schemas/InsightMetric" },
               tag_ids: { type: :array, items: { type: :integer } },
               untagged: { type: :boolean },
+              split: { "$ref" => "#/components/schemas/InsightSplit" },
+              # The group split by; null unless split is group.
+              group_id: { type: :integer, nullable: true },
               range: { "$ref" => "#/components/schemas/InsightRange" },
               interval: { "$ref" => "#/components/schemas/InsightInterval" }
             },
-            required: %w[ metric tag_ids untagged range interval ],
+            required: %w[ metric tag_ids untagged split group_id range interval ],
             additionalProperties: false
           },
           InsightPeriod: {
@@ -452,11 +457,12 @@ RSpec.configure do |config|
             required: %w[ key from to forecast ],
             additionalProperties: false
           },
-          # One amount per period, in minor units; net signed.
+          # One amount per period, in minor units; net signed. all: everything that matched (no split); tag: what carries
+          # the split tag, so a transaction carrying two of them counts in both; rest: what carries none of them.
           InsightSeries: {
             type: :object,
             properties: {
-              kind: { type: :string, enum: %w[ all ] },
+              kind: { type: :string, enum: %w[ all tag rest ] },
               tag: { allOf: [ { "$ref" => "#/components/schemas/TagChip" } ], nullable: true },
               total: { type: :integer },
               amounts: { type: :array, items: { type: :integer } }
@@ -465,6 +471,7 @@ RSpec.configure do |config|
             additionalProperties: false
           },
           # Total and amounts in minor units; the count and total take each matching transaction once.
+          # overlap_count: the matching transactions carrying two or more of the split's tags.
           Insight: {
             type: :object,
             properties: {

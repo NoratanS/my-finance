@@ -74,8 +74,19 @@ const tagNames = (plan: Plan, tags: readonly NamedTag[]) =>
     (tag) => tag.name,
   )
 
-// "Food", "Alcohol + Party", "Untagged", or the metric when every transaction counts; ", monthly" per month.
-export function insightTitle(plan: Plan, tags: readonly NamedTag[]) {
+// The split's group name as the user typed it; none without a group split, or once the group is gone.
+export const splitGroupName = (plan: Plan, groups: readonly NamedTag[]) =>
+  plan.split === 'group'
+    ? groups.find((group) => group.id === plan.group_id)?.name
+    : undefined
+
+// "Food", "Alcohol + Party", "Untagged", or the metric when every transaction counts; " by Shops" split by a group;
+// ", monthly" per month.
+export function insightTitle(
+  plan: Plan,
+  tags: readonly NamedTag[],
+  groups: readonly NamedTag[] = [],
+) {
   const names = tagNames(plan, tags)
   const base =
     names.length > 0
@@ -83,8 +94,31 @@ export function insightTitle(plan: Plan, tags: readonly NamedTag[]) {
       : plan.untagged
         ? 'Untagged'
         : metricLabel(plan.metric)
+  const group = splitGroupName(plan, groups)
+  const split = group ? `${base} by ${group}` : base
   const adverb = intervalOf(plan.interval)?.adverb
-  return adverb ? `${base}, ${adverb}` : base
+  return adverb ? `${split}, ${adverb}` : split
+}
+
+// A split row's name: its tag's, or for the rest "No Shops tag", the group's name verbatim (grilling 11).
+export const seriesName = (series: Series, group: string | undefined) =>
+  series.tag?.name ?? `No ${group ?? 'group'} tag`
+
+// Why the rows may add up to more than the total (grilling 9): "Food transaction" with one filter tag, else "transaction".
+export function overlapNote(
+  plan: Plan,
+  tags: readonly NamedTag[],
+  group: string,
+  overlaps: number,
+) {
+  const names = tagNames(plan, tags)
+  const noun =
+    names.length === 1 ? `${names[0] ?? ''} transaction` : 'transaction'
+  if (overlaps === 0)
+    return `The rows add up to the total: no ${noun} here carries two ${group} tags.`
+  return overlaps === 1
+    ? `1 ${noun} here carries two or more ${group} tags, so it counts in each of those rows and the rows add up to more than the total.`
+    : `${String(overlaps)} ${noun}s here carry two or more ${group} tags, so they count in each of those rows and the rows add up to more than the total.`
 }
 
 // " tagged Food", " with no tags", or nothing.
@@ -94,13 +128,19 @@ function taggedWords(plan: Plan, tags: readonly NamedTag[]) {
   return plan.untagged ? ' with no tags' : ''
 }
 
-// "Spend tagged Food · per month · last 3 months"; describes a plan, run or not.
-export function insightSummary(plan: Plan, tags: readonly NamedTag[]) {
+// "Spend tagged Food · split by Shops · per month · last 3 months"; describes a plan, run or not.
+export function insightSummary(
+  plan: Plan,
+  tags: readonly NamedTag[],
+  groups: readonly NamedTag[] = [],
+) {
+  const group = splitGroupName(plan, groups)
+  const split = group ? ` · split by ${group}` : ''
   const per =
     plan.interval === 'total'
       ? ''
       : ` · ${intervalOf(plan.interval)?.label.toLowerCase() ?? plan.interval}`
-  return `${metricLabel(plan.metric)}${taggedWords(plan, tags)}${per} · ${rangeLabel(plan.range).toLowerCase()}`
+  return `${metricLabel(plan.metric)}${taggedWords(plan, tags)}${split}${per} · ${rangeLabel(plan.range).toLowerCase()}`
 }
 
 const monthName = new Intl.DateTimeFormat('en-GB', {
@@ -184,21 +224,26 @@ export function wholeUnits(minor: number) {
   return whole > 0 && minor < 0 ? `−${grouped}` : grouped
 }
 
-// "Monthly spend tagged Groceries: May 2026 980, June 2026 1 040, … PLN", every value, as the Main board labels its chart.
-// One series is spoken so far; splits arrive with M6-03.
+// "Monthly spend tagged Groceries: May 2026 980, June 2026 1 040, … PLN", every value, as the Main board labels its chart;
+// split, each row named before its values: "Monthly spend by Shops: Lidl: August 2026 5, …; No Shops tag: … PLN".
 export function chartLabel(
   plan: Plan,
   tags: readonly NamedTag[],
   periods: readonly Period[],
   series: readonly Series[],
   currency: Currency,
+  groups: readonly NamedTag[] = [],
 ) {
-  const amounts = series[0]?.amounts ?? []
   const adverb = intervalOf(plan.interval)?.adverb ?? ''
-  const subject = `${adverb.charAt(0).toUpperCase()}${adverb.slice(1)} ${metricLabel(plan.metric).toLowerCase()}${taggedWords(plan, tags)}`
-  const values = periods.map(
-    (period, index) =>
-      `${periodLabel(period, plan.interval, 'spoken')} ${wholeUnits(amounts[index] ?? 0)}`,
-  )
-  return `${subject}: ${values.join(', ')} ${currency}`
+  const group = splitGroupName(plan, groups)
+  const subject = `${adverb.charAt(0).toUpperCase()}${adverb.slice(1)} ${metricLabel(plan.metric).toLowerCase()}${taggedWords(plan, tags)}${group ? ` by ${group}` : ''}`
+  const values = series.map((each) => {
+    const named = each.kind === 'all' ? '' : `${seriesName(each, group)}: `
+    const spoken = periods.map(
+      (period, at) =>
+        `${periodLabel(period, plan.interval, 'spoken')} ${wholeUnits(each.amounts[at] ?? 0)}`,
+    )
+    return `${named}${spoken.join(', ')}`
+  })
+  return `${subject}: ${values.join('; ')} ${currency}`
 }

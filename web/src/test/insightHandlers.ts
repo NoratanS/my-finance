@@ -5,8 +5,18 @@ import type { Problem } from '@/test/sessionHandlers'
 type Insight = components['schemas']['Insight']
 type InsightPlan = components['schemas']['InsightPlan']
 type Period = components['schemas']['InsightPeriod']
+type Series = components['schemas']['InsightSeries']
 type Answer = Partial<
-  Pick<Insight, 'from' | 'to' | 'transaction_count' | 'total' | 'periods'>
+  Pick<
+    Insight,
+    | 'from'
+    | 'to'
+    | 'transaction_count'
+    | 'total'
+    | 'periods'
+    | 'series'
+    | 'overlap_count'
+  >
 > & {
   // One per period; one total period holding `total` unless given.
   amounts?: number[]
@@ -19,6 +29,8 @@ export function askedPlan(url: string): InsightPlan {
     metric: (params.get('metric') ?? 'spend') as InsightPlan['metric'],
     tag_ids: params.getAll('tag_ids[]').map(Number),
     untagged: params.get('untagged') === 'true',
+    split: (params.get('split') ?? 'none') as InsightPlan['split'],
+    group_id: params.has('group_id') ? Number(params.get('group_id')) : null,
     range: (params.get('range') ?? 'last_3_months') as InsightPlan['range'],
     interval: (params.get('interval') ?? 'total') as InsightPlan['interval'],
   }
@@ -46,6 +58,13 @@ export function dayPeriods(day: string, count: number): Period[] {
   })
 }
 
+// A split row: a tag's, or with no tag the rest; one amount per period, the total one unless given.
+export const seriesOf = (
+  tag: Series['tag'],
+  total: number,
+  amounts: number[] = [total],
+): Series => ({ kind: tag ? 'tag' : 'rest', tag, total, amounts })
+
 // Aug–Oct 2026 with nothing in it unless given; the plan echoes the request.
 export const insightOf = (plan: InsightPlan, answer: Answer = {}): Insight => {
   const { from = '2026-08-01', to = '2026-10-31', total = 0 } = answer
@@ -55,9 +74,9 @@ export const insightOf = (plan: InsightPlan, answer: Answer = {}): Insight => {
     to,
     transaction_count: answer.transaction_count ?? 0,
     total,
-    overlap_count: 0,
+    overlap_count: answer.overlap_count ?? 0,
     periods: answer.periods ?? [{ key: 'total', from, to, forecast: false }],
-    series: [
+    series: answer.series ?? [
       { kind: 'all', tag: null, total, amounts: answer.amounts ?? [total] },
     ],
     forecast_months: null,

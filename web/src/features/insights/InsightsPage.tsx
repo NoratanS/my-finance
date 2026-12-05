@@ -19,14 +19,17 @@ export function InsightsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const tagList = useQuery(tagQueries.list())
   const tags = tagList.data?.data
+  const groups = tagList.data?.groups
   // Only a first load that failed: a background refresh that fails keeps the cached tags, and the page with them.
   const tagsFailed = tags === undefined && tagList.isError
   // Read once the tags are in, so a tag the address names that no longer exists drops instead of failing the run.
   const plan =
     tags &&
+    groups &&
     readPlan(
       searchParams,
       tags.map((tag) => tag.id),
+      groups.map((group) => group.id),
     )
   const result = useQuery({
     ...insightQueries.result(plan ?? defaultPlan),
@@ -42,10 +45,11 @@ export function InsightsPage() {
       </PageHeader>
       {/* The board's left column; Save, Saved and Starters will take the right. */}
       <div className="flex min-w-0 flex-col gap-6 lg:max-w-[772px]">
-        {tags && plan ? (
+        {tags && groups && plan ? (
           <PlanCard
             key={searchParams.toString()}
             tags={tags}
+            groups={groups}
             plan={plan}
             onRun={(next) => {
               setSearchParams(planSearch(next))
@@ -71,6 +75,7 @@ export function InsightsPage() {
             failed={result.isError}
             onRetry={() => void result.refetch()}
             tags={tags ?? []}
+            groups={groups ?? []}
             currency={session.currency}
           />
         )}

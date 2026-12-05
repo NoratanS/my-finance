@@ -2,6 +2,7 @@ import type { components } from '@/api/schema'
 import { columnAxis } from '@/features/insights/columnAxis'
 import { columnScale } from '@/features/insights/columnScale'
 import { wholeUnits } from '@/features/insights/insightWords'
+import { seriesColours } from '@/features/insights/seriesColours'
 
 type Period = components['schemas']['InsightPeriod']
 type Interval = components['schemas']['InsightInterval']
@@ -17,22 +18,27 @@ const shownClasses = [
 
 const percent = (share: number) => `${String(share * 100)}%`
 
-// The Main board's column chart: 150 px tall, columns 44% of their slot (at most 40 px) over a 1 px axis,
-// the value above each, and the zero line where the scale puts it, so a net loss hangs below it.
-// Its words are its label; the columns are drawing only. One series is drawn so far; splits arrive with M6-03.
+// The Main board's column chart: 150 px tall over a 1 px axis, the value above each column, and the zero line where the
+// scale puts it, so a net loss hangs below it. One series: columns 44% of their slot (at most 40 px). Split: each slot holds
+// a column per series side by side, on one scale, in the series' colours, under a legend (grilling 79).
+// Its words are its label; the columns and legend are drawing only.
 export function ColumnChart({
   label,
   periods,
   series,
+  names,
   interval,
 }: {
   label: string
   periods: readonly Period[]
   series: readonly Series[]
+  // Each split series' name for the legend.
+  names: readonly string[]
   interval: Interval
 }) {
-  const amounts = series[0]?.amounts ?? []
-  const { zero, heights } = columnScale(amounts)
+  const { zero, heights } = columnScale(series.flatMap((each) => each.amounts))
+  const colours = seriesColours(series)
+  const grouped = series.some((each) => each.kind !== 'all')
   const slots = {
     gridTemplateColumns: `repeat(${String(periods.length)}, minmax(0, 1fr))`,
   }
@@ -43,6 +49,22 @@ export function ColumnChart({
       aria-label={label}
       className="mt-[22px] flex flex-col gap-[8px]"
     >
+      {grouped && (
+        <ul
+          aria-hidden="true"
+          className="m-0 mb-6 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-[13px] text-text-muted"
+        >
+          {names.map((name, index) => (
+            <li key={name} className="inline-flex items-center gap-2">
+              <span
+                className="size-2 flex-none rounded-full"
+                style={{ backgroundColor: colours[index] }}
+              />
+              {name}
+            </li>
+          ))}
+        </ul>
+      )}
       {/* Room under the plot for the lowest negative column's label. */}
       <div
         aria-hidden="true"
@@ -53,30 +75,23 @@ export function ColumnChart({
           className="absolute inset-x-0 h-px bg-white/22"
           style={{ bottom: percent(zero) }}
         />
-        {periods.map((period, index) => {
-          const value = amounts[index] ?? 0
-          const height = percent(heights[index] ?? 0)
-          const below = value < 0
-          return (
-            // A container, so a slot under 36 px hides its value label in CSS.
-            <div key={period.key} className="@container relative">
-              <div
-                className={`absolute left-1/2 w-[44%] max-w-[40px] -translate-x-1/2 bg-accent ${below ? 'rounded-b-[4px]' : 'rounded-t-[4px]'}`}
-                style={
-                  below
-                    ? { top: percent(1 - zero), height }
-                    : { bottom: percent(zero), height }
-                }
-              >
-                <span
-                  className={`absolute left-1/2 hidden -translate-x-1/2 text-[12px] font-semibold whitespace-nowrap @min-[36px]:block ${below ? 'top-full mt-1' : 'bottom-full mb-1'}`}
-                >
-                  {wholeUnits(value)}
-                </span>
-              </div>
-            </div>
-          )
-        })}
+        {periods.map((period, at) => (
+          <div
+            key={period.key}
+            className={`flex h-full justify-center gap-px ${grouped ? 'px-[6%]' : ''}`}
+          >
+            {series.map((each, index) => (
+              <Column
+                key={each.tag?.id ?? each.kind}
+                value={each.amounts[at] ?? 0}
+                height={heights[index * periods.length + at] ?? 0}
+                zero={zero}
+                colour={colours[index]}
+                grouped={grouped}
+              />
+            ))}
+          </div>
+        ))}
       </div>
       <div
         aria-hidden="true"
@@ -94,6 +109,44 @@ export function ColumnChart({
             {year && <span>{year}</span>}
           </span>
         ))}
+      </div>
+    </div>
+  )
+}
+
+// One column, at most 40 px wide: alone, 44% of its slot; grouped, a share of it. A container (the slot alone, the
+// column grouped), so one under 36 px hides its value label in CSS.
+function Column({
+  value,
+  height,
+  zero,
+  colour,
+  grouped,
+}: {
+  value: number
+  height: number
+  zero: number
+  colour: string | undefined
+  grouped: boolean
+}) {
+  const below = value < 0
+  return (
+    <div
+      className={`@container relative h-full flex-1 ${grouped ? 'max-w-[40px]' : ''}`}
+    >
+      <div
+        className={`absolute left-1/2 max-w-[40px] -translate-x-1/2 ${grouped ? 'w-full' : 'w-[44%]'} ${below ? 'rounded-b-[4px]' : 'rounded-t-[4px]'}`}
+        style={{
+          backgroundColor: colour,
+          height: percent(height),
+          ...(below ? { top: percent(1 - zero) } : { bottom: percent(zero) }),
+        }}
+      >
+        <span
+          className={`absolute left-1/2 hidden -translate-x-1/2 text-[12px] font-semibold whitespace-nowrap @min-[36px]:block ${below ? 'top-full mt-1' : 'bottom-full mb-1'}`}
+        >
+          {wholeUnits(value)}
+        </span>
       </div>
     </div>
   )

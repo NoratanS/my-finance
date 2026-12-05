@@ -8,6 +8,7 @@ import {
   insightSummary,
   insightTitle,
   intervalsFor,
+  overlapNote,
   periodLabel,
   wholeUnits,
 } from '@/features/insights/insightWords'
@@ -177,5 +178,35 @@ test('the subline says what the figure covers', () => {
   )
   expect(insightSubline(defaultPlan, tags)).toBe(
     'Every transaction in this range',
+  )
+})
+
+const groups = [{ id: 1, name: 'Shops' }]
+const byShops = { ...defaultPlan, split: 'group' as const, group_id: 1 }
+
+test('a group split names the group in the title and summary', () => {
+  expect(insightTitle({ ...byShops, tag_ids: [7] }, tags, groups)).toBe(
+    'Food by Shops',
+  )
+  expect(insightTitle({ ...byShops, interval: 'month' }, tags, groups)).toBe(
+    'Spend by Shops, monthly',
+  )
+  expect(insightSummary({ ...byShops, tag_ids: [7] }, tags, groups)).toBe(
+    'Spend tagged Food · split by Shops · last 3 months',
+  )
+})
+
+test('the overlap note says whether the rows add up, naming one filter tag', () => {
+  expect(overlapNote({ ...byShops, tag_ids: [7] }, tags, 'Shops', 0)).toBe(
+    'The rows add up to the total: no Food transaction here carries two Shops tags.',
+  )
+  expect(overlapNote({ ...byShops, tag_ids: [3, 9] }, tags, 'Shops', 0)).toBe(
+    'The rows add up to the total: no transaction here carries two Shops tags.',
+  )
+  expect(overlapNote({ ...byShops, tag_ids: [7] }, tags, 'Shops', 1)).toBe(
+    '1 Food transaction here carries two or more Shops tags, so it counts in each of those rows and the rows add up to more than the total.',
+  )
+  expect(overlapNote({ ...byShops, tag_ids: [7] }, tags, 'Shops', 3)).toBe(
+    '3 Food transactions here carry two or more Shops tags, so they count in each of those rows and the rows add up to more than the total.',
   )
 })

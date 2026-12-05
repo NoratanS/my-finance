@@ -9,8 +9,12 @@ import {
   insightCaption,
   insightSubline,
   insightTitle,
+  overlapNote,
+  seriesName,
+  splitGroupName,
 } from '@/features/insights/insightWords'
 import { ResultTable } from '@/features/insights/ResultTable'
+import { SplitRows } from '@/features/insights/SplitRows'
 import { formatAmount, formatNet } from '@/lib/money'
 
 type Insight = components['schemas']['Insight']
@@ -32,6 +36,7 @@ export function ResultCard({
   failed,
   onRetry,
   tags,
+  groups,
   currency,
 }: {
   insight: Insight | undefined
@@ -40,6 +45,7 @@ export function ResultCard({
   failed: boolean
   onRetry: () => void
   tags: readonly NamedTag[]
+  groups: readonly NamedTag[]
   currency: Currency
 }) {
   // One region throughout, so its name and place hold while it loads, fails or answers.
@@ -54,7 +60,12 @@ export function ResultCard({
       ) : insight === undefined ? (
         <ResultLoading />
       ) : (
-        <Answer insight={insight} tags={tags} currency={currency} />
+        <Answer
+          insight={insight}
+          tags={tags}
+          groups={groups}
+          currency={currency}
+        />
       )}
     </section>
   )
@@ -63,10 +74,12 @@ export function ResultCard({
 function Answer({
   insight,
   tags,
+  groups,
   currency,
 }: {
   insight: Insight
   tags: readonly NamedTag[]
+  groups: readonly NamedTag[]
   currency: Currency
 }) {
   const { plan, total, periods, series } = insight
@@ -79,9 +92,13 @@ function Answer({
   const figure = format(total)
   // The number never breaks inside; on a narrow card the code moves to the next line.
   const codeAt = figure.lastIndexOf(' ')
-  const title = insightTitle(plan, tags)
-  // As one total keeps only the figure, and nothing matching draws nothing.
-  const overTime = plan.interval !== 'total' && insight.transaction_count > 0
+  const title = insightTitle(plan, tags, groups)
+  const group = splitGroupName(plan, groups)
+  const names = series.map((each) => seriesName(each, group))
+  const matched = insight.transaction_count > 0
+  // As one total keeps the figure, and its split rows; nothing matching draws nothing.
+  const overTime = plan.interval !== 'total' && matched
+  const split = plan.split !== 'none' && matched
   const overCap = periods.length * series.length > chartCap
   const view = overCap ? 'table' : chosen
   return (
@@ -144,12 +161,22 @@ function Answer({
           Too many points to chart. The table shows them all.
         </p>
       )}
+      {split && !overTime && (
+        <SplitRows
+          series={series}
+          total={total}
+          group={group}
+          shares={plan.metric !== 'net'}
+          format={format}
+        />
+      )}
       {overTime &&
         (view === 'chart' ? (
           <ColumnChart
-            label={chartLabel(plan, tags, periods, series, currency)}
+            label={chartLabel(plan, tags, periods, series, currency, groups)}
             periods={periods}
             series={series}
+            names={names}
             interval={plan.interval}
           />
         ) : (
@@ -157,10 +184,30 @@ function Answer({
             caption={title}
             periods={periods}
             series={series}
+            names={names}
             interval={plan.interval}
             format={format}
           />
         ))}
+      {split && group && (
+        <p className="m-0 flex items-start gap-2 border-t border-divider pt-4 text-[13px] text-text-muted">
+          <svg
+            aria-hidden="true"
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            className="mt-0.5 flex-none"
+          >
+            <circle cx="8" cy="8" r="6.25" />
+            <path d="M8 7.25v3.5M8 5.1v.1" />
+          </svg>
+          <span>{overlapNote(plan, tags, group, insight.overlap_count)}</span>
+        </p>
+      )}
     </>
   )
 }

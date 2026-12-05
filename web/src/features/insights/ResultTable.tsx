@@ -8,23 +8,25 @@ type Series = components['schemas']['InsightSeries']
 const headClass = 'px-3 py-3 text-left text-[13px] font-semibold'
 const cellClass = 'px-3 py-2.5'
 
-// The chart's full fallback: every period's exact amount and the total; it scrolls inside its card if it must.
-// One series is tabled so far; splits arrive with M6-03.
+// The chart's full fallback: every period's exact amount and the total, a column per series (one "Amount" unsplit);
+// it scrolls inside its card if it must.
 export function ResultTable({
   caption,
   periods,
   series,
+  names,
   interval,
   format,
 }: {
   caption: string
   periods: readonly Period[]
   series: readonly Series[]
+  // Each split series' column heading; unsplit, it is "Amount".
+  names: readonly string[]
   interval: Interval
   format: (minor: number) => string
 }) {
-  const amounts = series[0]?.amounts ?? []
-  const total = series[0]?.total ?? 0
+  const amountClass = `${cellClass} text-right whitespace-nowrap tabular-nums`
   return (
     <div className="-mx-3 overflow-x-auto">
       <table className="w-full border-collapse">
@@ -35,9 +37,15 @@ export function ResultTable({
             <th scope="col" className={headClass}>
               Period
             </th>
-            <th scope="col" className={`${headClass} text-right`}>
-              Amount
-            </th>
+            {series.map((each, index) => (
+              <th
+                key={each.tag?.id ?? each.kind}
+                scope="col"
+                className={`${headClass} text-right`}
+              >
+                {each.kind === 'all' ? 'Amount' : names[index]}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
@@ -49,11 +57,11 @@ export function ResultTable({
               >
                 {periodLabel(period, interval, 'table')}
               </th>
-              <td
-                className={`${cellClass} text-right whitespace-nowrap tabular-nums`}
-              >
-                {format(amounts[index] ?? 0)}
-              </td>
+              {series.map((each) => (
+                <td key={each.tag?.id ?? each.kind} className={amountClass}>
+                  {format(each.amounts[index] ?? 0)}
+                </td>
+              ))}
             </tr>
           ))}
         </tbody>
@@ -62,11 +70,11 @@ export function ResultTable({
             <th scope="row" className={`${cellClass} text-left`}>
               Total
             </th>
-            <td
-              className={`${cellClass} text-right whitespace-nowrap tabular-nums`}
-            >
-              {format(total)}
-            </td>
+            {series.map((each) => (
+              <td key={each.tag?.id ?? each.kind} className={amountClass}>
+                {format(each.total)}
+              </td>
+            ))}
           </tr>
         </tfoot>
       </table>

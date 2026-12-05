@@ -36,6 +36,10 @@ class ApplicationController < ActionController::API
     render_problem :unprocessable_content, "This charge is already marked paid", type: "charge-already-paid"
   end
 
+  rescue_from TagGroup::NotFound do
+    render_problem :not_found, "A tag group was deleted elsewhere", type: "tag-group-not-found"
+  end
+
   rescue_from ActiveRecord::RecordInvalid do |invalid|
     render_problem :unprocessable_content, "Check the highlighted fields", errors: invalid.record.errors.to_hash
   end

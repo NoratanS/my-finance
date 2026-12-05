@@ -7,6 +7,7 @@ import {
 } from '@/components/ui/buttonStyles'
 import { sectionTitleClass } from '@/components/ui/textStyles'
 import type { InsightPlan } from '@/features/insights/insightAddress'
+import { PlanSplitRow } from '@/features/insights/PlanSplitRow'
 import { insightCardClass } from '@/features/insights/ResultCard'
 import {
   fitInterval,
@@ -18,17 +19,21 @@ import {
 import { TagFilterPicker } from '@/features/tags/TagFilterPicker'
 
 type Tag = components['schemas']['Tag']
+type Group = { id: number; name: string }
 
+// On a phone the two selects share the row, each from its own width, shrinking only past it.
 const selectClass =
-  'field min-h-11 cursor-pointer rounded-xl border border-transparent bg-surface-2 px-3 text-text max-md:text-base'
+  'field min-h-11 min-w-0 cursor-pointer rounded-xl border border-transparent bg-surface-2 px-3 text-text max-md:flex-auto max-md:px-2.5 max-md:text-base'
 
 // The board's Plan: a draft of the question, applied only by Run; keyed on the address, so Back starts it afresh.
 export function PlanCard({
   tags,
+  groups,
   plan,
   onRun,
 }: {
   tags: Tag[]
+  groups: readonly Group[]
   plan: InsightPlan
   onRun: (plan: InsightPlan) => void
 }) {
@@ -94,6 +99,8 @@ export function PlanCard({
                 ...latest,
                 untagged: !latest.untagged,
                 tag_ids: [],
+                split: 'none',
+                group_id: null,
               }))
             }}
             className="inline-flex min-h-11 press cursor-pointer items-center rounded-full border-0 bg-transparent px-3.5 text-sm text-text-muted aria-pressed:bg-accent-tint aria-pressed:font-semibold aria-pressed:text-text"
@@ -109,57 +116,73 @@ export function PlanCard({
           every transaction.
         </span>
       </PlanRow>
+      <PlanRow label="Split by" top>
+        <PlanSplitRow
+          value={draft}
+          untagged={draft.untagged}
+          tags={tags}
+          groups={groups}
+          onChange={(split) => {
+            setDraft((latest) => ({ ...latest, ...split }))
+          }}
+        />
+      </PlanRow>
       <PlanRow label="Over">
-        <select
-          aria-label="Range"
-          value={draft.range}
-          onChange={(event) => {
-            const range = insightRanges.find(
-              (each) => each.range === event.target.value,
-            )?.range
-            if (range)
-              setDraft((latest) => ({
-                ...latest,
-                range,
-                interval: fitInterval(range, latest.interval),
-              }))
-          }}
-          className={selectClass}
-        >
-          {insightRanges.map(({ range, label }) => (
-            <option key={range} value={range}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Interval"
-          value={draft.interval}
-          onChange={(event) => {
-            const interval = intervalsFor(draft.range).find(
-              (each) => each.interval === event.target.value,
-            )?.interval
-            if (interval) setDraft((latest) => ({ ...latest, interval }))
-          }}
-          className={selectClass}
-        >
-          {intervalsFor(draft.range).map(({ interval, label }) => (
-            <option key={interval} value={interval}>
-              {label}
-            </option>
-          ))}
-        </select>
+        {/* One line at every width: on a phone the pair shrinks rather than wraps. */}
+        <div className="flex min-w-0 gap-2 md:gap-3">
+          <select
+            aria-label="Range"
+            value={draft.range}
+            onChange={(event) => {
+              const range = insightRanges.find(
+                (each) => each.range === event.target.value,
+              )?.range
+              if (range)
+                setDraft((latest) => ({
+                  ...latest,
+                  range,
+                  interval: fitInterval(range, latest.interval),
+                }))
+            }}
+            className={selectClass}
+          >
+            {insightRanges.map(({ range, label }) => (
+              <option key={range} value={range}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Interval"
+            value={draft.interval}
+            onChange={(event) => {
+              const interval = intervalsFor(draft.range).find(
+                (each) => each.interval === event.target.value,
+              )?.interval
+              if (interval) setDraft((latest) => ({ ...latest, interval }))
+            }}
+            className={selectClass}
+          >
+            {intervalsFor(draft.range).map(({ interval, label }) => (
+              <option key={interval} value={interval}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
       </PlanRow>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-divider pt-3.5">
         <button
           type="button"
           onClick={() => {
-            // A tag deleted since it was picked leaves the run, as it leaves the chips.
+            // A tag or group deleted since it was picked leaves the run, as it leaves the chips.
+            const grouped = groups.some((group) => group.id === draft.group_id)
             onRun({
               ...draft,
               tag_ids: draft.tag_ids.filter((id) =>
                 tags.some((tag) => tag.id === id),
               ),
+              ...(!grouped && { split: 'none', group_id: null }),
             })
           }}
           className={`${tintedButtonClass} px-6`}
@@ -167,28 +190,33 @@ export function PlanCard({
           Run
         </button>
         <span className="text-[13px] text-text-muted">
-          {insightSummary(draft, tags)}
+          {insightSummary(draft, tags, groups)}
         </span>
       </div>
     </section>
   )
 }
 
-// One labelled row: the label in a 132 px column from a tablet up, above its controls on a phone.
+// One labelled row: the label in a 132 px column from a tablet up, above its controls on a phone;
+// `top` sets the label level with the first line of controls that wrap to several.
 function PlanRow({
   label,
   first = false,
+  top = false,
   children,
 }: {
   label: string
   first?: boolean
+  top?: boolean
   children: ReactNode
 }) {
   return (
     <div
-      className={`flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 ${first ? '' : 'border-t border-divider'}`}
+      className={`flex flex-wrap gap-x-3 gap-y-2 py-2.5 ${top ? 'items-start' : 'items-center'} ${first ? '' : 'border-t border-divider'}`}
     >
-      <span className="basis-full text-[13px] font-semibold text-text-muted md:flex-[0_0_132px]">
+      <span
+        className={`basis-full text-[13px] font-semibold text-text-muted md:flex-[0_0_132px] ${top ? 'md:pt-3' : ''}`}
+      >
         {label}
       </span>
       {children}

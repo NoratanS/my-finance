@@ -15,7 +15,7 @@ RSpec.describe Insight do
   it "fills in the defaults when built from nothing" do
     plan = described_class.new
 
-    expect(plan.to_h).to eq(metric: "spend", tag_ids: [], untagged: false, range: "last_3_months", interval: "total")
+    expect(plan.to_h).to eq(metric: "spend", tag_ids: [], untagged: false, split: "none", group_id: nil, range: "last_3_months", interval: "total")
   end
 
   it "refuses a stored plan the page doesn't offer, whoever builds it" do

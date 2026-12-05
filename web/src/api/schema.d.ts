@@ -724,10 +724,14 @@ export interface components {
         InsightRange: "this_month" | "last_3_months" | "last_6_months" | "last_12_months" | "year_to_date" | "all_time";
         /** @enum {string} */
         InsightInterval: "total" | "day" | "week" | "month" | "quarter" | "year";
+        /** @enum {string} */
+        InsightSplit: "none" | "group";
         InsightPlan: {
             metric: components["schemas"]["InsightMetric"];
             tag_ids: number[];
             untagged: boolean;
+            split: components["schemas"]["InsightSplit"];
+            group_id: number | null;
             range: components["schemas"]["InsightRange"];
             interval: components["schemas"]["InsightInterval"];
         };
@@ -741,7 +745,7 @@ export interface components {
         };
         InsightSeries: {
             /** @enum {string} */
-            kind: "all";
+            kind: "all" | "tag" | "rest";
             tag: components["schemas"]["TagChip"] | null;
             total: number;
             amounts: number[];
@@ -1223,6 +1227,10 @@ export interface operations {
                 range?: components["schemas"]["InsightRange"];
                 /** @description total when absent; otherwise one period per day, ISO week, month, calendar quarter or year, zero-filled and clipped to the range; day and week with all_time are a 400 */
                 interval?: components["schemas"]["InsightInterval"];
+                /** @description none when absent; group gives a series per tag of group_id with anything in range, then the rest; with untagged it is a 400 */
+                split?: components["schemas"]["InsightSplit"];
+                /** @description The tag group to split by, only with split=group; another user's or a gone group is a 404 tag-group-not-found */
+                group_id?: number;
             };
             header?: never;
             path?: never;
@@ -1260,7 +1268,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description a tag that is another user's or gone */
+            /** @description a tag group that is another user's or gone */
             404: {
                 headers: {
                     [name: string]: unknown;

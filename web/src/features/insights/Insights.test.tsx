@@ -82,6 +82,8 @@ test('the page asks the address’s plan and shows its one total', async () => {
       metric: 'spend',
       tag_ids: [7],
       untagged: false,
+      split: 'none',
+      group_id: null,
       range: 'last_3_months',
       interval: 'total',
     },
@@ -222,7 +224,10 @@ test('the last result stays, dimmed and busy, while the next run loads', async (
   await user.click(within(plan()).getByRole('button', { name: 'Net' }))
   await user.click(within(plan()).getByRole('button', { name: 'Run' }))
 
-  expect(result()).toHaveAttribute('aria-busy', 'true')
+  // The run lands on the next render, so wait for it rather than read the card mid-update.
+  await waitFor(() => {
+    expect(result()).toHaveAttribute('aria-busy', 'true')
+  })
   expect(result()).toHaveTextContent('Spend')
   expect(result()).toHaveTextContent('1,00 PLN')
 })
@@ -309,7 +314,9 @@ test('a tag deleted while it sits in the draft is left out of the run and the ad
 
   await user.click(within(plan()).getByRole('button', { name: 'Run' }))
 
-  expect(router.state.location.search).toBe('?tag_ids=7')
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('?tag_ids=7')
+  })
 })
 
 const groceries = tag(11, 'Groceries')
@@ -495,7 +502,9 @@ test('All time hides Per day and Per week, and moves a per-week draft to Per mon
       .map((option) => option.textContent),
   ).toEqual(['As one total', 'Per month', 'Per quarter', 'Per year'])
   await user.click(within(plan()).getByRole('button', { name: 'Run' }))
-  expect(router.state.location.search).toBe('?range=all_time&interval=month')
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('?range=all_time&interval=month')
+  })
 })
 
 test('an address asking all time per week asks per month', async () => {
