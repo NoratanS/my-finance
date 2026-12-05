@@ -7,4 +7,7 @@ class TagDetailResource
     attributes :id, :name, :colour, :transaction_count
   end
   many :recent, resource: TransactionResource
+  many :budgets do
+    attributes :id, :starts_on, :ends_on, :amount
+  end
 end

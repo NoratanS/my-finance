@@ -22,11 +22,14 @@ class Tag < ApplicationRecord
     with_totals
   end
 
-  # GLOSSARY: Merge. Returns the target with this month's totals.
+  # GLOSSARY: Merge. Everything the tag holds moves to the target, one step each, before the tag goes.
+  # Returns the target with this month's totals.
   def merge_into!(target)
     refuse_merging_into_itself(target)
     transaction do
-      move_links_to(target, lock_tagged_transactions_with(target))
+      lock_with(target)
+      move_links_to(target)
+      move_budgets_to(target)
       destroy!
     end
     target.with_totals
@@ -42,17 +45,26 @@ class Tag < ApplicationRecord
   end
 
   private
-    # Tags, then rows, in id order as Transaction#retag! takes them, so a tag write in flight lands before the links are read.
-    def lock_tagged_transactions_with(target)
+    # Both tags in id order, as Transaction#retag! takes them: a link or budget save on either (which key-share locks it)
+    # lands first or waits.
+    def lock_with(target)
       raise ActiveRecord::RecordNotFound if self.class.where(id: [ id, target.id ]).order(:id).lock.ids.size < 2
-
-      Transaction.where(id: transaction_tags.select(:transaction_id)).order(:id).lock.ids
     end
 
-    # A moved link keeps when the tag was put on, so the target's recently used holds; a row with the target already is skipped.
-    def move_links_to(target, ids)
+    # Rows locked in id order first, so a tag write in flight lands before the links are read. A moved link keeps when the
+    # tag was put on, so the target's recently used holds; a row with the target already is skipped.
+    def move_links_to(target)
+      ids = Transaction.where(id: transaction_tags.select(:transaction_id)).order(:id).lock.ids
       links = transaction_tags.where(transaction_id: ids).map { { transaction_id: it.transaction_id, tag_id: target.id, created_at: it.created_at } }
       TransactionTag.insert_all(links) if links.any? # rubocop:disable Rails/SkipsModelValidations -- one insert for every row; the unique index skips duplicates
+    end
+
+    # The target keeps its own budget for dates both have; the rest move. Its budgets are locked, so a delete in flight
+    # lands first and its dates no longer clash.
+    def move_budgets_to(target)
+      dates = Budget.where(tag_id: target.id).order(:id).lock.pluck(:starts_on, :ends_on)
+      Budget.where(tag_id: id).where([ :starts_on, :ends_on ] => dates).delete_all if dates.any?
+      Budget.where(tag_id: id).update_all(tag_id: target.id, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations -- the clashes are gone, so the unique index holds
     end
 
     def refuse_merging_into_itself(target)

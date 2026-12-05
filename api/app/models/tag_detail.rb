@@ -1,5 +1,5 @@
 # One tag as its details panel shows it (GLOSSARY: Tag): its last 6 months, the tags it is often with over a tag period,
-# and its newest transactions.
+# its newest transactions, and its budgets.
 class TagDetail
   CHART_MONTHS = 6
   RECENT_COUNT = 3
@@ -30,6 +30,11 @@ class TagDetail
   # Each with its full set of tags, so a row can name the others.
   def recent
     @tag.transactions.newest_first.limit(RECENT_COUNT).includes(:tags)
+  end
+
+  # Every timing, oldest start first: what a delete removes and a merge moves.
+  def budgets
+    @tag.budgets.order(:starts_on, :ends_on, :id)
   end
 
   # All time, whatever the period: what View all opens.

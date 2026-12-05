@@ -13,23 +13,25 @@ import {
 } from '@/components/ui/dialogStyles'
 import { labelClass } from '@/components/ui/fieldStyles'
 import { RetryAlert } from '@/components/ui/RetryAlert'
-import { CountRow } from '@/features/tags/CountRow'
+import { CountRows } from '@/features/tags/CountRows'
+import { deleteLines } from '@/features/tags/tagDependents'
 import type { TagPeriod } from '@/features/tags/tagPeriods'
 import { useDeleteTag } from '@/features/tags/useDeleteTag'
 
 type Tag = components['schemas']['Tag']
+type TagDetail = components['schemas']['TagDetail']
 
-// Confirms first, saying how many transactions lose the tag, and offers to merge it instead.
+// Confirms first, saying what goes with the tag (its transactions lose it, its budgets are deleted), and offers to merge it instead.
 export function DeleteTagDialog({
   ref,
   tag,
-  transactionCount,
+  detail,
   period,
   onMerge,
 }: {
   ref: RefObject<HTMLDialogElement | null>
   tag: Tag
-  transactionCount: number
+  detail: TagDetail
   period: TagPeriod
   // None when there is no other tag to merge into.
   onMerge: (() => void) | undefined
@@ -63,10 +65,7 @@ export function DeleteTagDialog({
         <p id={descriptionId} className="m-0 text-text-muted">
           The transactions stay. They lose this tag, and this can’t be undone.
         </p>
-        <CountRow
-          count={transactionCount}
-          says={transactionCount === 1 ? 'loses the tag' : 'lose the tag'}
-        />
+        <CountRows lines={deleteLines(detail)} />
         {onMerge && (
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <span id={mergeId} className={labelClass}>

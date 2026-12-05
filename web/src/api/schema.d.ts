@@ -322,7 +322,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Merges one of the signed-in user's tags into another: its transactions get the target, then it is deleted */
+        /** Merges one of the signed-in user's tags into another: its transactions and budgets get the target (which keeps its own budget for the same dates), then it is deleted */
         post: operations["mergeTag"];
         delete?: never;
         options?: never;
@@ -357,7 +357,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Shows one of the signed-in user's tags in detail: its last 6 months, the tags it is often with, its newest transactions */
+        /** Shows one of the signed-in user's tags in detail: its last 6 months, the tags it is often with, its newest transactions, its budgets */
         get: operations["showTag"];
         put?: never;
         post?: never;
@@ -639,11 +639,20 @@ export interface components {
             often_with: components["schemas"]["TagCompanion"][];
             recent: components["schemas"]["Transaction"][];
             transaction_count: number;
+            budgets: components["schemas"]["TagBudget"][];
         };
         TagMonth: {
             month: string;
             expense: number;
             income: number;
+        };
+        TagBudget: {
+            id: number;
+            /** Format: date */
+            starts_on: string;
+            /** Format: date */
+            ends_on: string;
+            amount: number;
         };
         TagCompanion: {
             id: number;
@@ -2315,7 +2324,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description deleted, its transactions kept */
+            /** @description deleted, its transactions kept and its budgets gone */
             204: {
                 headers: {
                     [name: string]: unknown;

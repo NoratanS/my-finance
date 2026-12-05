@@ -22,3 +22,34 @@ GLOSSARY Merge: "transactions, budgets, … move to the target". Binding decisio
 
 ## Out of scope
 Subscription and saved-insight lines (M5, M6).
+
+## Design note
+- **Approach (api):** `Tag#merge_into!` reads as named steps inside one transaction: lock both tags `FOR UPDATE` (its own first statement), move links, `move_budgets_to(target)`, `destroy!`; M5-06/M6-07 each add one `move_*_to` line there. `move_budgets_to` locks the target's budget rows `FOR UPDATE` and plucks their `(starts_on, ends_on)` pairs, deletes the source budgets matching a pair (tuple `where`, so a start shared with one budget and an end with another isn't a clash), then `update_all tag_id`. Delete stays the FK cascade. `TagDetail#budgets` (starts_on, ends_on, id) feeds `TagDetail.budgets` in the contract.
+- **Approach (web):** `TagActions` and both dialogs take the source's `TagDetail` (not a count) and the currency. One module, `tagDependents.ts`, owns "what a delete removes" (`deleteLines`) and "what a merge moves" (`mergeLines` → lines + budget clashes), so M5/M6 add a row there; `CountRows` renders the lines as the board's one grouped panel (noun + verb per row; replaces the single `CountRow`). The confirmation fetches `tagQueries.detail(target.id)` only when the source has budgets; until it answers, budget lines read "Checking budgets…" (no count before clashes are known), and a failure shows a RetryAlert; Merge stays enabled (the server decides clashes either way).
+- **Rejected:** a `TagMerge` object or registry of movers (KISS: one method of named steps is the seam); computing clashes on the API in the detail (needs a target param on show); two `IN` lists (false clashes).
+- **Touches:** `tag.rb`, `tag_detail.rb`, `tag_detail_resource.rb`, swagger_helper + openapi + `schema.d.ts`; `tag_merges_spec`, `tags_spec`, `tag_spec`; web `tagDependents.ts`, `CountRow.tsx`, `DeleteTagDialog`, `MergeTagDialogs`, `TagActions`, `TagDetailPanel`, `RenameTagDialog` (count only), `tagHandlers.ts`, `TagEdit.test.tsx`.
+- **Tests:** rswag merge (moved budget carries target + `spent` on /api/budgets, same-dates clash keeps target's amount, start/end-split pair survives), show `budgets`, delete cascade scoped to the tag; model race specs (budget insert on the target waits → clash removed, no 500; target budget delete in flight → source budget moves); web: delete row 1/0 budgets, clash notice, "2 budgets · move to Eating out".
+- **Risks:** board drift — in-repo TagDialogs/StatesMerge are redrawn without budget lines; copy follows the slice, the clash notice's look follows the older StatesMerge copy (amber bordered notice with ⚠).
+
+## Verify
+Verified 7/7 criteria (desktop 1440, tablet 834, phone 390), lane c servers and DB, data from `bin/rails runner`.
+- ✅ rswag `tag_merges_spec`: budgets carry the target; same-dates clash keeps only the target's (amount unchanged); start/end-split pair survives; `/api/budgets` `spent` counts the merged expenses (green, plus 2 race specs in `tag_spec`).
+- ✅ rswag `tags_spec`: show returns `budgets` oldest start first; delete removes the tag's budget (61) and keeps the other tag's (62).
+- ✅ Self-merge 422, foreign target 404 and missing `target_id` 400 unchanged; a refused merge leaves budgets where they were.
+- ✅ Delete dialog: Party (1 budget) showed "1 transaction · loses the tag / 1 budget · is deleted"; Wine (none) showed only "0 transactions · lose the tag".
+- ✅ Merge confirmation: Restaurant → Eating out showed "3 transactions · move to Eating out / 2 budgets · move to Eating out" and the notice "Both tags have a budget for 1 Dec – 31 Dec 2026 / Eating out keeps its 600,00 PLN budget. Restaurant’s 200,00 PLN budget is removed."; Wine (Feb, and 1–15 Dec overlapping) → "2 budgets · move to Eating out", no notice.
+- ✅ After Merge tags, clicking the Budgets nav link (no reload): Active shows Eating out (lavender dot) 600,00 limit, spent 135,03; Past shows its Nov 300,00, Upcoming its Jan 400,00; Restaurant gone.
+- ✅ 1440/834/390: both dialogs inside the viewport (`scrollWidth` = `innerWidth`; at 390 the dialog spans 15–375), the clash notice wraps onto 2–3 lines.
+Console/network: clean (only the expected signed-out 401 on `/api/session` before sign-in).
+
+## Review
+- Fixed (test-first): a target found gone (404) while its budgets load now sends the merge back to the picker with its "deleted elsewhere" line, as Merge does. It is handled in the pick event (`TagActions` fetches the target's detail with `queryClient.query`), because `useModal.open`'s `flushSync` doesn't flush from inside an effect. A closed dialog's target query is keyed on `-1` instead of the source's id. This is covered by a feature test in `TagEdit.test.tsx`, not walked in the browser again.
+
+## Report
+```
+✅ A merge moves the tag's budgets, and the target keeps its own when the dates are identical. The delete and merge dialogs say what happens to them — branch M4-04-tag-merge-delete-budgets
+Verified: 7/7 criteria · api rspec 483 (5 full runs green) + rubocop · web vitest 429 + lint/typecheck/format · openapi-drift clean
+Commit title: feat(tags): a merge moves the tag's budgets and the tag dialogs count them
+Follow-ups: ConcurrentWrite never rolls back its holder when the write doesn't wait (`transaction_open?` is false after the raw begin), so a failing race spec hangs instead of failing
+Follow-ups: the warning-triangle SVG is now in 3 files (BudgetCard, SubscriptionList, MergeTagDialogs); extract it once the lanes settle · the Transaction#retag! race spec failed in 1 full run after the rebase (seed lost), then passed 7 in a row
+```

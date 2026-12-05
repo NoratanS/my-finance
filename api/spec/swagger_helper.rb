@@ -318,9 +318,11 @@ RSpec.configure do |config|
               # Its 3 newest transactions, newest first.
               recent: { type: :array, items: { "$ref" => "#/components/schemas/Transaction" } },
               # Every transaction carrying it, over all time.
-              transaction_count: { type: :integer }
+              transaction_count: { type: :integer },
+              # Its budgets over every timing, oldest start first.
+              budgets: { type: :array, items: { "$ref" => "#/components/schemas/TagBudget" } }
             },
-            required: %w[ months often_with recent transaction_count ],
+            required: %w[ months often_with recent transaction_count budgets ],
             additionalProperties: false
           },
           TagMonth: {
@@ -332,6 +334,18 @@ RSpec.configure do |config|
               income: { type: :integer }
             },
             required: %w[ month expense income ],
+            additionalProperties: false
+          },
+          # A budget as a tag's details list it: its dates (YYYY-MM-DD) and limit in minor units, without what it spent.
+          TagBudget: {
+            type: :object,
+            properties: {
+              id: { type: :integer },
+              starts_on: { type: :string, format: :date },
+              ends_on: { type: :string, format: :date },
+              amount: { type: :integer }
+            },
+            required: %w[ id starts_on ends_on amount ],
             additionalProperties: false
           },
           # A tag as Often with lists it: a chip and how many transactions it shares over the tag period.

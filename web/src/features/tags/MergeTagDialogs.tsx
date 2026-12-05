@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query'
 import { useId, useState, type RefObject } from 'react'
 import { isNotFound } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -12,12 +13,18 @@ import {
 } from '@/components/ui/dialogStyles'
 import { fieldClass, labelClass } from '@/components/ui/fieldStyles'
 import { RetryAlert } from '@/components/ui/RetryAlert'
-import { CountRow } from '@/features/tags/CountRow'
+import { CountRows } from '@/features/tags/CountRows'
+import { type BudgetClash, mergeOutcome } from '@/features/tags/tagDependents'
+import { tagQueries } from '@/features/tags/tagQueries'
 import type { TagPeriod } from '@/features/tags/tagPeriods'
 import { useMergeTag } from '@/features/tags/useMergeTag'
+import { formatDateRange } from '@/lib/dates'
+import { formatAmount } from '@/lib/money'
 import { aToZ } from '@/lib/tagOrder'
 
 type Tag = components['schemas']['Tag']
+type TagDetail = components['schemas']['TagDetail']
+type Currency = components['schemas']['Currency']
 
 // Merge into…: picks the tag to keep among my other tags, A–Z; Continue opens the confirmation.
 export function MergePickerDialog({
@@ -102,23 +109,40 @@ export function MergePickerDialog({
   )
 }
 
-// Shows what moves before anything changes; merging forgets the tag, so the details close with it.
+// Shows what moves before anything changes, and which budgets clash; merging forgets the tag, so the details close with it.
 export function MergeConfirmDialog({
   ref,
   tag,
+  detail,
   target,
-  transactionCount,
+  currency,
   period,
   onTargetGone,
 }: {
   ref: RefObject<HTMLDialogElement | null>
   tag: Tag
+  detail: TagDetail
   target: Tag | undefined
-  transactionCount: number
+  currency: Currency
   period: TagPeriod
   onTargetGone: () => void
 }) {
   const mergeTag = useMergeTag(tag.id, period)
+  // The target's budgets, only when there are budgets to compare them with.
+  const hasBudgets = detail.budgets.length > 0
+  // No target yet (the dialog is closed): -1 names no tag, and the query stays off.
+  const targetDetail = useQuery({
+    ...tagQueries.detail(target?.id ?? -1),
+    enabled: target !== undefined && hasBudgets,
+  })
+  // Deleted elsewhere: TagActions sends the merge back to the picker, so no retry is offered.
+  const targetGone = isNotFound(targetDetail.error)
+  const targetBudgets = hasBudgets ? targetDetail.data?.budgets : []
+  const { lines, clashes } = mergeOutcome(
+    detail,
+    target?.name ?? '',
+    targetBudgets,
+  )
   const titleId = useId()
   const descriptionId = useId()
 
@@ -152,10 +176,26 @@ export function MergeConfirmDialog({
           Everything tagged {tag.name} becomes {target?.name}, and the tag{' '}
           {tag.name} is removed. This can’t be undone.
         </p>
-        <CountRow
-          count={transactionCount}
-          says={`${transactionCount === 1 ? 'moves' : 'move'} to ${target?.name ?? ''}`}
-        />
+        <CountRows lines={lines} />
+        {targetBudgets === undefined &&
+          (targetDetail.isError ? (
+            !targetGone && (
+              <RetryAlert onRetry={() => void targetDetail.refetch()}>
+                Couldn’t check {target?.name}’s budgets.
+              </RetryAlert>
+            )
+          ) : (
+            <p className="m-0 text-sm text-text-muted">Checking budgets…</p>
+          ))}
+        {clashes.map((clash) => (
+          <BudgetClashNotice
+            key={clash.removed.id}
+            clash={clash}
+            tagName={tag.name}
+            targetName={target?.name ?? ''}
+            currency={currency}
+          />
+        ))}
         {mergeTag.isError && !isNotFound(mergeTag.error) && (
           <RetryAlert onRetry={confirm}>Couldn’t merge the tags.</RetryAlert>
         )}
@@ -179,5 +219,49 @@ export function MergeConfirmDialog({
         </div>
       </div>
     </dialog>
+  )
+}
+
+// The StatesMerge board's notice: a budget both tags have for the same dates, and which one stays.
+function BudgetClashNotice({
+  clash: { kept, removed },
+  tagName,
+  targetName,
+  currency,
+}: {
+  clash: BudgetClash
+  tagName: string
+  targetName: string
+  currency: Currency
+}) {
+  return (
+    <div className="flex items-start gap-2.5 rounded-2xl border border-over/35 bg-over/8 px-4 py-3.5">
+      <svg
+        aria-hidden="true"
+        width="16"
+        height="16"
+        viewBox="0 0 14 14"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="mt-[3px] flex-none text-over"
+      >
+        <path d="M7 1.75 13 12.25H1L7 1.75Z" />
+        <path d="M7 5.75v3M7 10.4v.1" />
+      </svg>
+      <p className="m-0 flex min-w-0 flex-col gap-0.5">
+        <span className="font-semibold">
+          Both tags have a budget for{' '}
+          {formatDateRange(kept.starts_on, kept.ends_on)}
+        </span>
+        <span className="text-[13px] text-text-muted">
+          {targetName} keeps its {formatAmount(kept.amount, currency)} budget.{' '}
+          {tagName}’s {formatAmount(removed.amount, currency)} budget is
+          removed.
+        </span>
+      </p>
+    </div>
   )
 }

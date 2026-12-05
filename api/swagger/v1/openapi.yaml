@@ -1192,7 +1192,8 @@ paths:
       required: true
     post:
       summary: 'Merges one of the signed-in user''s tags into another: its transactions
-        get the target, then it is deleted'
+        and budgets get the target (which keeps its own budget for the same dates),
+        then it is deleted'
       tags:
       - Tags
       operationId: mergeTag
@@ -1359,7 +1360,7 @@ paths:
       required: true
     get:
       summary: 'Shows one of the signed-in user''s tags in detail: its last 6 months,
-        the tags it is often with, its newest transactions'
+        the tags it is often with, its newest transactions, its budgets'
       tags:
       - Tags
       operationId: showTag
@@ -1475,7 +1476,7 @@ paths:
       operationId: deleteTag
       responses:
         '204':
-          description: deleted, its transactions kept
+          description: deleted, its transactions kept and its budgets gone
         '404':
           description: another user's tag
           content:
@@ -2383,11 +2384,16 @@ components:
             "$ref": "#/components/schemas/Transaction"
         transaction_count:
           type: integer
+        budgets:
+          type: array
+          items:
+            "$ref": "#/components/schemas/TagBudget"
       required:
       - months
       - often_with
       - recent
       - transaction_count
+      - budgets
       additionalProperties: false
     TagMonth:
       type: object
@@ -2403,6 +2409,25 @@ components:
       - month
       - expense
       - income
+      additionalProperties: false
+    TagBudget:
+      type: object
+      properties:
+        id:
+          type: integer
+        starts_on:
+          type: string
+          format: date
+        ends_on:
+          type: string
+          format: date
+        amount:
+          type: integer
+      required:
+      - id
+      - starts_on
+      - ends_on
+      - amount
       additionalProperties: false
     TagCompanion:
       type: object

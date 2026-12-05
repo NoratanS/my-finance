@@ -1,0 +1,69 @@
+import type { components } from '@/api/schema'
+
+type TagDetail = components['schemas']['TagDetail']
+type TagBudget = components['schemas']['TagBudget']
+
+// One row of a delete or merge confirmation: how many of something the tag holds, then what happens to them.
+export type CountLine = { noun: string; count: number; says: string }
+
+// A source budget the target already has for exactly its dates: the target keeps its own (Tag#merge_into!).
+export type BudgetClash = { kept: TagBudget; removed: TagBudget }
+
+const inTheNumber = (count: number, one: string, many: string) =>
+  count === 1 ? one : many
+
+// What deleting the tag does to what it holds. Transactions always get a row; a kind it holds none of doesn't.
+export function deleteLines(detail: TagDetail): CountLine[] {
+  const transactions = detail.transaction_count
+  const budgets = detail.budgets.length
+  const lines: CountLine[] = [
+    {
+      noun: 'transaction',
+      count: transactions,
+      says: inTheNumber(transactions, 'loses the tag', 'lose the tag'),
+    },
+  ]
+  if (budgets > 0)
+    lines.push({
+      noun: 'budget',
+      count: budgets,
+      says: inTheNumber(budgets, 'is deleted', 'are deleted'),
+    })
+  return lines
+}
+
+// What merging moves to the target, and the budgets it drops. Until the target's budgets are known (undefined),
+// the budgets get no row: a count before the clashes are known could be wrong.
+export function mergeOutcome(
+  source: TagDetail,
+  targetName: string,
+  targetBudgets: TagBudget[] | undefined,
+) {
+  const clashes: BudgetClash[] = []
+  const moving: TagBudget[] = []
+  for (const budget of source.budgets) {
+    const kept = targetBudgets?.find(
+      (other) =>
+        other.starts_on === budget.starts_on &&
+        other.ends_on === budget.ends_on,
+    )
+    if (kept) clashes.push({ kept, removed: budget })
+    else moving.push(budget)
+  }
+  const movesTo = (count: number) =>
+    `${inTheNumber(count, 'moves', 'move')} to ${targetName}`
+  const lines: CountLine[] = [
+    {
+      noun: 'transaction',
+      count: source.transaction_count,
+      says: movesTo(source.transaction_count),
+    },
+  ]
+  if (targetBudgets && moving.length > 0)
+    lines.push({
+      noun: 'budget',
+      count: moving.length,
+      says: movesTo(moving.length),
+    })
+  return { lines, clashes }
+}

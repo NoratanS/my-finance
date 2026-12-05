@@ -81,11 +81,18 @@ export const tagDetail = (extra: Partial<TagDetail> = {}): TagDetail => ({
   often_with: [],
   recent: [],
   transaction_count: 0,
+  budgets: [],
   ...extra,
 })
 
 export const tagDetailShown = (detail: TagDetail = tagDetail()) =>
   http.get('/api/tags/:id', () => HttpResponse.json(detail))
+
+// Each tag's own details by id, so a merge's source and target can differ; any other tag has nothing.
+export const tagDetailsById = (details: Record<number, TagDetail>) =>
+  http.get('/api/tags/:id', ({ params }) =>
+    HttpResponse.json(details[Number(params.id)] ?? tagDetail()),
+  )
 
 // The tag's details, then a 404 once the test sets gone.
 export const tagDetailUntilGone = (id: number, transactionCount: number) => {

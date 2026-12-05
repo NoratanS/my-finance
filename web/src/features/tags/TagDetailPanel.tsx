@@ -126,7 +126,8 @@ export function TagDetailPanel({
         <TagActions
           tag={tag}
           tags={tags}
-          transactionCount={detail.data.transaction_count}
+          detail={detail.data}
+          currency={currency}
           period={period}
         />
       }

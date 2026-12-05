@@ -120,7 +120,7 @@ RSpec.describe "Tags", type: :request do
   path "/api/tags/{id}" do
     parameter name: :id, in: :path, schema: { type: :integer }
 
-    get "Shows one of the signed-in user's tags in detail: its last 6 months, the tags it is often with, its newest transactions" do
+    get "Shows one of the signed-in user's tags in detail: its last 6 months, the tags it is often with, its newest transactions, its budgets" do
       tags "Tags"
       operationId "showTag"
       produces "application/json", "application/problem+json"
@@ -271,7 +271,7 @@ RSpec.describe "Tags", type: :request do
       operationId "deleteTag"
       produces "application/problem+json"
 
-      response "204", "deleted, its transactions kept" do
+      response "204", "deleted, its transactions kept and its budgets gone" do
         let(:id) { 4242 }
 
         before do
@@ -279,12 +279,15 @@ RSpec.describe "Tags", type: :request do
           party, wine = [ 4242, 77 ].map { create(:tag, id: it, user: marta) }
           create(:transaction, id: 501, user: marta, tags: [ party, wine ])
           create(:transaction, id: 502, user: marta, tags: [ party ])
+          create(:budget, id: 61, user: marta, tag: party)
+          create(:budget, id: 62, user: marta, tag: wine)
           sign_in_as marta, password: "correct horse battery"
         end
 
         run_test! do
-          expect([ Tag.exists?(4242), Transaction.where(id: [ 501, 502 ]).count, Transaction.find(501).tag_ids, Transaction.find(502).tag_ids ])
-            .to eq([ false, 2, [ 77 ], [] ])
+          expect([ Tag.exists?(4242), Transaction.where(id: [ 501, 502 ]).count, Transaction.find(501).tag_ids, Transaction.find(502).tag_ids,
+                   Budget.order(:id).pluck(:id) ])
+            .to eq([ false, 2, [ 77 ], [], [ 62 ] ])
         end
       end
 
@@ -601,6 +604,20 @@ RSpec.describe "Tags", type: :request do
   end
 
   describe "showing a tag" do
+    it "lists its budgets over every timing, oldest start first, and no other tag's" do
+      marta = create(:user, password: "correct horse battery")
+      groceries = create(:tag, user: marta)
+      [ [ 42, "2026-12-01", "2026-12-31", 30_000 ], [ 41, "2026-01-01", "2026-01-31", 20_000 ] ]
+        .each { |id, starts_on, ends_on, amount| create(:budget, id:, user: marta, tag: groceries, starts_on:, ends_on:, amount:) }
+      create(:budget, user: marta)
+      sign_in_as marta, password: "correct horse battery"
+
+      get "/api/tags/#{groceries.id}"
+
+      expect(response.parsed_body["budgets"].map { it.values_at("id", "starts_on", "ends_on", "amount") })
+        .to eq([ [ 41, "2026-01-01", "2026-01-31", 20_000 ], [ 42, "2026-12-01", "2026-12-31", 30_000 ] ])
+    end
+
     it "follows Warsaw's calendar: 23:30 UTC on 30 November is already December" do
       travel_to Time.utc(2026, 11, 30, 23, 30)
       marta = create(:user, password: "correct horse battery")

@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { expect, test } from 'vitest'
 import type { RequestBody } from '@/api/client'
 import { server } from '@/test/server'
@@ -9,6 +9,7 @@ import {
   type Tag,
   tag,
   tagDetail,
+  tagDetailsById,
   tagDetailShown,
   tagDetailUntilGone,
   tagsListed,
@@ -185,6 +186,7 @@ test('Merge into… picks the tag to keep from my other tags A–Z, then confirm
     name: 'Merge “Restaurant” into “Eating out”?',
   })
   expect(confirm).toHaveTextContent('3 transactionsmove to Eating out')
+  expect(confirm).not.toHaveTextContent('budget')
   expect(picker).not.toBeVisible()
 })
 
@@ -258,6 +260,238 @@ test('deleting a tag says how many transactions lose it, then forgets the select
   })
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   expect(detail.asksAfterGone).toBe(0)
+})
+
+test('deleting a tag with a budget says the budget is deleted too; without one, no budget row shows', async () => {
+  server.use(
+    signedInAs(),
+    tagsListed([restaurant, eatingOut]),
+    tagDetailsById({
+      7: tagDetail({
+        transaction_count: 17,
+        budgets: [
+          {
+            id: 41,
+            starts_on: '2026-10-01',
+            ends_on: '2026-10-31',
+            amount: 20_000,
+          },
+        ],
+      }),
+      8: tagDetail({ transaction_count: 2 }),
+    }),
+  )
+  const { user } = renderApp('/tags?tag=7')
+
+  const menu = await openTagMenu(user, 'Restaurant')
+  await user.click(within(menu).getByRole('menuitem', { name: 'Delete tag' }))
+  const dialog = screen.getByRole('alertdialog', {
+    name: 'Delete the tag “Restaurant”?',
+  })
+  expect(dialog).toHaveTextContent(
+    '17 transactionslose the tag1 budgetis deleted',
+  )
+  await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+
+  await user.click(screen.getByRole('link', { name: /^Eating out/ }))
+  const other = await openTagMenu(user, 'Eating out')
+  await user.click(within(other).getByRole('menuitem', { name: 'Delete tag' }))
+  const without = screen.getByRole('alertdialog', {
+    name: 'Delete the tag “Eating out”?',
+  })
+  expect(without).toHaveTextContent('2 transactionslose the tag')
+  expect(without).not.toHaveTextContent('budget')
+})
+
+const october = { starts_on: '2026-10-01', ends_on: '2026-10-31' }
+
+const confirmMergeIntoEatingOut = async (
+  user: ReturnType<typeof renderApp>['user'],
+) => {
+  const menu = await openTagMenu(user, 'Restaurant')
+  await user.click(within(menu).getByRole('menuitem', { name: 'Merge into…' }))
+  const picker = screen.getByRole('dialog', {
+    name: 'Merge “Restaurant” into…',
+  })
+  await user.selectOptions(
+    within(picker).getByLabelText('Tag to keep'),
+    'Eating out',
+  )
+  await user.click(within(picker).getByRole('button', { name: 'Continue' }))
+  return screen.getByRole('alertdialog', {
+    name: 'Merge “Restaurant” into “Eating out”?',
+  })
+}
+
+test('the merge confirmation says which budgets move, and names a budget both tags have for the same dates', async () => {
+  server.use(
+    signedInAs(),
+    tagsListed([restaurant, eatingOut]),
+    tagDetailsById({
+      7: tagDetail({
+        transaction_count: 14,
+        budgets: [
+          { id: 41, ...october, amount: 20_000 },
+          {
+            id: 42,
+            starts_on: '2026-11-01',
+            ends_on: '2026-11-30',
+            amount: 30_000,
+          },
+          {
+            id: 43,
+            starts_on: '2026-12-01',
+            ends_on: '2026-12-31',
+            amount: 30_000,
+          },
+        ],
+      }),
+      8: tagDetail({ budgets: [{ id: 51, ...october, amount: 60_000 }] }),
+    }),
+  )
+  const { user } = renderApp('/tags?tag=7')
+
+  const confirm = await confirmMergeIntoEatingOut(user)
+
+  expect(
+    await within(confirm).findByText(
+      'Both tags have a budget for 1 Oct – 31 Oct 2026',
+    ),
+  ).toBeInTheDocument()
+  expect(confirm).toHaveTextContent(
+    'Eating out keeps its 600,00 PLN budget. Restaurant’s 200,00 PLN budget is removed.',
+  )
+  expect(confirm).toHaveTextContent(
+    '14 transactionsmove to Eating out2 budgetsmove to Eating out',
+  )
+})
+
+test('with only overlapping budgets, the merge confirmation counts them all as moving and names no clash', async () => {
+  server.use(
+    signedInAs(),
+    tagsListed([restaurant, eatingOut, alcohol]),
+    tagDetailsById({
+      7: tagDetail({
+        transaction_count: 3,
+        budgets: [
+          { id: 41, ...october, amount: 20_000 },
+          {
+            id: 42,
+            starts_on: '2026-10-01',
+            ends_on: '2026-12-31',
+            amount: 50_000,
+          },
+        ],
+      }),
+      8: tagDetail({
+        budgets: [
+          {
+            id: 51,
+            starts_on: '2026-10-01',
+            ends_on: '2026-11-30',
+            amount: 60_000,
+          },
+        ],
+      }),
+    }),
+  )
+  const { user } = renderApp('/tags?tag=7')
+
+  const confirm = await confirmMergeIntoEatingOut(user)
+
+  expect(await within(confirm).findByText('2 budgets')).toBeInTheDocument()
+  expect(confirm).toHaveTextContent(
+    '3 transactionsmove to Eating out2 budgetsmove to Eating out',
+  )
+  expect(confirm).not.toHaveTextContent('Both tags')
+})
+
+test('when the target’s budgets can’t load, the merge confirmation counts no budgets and offers a retry', async () => {
+  server.use(
+    signedInAs(),
+    tagsListed([restaurant, eatingOut]),
+    http.get('/api/tags/:id', ({ params }) =>
+      params.id === '7'
+        ? HttpResponse.json(
+            tagDetail({
+              transaction_count: 3,
+              budgets: [{ id: 41, ...october, amount: 20_000 }],
+            }),
+          )
+        : HttpResponse.json<Problem>(
+            { type: 'about:blank', title: 'Bad request', status: 400 },
+            { status: 400 },
+          ),
+    ),
+  )
+  const { user } = renderApp('/tags?tag=7')
+
+  const confirm = await confirmMergeIntoEatingOut(user)
+
+  expect(
+    await within(confirm).findByText('Couldn’t check Eating out’s budgets.'),
+  ).toBeInTheDocument()
+  expect(confirm).toHaveTextContent('3 transactionsmove to Eating out')
+  expect(confirm).not.toHaveTextContent('1 budget')
+})
+
+test('until the target’s budgets load, the merge confirmation says it is checking them and counts no budgets', async () => {
+  server.use(
+    signedInAs(),
+    tagsListed([restaurant, eatingOut]),
+    http.get('/api/tags/:id', async ({ params }) => {
+      if (params.id !== '7') await delay('infinite')
+      return HttpResponse.json(
+        tagDetail({
+          transaction_count: 3,
+          budgets: [{ id: 41, ...october, amount: 20_000 }],
+        }),
+      )
+    }),
+  )
+  const { user } = renderApp('/tags?tag=7')
+
+  const confirm = await confirmMergeIntoEatingOut(user)
+
+  expect(
+    await within(confirm).findByText('Checking budgets…'),
+  ).toBeInTheDocument()
+  expect(confirm).toHaveTextContent('3 transactionsmove to Eating out')
+  expect(confirm).not.toHaveTextContent('1 budget')
+})
+
+test('a target deleted elsewhere before its budgets load sends the merge back to the picker, which says so', async () => {
+  server.use(
+    signedInAs(),
+    tagsListed([restaurant, eatingOut, alcohol]),
+    http.get('/api/tags/:id', ({ params }) =>
+      params.id === '7'
+        ? HttpResponse.json(
+            tagDetail({
+              transaction_count: 3,
+              budgets: [{ id: 41, ...october, amount: 20_000 }],
+            }),
+          )
+        : HttpResponse.json<Problem>(
+            { type: 'about:blank', title: 'Not found', status: 404 },
+            { status: 404 },
+          ),
+    ),
+  )
+  const { user } = renderApp('/tags?tag=7')
+
+  const menu = await openTagMenu(user, 'Restaurant')
+  await user.click(within(menu).getByRole('menuitem', { name: 'Merge into…' }))
+  await user.selectOptions(screen.getByLabelText('Tag to keep'), 'Eating out')
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+  const again = await screen.findByRole('dialog', {
+    name: 'Merge “Restaurant” into…',
+  })
+  expect(await within(again).findByRole('alert')).toHaveTextContent(
+    '“Eating out” was deleted elsewhere. Pick another tag.',
+  )
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
 })
 
 test('Merge… in the delete confirmation opens Merge into… instead', async () => {
