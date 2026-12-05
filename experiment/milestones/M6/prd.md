@@ -111,8 +111,12 @@ The table has a unique index on `(user_id, lower(name))`. `User has_many :saved_
   - the overlap count;
   - the forecast (`ROUND(SUM/n)` over the last ≤ 3 complete months before this one).
   The filters reuse `tagged_with_all` and `untagged`, and tags and groups are loaded through `Current.user` (404 `tag-not-found` / `tag-group-not-found`).
-- `SavedInsight`: validates the name (presence, length, case-insensitive uniqueness) and the plan through `Insight.parse`. Tags and groups are locked `FOR KEY SHARE` on write. It enforces at most 50 per user, and at most 4 pinned under `user.lock!`. Writing `query` clears `broken`.
-- `Tag#merge_into!` rewrites source→target in the saved queries. A tag destroy moves the id into `broken.tags` or `broken.split_tags`. A `TagGroup` destroy records `broken.group = {name, tag_ids}` before the FK nullifies [61–63].
+- `SavedInsight`: validates the name (presence, length, case-insensitive uniqueness). It enforces at most 50 per user, and at most 4 pinned under `user.lock!`.
+  - Only the API's POST and PATCH `{query}` validate the plan through `Insight.parse` (tags and groups locked `FOR KEY SHARE`) and clear `broken`.
+  - PATCH `{pinned}` never re-validates, so a broken insight can still be unpinned.
+  - The merge and delete rewrites bypass both: they store a plan that may be invalid, next to its `broken` marker.
+- `Tag#merge_into!` rewrites source→target in the saved queries. A tag destroy moves the id into `broken.tags` or `broken.split_tags`. A `TagGroup` destroy records `broken.group = {name, tag_ids}` before the FK nullifies.
+  - Each first locks the tag or group row `FOR UPDATE`, then the saved rows, so a concurrent save (holding `FOR KEY SHARE`) either lands first and is rewritten, or waits and gets a 404 [61–63].
 
 **API (`/api`, problem+json, CRUD only).**
 - `GET /api/insight?…` returns `{ plan, from, to, transaction_count, total, overlap_count, periods[], series[], forecast_months }` [35–37].
@@ -128,10 +132,10 @@ The table has a unique index on `(user_id, lower(name))`. `User has_many :saved_
 - `InsightsPage`, `PlanCard` (one file per row if it grows), `ResultCard`, `SplitRows`, `ColumnChart`, `ResultTable`, `SaveInsightForm`, `SavedInsights`, `DeleteSavedInsightDialog`, `StarterQuestions`, `BrokenPlanAlert`, `PinnedInsights` (the dashboard section) and `PinnedInsightTile`.
 - `insightQueries` (`result(plan)` keyed under `transactionQueries.all()`) and `savedInsightQueries` (`all()`, `list()`).
 - `insightAddress.ts` (plan ↔ URL) and `insightWords.ts` (title, summary, caption).
-- Reused: `TagFilterPicker`, `TagDot`, `tagColours`, `RetryAlert`, `StateCard`, `PageHeader`, `formatAmount`/`formatNet`, `countOf`, `aToZ`, `CountRow`.
+- Reused: `TagFilterPicker` (it gains a `limit` prop, default 5, for the 8-tag split picker), `TagDot`, `tagColours`, `RetryAlert`, `StateCard`, `PageHeader`, `formatAmount`/`formatNet`, `countOf`, `aToZ`, `CountRow`.
 - The route is `/insights`. `navItems` Insights becomes `live: true` (More sheet on phones).
 - Charts are CSS/JSX div bars, with no chart dependency [76].
-- `useDeleteTag`, `useMergeTag` and `useDeleteTagGroup` also invalidate `savedInsightQueries.all()`.
+- `useDeleteTag`, `useMergeTag` and `useDeleteTagGroup` also invalidate `savedInsightQueries.all()`. `useSaveTagGroup` and `useDeleteTagGroup` also invalidate `transactionQueries.all()`, so group-split results refresh. `useEditTag` already does.
 
 **Copy (English).**
 - Verbatim from the boards: "One question at a time", "Plan", "Show", "Tagged", "Untagged only", "With several tags, a transaction must carry all of them. No tags means every transaction.", "Split by", "Nothing", "Tag group", "Tags I pick", "Edit group", "Over", the range and interval option labels, "No forecast", "+3 months", "Forecast needs “Per month”.", "Run", "Chart", "Table", "Everything tagged Food in this range", "None of these", "Save this insight", "Save", "Saved", "Pin", "Pinned", "Start from a question", "Each one fills the plan. Tweak, run, save.", "Pinned insights", "All insights", "Open", "Pin an insight to see it here", "Open Insights", the broken-plan alert lines and buttons, "Needs fixing: a tag was deleted".

@@ -3,13 +3,14 @@
 Status: ready · **Do not cut**: once M6-06 lands, a merge or delete leaves dangling ids in saved plans until this slice lands · Blocked by: M6-06, M4-04 and M5-06 (same `Tag#merge_into!`, `tag_detail.rb`, tag dialogs and `CountRow`) · Boards: old TagDialogs ("1 saved insight · will ask you to fix its plan") and old StatesMerge ("1 saved insight · moves to Eating out") at `/home/chris/side-projects/my-finance-java/.scratch/tags-model/canvas/`; the built `DeleteTagDialog.tsx`, `MergeTagDialogs.tsx` and `DeleteGroupDialog.tsx` set the layout · Migration: no
 Touches:
 - api: `app/models/{tag,tag_group,tag_detail,tag_group_totals,saved_insight}.rb`, `app/resources/{tag_detail_resource,tag_group_summary_resource}.rb`, `spec/requests/{tag_merges,tags,tag_groups}_spec.rb`, `spec/models/tag_spec.rb`, openapi;
-- web: `schema.d.ts`, `web/src/features/tags/{DeleteTagDialog,MergeTagDialogs,DeleteGroupDialog,useDeleteTag,useMergeTag,useDeleteTagGroup,TagEdit.test}.tsx|ts`.
+- web: `schema.d.ts`, `web/src/features/insights/InsightsPage.tsx` (the broken guard), `web/src/features/tags/{DeleteTagDialog,MergeTagDialogs,DeleteGroupDialog,useDeleteTag,useMergeTag,useDeleteTagGroup,TagEdit.test}.tsx|ts`.
 
 ## What
 GLOSSARY Merge: "… and saved insights move to the target". Binding decisions: grilling 61–63, 66–68, 89.
 - **Merge.** Inside `Tag#merge_into!`'s transaction, after its existing locks:
   - lock the user's saved insights naming the source (`query @> …` or `broken` group tags) `FOR UPDATE`, in id order;
   - replace source→target in `tag_ids`, `split_tag_ids` and `broken.group.tag_ids`, removing duplicates.
+- **Lock order.** Every rewrite locks the tag or group row `FOR UPDATE` first, then the saved rows in id order. A concurrent save holding `FOR KEY SHARE` either commits first and is rewritten, or waits and gets a 404. The rewrites bypass `Insight.parse` and store the possibly-invalid plan beside `broken`.
 - **Tag delete.** In the same transaction, before the row goes:
   - remove the id from the saved queries;
   - append the tag's current name to `broken.tags` (if it was in `tag_ids`) or `broken.split_tags`;
@@ -21,6 +22,7 @@ GLOSSARY Merge: "… and saved insights move to the target". Binding decisions: 
   - the merge confirmation: "N saved insight(s) · moves to <target>";
   - the group delete dialog: "N saved insight(s) · will ask you to fix its plan".
 - The three mutations also invalidate `savedInsightQueries.all()`.
+- **Guard** until M6-08: opening a broken `?saved=<id>` shows `StateCard` "This insight needs fixing. A tag or group it uses was deleted." and runs nothing.
 
 ## Acceptance criteria
 - [ ] Specs:
@@ -33,6 +35,11 @@ GLOSSARY Merge: "… and saved insights move to the target". Binding decisions: 
   - deleting Party leaves the saved insight with `tag_ids` without Party and `broken.tags ["Party"]`;
   - a tag renamed and then deleted records its last name;
   - deleting group Shops leaves `broken.group {name:"Shops", tag_ids:[Biedronka, Lidl, Orlen, Żabka ids]}` and `query.group_id` null, while its tags survive in no group.
+- [ ] Specs:
+  - a tag delete racing a saved-insight save leaves either a rewritten plan or a 404, never a dangling id (`concurrent_write`);
+  - unpinning a broken insight works (PATCH `{pinned:false}` → 200);
+  - merging a tag into one named by a broken insight keeps `broken`.
+- [ ] Opening a broken saved insight shows the guard card and sends no `/api/insight` request.
 - [ ] `GET /api/tags/:id` returns `saved_insight_count`, and the groups in `GET /api/tags` carry theirs.
 - [ ] 1440:
   - The delete dialog for a tag named in one saved insight shows "1 saved insight · will ask you to fix its plan" under the transactions line.

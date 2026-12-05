@@ -1,6 +1,6 @@
 # M6-09 Pinned insights on the dashboard
 
-Status: ready · Blocked by: M6-06, M6-07 (for the broken-tile criterion), **M3 dashboard shell** (external: M3-01's `DashboardPage`, M3-02's card row), M4-05 (also mounts a card in `DashboardPage.tsx`) · Boards: Main.dc.html ("Pinned insights" section), StatesEmpty.dc.html ("Dashboard · nothing pinned"), StatesInsights.dc.html (the broken pinned tile); 834 and 390 follow M3's cards · Migration: no · Web only
+Status: ready · Blocked by: M6-06, M6-08 (the broken tile's Open lands on the fix state), **M3 dashboard shell** (external: M3-01's `DashboardPage`, M3-02's card row), M4-05 (also mounts a card in `DashboardPage.tsx`) · Boards: Main.dc.html ("Pinned insights" section), StatesEmpty.dc.html ("Dashboard · nothing pinned"), StatesInsights.dc.html (the broken pinned tile); 834 and 390 follow M3's cards · Migration: no · Web only
 Touches: `web/src/features/insights/{PinnedInsights,PinnedInsightTile,SplitRows,ColumnChart,PinnedInsights.test}.tsx` (a compact size prop only if the tile can't reuse them as is), `web/src/features/dashboard/DashboardPage.tsx` (mount only), `GLOSSARY.md` (Dashboard: "…and up to four pinned insights").
 
 ## What

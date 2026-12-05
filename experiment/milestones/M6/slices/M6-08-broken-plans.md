@@ -1,7 +1,7 @@
 # M6-08 Fix a saved insight whose tag or group was deleted
 
-Status: ready · Blocked by: M6-07 · Boards: StatesInsights.dc.html ("Saved insight with a deleted tag", "Saved insight with a deleted group") · Migration: no
-Touches: `web/src/features/insights/{InsightsPage,BrokenPlanAlert,SavedInsights,savedInsightQueries,BrokenPlan.test}.tsx|ts`; API only if a spec gap turns up (PATCH `{query}` clearing `broken` exists from M6-06).
+Status: ready · **Do not cut**: it replaces M6-07's guard with the fixes, without which a broken insight can never run again · Blocked by: M6-07 · Boards: StatesInsights.dc.html ("Saved insight with a deleted tag", "Saved insight with a deleted group") · Migration: no
+Touches: `web/src/features/tags/TagFilterPicker.tsx` (reused with `limit` for "Choose another tag"), `web/src/features/insights/{InsightsPage,BrokenPlanAlert,SavedInsights,savedInsightQueries,BrokenPlan.test}.tsx|ts`; API only if a spec gap turns up (PATCH `{query}` clearing `broken` exists from M6-06).
 
 ## What
 Binding decisions: grilling 62–65. Opening `?saved=<id>` whose `broken` is set shows the board's broken state instead of running:

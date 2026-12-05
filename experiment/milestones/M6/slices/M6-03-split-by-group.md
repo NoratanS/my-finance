@@ -3,7 +3,7 @@
 Status: ready · Blocked by: M6-02 · Boards: Insights.dc.html (Split by row with group select, chips and "Edit group"; Result rows, %, "No shop tag", the overlap note) · Migration: no
 Touches:
 - api: `app/models/{insight,insight_result}.rb`, `app/resources/insight_resource.rb`, `spec/requests/insights_spec.rb`, openapi;
-- web: `schema.d.ts`, `web/src/features/insights/{PlanCard,ResultCard,SplitRows,ColumnChart,ResultTable,insightWords,Insights.test}.tsx|ts`, maybe `seriesColours.ts` (new);
+- web: `schema.d.ts`, `web/src/features/insights/{PlanCard,ResultCard,SplitRows,ColumnChart,ResultTable,insightWords,Insights.test}.tsx|ts`, maybe `seriesColours.ts` (new), and `web/src/features/tags/{useSaveTagGroup,useDeleteTagGroup}.ts` (also invalidate `transactionQueries.all()`, so a group rename or delete refreshes split results; `useEditTag`, which moves a tag between groups, already does);
 - `GLOSSARY.md` (append to Insight: "Split rows count a transaction in every row whose tag it carries, so they can add up to more than the total.").
 
 ## What
@@ -47,6 +47,7 @@ Binding decisions: grilling 6–11, 13–19, 38, 73, 79. The `split=group&group_
 - [ ] Per month with the split draws grouped columns with a legend, and the table has a column per tag plus "No Shops tag".
 - [ ] 834: rows keep the three-column grid, with no horizontal scroll.
 - [ ] 390: each row is two lines (name and value, then a full-width bar), and the group's chips wrap. No horizontal scroll.
+- [ ] Renaming the group on /tags and returning shows "No <new name> tag" with no reload.
 - [ ] Bars are `aria-hidden`, and the rows are readable text in order.
 
 ## Out of scope

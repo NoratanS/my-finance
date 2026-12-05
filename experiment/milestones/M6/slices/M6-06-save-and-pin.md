@@ -18,7 +18,7 @@ Binding decisions: grilling 46–55, 75.
   - The plan is validated by `Insight.parse` and stored normalized (defaults written out). Tag and group ids are loaded through the user and locked `FOR KEY SHARE`, so a foreign or gone id is a 404.
   - At most 50 per user (422 `base`).
   - Pinning takes `user.lock!`, then refuses a fifth (422 `pinned`: "Up to four insights can be pinned.").
-  - Writing `query` clears `broken`.
+  - Only POST and PATCH `{query}` validate the plan and clear `broken`. PATCH `{pinned}` doesn't re-validate the plan.
 - **API.**
   - `GET /api/saved_insights` → `{data:[{id,name,query,broken,pinned}]}`, pinned first by `pinned_at`, then newest first.
   - `POST` `{name, query}` → 201.

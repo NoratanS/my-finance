@@ -50,7 +50,7 @@ Planner, 2026-12-05. No owner is present, so every answer below binds the slices
 15. **Percentages?** Each row is a share of the total, rounded to nearest, and may sum past 100% when rows overlap. They are hidden for Net, and when the total is 0.
     - Board: "1 420,00 PLN · 48%" (1 420 ÷ 2 950).
     - A negative net share means nothing.
-    - StatesInsights omits % for picked tags; we show it there too, so one row component serves both splits.
+    - StatesInsights omits % for picked tags; we show it there too, so one row component serves both splits (a DECISIONS line).
 16. **Bar length?** Each bar is the row's size relative to the largest row: |row| ÷ max |row|. Board: Biedronka bar 69% = 980 ÷ 1 420; the No shop tag bar 16.9% = 240 ÷ 1 420.
 17. **Colours?**
     - Group-split rows use the accent, and the rest row is grey (Insights board).
@@ -136,7 +136,7 @@ Planner, 2026-12-05. No owner is present, so every answer below binds the slices
     The title is "Pick a plan the page offers" (like `TransactionFilter::Unknown`).
 40. **A 404?** A tag or group that is not the user's, or gone. It carries `type: "tag-not-found"` or `"tag-group-not-found"`, loaded through `Current.user` (ARCHITECTURE security boundary). Spec: another user's tag id is a 404, and their transactions never count.
 41. **The plan in the page address?** Yes. The applied plan lives in `/insights?…` with the API's own keys, and defaults are omitted. GLOSSARY Filters are "Kept in the page address", and reload, Back and sharing a link then work.
-    - The address reader drops tag and group ids that are not in the user's tag list, so a stale link runs rather than 404s.
+    - The address reader drops tag and group ids that are not in the user's tag list, so a stale link runs rather than 404s. A split left with no group or no tags falls back to Nothing, so a dropped id never makes a 400.
 42. **Draft versus run?** Editing the Plan changes a local draft. Run writes the draft to the address (a push), and the query follows the address.
     - The summary beside Run describes the draft: "Spend tagged Food · split by Shops · last 3 months" (board).
     - The Result card keeps the last run plan and its title.
@@ -166,7 +166,9 @@ Planner, 2026-12-05. No owner is present, so every answer below binds the slices
     - A plan is a value read and written whole.
     - New plan fields need no migration.
     - Arrays of ids couldn't carry FKs either.
-    Rejected: a column per plan field plus `bigint[]` id arrays. That means more checks, still no FK, and every plan change needs a migration.
+    Rejected:
+    - A column per plan field plus `bigint[]` id arrays: more checks, still no FK, and every plan change needs a migration.
+    - A `saved_insight_tags` join table with FKs. It is the only option where the database guards tag references (standards), but an FK cascade or nullify would erase exactly what the broken-plan state must show: the deleted tag's name, and a group's former tags. The app would still need a delete hook, plus a role column, for less.
 47. **Integrity?**
     - Checks: `char_length(name)` between 1 and 60, `jsonb_typeof(query) = 'object'`, and `broken IS NULL OR jsonb_typeof(broken) = 'object'`.
     - A unique index on `(user_id, lower(name))`.
@@ -217,13 +219,13 @@ Planner, 2026-12-05. No owner is present, so every answer below binds the slices
     - This runs inside `Tag#merge_into!`'s transaction after its locks, over the user's at most 50 saved insights locked `FOR UPDATE` in id order.
     - GLOSSARY Merge: "saved insights move to the target".
     - Old StatesMerge: "1 saved insight · moves to Eating out".
-62. **Tag delete?** The saved insight stays and becomes broken. The id leaves the query, and its name goes into `broken.tags` (or `broken.split_tags`). This happens in the same transaction, before the row goes.
+62. **Tag delete?** The tag row is locked `FOR UPDATE` first, then the saved rows. The saved insight stays and becomes broken. The id leaves the query, and its name goes into `broken.tags` (or `broken.split_tags`). This happens in the same transaction, before the row goes.
     - Old TagDialogs: "1 saved insight · will ask you to fix its plan".
     - StatesInsights: "The tag “Party” no longer exists … can't run until its plan is fixed. Nothing else about it has changed."
     - The name is captured at delete time, so a renamed-then-deleted tag shows its last name.
 63. **Group delete?** The saved insight becomes broken: `broken.group = { name, tag_ids }`, with the group's tags captured before the FK nullifies them. The query's `group_id` becomes null.
     - StatesInsights: "The group “Shops” no longer exists · Its tags are still there, in No group: Lidl, Biedronka, Żabka, Orlen."
-64. **The fixes?** Each sends `PATCH /api/saved_insights/:id { query }`. The server validates it, saves it and clears `broken`. Each button persists, so the pinned tile is fixed too.
+64. **The fixes?** Each sends `PATCH /api/saved_insights/:id { query }`. The server validates it, saves it and clears `broken`. Only that PATCH and POST validate the plan: `{pinned}` doesn't, so a broken insight can be unpinned, and the merge and delete rewrites store their possibly-invalid plan beside `broken`. Each button persists, so the pinned tile is fixed too.
     - "Choose another tag": a tag picker. The pick joins the plan where the dead tag was, then PATCH.
     - "Remove it from the plan": PATCH the plan without the dead ids. If the split list empties, the split becomes Nothing.
     - "Split by these N tags": split Tags I pick with the group's former tags that still exist. It shows only when 1 ≤ N ≤ 8, because 8 is the pick cap.
@@ -331,3 +333,4 @@ Planner, 2026-12-05. No owner is present, so every answer below binds the slices
     - "What do two tags cost together?" → Tagged: top two · Per month · Last 3 months.
     - "Income vs spending" → Net · no tags · Per month · Last 12 months.
     A starter whose tags or group don't exist yet is disabled, with its subline kept.
+93. **Is the delete slice safe before the fix slice?** M6-07 adds a guard: a broken `?saved=` shows "This insight needs fixing. A tag or group it uses was deleted." and runs nothing. M6-08 replaces it with the board's fixes, and is marked Do not cut too.

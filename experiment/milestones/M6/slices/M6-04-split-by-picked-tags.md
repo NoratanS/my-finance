@@ -3,7 +3,7 @@
 Status: ready · Blocked by: M6-03 · Boards: StatesInsights.dc.html ("Result for tags I pick": coloured dots, "2 of 8", "None of these", the note), Insights.dc.html ("Start from a question" card) · Migration: no
 Touches:
 - api: `app/models/{insight,insight_result}.rb`, `spec/requests/insights_spec.rb`, openapi;
-- web: `schema.d.ts`, `web/src/features/insights/{PlanCard,SplitRows,ColumnChart,insightWords,StarterQuestions,InsightsPage,Insights.test}.tsx|ts`.
+- web: `schema.d.ts`, `web/src/features/tags/TagFilterPicker.tsx` (gains a `limit` prop, default 5, plus its limit message; the split picker passes 8), `web/src/features/insights/{PlanCard,SplitRows,ColumnChart,insightWords,StarterQuestions,InsightsPage,Insights.test}.tsx|ts`.
 
 ## What
 Binding decisions: grilling 6, 12, 13, 15, 17, 74, 79, 92.
@@ -22,7 +22,7 @@ Binding decisions: grilling 6, 12, 13, 15, 17, 74, 79, 92.
   - a picked tag with nothing in range is present at 0;
   - one transaction carrying both picked tags counts in both and once in the total;
   - 9 ids is a 400.
-- [ ] 1440: the StatesInsights data renders "Lidl 1 420,00 PLN · 48%" and "Biedronka 980,00 PLN · 33%" with their own colour dots and bars, then "None of these 550,00 PLN" in grey, and the counter "2 of 8".
+- [ ] 1440: the StatesInsights data renders "Lidl 1 420,00 PLN · 48%" and "Biedronka 980,00 PLN · 33%" with their own colour dots and bars, then "None of these 550,00 PLN · 19%" in grey, and the counter "2 of 8".
 - [ ] Two picked tags with no colour get two different palette colours, and their legend dots match their columns in Per month.
 - [ ] "Which of two tags costs more?" fills: no filter, Tags I pick with the two most-spent tags, Per month, Last 3 months. The result doesn't change until Run.
 - [ ] "Income vs spending" fills Net · no tags · Per month · Last 12 months.
