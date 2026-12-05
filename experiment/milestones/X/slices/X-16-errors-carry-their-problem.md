@@ -1,6 +1,6 @@
 # X-16 A domain error carries its own problem, and the backup guards columns
 
-Status: ready · Blocked by: none (rebase onto M6-08 and M7-03 as they land) · Boards: none · Source: architecture pass (FOLLOWUPS arch line 43), M7-02 follow-up.
+Status: ready · Blocked by: none (rebase onto M6-08 and M7-03 as they land; M7-03 adds an InvalidForeignKey rescue) · Boards: none · Source: architecture pass (FOLLOWUPS arch line 43), M7-02 follow-up.
 
 ## What
 1. ApplicationController has 13 `rescue_from` lines, one per domain error, each mapping to status + problem type + title. Give domain errors one base (e.g. `ApplicationError`/a `Problem` module) whose subclasses declare `status`, `type` and `title` (and optional detail), and replace the per-error rescues with one. Keep Deadlocked → 409 try-again and the framework ones (RecordNotFound, ParameterMissing, etc.) explicit if they don't fit.
