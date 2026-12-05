@@ -57,3 +57,5 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - M7-02: saved insights keep pinned_at; 20k transactions = 3.30 MB, 0.11 s, no streaming (PRD production-size follow-up stands)
 - X-13: a 12-digit subscription price squeezes the table's Service column at 834–1440 (overdue hint very tall) and Monthly equivalent overlaps 'Charged this month' → fit figures as Transactions' totals do
 - M7-03: DELETE with a JSON body through the Vercel rewrite is unchecked in prod; check the 390 delete sheet against a real phone keyboard (owner, with a device)
+- X-17: all-time search (~40 ms, leading-% unaccent ILIKE) would need a trigram index on an immutable unaccent wrapper
+- X-17: the web is one 742 kB JS chunk → split per route (React.lazy) when first load matters
