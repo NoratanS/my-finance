@@ -1,6 +1,6 @@
 # X-08 A mark as paid can be taken back
 
-Status: ready · Blocked by: X-04 (tag lock), M5-05 (same model files) · Boards: Subscriptions.dc.html (toast) · Source: walkthrough experiment/walkthroughs/W1-m2-m4.md (major 3).
+Status: ready · Blocked by: none (X-04, M5-05 merged) · Boards: Subscriptions.dc.html (toast) · Source: walkthrough experiment/walkthroughs/W1-m2-m4.md (major 3).
 
 ## What
 Mark as paid records on one click. A misclick, or a payment the bank never took, can't be put back today: deleting the recorded transaction leaves next_charge_on moved and the row without its ⋯.
