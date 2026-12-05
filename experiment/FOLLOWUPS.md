@@ -55,3 +55,4 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - M5-05 tests read a list straight after the Current/Cancelled switch (each is its own query); orchestrator wrapped 3 in waitFor at the M6-06 merge
 - M7-02: no guard for a new user-entered column on a table already in the backup → extend backup_coverage_spec to columns (allow-list of derived ones like charge_day)
 - M7-02: saved insights keep pinned_at; 20k transactions = 3.30 MB, 0.11 s, no streaming (PRD production-size follow-up stands)
+- X-13: a 12-digit subscription price squeezes the table's Service column at 834–1440 (overdue hint very tall) and Monthly equivalent overlaps 'Charged this month' → fit figures as Transactions' totals do
