@@ -18,3 +18,9 @@ export const byRecentUse = <
     ),
   ...aToZ(tags.filter((tag) => tag.last_used_at === null)),
 ]
+
+// The heading over a byRecentUse list: until a tag has been used, it is simply every tag.
+export const recentHeading = (
+  tags: readonly { last_used_at: string | null }[],
+) =>
+  tags.some((tag) => tag.last_used_at !== null) ? 'Recently used' : 'All tags'

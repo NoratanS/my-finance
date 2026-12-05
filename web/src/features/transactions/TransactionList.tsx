@@ -161,7 +161,9 @@ export function TransactionList({
                 {/* Tablet stacks the tags under the description; desktop gives them a column. */}
                 <div className="flex flex-col gap-1.5">
                   <div>
-                    {transaction.description}
+                    {transaction.description || (
+                      <span className="text-text-muted">No description</span>
+                    )}
                     {transaction.subscription && (
                       <div className={fromSubscriptionClass}>
                         From a subscription
@@ -224,10 +226,13 @@ export function TransactionList({
               >
                 <span className="flex items-baseline gap-3">
                   <span className="min-w-0 flex-auto truncate font-medium">
-                    {transaction.description && `${transaction.description} `}
+                    {transaction.description || (
+                      <span className="font-normal text-text-muted">
+                        No description
+                      </span>
+                    )}{' '}
                     <span className="font-normal text-text-muted">
-                      {transaction.description && '· '}
-                      {formatCalendarDay(transaction.date)}
+                      · {formatCalendarDay(transaction.date)}
                     </span>
                   </span>
                   <Amount transaction={transaction} currency={currency} />

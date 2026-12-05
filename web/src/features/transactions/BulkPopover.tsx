@@ -1,6 +1,10 @@
 import type { ReactNode } from 'react'
 import { isUnreachable } from '@/api/client'
-import { floatingClass } from '@/components/ui/floatingStyles'
+import {
+  activeOptionClass,
+  floatingClass,
+  tagOptionClass,
+} from '@/components/ui/floatingStyles'
 import { primaryButtonClass } from '@/components/ui/buttonStyles'
 import { TagDot } from '@/features/tags/TagDot'
 import type { TagColour } from '@/features/tags/tagColours'
@@ -40,6 +44,8 @@ export function BulkPopover({
 
 // One tag to pick: its dot, its name with its group, anything the caller adds, and a tick when chosen.
 export function TagOption({
+  id,
+  active = false,
   tag,
   group,
   selected,
@@ -48,6 +54,9 @@ export function TagOption({
   onToggle,
   children,
 }: {
+  id?: string
+  // Highlighted by the arrow keys from the search box; apart from chosen.
+  active?: boolean
   tag: { name: string; colour: TagColour | null }
   group: string | undefined
   selected: boolean
@@ -58,6 +67,7 @@ export function TagOption({
 }) {
   return (
     <button
+      id={id}
       type="button"
       role="option"
       aria-selected={selected}
@@ -68,7 +78,7 @@ export function TagOption({
       onClick={() => {
         if (!disabled) onToggle()
       }}
-      className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[10px] border-0 bg-transparent px-3 text-left text-text hover:bg-white/6 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-selected:bg-accent-tint"
+      className={`${tagOptionClass} ${active ? activeOptionClass : ''}`}
     >
       <TagDot colour={tag.colour} />
       <span className="flex-auto wrap-anywhere">

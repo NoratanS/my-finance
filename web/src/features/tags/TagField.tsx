@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
-import { type KeyboardEvent, useId, useRef, useState } from 'react'
+import { type KeyboardEvent, useRef, useState } from 'react'
 import { CloseIcon } from '@/components/ui/CloseIcon'
 import { RetryAlert } from '@/components/ui/RetryAlert'
+import { useActiveOption } from '@/components/ui/useActiveOption'
 import type { components } from '@/api/schema'
 import { labelClass } from '@/components/ui/fieldStyles'
 import { floatingClass } from '@/components/ui/floatingStyles'
@@ -10,7 +11,7 @@ import { tagLimit, tagLimitReached } from '@/features/tags/tagLimit'
 import { tagGroupNames } from '@/features/tags/tagGroupNames'
 import { tagQueries } from '@/features/tags/tagQueries'
 import { matchesSearch } from '@/lib/search'
-import { aToZ, byRecentUse } from '@/lib/tagOrder'
+import { aToZ, byRecentUse, recentHeading } from '@/lib/tagOrder'
 
 type Tag = components['schemas']['Tag']
 type TagChip = components['schemas']['TagChip']
@@ -50,11 +51,8 @@ export function TagField({
   const tagList = tags.data?.data
   const groupNames = tagGroupNames(tags.data)
   const [query, setQuery] = useState('')
-  const [active, setActive] = useState(0)
   const [open, setOpen] = useState(false)
   const field = useRef<HTMLInputElement>(null)
-  const listId = useId()
-  const listLabelId = `${listId}-label`
   const hintId = `${id}-hint`
   const messageId = `${id}-message`
 
@@ -66,6 +64,8 @@ export function TagField({
   const full = value.length >= tagLimit
   const search = query.trim()
   const free = (tagList ?? []).filter((tag) => !value.includes(tag.id))
+  const heading = recentHeading(tagList ?? [])
+  const anyUsed = heading === 'Recently used'
   const options = full
     ? []
     : search
@@ -73,8 +73,12 @@ export function TagField({
           0,
           matchCount,
         )
-      : byRecentUse(free).slice(0, recentCount)
-  const activeIndex = Math.min(active, Math.max(options.length - 1, 0))
+      : // With nothing used yet the list is "All tags", so it holds them all.
+        byRecentUse(free).slice(0, anyUsed ? recentCount : undefined)
+  const { listId, activeIndex, optionId, move, reset } = useActiveOption(
+    options.length,
+  )
+  const listLabelId = `${listId}-label`
   const expanded = open && options.length > 0
   // A Try again sets the list back to pending; it stays failed until a load succeeds.
   const failed = !tags.data && tags.errorUpdateCount > 0
@@ -86,35 +90,26 @@ export function TagField({
     search !== '' &&
     tags.isSuccess &&
     !tags.data.data.some((tag) => matchesSearch(tag.name, search))
-  const optionId = (index: number) => `${listId}-${String(index)}`
 
   const add = (tag: Tag) => {
     onChange([...value, tag.id])
     setQuery('')
-    setActive(0)
+    reset()
   }
   const remove = (tagId: number) => {
     onChange(value.filter((kept) => kept !== tagId))
-    setActive(0)
+    reset()
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    const count = options.length
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       setOpen(true)
       // A closed list only reopens: the highlight stays on the tag Enter would add.
-      if (expanded) {
-        const next =
-          (activeIndex + (event.key === 'ArrowDown' ? 1 : count - 1)) % count
-        setActive(next)
-        // The capped list scrolls, so the option the keys reach must come into view.
-        document
-          .getElementById(optionId(next))
-          ?.scrollIntoView({ block: 'nearest' })
-      }
+      if (expanded) move(event.key)
     } else if (event.key === 'Enter') {
-      // Enter picks a tag; it never submits the form.
+      // With the list closed and nothing typed, Enter saves, as in any other field; otherwise it only picks.
+      if (!expanded && query === '') return
       event.preventDefault()
       const picked = expanded ? options[activeIndex] : undefined
       if (picked && !readOnly) add(picked)
@@ -202,7 +197,7 @@ export function TagField({
             value={query}
             onChange={(event) => {
               setQuery(event.target.value)
-              setActive(0)
+              reset()
               setOpen(true)
             }}
             onFocus={() => {
@@ -234,7 +229,7 @@ export function TagField({
               id={listLabelId}
               className="px-3 pt-1 pb-1.5 text-xs font-semibold text-text-muted"
             >
-              {search ? 'Matching tags' : 'Recently used'}
+              {search ? 'Matching tags' : heading}
             </div>
           )}
           <div

@@ -1,7 +1,12 @@
 import { type FocusEvent, useId, useRef, useState } from 'react'
 import { CloseIcon } from '@/components/ui/CloseIcon'
-import { floatingClass } from '@/components/ui/floatingStyles'
+import {
+  activeOptionClass,
+  floatingClass,
+  tagOptionClass,
+} from '@/components/ui/floatingStyles'
 import { PlusIcon } from '@/components/ui/PlusIcon'
+import { useActiveOption } from '@/components/ui/useActiveOption'
 import type { components } from '@/api/schema'
 import { TagDot } from '@/features/tags/TagDot'
 import { limitReached, tagLimit } from '@/features/tags/tagLimit'
@@ -50,6 +55,7 @@ export function TagFilterPicker({
   const chosen = aToZ(tags.filter((tag) => value.includes(tag.id)))
   const options = aToZ(tags.filter((tag) => matchesSearch(tag.name, query)))
   const full = value.length >= limit
+  const listbox = useActiveOption(options.length)
 
   const toggle = (tagId: number) => {
     onChange((tagIds) =>
@@ -61,6 +67,7 @@ export function TagFilterPicker({
   const close = () => {
     setOpen(false)
     setQuery('')
+    listbox.reset()
   }
   // Focus leaving the trigger and the popover closes it, as a click elsewhere does.
   const onBlur = (event: FocusEvent<HTMLDivElement>) => {
@@ -148,24 +155,39 @@ export function TagFilterPicker({
                 autoFocus
                 aria-label="Find a tag"
                 autoComplete="off"
+                aria-controls={listbox.listId}
+                aria-activedescendant={
+                  options.length > 0
+                    ? listbox.optionId(listbox.activeIndex)
+                    : undefined
+                }
                 value={query}
                 onChange={(event) => {
                   setQuery(event.target.value)
+                  listbox.reset()
+                }}
+                onKeyDown={(event) => {
+                  listbox.onKeyDown(event, (index) => {
+                    const tag = options[index]
+                    if (tag && (value.includes(tag.id) || !full)) toggle(tag.id)
+                  })
                 }}
                 className="box-border min-h-11 w-full rounded-[10px] border-0 bg-white/6 pr-3 pl-[38px] text-text field max-md:text-base"
               />
             </div>
             <div
+              id={listbox.listId}
               role="listbox"
               aria-multiselectable="true"
               aria-label="Tags"
               className="flex max-h-72 flex-col overflow-y-auto"
             >
-              {options.map((tag) => {
+              {options.map((tag, index) => {
                 const selected = value.includes(tag.id)
                 return (
                   <button
                     key={tag.id}
+                    id={listbox.optionId(index)}
                     type="button"
                     role="option"
                     aria-selected={selected}
@@ -174,7 +196,7 @@ export function TagFilterPicker({
                     onClick={() => {
                       if (selected || !full) toggle(tag.id)
                     }}
-                    className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[10px] border-0 bg-transparent px-3 text-left text-text hover:bg-white/6 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-selected:bg-accent-tint"
+                    className={`${tagOptionClass} ${index === listbox.activeIndex ? activeOptionClass : ''}`}
                   >
                     <TagDot colour={tag.colour} />
                     <span className="flex-auto wrap-anywhere">{tag.name}</span>

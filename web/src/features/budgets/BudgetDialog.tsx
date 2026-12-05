@@ -46,6 +46,7 @@ const limitMessages = (currency: Currency): Record<AmountProblem, string> => ({
   notANumber: 'Enter a limit like 400,00.',
   notPositive: 'Enter a limit above 0.',
   tooLarge: `Limits go up to ${formatAmount(maxAmount, currency)}.`,
+  tooManyDecimals: 'Use at most 2 decimals.',
 })
 
 // A budget's rules, checked before saving so each shows on its own field; the API holds the same ones.

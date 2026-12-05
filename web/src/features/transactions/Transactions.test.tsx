@@ -1337,9 +1337,11 @@ test('on a phone, each transaction is a row, and tapping one opens it for editin
       .map((row) => row.textContent),
   ).toEqual([
     'October salary · 5 Oct+8 200,00 PLNNo tags',
-    '3 Oct−2 100,00 PLNNo tags',
+    'No description · 3 Oct−2 100,00 PLNNo tags',
   ])
-  await user.click(within(list).getByRole('button', { name: /^3 Oct/ }))
+  await user.click(
+    within(list).getByRole('button', { name: /^No description · 3 Oct/ }),
+  )
 
   const dialog = screen.getByRole('dialog', { name: 'Edit transaction' })
   expect(within(dialog).getByLabelText('Amount')).toHaveValue('2 100,00')

@@ -39,6 +39,26 @@ test('a typed amount becomes minor units, with a comma or a dot', () => {
   expect(parseAmount('999 999 999,99')).toEqual({ minor: 99_999_999_999 })
 })
 
+// Polish writing groups thousands with dots before a decimal comma; a lone dot stays the decimal mark.
+test('a typed amount takes dot grouping before a comma, or several dot groups', () => {
+  expect(parseAmount('1.234,50')).toEqual({ minor: 123450 })
+  expect(parseAmount('1.234.567,89')).toEqual({ minor: 123456789 })
+  expect(parseAmount('1.234.567')).toEqual({ minor: 123456700 })
+  expect(parseAmount('45.50')).toEqual({ minor: 4550 })
+  expect(parseAmount('12,3')).toEqual({ minor: 1230 })
+  expect(parseAmount('1.23,45')).toEqual({ problem: 'notANumber' })
+  expect(parseAmount('1,234.50')).toEqual({ problem: 'notANumber' })
+})
+
+test('a typed amount with more than two decimals says so', () => {
+  expect(parseAmount('0,001')).toEqual({ problem: 'tooManyDecimals' })
+  expect(parseAmount('0.001')).toEqual({ problem: 'tooManyDecimals' })
+  expect(parseAmount('84,205')).toEqual({ problem: 'tooManyDecimals' })
+  expect(parseAmount('1.234,567')).toEqual({ problem: 'tooManyDecimals' })
+  // One dot and three digits is a decimal, not a thousand: a message beats a silent ×1000.
+  expect(parseAmount('1.234')).toEqual({ problem: 'tooManyDecimals' })
+})
+
 // 0.29 * 100 is 28.999999999999996 in floats; strings keep it exact.
 test('a typed amount never goes through float maths', () => {
   expect(parseAmount('0,29')).toEqual({ minor: 29 })
@@ -49,7 +69,6 @@ test('a typed amount that can’t be recorded names the problem', () => {
   expect(parseAmount('-84,20')).toEqual({ problem: 'minus' })
   expect(parseAmount('−84,20')).toEqual({ problem: 'minus' })
   expect(parseAmount('12,4,0')).toEqual({ problem: 'notANumber' })
-  expect(parseAmount('84,205')).toEqual({ problem: 'notANumber' })
   expect(parseAmount('abc')).toEqual({ problem: 'notANumber' })
   expect(parseAmount('')).toEqual({ problem: 'notPositive' })
   expect(parseAmount('0,00')).toEqual({ problem: 'notPositive' })

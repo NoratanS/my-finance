@@ -443,7 +443,8 @@ test('each rule shows on its own field before anything is sent', async () => {
   expect(field('To')).toHaveAccessibleDescription('Pick an end date.')
 
   for (const [typed, message] of [
-    ['12,345', 'Enter a limit like 400,00.'],
+    ['12,345', 'Use at most 2 decimals.'],
+    ['abc', 'Enter a limit like 400,00.'],
     ['0', 'Enter a limit above 0.'],
     ['-5', 'Type the limit without a minus.'],
     ['1000000000', 'Limits go up to 999 999 999,99 PLN.'],

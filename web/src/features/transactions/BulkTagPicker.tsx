@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { RetryAlert } from '@/components/ui/RetryAlert'
+import { useActiveOption } from '@/components/ui/useActiveOption'
 import { tagLimit, tagLimitReached } from '@/features/tags/tagLimit'
 import { tagGroupNames } from '@/features/tags/tagGroupNames'
 import { tagQueries } from '@/features/tags/tagQueries'
@@ -12,7 +13,7 @@ import {
 } from '@/features/transactions/BulkPopover'
 import { countOf } from '@/lib/countOf'
 import { matchesSearch } from '@/lib/search'
-import { aToZ, byRecentUse } from '@/lib/tagOrder'
+import { aToZ, byRecentUse, recentHeading } from '@/lib/tagOrder'
 
 // StatesBulk's Add tags popover: pick up to 5 tags, then add them all at once.
 export function BulkTagPicker({
@@ -42,6 +43,7 @@ export function BulkTagPicker({
     ? aToZ(tagList.filter((tag) => matchesSearch(tag.name, search)))
     : byRecentUse(tagList)
   const full = chosen.length >= tagLimit
+  const listbox = useActiveOption(options.length)
   const toggle = (tagId: number) => {
     setChosen(
       chosen.includes(tagId)
@@ -75,9 +77,22 @@ export function BulkTagPicker({
           aria-label="Find a tag"
           placeholder="Find a tag"
           autoComplete="off"
+          aria-controls={listbox.listId}
+          aria-activedescendant={
+            options.length > 0
+              ? listbox.optionId(listbox.activeIndex)
+              : undefined
+          }
           value={query}
           onChange={(event) => {
             setQuery(event.target.value)
+            listbox.reset()
+          }}
+          onKeyDown={(event) => {
+            listbox.onKeyDown(event, (index) => {
+              const tag = options[index]
+              if (tag && (chosen.includes(tag.id) || !full)) toggle(tag.id)
+            })
           }}
           className="box-border min-h-11 w-full rounded-[10px] border-0 bg-white/6 pr-3 pl-[38px] text-text field"
         />
@@ -103,19 +118,22 @@ export function BulkTagPicker({
       ) : (
         <>
           <div className="px-3 pt-2 pb-1 text-xs font-semibold text-text-muted">
-            {search ? 'Matching tags' : 'Recently used'}
+            {search ? 'Matching tags' : recentHeading(tagList)}
           </div>
           <div
+            id={listbox.listId}
             role="listbox"
             aria-multiselectable="true"
             aria-label="Tags"
             className="flex max-h-72 flex-col overflow-y-auto"
           >
-            {options.map((tag) => {
+            {options.map((tag, index) => {
               const selected = chosen.includes(tag.id)
               return (
                 <TagOption
                   key={tag.id}
+                  id={listbox.optionId(index)}
+                  active={index === listbox.activeIndex}
                   tag={tag}
                   group={groupNames.get(tag.id)}
                   selected={selected}

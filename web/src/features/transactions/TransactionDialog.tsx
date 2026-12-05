@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
-import { useId, type RefObject } from 'react'
+import { useId, useRef, type RefObject } from 'react'
 import { useController, useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { isTagNotFound, isUnreachable, status } from '@/api/client'
@@ -17,6 +17,7 @@ import { SubmitButton } from '@/components/ui/SubmitButton'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
 import { useSheetDrag } from '@/components/ui/useSheetDrag'
 import { TagField } from '@/features/tags/TagField'
+import { DiscardConfirm } from '@/features/transactions/DiscardConfirm'
 import { tagQueries } from '@/features/tags/tagQueries'
 import { useSaveTransaction } from '@/features/transactions/useSaveTransaction'
 import { formatCalendarDate, todayIn } from '@/lib/dates'
@@ -133,7 +134,7 @@ export function TransactionDialog({
     setValue,
     getValues,
     control,
-    formState: { errors, isSubmitted },
+    formState: { errors, isSubmitted, isDirty },
   } = form
   const refusal = useFormRefusal(
     form,
@@ -164,6 +165,7 @@ export function TransactionDialog({
   const close = () => {
     ref.current?.close()
   }
+  const discardRef = useRef<HTMLDialogElement>(null)
   const saving = saveTransaction.isPending
   const onSubmit = (fields: z.output<TransactionSchema>) => {
     if (saving) return
@@ -206,10 +208,24 @@ export function TransactionDialog({
 
   // One dialog at every width, so rotating the phone keeps what was typed.
   return (
+    // Listens for Escape from any field; the keys themselves go to the form's controls.
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <dialog
       ref={ref}
       aria-labelledby={titleId}
       {...backdropProps}
+      // Escape is an easy slip, so a changed form asks first; a list inside that closes on Escape has prevented it.
+      onKeyDown={(event) => {
+        if (
+          event.key !== 'Escape' ||
+          event.nativeEvent.defaultPrevented ||
+          event.nativeEvent.isComposing ||
+          !isDirty
+        )
+          return
+        event.preventDefault()
+        discardRef.current?.showModal()
+      }}
       className={`${dialogClass} w-[min(480px,calc(100%-2rem))] p-0 max-md:fixed max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:m-0 ${transaction ? 'max-md:h-[calc(100dvh-52px)]' : 'max-md:h-[85dvh]'} max-md:max-h-[calc(100dvh-env(safe-area-inset-top))] max-md:w-full max-md:overflow-y-auto max-md:overscroll-contain max-md:rounded-b-none max-md:border-x-0 max-md:border-b-0 max-md:shadow-[0_-12px_48px_rgba(0,0,0,0.5)] max-md:backdrop:bg-black/50`}
     >
       <form
@@ -324,7 +340,7 @@ export function TransactionDialog({
                     type="button"
                     aria-pressed={kind === option.kind}
                     onClick={() => {
-                      setValue('kind', option.kind)
+                      setValue('kind', option.kind, { shouldDirty: true })
                     }}
                     className={`${segmentButtonClass} max-md:min-h-11 max-md:text-[15px]`}
                   >
@@ -465,6 +481,14 @@ export function TransactionDialog({
           </div>
         </div>
       </form>
+      <DiscardConfirm
+        ref={discardRef}
+        editing={transaction !== undefined}
+        onDiscard={() => {
+          discardRef.current?.close()
+          close()
+        }}
+      />
     </dialog>
   )
 }

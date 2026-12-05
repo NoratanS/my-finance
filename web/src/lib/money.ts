@@ -31,7 +31,8 @@ export function formatNet(minor: number, currency: Currency) {
   )
 }
 
-export type AmountProblem = 'minus' | 'notANumber' | 'notPositive' | 'tooLarge'
+export type AmountProblem =
+  'minus' | 'notANumber' | 'notPositive' | 'tooLarge' | 'tooManyDecimals'
 
 // What each typed-amount problem says on its field.
 export const amountMessages = (
@@ -41,10 +42,14 @@ export const amountMessages = (
   notANumber: 'Enter an amount like 84,20.',
   notPositive: 'Enter an amount above 0.',
   tooLarge: `Amounts go up to ${formatAmount(maxAmount, currency)}.`,
+  tooManyDecimals: 'Use at most 2 decimals.',
 })
 
-// Whole units, then up to two decimals after a comma or a dot; spaces between digits are grouping.
-const typedAmount = /^(\d+)(?:[.,](\d{1,2}))?$/
+// Whole units, then decimals after a comma or a dot; spaces between digits are grouping.
+const typedAmount = /^(\d+)(?:[.,](\d+))?$/
+// Dots group thousands only before a decimal comma or when there are several ("1.234,50", "1.234.567"),
+// so a lone dot stays the decimal mark ("45.50").
+const dotGrouped = /^(\d{1,3}(?:\.\d{3})+)(?:,(\d+))?$/
 
 // Read as strings and BigInt, never floats, so 0,29 stays 29 minor units.
 export function parseAmount(
@@ -53,9 +58,11 @@ export function parseAmount(
   const compact = text.replace(/\s/g, '')
   if (/^[-−]/.test(compact)) return { problem: 'minus' }
   if (compact === '') return { problem: 'notPositive' }
-  const match = typedAmount.exec(compact)
+  const match = typedAmount.exec(compact) ?? dotGrouped.exec(compact)
   if (!match) return { problem: 'notANumber' }
-  const [, whole = '', cents = ''] = match
+  const [, grouped = '', cents = ''] = match
+  if (cents.length > 2) return { problem: 'tooManyDecimals' }
+  const whole = grouped.replaceAll('.', '')
   const minor = BigInt(whole) * 100n + BigInt(cents.padEnd(2, '0'))
   if (minor === 0n) return { problem: 'notPositive' }
   if (minor > BigInt(maxAmount)) return { problem: 'tooLarge' }
