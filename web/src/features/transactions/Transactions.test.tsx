@@ -198,10 +198,6 @@ test('choosing a period, a type and a search narrows the list and keeps them in 
       name: 'Income',
     }),
   )
-  await waitFor(() => {
-    expect(router.state.location.search).toBe('?period=2026-09&kind=income')
-  })
-  // Typing starts once the address shows both: any other change remounts the search box (searchKey).
   const search = screen.getByLabelText('Search descriptions')
   await user.type(search, 'zabka')
 
@@ -394,6 +390,48 @@ test('the search box follows the address when it changes some other way', async 
   await act(() => router.navigate(-1))
 
   expect(screen.getByLabelText('Search descriptions')).toHaveValue('zabka')
+})
+
+test('letters typed right after a type change stay in the search box', async () => {
+  server.use(signedInAs({ currency_locked: true }), listed([rent]))
+  const { router } = renderApp('/transactions')
+  await screen.findByRole('region', { name: 'Totals for these filters' })
+  const search = screen.getByLabelText('Search descriptions')
+
+  // No pause: the letters land while the type's navigation is still rendering.
+  const quick = userEvent.setup({ delay: null })
+  await quick.click(screen.getByRole('button', { name: 'Income' }))
+  await quick.type(search, 'zabka')
+
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('?kind=income&q=zabka')
+  })
+  // The same box, never remounted: it keeps the letters and the focus.
+  expect(search).toBeInTheDocument()
+  expect(search).toHaveValue('zabka')
+  expect(search).toHaveFocus()
+})
+
+test('Back and Forward over a type change bring back the search the address held', async () => {
+  server.use(signedInAs({ currency_locked: true }), listed([rent]))
+  const { user, router } = renderApp('/transactions')
+  await screen.findByRole('region', { name: 'Totals for these filters' })
+  const box = () => screen.getByLabelText('Search descriptions')
+
+  await user.click(screen.getByRole('button', { name: 'Income' }))
+  await user.type(box(), 'zabka')
+  await act(() => router.navigate(-1))
+  expect(box()).toHaveValue('')
+  await act(() => router.navigate(1))
+  expect(box()).toHaveValue('zabka')
+
+  // Back to the first entry, a new branch from it, and Back to it again.
+  await act(() => router.navigate(-1))
+  await user.click(screen.getByRole('button', { name: 'Expense' }))
+  await user.type(box(), 'rent')
+  await act(() => router.navigate(-1))
+  expect(router.state.location.search).toBe('')
+  expect(box()).toHaveValue('')
 })
 
 test('Show All time keeps the type and search, over every month', async () => {

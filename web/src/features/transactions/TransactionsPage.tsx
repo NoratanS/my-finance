@@ -5,7 +5,6 @@ import {
 } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { useLocation } from 'react-router'
 import type { components } from '@/api/schema'
 import { primaryButtonClass } from '@/components/ui/buttonStyles'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -37,6 +36,10 @@ import {
 } from '@/features/transactions/useFilterAddress'
 import { useFocusAfterDelete } from '@/features/transactions/useFocusAfterDelete'
 import { useRowSelection } from '@/features/transactions/useRowSelection'
+import {
+  keepSearchBox,
+  useSearchBoxKey,
+} from '@/features/transactions/useSearchBoxKey'
 import { aToZ } from '@/lib/tagOrder'
 
 type Transaction = components['schemas']['Transaction']
@@ -59,10 +62,7 @@ export function TransactionsPage() {
   const { titleRef, deleteAnnouncement, startDelete, finishDelete } =
     useFocusAfterDelete(list)
   const emptyTitleId = useId()
-  // The search box keeps what is typed; any other change to the address gives it a new key, so it re-reads q.
-  const location = useLocation()
-  const searchKey =
-    (location.state as { searchKey?: string } | null)?.searchKey ?? location.key
+  const searchKey = useSearchBoxKey()
   // Once the tags load, a tag gone (deleted, or never this user's) drops from the address, which it only empties.
   const tagList = tags.data?.data
   useEffect(() => {
@@ -76,9 +76,9 @@ export function TransactionsPage() {
         const kept = latest.tags.filter(known)
         return { ...latest, tags: kept.length > 0 ? kept : undefined }
       },
-      { replace: true, state: { searchKey } },
+      { replace: true, ...keepSearchBox },
     )
-  }, [tagList, filters, showFilters, searchKey])
+  }, [tagList, filters, showFilters])
   const dialogRef = useRef<HTMLDialogElement>(null)
   // A new key per opening: a fresh form, dated today even if the page stayed open past midnight.
   const [dialogKey, setDialogKey] = useState(0)
@@ -117,18 +117,22 @@ export function TransactionsPage() {
 
   // Any filter change starts again from page 1.
   const changeFilters = (change: FiltersChange) => {
-    showFilters((latest) => ({ ...latest, ...change(latest), page: 1 }))
+    showFilters(
+      (latest) => ({ ...latest, ...change(latest), page: 1 }),
+      keepSearchBox,
+    )
   }
-  // A keystroke replaces the address entry, so Back skips half-typed words, and keeps the box's key.
+  // A keystroke replaces the address entry, so Back skips half-typed words.
   const changeSearch = (q: string) => {
     showFilters((latest) => ({ ...latest, q, page: 1 }), {
       replace: true,
-      state: { searchKey },
+      ...keepSearchBox,
     })
   }
   const showPage = (page: number) => {
-    showFilters((latest) => ({ ...latest, page }))
+    showFilters((latest) => ({ ...latest, page }), keepSearchBox)
   }
+  // Unmarked, so the search box empties with the address.
   const clearFilters = () => {
     showFilters(() => ({ q: '', page: 1 }))
   }
