@@ -1,23 +1,16 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, expect, test } from 'vitest'
-import type { components } from '@/api/schema'
 import { server } from '@/test/server'
 import { renderApp } from '@/test/renderApp'
 import { signedInAs } from '@/test/sessionHandlers'
 import { tagsListed } from '@/test/tagHandlers'
+import {
+  row,
+  type Transaction,
+  transactionPage,
+} from '@/test/transactionHandlers'
 
-type Transaction = components['schemas']['Transaction']
-type TransactionPage = components['schemas']['TransactionPage']
-
-const row = (id: number, description: string): Transaction => ({
-  id,
-  amount: 1000,
-  kind: 'expense',
-  date: '2026-10-03',
-  description,
-  tags: [],
-})
 const rent = row(1, 'Rent')
 const lidl = row(2, 'Lidl')
 const cinema = row(3, 'Cinema')
@@ -42,17 +35,15 @@ const stored = (rows: Transaction[]) => {
       const totalPages = Math.max(1, Math.ceil(kept.length / 3))
       const asked = Number(new URL(request.url).searchParams.get('page') ?? 1)
       const page = Math.min(asked, totalPages)
-      return HttpResponse.json<TransactionPage>({
-        data: kept.slice((page - 1) * 3, page * 3),
-        meta: {
+      return HttpResponse.json(
+        transactionPage(kept.slice((page - 1) * 3, page * 3), {
           page,
           total_pages: totalPages,
           total_count: kept.length,
-          period: '2026-10',
           totals: { expense: kept.length * 1000, income: 0, net: 0 },
           untagged_count: kept.length,
-        },
-      })
+        }),
+      )
     }),
     http.delete('/api/transactions/:id', ({ params }) => {
       kept = kept.filter(({ id }) => String(id) !== params.id)
@@ -227,17 +218,7 @@ test('deleting the last transaction the filters show moves focus to the Transact
     http.get('/api/transactions', ({ request }) => {
       // Only Taxi matches q=taxi, until it is deleted.
       if (new URL(request.url).searchParams.get('q') !== 'taxi') return
-      return HttpResponse.json<TransactionPage>({
-        data: deletedTaxi ? [] : [taxi],
-        meta: {
-          page: 1,
-          total_pages: 1,
-          total_count: deletedTaxi ? 0 : 1,
-          period: '2026-10',
-          totals: { expense: 0, income: 0, net: 0 },
-          untagged_count: 0,
-        },
-      })
+      return HttpResponse.json(transactionPage(deletedTaxi ? [] : [taxi]))
     }),
   )
   server.use(

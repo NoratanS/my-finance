@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import type { RequestBody } from '@/api/client'
-import type { components } from '@/api/schema'
 import { server } from '@/test/server'
 import { renderApp } from '@/test/renderApp'
 import { type Problem, signedInAs } from '@/test/sessionHandlers'
@@ -17,37 +16,19 @@ import {
   tagsListed,
   tagsPending,
 } from '@/test/tagHandlers'
+import {
+  pageMeta,
+  row,
+  type Transaction,
+  type TransactionPage,
+  transactionPage,
+} from '@/test/transactionHandlers'
 
-type Transaction = components['schemas']['Transaction']
-type TransactionPage = components['schemas']['TransactionPage']
-
-const rent: Transaction = {
-  id: 1,
-  amount: 210000,
-  kind: 'expense',
-  date: '2026-10-03',
-  description: 'Rent',
-  tags: [],
-}
-const salary: Transaction = {
-  id: 2,
+const rent = row(1, 'Rent', { amount: 210000 })
+const salary = row(2, 'October salary', {
   amount: 820000,
   kind: 'income',
   date: '2026-10-05',
-  description: 'October salary',
-  tags: [],
-}
-
-const pageMeta = (
-  meta: Partial<TransactionPage['meta']> = {},
-): TransactionPage['meta'] => ({
-  page: 1,
-  total_pages: 1,
-  total_count: 0,
-  period: '2026-10',
-  totals: { expense: 0, income: 0, net: 0 },
-  untagged_count: 0,
-  ...meta,
 })
 
 // A description cell; on a tablet it also holds the row's tags, so its name starts with the description.
@@ -67,10 +48,7 @@ const listed = (
   meta: Partial<TransactionPage['meta']> = {},
 ) =>
   http.get('/api/transactions', () =>
-    HttpResponse.json<TransactionPage>({
-      data,
-      meta: pageMeta({ total_count: data.length, ...meta }),
-    }),
+    HttpResponse.json(transactionPage(data, meta)),
   )
 
 test('the list shows this month’s transactions with date, description and amount', async () => {

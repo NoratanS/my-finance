@@ -15,9 +15,8 @@ import {
   tagsListed,
   tagsPending,
 } from '@/test/tagHandlers'
+import { row, transactionPage } from '@/test/transactionHandlers'
 
-type Transaction = components['schemas']['Transaction']
-type TransactionPage = components['schemas']['TransactionPage']
 type BulkTagging = components['schemas']['BulkTagging']
 type BulkTaggingInput = RequestBody<'addTransactionTags'>
 
@@ -25,14 +24,6 @@ const groceries = tag(3, 'Groceries')
 const biedronka = tag(7, 'Biedronka')
 const food = tag(9, 'Food')
 
-const row = (id: number, description: string): Transaction => ({
-  id,
-  amount: 1000,
-  kind: 'expense',
-  date: '2026-10-03',
-  description,
-  tags: [],
-})
 const rent = row(1, 'Rent')
 const lidl = row(2, 'Lidl')
 const cinema = row(3, 'Cinema')
@@ -41,17 +32,15 @@ const cinema = row(3, 'Cinema')
 const twoPages = (firstPage = [rent, lidl]) =>
   http.get('/api/transactions', ({ request }) => {
     const page = new URL(request.url).searchParams.get('page') ?? '1'
-    return HttpResponse.json<TransactionPage>({
-      data: page === '2' ? [cinema] : firstPage,
-      meta: {
+    return HttpResponse.json(
+      transactionPage(page === '2' ? [cinema] : firstPage, {
         page: Number(page),
         total_pages: 2,
         total_count: 3,
-        period: '2026-10',
         totals: { expense: 3000, income: 0, net: -3000 },
         untagged_count: 3,
-      },
-    })
+      }),
+    )
   })
 
 beforeEach(() => {

@@ -2,26 +2,21 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, expect, test } from 'vitest'
-import type { components } from '@/api/schema'
 import { server } from '@/test/server'
 import { renderApp } from '@/test/renderApp'
 import { signedInAs } from '@/test/sessionHandlers'
 import { tag, tagsListed } from '@/test/tagHandlers'
-
-type TransactionPage = components['schemas']['TransactionPage']
+import {
+  row,
+  type TransactionPage,
+  transactionPage,
+} from '@/test/transactionHandlers'
 
 const groceries = tag(3, 'Groceries')
 const biedronka = tag(7, 'Biedronka')
 const food = tag(9, 'Food')
 
-const rent = {
-  id: 1,
-  amount: 210000,
-  kind: 'expense' as const,
-  date: '2026-10-03',
-  description: 'Rent',
-  tags: [],
-}
+const rent = row(1, 'Rent', { amount: 210000 })
 
 // Every list request's raw query string, as the client built it, answered with Rent.
 function listAsked(meta: Partial<TransactionPage['meta']> = {}) {
@@ -29,18 +24,13 @@ function listAsked(meta: Partial<TransactionPage['meta']> = {}) {
   server.use(
     http.get('/api/transactions', ({ request }) => {
       asked.push(decodeURIComponent(new URL(request.url).search))
-      return HttpResponse.json<TransactionPage>({
-        data: [rent],
-        meta: {
-          page: 1,
-          total_pages: 1,
-          total_count: 1,
-          period: '2026-10',
+      return HttpResponse.json(
+        transactionPage([rent], {
           totals: { expense: 210000, income: 0, net: -210000 },
           untagged_count: 3,
           ...meta,
-        },
-      })
+        }),
+      )
     }),
   )
   return asked
@@ -48,17 +38,7 @@ function listAsked(meta: Partial<TransactionPage['meta']> = {}) {
 
 const listedNothing = (period: string) =>
   http.get('/api/transactions', () =>
-    HttpResponse.json<TransactionPage>({
-      data: [],
-      meta: {
-        page: 1,
-        total_pages: 1,
-        total_count: 0,
-        period,
-        totals: { expense: 0, income: 0, net: 0 },
-        untagged_count: 0,
-      },
-    }),
+    HttpResponse.json(transactionPage([], { period })),
   )
 
 beforeEach(() => {
