@@ -158,7 +158,7 @@ RSpec.describe "Transactions", type: :request do
 
         run_test! do |response|
           expect(response.parsed_body).to eq(
-            "id" => 4242, "amount" => 8_420, "kind" => "expense", "date" => "2026-10-09", "description" => "Groceries", "tags" => []
+            "id" => 4242, "amount" => 8_420, "kind" => "expense", "date" => "2026-10-09", "description" => "Groceries", "tags" => [], "subscription" => nil
           )
         end
       end
@@ -434,6 +434,48 @@ RSpec.describe "Transactions", type: :request do
       get "/api/transactions?kind[]=income"
 
       expect(statuses + [ response.status ]).to eq([ 400, 400, 400, 400 ])
+    end
+  end
+
+  describe "a transaction recorded from a subscription" do
+    it "names its subscription, and other rows have none" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      spotify = create(:subscription, user: marta, name: "Spotify", price: 2_399, next_charge_on: "2026-12-01")
+      spotify.pay!(Date.new(2026, 12, 1))
+      create(:transaction, user: marta, description: "Lidl", date: "2026-12-02")
+      sign_in_as marta, password: "correct horse battery"
+
+      get "/api/transactions"
+
+      expect(response.parsed_body["data"].map { it.values_at("description", "subscription") })
+        .to eq([ [ "Lidl", nil ], [ "Spotify", { "id" => spotify.id, "name" => "Spotify" } ] ])
+    end
+
+    it "names none once the subscription is deleted" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      spotify = create(:subscription, user: marta, next_charge_on: "2026-12-01")
+      spotify.pay!(Date.new(2026, 12, 1))
+      sign_in_as marta, password: "correct horse battery"
+
+      spotify.destroy!
+      get "/api/transactions"
+
+      expect(response.parsed_body["data"].sole).to include("subscription" => nil)
+    end
+
+    it "runs as many queries for six rows from subscriptions as for one" do
+      marta = create(:user, password: "correct horse battery")
+      bills = create(:tag, user: marta)
+      create(:transaction, user: marta, subscription: create(:subscription, user: marta), tags: [ bills ])
+      sign_in_as marta, password: "correct horse battery"
+
+      few = count_queries { get "/api/transactions" }
+      5.times { create(:transaction, user: marta, subscription: create(:subscription, user: marta), tags: [ bills ]) }
+      many = count_queries { get "/api/transactions" }
+
+      expect(many).to eq(few)
     end
   end
 

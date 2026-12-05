@@ -285,6 +285,7 @@ test('an expense added on Transactions shows on its budget when the page opens a
     date: '2026-10-05',
     description: 'Lunch',
     tags: [groceries],
+    subscription: null,
   }
   server.use(
     signedInAs({ currency_locked: true }),

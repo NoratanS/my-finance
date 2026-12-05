@@ -1269,6 +1269,7 @@ test('Recent shows the 3 newest transactions with their other tags, and View all
     date: '2026-10-09',
     description: 'Drinks for Saturday',
     tags: [chip(party), chip(lidl), chip(zabka)],
+    subscription: null,
   }
   server.use(
     signedInAs(),

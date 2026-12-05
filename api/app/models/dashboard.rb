@@ -24,6 +24,6 @@ class Dashboard
 
   # Of any month, so the 1st still shows what was logged last; the list's own order.
   def recent
-    @transactions.newest_first.limit(RECENT_COUNT).includes(:tags)
+    @transactions.newest_first.limit(RECENT_COUNT).includes(:tags, :subscription)
   end
 end

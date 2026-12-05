@@ -552,6 +552,10 @@ export interface components {
             date: string;
             description: string;
             tags: components["schemas"]["TagChip"][];
+            subscription: {
+                id: number;
+                name: string;
+            } | null;
         };
         TransactionInput: {
             /** @description Minor units (grosze, cents), always positive */

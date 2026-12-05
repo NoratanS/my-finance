@@ -66,6 +66,29 @@ test('the list shows this month’s transactions with date, description and amou
   expect(screen.getByText('2 transactions · newest first')).toBeInTheDocument()
 })
 
+test('a row recorded from a subscription says so under its description, and other rows don’t', async () => {
+  const spotify = row(3, 'Spotify', {
+    amount: 2399,
+    subscription: { id: 7, name: 'Spotify' },
+  })
+  server.use(signedInAs({ currency_locked: true }), listed([spotify, rent]))
+
+  renderApp('/transactions')
+
+  const table = await screen.findByRole('table')
+  const [, ...rows] = within(table).getAllByRole('row')
+  expect(rows.map((row) => row.textContent)).toEqual([
+    '3 OctSpotifyFrom a subscriptionAdd tagsAdd tags−23,99 PLN',
+    '3 OctRentAdd tagsAdd tags−2 100,00 PLN',
+  ])
+  const phoneRows = within(
+    screen.getByRole('list', { name: 'Transactions' }),
+  ).getAllByRole('button', { name: /^Spotify / })
+  expect(phoneRows.map((button) => button.textContent)).toEqual([
+    'Spotify · 3 Oct−23,99 PLNFrom a subscriptionNo tags',
+  ])
+})
+
 test('the pager moves between pages and keeps the page in the address', async () => {
   const asked: (string | null)[] = []
   server.use(

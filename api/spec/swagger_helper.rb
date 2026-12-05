@@ -98,9 +98,15 @@ RSpec.configure do |config|
               date: { type: :string, format: :date },
               description: { type: :string },
               # Unordered; the web shows them A–Z in Polish order.
-              tags: { type: :array, items: { "$ref" => "#/components/schemas/TagChip" } }
+              tags: { type: :array, items: { "$ref" => "#/components/schemas/TagChip" } },
+              # The subscription Mark as paid recorded it from; null otherwise, and once that subscription is deleted.
+              subscription: {
+                type: :object, nullable: true,
+                properties: { id: { type: :integer }, name: { type: :string } },
+                required: %w[ id name ], additionalProperties: false
+              }
             },
-            required: %w[ id amount kind date description tags ],
+            required: %w[ id amount kind date description tags subscription ],
             additionalProperties: false
           },
           # What create and update take: every field, so an edit sends the whole transaction.

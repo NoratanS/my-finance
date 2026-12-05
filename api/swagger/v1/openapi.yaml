@@ -2129,6 +2129,18 @@ components:
           type: array
           items:
             "$ref": "#/components/schemas/TagChip"
+        subscription:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+          required:
+          - id
+          - name
+          additionalProperties: false
       required:
       - id
       - amount
@@ -2136,6 +2148,7 @@ components:
       - date
       - description
       - tags
+      - subscription
       additionalProperties: false
     TransactionInput:
       type: object

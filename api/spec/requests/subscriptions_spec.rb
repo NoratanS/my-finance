@@ -311,11 +311,4 @@ RSpec.describe "Subscriptions", type: :request do
       expect(netflix.tags.reload).to eq([ health ])
     end
   end
-
-  def count_queries(&)
-    count = 0
-    counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" }
-    ActiveSupport::Notifications.subscribed(counter, "sql.active_record", &)
-    count
-  end
 end

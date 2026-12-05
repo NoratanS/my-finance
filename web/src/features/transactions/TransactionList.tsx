@@ -17,6 +17,8 @@ const cellClass = 'border-b border-divider px-4 py-3'
 const pageButtonClass =
   'inline-flex size-11 flex-none press cursor-pointer items-center justify-center rounded-full border border-divider bg-white/6 text-text disabled:cursor-not-allowed disabled:text-text-muted/50 max-md:disabled:bg-transparent lg:border-0'
 const checkboxClass = 'size-4.5 cursor-pointer accent-accent'
+// Muted 13px, as the Subscriptions board's subtitle; plain text, so it reads as part of the row.
+const fromSubscriptionClass = 'text-[13px] text-text-muted'
 const rowButtonClass =
   'inline-flex size-11 press cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-text-muted hover:text-text'
 
@@ -158,7 +160,14 @@ export function TransactionList({
               <td className={`${cellClass} wrap-anywhere`}>
                 {/* Tablet stacks the tags under the description; desktop gives them a column. */}
                 <div className="flex flex-col gap-1.5">
-                  {transaction.description}
+                  <div>
+                    {transaction.description}
+                    {transaction.subscription && (
+                      <div className={fromSubscriptionClass}>
+                        From a subscription
+                      </div>
+                    )}
+                  </div>
                   <div className="lg:hidden">{tags(transaction)}</div>
                 </div>
               </td>
@@ -223,7 +232,12 @@ export function TransactionList({
                   </span>
                   <Amount transaction={transaction} currency={currency} />
                 </span>
-                <span className="mt-1.5">
+                <span className="mt-1.5 flex min-w-0 items-center gap-2">
+                  {transaction.subscription && (
+                    <span className={`flex-none ${fromSubscriptionClass}`}>
+                      From a subscription
+                    </span>
+                  )}
                   <TagChipsPreview tags={transaction.tags} />
                 </span>
               </button>

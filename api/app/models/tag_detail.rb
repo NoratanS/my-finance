@@ -29,7 +29,7 @@ class TagDetail
 
   # Each with its full set of tags, so a row can name the others.
   def recent
-    @tag.transactions.newest_first.limit(RECENT_COUNT).includes(:tags)
+    @tag.transactions.newest_first.limit(RECENT_COUNT).includes(:tags, :subscription)
   end
 
   # Every timing, oldest start first: what a delete removes and a merge moves.

@@ -109,11 +109,4 @@ RSpec.describe "Backup", type: :request do
     ids = Transaction.insert_all(rows, returning: :id).pluck("id") # rubocop:disable Rails/SkipsModelValidations
     TransactionTag.insert_all(ids.product(tags).map { |transaction_id, tag_id| { transaction_id:, tag_id: } }) # rubocop:disable Rails/SkipsModelValidations
   end
-
-  def count_queries(&)
-    count = 0
-    counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:name] == "TRANSACTION" }
-    ActiveSupport::Notifications.subscribed(counter, "sql.active_record", &)
-    count
-  end
 end

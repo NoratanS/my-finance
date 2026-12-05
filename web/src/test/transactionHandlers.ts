@@ -15,6 +15,7 @@ export const row = (
   date: '2026-10-03',
   description,
   tags: [],
+  subscription: null,
   ...extra,
 })
 
