@@ -208,6 +208,10 @@ export function TagField({
             onFocus={() => {
               setOpen(true)
             }}
+            // A click on the field that kept focus after Escape fires no focus event.
+            onClick={() => {
+              setOpen(true)
+            }}
             onBlur={() => {
               setOpen(false)
             }}

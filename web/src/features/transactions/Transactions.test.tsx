@@ -1738,6 +1738,23 @@ test('after Escape, an arrow key reopens the tag list where it was, without movi
   ).toBeInTheDocument()
 })
 
+test('after Escape, a click on the still-focused field reopens the tag list', async () => {
+  const { user, dialog, field } = await openTagField()
+  await user.type(field, 'l')
+  expect(
+    await within(dialog).findByRole('listbox', { name: 'Matching tags' }),
+  ).toBeInTheDocument()
+  await user.keyboard('{Escape}')
+  expect(field).toHaveFocus()
+
+  await user.click(field)
+
+  expect(
+    within(dialog).getByRole('listbox', { name: 'Matching tags' }),
+  ).toBeInTheDocument()
+  expect(field).toHaveAttribute('aria-expanded', 'true')
+})
+
 test('a chip’s remove button takes that tag off', async () => {
   const { user, dialog } = await openTagField()
   await user.keyboard('{Enter}{Enter}')
