@@ -19,6 +19,7 @@ import {
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import { SubmitButton } from '@/components/ui/SubmitButton'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
+import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { tagName } from '@/features/tags/tagName'
 import { useSaveTagGroup } from '@/features/tags/useSaveTagGroup'
 
@@ -86,9 +87,9 @@ export function GroupDialog({
     ref.current?.close()
   }
   const saving = saveGroup.isPending
+  const saveOnce = useOneAtATime(saveGroup.mutateAsync)
   const onSubmit = (input: z.output<typeof groupSchema>) => {
-    if (saving) return
-    saveGroup.mutate(input, {
+    saveOnce(input, {
       onSuccess: (saved) => {
         close()
         onSaved?.(saved)

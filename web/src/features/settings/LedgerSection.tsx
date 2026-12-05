@@ -12,6 +12,7 @@ import {
 import { SubmitButton } from '@/components/ui/SubmitButton'
 import { sectionTitleClass } from '@/components/ui/textStyles'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
+import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { useSessionMutation } from '@/features/auth/useSessionMutation'
 import { currencies, type Currency } from '@/features/signup/currencies'
 import { formatterIn } from '@/lib/dates'
@@ -106,10 +107,10 @@ function CurrencyForm({ currency }: { currency: Currency }) {
   const currencyId = useId()
 
   const saving = updateAccount.isPending
+  const saveOnce = useOneAtATime(updateAccount.mutateAsync)
   const onSubmit = (change: CurrencyChange) => {
-    if (saving) return
     // The saved value becomes the one to compare against, so Save goes quiet again.
-    updateAccount.mutate(change, {
+    saveOnce(change, {
       onSuccess: () => {
         reset(change)
       },
@@ -207,10 +208,10 @@ function TimeZoneForm({ timeZone }: { timeZone: string }) {
   const timeZoneId = useId()
 
   const saving = updateAccount.isPending
+  const saveOnce = useOneAtATime(updateAccount.mutateAsync)
   const onSubmit = (change: TimeZoneChange) => {
-    if (saving) return
     // The saved value becomes the one to compare against, so Save goes quiet again.
-    updateAccount.mutate(change, {
+    saveOnce(change, {
       onSuccess: () => {
         reset(change)
       },

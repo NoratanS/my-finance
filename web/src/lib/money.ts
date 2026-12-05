@@ -21,6 +21,13 @@ export function formatAmount(minor: number, currency: Currency, kind?: Kind) {
   return `${sign}${formatAmountInput(minor)} ${currency}`
 }
 
+// "1 184", "−121": whole currency units, half away from zero, grouped as amounts are.
+export function wholeUnits(minor: number) {
+  const whole = Math.round(Math.abs(minor) / 100)
+  const grouped = String(whole).replace(/\B(?=(\d{3})+$)/g, ' ')
+  return whole > 0 && minor < 0 ? `−${grouped}` : grouped
+}
+
 // A signed total such as net: "+3 913,60 PLN", "−142,60 PLN", and zero plain.
 export function formatNet(minor: number, currency: Currency) {
   if (minor === 0) return formatAmount(0, currency)

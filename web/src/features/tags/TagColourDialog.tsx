@@ -8,6 +8,7 @@ import {
 } from '@/components/ui/dialogStyles'
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import { SubmitButton } from '@/components/ui/SubmitButton'
+import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { ColourPicker } from '@/features/tags/ColourPicker'
 import { TagDot } from '@/features/tags/TagDot'
 import { useEditTag } from '@/features/tags/useEditTag'
@@ -30,9 +31,9 @@ export function TagColourDialog({
     ref.current?.close()
   }
   const saving = editTag.isPending
+  const saveOnce = useOneAtATime(editTag.mutateAsync)
   const save = () => {
-    if (saving) return
-    editTag.mutate({ colour }, { onSuccess: close })
+    saveOnce({ colour }, { onSuccess: close })
   }
 
   return (

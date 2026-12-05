@@ -12,6 +12,7 @@ import { PasswordField } from '@/components/ui/PasswordField'
 import { StateCard } from '@/components/ui/StateCard'
 import { SubmitButton } from '@/components/ui/SubmitButton'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
+import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { newPassword } from '@/features/auth/newPassword'
 import { passwordResetQueries } from '@/features/password-reset/passwordResetQueries'
 import {
@@ -65,9 +66,9 @@ function ResetForm({ token, email }: { token: string; email: string }) {
   const titleId = useId()
 
   const saving = reset.isPending
+  const resetOnce = useOneAtATime(reset.mutateAsync)
   const onSubmit = ({ password }: PasswordFields) => {
-    if (saving) return
-    reset.mutate(
+    resetOnce(
       { token, password },
       {
         onSuccess: () => void navigate('/', { replace: true }),

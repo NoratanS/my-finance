@@ -31,7 +31,7 @@ export function TransactionFilterBar({
   tags,
   untaggedCount,
   searchKey,
-  onSearch,
+  search,
   onChange,
 }: {
   filters: TransactionFilters
@@ -41,7 +41,8 @@ export function TransactionFilterBar({
   // Over the whole ledger; unknown until the list answers.
   untaggedCount: number | undefined
   searchKey: string
-  onSearch: (q: string) => void
+  // Typed letters wait a moment before they reach the address; Enter and leaving the box send them at once.
+  search: { type: (q: string) => void; flush: () => void }
   onChange: (change: FiltersChange) => void
 }) {
   const untaggedHintId = useId()
@@ -77,8 +78,12 @@ export function TransactionFilterBar({
           placeholder="Search descriptions"
           defaultValue={filters.q}
           onChange={(event) => {
-            onSearch(event.target.value)
+            search.type(event.target.value)
           }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') search.flush()
+          }}
+          onBlur={search.flush}
           className="box-border min-h-11 w-full rounded-xl border border-transparent bg-surface pr-3.5 pl-10 text-text field max-md:text-base"
         />
       </div>

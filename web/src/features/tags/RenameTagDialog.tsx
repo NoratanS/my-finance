@@ -20,6 +20,7 @@ import {
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import { SubmitButton } from '@/components/ui/SubmitButton'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
+import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { nameLimit, tagName } from '@/features/tags/tagName'
 import { useEditTag } from '@/features/tags/useEditTag'
 import { countOf } from '@/lib/countOf'
@@ -74,9 +75,9 @@ export function RenameTagDialog({
     ref.current?.close()
   }
   const saving = editTag.isPending
+  const saveOnce = useOneAtATime(editTag.mutateAsync)
   const onSubmit = ({ name }: z.output<typeof renameSchema>) => {
-    if (saving) return
-    editTag.mutate(
+    saveOnce(
       { name },
       {
         onSuccess: close,

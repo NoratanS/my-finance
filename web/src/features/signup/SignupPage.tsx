@@ -19,6 +19,7 @@ import { PasswordField } from '@/components/ui/PasswordField'
 import { StateCard } from '@/components/ui/StateCard'
 import { SubmitButton } from '@/components/ui/SubmitButton'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
+import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { newPassword } from '@/features/auth/newPassword'
 import { currencies, type Currency } from '@/features/signup/currencies'
 import { signupQueries } from '@/features/signup/signupQueries'
@@ -92,9 +93,9 @@ function SignupForm({ token, invite }: { token: string; invite: Invite }) {
   const currencyId = useId()
 
   const creating = signup.isPending
+  const createOnce = useOneAtATime(signup.mutateAsync)
   const onSubmit = (fields: AccountFields) => {
-    if (creating) return
-    signup.mutate(
+    createOnce(
       // The browser's zone, sent silently; the API falls back to Europe/Warsaw for one it doesn't know.
       {
         token,

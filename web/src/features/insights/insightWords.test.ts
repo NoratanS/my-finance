@@ -11,7 +11,6 @@ import {
   overlapNote,
   splitNote,
   periodLabel,
-  wholeUnits,
 } from '@/features/insights/insightWords'
 
 // One unsplit series holding these amounts.
@@ -119,13 +118,6 @@ test('periods read short on the axis, spoken in the label, and in full in the ta
     '2026',
     '2026',
   ])
-})
-
-test('column values read in whole units, grouped, with a real minus', () => {
-  expect(wholeUnits(118_430)).toBe('1 184')
-  expect(wholeUnits(98_050)).toBe('981')
-  expect(wholeUnits(-12_050)).toBe('−121')
-  expect(wholeUnits(0)).toBe('0')
 })
 
 test('the chart’s label names every value, as the board words it', () => {

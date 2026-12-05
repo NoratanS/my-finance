@@ -1,7 +1,7 @@
 import type { components } from '@/api/schema'
 import { columnAxis } from '@/features/insights/columnAxis'
 import { columnScale } from '@/features/insights/columnScale'
-import { wholeUnits } from '@/features/insights/insightWords'
+import { wholeUnits } from '@/lib/money'
 import { seriesColours } from '@/features/insights/seriesColours'
 
 type Period = components['schemas']['InsightPeriod']

@@ -6,6 +6,7 @@ import {
   formatCalendarMonth,
   formatShortMonth,
 } from '@/lib/dates'
+import { wholeUnits } from '@/lib/money'
 import { aToZ } from '@/lib/tagOrder'
 
 type Plan = components['schemas']['InsightPlan']
@@ -312,13 +313,6 @@ export function periodLabel(
     case 'total':
       return spanLabel(from, to)
   }
-}
-
-// "1 184", "−121": whole currency units, half away from zero, grouped as amounts are.
-export function wholeUnits(minor: number) {
-  const whole = Math.round(Math.abs(minor) / 100)
-  const grouped = String(whole).replace(/\B(?=(\d{3})+$)/g, ' ')
-  return whole > 0 && minor < 0 ? `−${grouped}` : grouped
 }
 
 // "Monthly spend tagged Groceries: May 2026 980, June 2026 1 040, … PLN", every value, as the Main board labels its chart;

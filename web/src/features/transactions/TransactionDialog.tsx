@@ -15,6 +15,7 @@ import { errorClass, fieldClass, labelClass } from '@/components/ui/fieldStyles'
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import { SubmitButton } from '@/components/ui/SubmitButton'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
+import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { useSheetDrag } from '@/components/ui/useSheetDrag'
 import { TagField } from '@/features/tags/TagField'
 import { DiscardConfirm } from '@/features/transactions/DiscardConfirm'
@@ -167,9 +168,9 @@ export function TransactionDialog({
   }
   const discardRef = useRef<HTMLDialogElement>(null)
   const saving = saveTransaction.isPending
+  const saveOnce = useOneAtATime(saveTransaction.mutateAsync)
   const onSubmit = (fields: z.output<TransactionSchema>) => {
-    if (saving) return
-    saveTransaction.mutate(fields, {
+    saveOnce(fields, {
       onSuccess: () => {
         close()
         onSaved()

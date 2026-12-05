@@ -14,7 +14,6 @@ import type { components } from '@/api/schema'
 import { phoneHeaderBarClass } from '@/components/ui/PageHeader'
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import { useModal } from '@/components/ui/useModal'
-import { wholeUnits } from '@/features/insights/insightWords'
 import { GroupDialog } from '@/features/tags/GroupDialog'
 import { TagActions } from '@/features/tags/TagActions'
 import { TagDot } from '@/features/tags/TagDot'
@@ -29,7 +28,7 @@ import {
   formatCalendarMonth,
   formatShortMonth,
 } from '@/lib/dates'
-import { formatAmount } from '@/lib/money'
+import { formatAmount, wholeUnits } from '@/lib/money'
 import { aToZ } from '@/lib/tagOrder'
 
 type Currency = components['schemas']['Currency']

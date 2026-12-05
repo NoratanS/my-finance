@@ -19,6 +19,7 @@ import { errorClass, fieldClass, labelClass } from '@/components/ui/fieldStyles'
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import { SubmitButton } from '@/components/ui/SubmitButton'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
+import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { useSaveBudget } from '@/features/budgets/useSaveBudget'
 import { tagQueries } from '@/features/tags/tagQueries'
 import { monthAround, todayIn } from '@/lib/dates'
@@ -185,9 +186,9 @@ export function BudgetDialog({
     ref.current?.close()
   }
   const saving = saveBudget.isPending
+  const saveOnce = useOneAtATime(saveBudget.mutateAsync)
   const onSubmit = (budget: z.output<BudgetSchema>) => {
-    if (saving) return
-    saveBudget.mutate(budget, {
+    saveOnce(budget, {
       onSuccess: (saved) => {
         close()
         onSaved(saved)

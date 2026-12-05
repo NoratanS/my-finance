@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/fieldStyles'
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
+import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { TagField } from '@/features/tags/TagField'
 import { tagQueries } from '@/features/tags/tagQueries'
 import { subscriptionQueries } from '@/features/subscriptions/subscriptionQueries'
@@ -197,9 +198,9 @@ export function SubscriptionForm({
   const tagsHintId = `${fieldId}-tags-every`
 
   const saving = saveSubscription.isPending
+  const saveOnce = useOneAtATime(saveSubscription.mutateAsync)
   const onSubmit = (fields: z.output<SubscriptionSchema>) => {
-    if (saving) return
-    saveSubscription.mutate(
+    saveOnce(
       { fields, seenNextChargeOn },
       {
         onSuccess: () => {

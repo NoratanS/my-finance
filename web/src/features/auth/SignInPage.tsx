@@ -14,6 +14,7 @@ import { fieldClass, labelClass } from '@/components/ui/fieldStyles'
 import { PageTitle } from '@/components/ui/PageTitle'
 import { SubmitButton } from '@/components/ui/SubmitButton'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
+import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { useSessionMutation } from '@/features/auth/useSessionMutation'
 
 export type Credentials = RequestBody<'createSession'>
@@ -53,9 +54,9 @@ export function SignInPage() {
   const passwordId = useId()
 
   const signingIn = signIn.isPending
+  const signInOnce = useOneAtATime(signIn.mutateAsync)
   const onSubmit = (credentials: Credentials) => {
-    if (signingIn) return
-    signIn.mutate(credentials, {
+    signInOnce(credentials, {
       onSuccess: () => void navigate('/', { replace: true }),
       onError: (error) => {
         refusal.onError(error)

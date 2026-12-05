@@ -16,6 +16,7 @@ import { RetryAlert } from '@/components/ui/RetryAlert'
 import { SubmitButton } from '@/components/ui/SubmitButton'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
 import { useModal } from '@/components/ui/useModal'
+import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { ColourPicker } from '@/features/tags/ColourPicker'
 import { GroupDialog } from '@/features/tags/GroupDialog'
 import { tagColours, type TagColour } from '@/features/tags/tagColours'
@@ -87,9 +88,9 @@ export function NewTagDialog({
     ref.current?.close()
   }
   const saving = createTag.isPending
+  const createOnce = useOneAtATime(createTag.mutateAsync)
   const onSubmit = (tag: z.output<typeof tagSchema>) => {
-    if (saving) return
-    createTag.mutate(tag, {
+    createOnce(tag, {
       onSuccess: close,
       onError: (error) => {
         if (!isNotFound(error)) {

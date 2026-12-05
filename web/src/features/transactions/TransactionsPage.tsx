@@ -40,6 +40,7 @@ import {
   keepSearchBox,
   useSearchBoxKey,
 } from '@/features/transactions/useSearchBoxKey'
+import { useSearchWrite } from '@/features/transactions/useSearchWrite'
 import { aToZ } from '@/lib/tagOrder'
 
 type Transaction = components['schemas']['Transaction']
@@ -126,13 +127,13 @@ export function TransactionsPage() {
       keepSearchBox,
     )
   }
-  // A keystroke replaces the address entry, so Back skips half-typed words.
-  const changeSearch = (q: string) => {
+  // A search replaces the address entry, so Back skips half-typed words.
+  const search = useSearchWrite((q) => {
     showFilters((latest) => ({ ...latest, q, page: 1 }), {
       replace: true,
       ...keepSearchBox,
     })
-  }
+  })
   const showPage = (page: number) => {
     showFilters((latest) => ({ ...latest, page }), keepSearchBox)
   }
@@ -210,7 +211,7 @@ export function TransactionsPage() {
             tags={tagList ?? []}
             untaggedCount={list.data?.meta.untagged_count}
             searchKey={searchKey}
-            onSearch={changeSearch}
+            search={search}
             onChange={changeFilters}
           />
           {list.isPending ? (

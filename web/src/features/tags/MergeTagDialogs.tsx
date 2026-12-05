@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialogStyles'
 import { errorClass, fieldClass, labelClass } from '@/components/ui/fieldStyles'
 import { RetryAlert } from '@/components/ui/RetryAlert'
+import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { CountRows } from '@/features/tags/CountRows'
 import { type BudgetClash, mergeOutcome } from '@/features/tags/tagDependents'
 import { tagQueries } from '@/features/tags/tagQueries'
@@ -185,23 +186,19 @@ export function MergeConfirmDialog({
     ref.current?.close()
   }
   const merging = mergeTag.isPending
-  // Set in the click itself, as ConfirmDialog does: isPending from render would let a second click in the same tick through.
-  const inFlight = useRef(false)
+  // A 404 means a tag is gone: retrying can't help, so the picker opens again. A promise, not mutate's callbacks:
+  // the merge closes the details this dialog sits in, and only the promise still settles once they are gone.
+  const merge = useOneAtATime(async (into: Tag) => {
+    try {
+      await mergeTag.mutateAsync(into.id)
+    } catch (error) {
+      if (isNotFound(error)) onTargetGone()
+      return
+    }
+    onMerged(into)
+  })
   const confirm = () => {
-    if (!target || inFlight.current) return
-    inFlight.current = true
-    // A 404 means a tag is gone: retrying can't help, so the picker opens again. A promise, not mutate's callbacks:
-    // the merge closes the details this dialog sits in, and only the promise still settles once they are gone.
-    mergeTag.mutateAsync(target.id).then(
-      () => {
-        inFlight.current = false
-        onMerged(target)
-      },
-      (error: unknown) => {
-        inFlight.current = false
-        if (isNotFound(error)) onTargetGone()
-      },
-    )
+    if (target) merge(target)
   }
 
   return (

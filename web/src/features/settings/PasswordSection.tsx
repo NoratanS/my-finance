@@ -7,6 +7,7 @@ import { PasswordField } from '@/components/ui/PasswordField'
 import { SubmitButton } from '@/components/ui/SubmitButton'
 import { sectionTitleClass } from '@/components/ui/textStyles'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
+import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { newPassword } from '@/features/auth/newPassword'
 import { useSessionMutation } from '@/features/auth/useSessionMutation'
 
@@ -37,9 +38,9 @@ export function PasswordSection({ email }: { email: string }) {
   const titleId = useId()
 
   const saving = changePassword.isPending
+  const saveOnce = useOneAtATime(changePassword.mutateAsync)
   const onSubmit = (change: PasswordChange) => {
-    if (saving) return
-    changePassword.mutate(change, {
+    saveOnce(change, {
       onSuccess: () => {
         reset()
       },

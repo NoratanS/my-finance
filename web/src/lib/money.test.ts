@@ -5,6 +5,7 @@ import {
   formatDecimalAmount,
   formatNet,
   parseAmount,
+  wholeUnits,
 } from '@/lib/money'
 
 // Plain spaces (U+0020), as the boards write them; Testing Library can't tell them from NBSP, so this pins it.
@@ -82,4 +83,11 @@ test('a decimal amount is signed by its kind, with a dot and no grouping', () =>
   expect(formatDecimalAmount(120000, 'income')).toBe('1200.00')
   expect(formatDecimalAmount(1, 'income')).toBe('0.01')
   expect(formatDecimalAmount(99_999_999_999, 'income')).toBe('999999999.99')
+})
+
+test('whole units read in whole units, grouped, with a real minus', () => {
+  expect(wholeUnits(118_430)).toBe('1 184')
+  expect(wholeUnits(98_050)).toBe('981')
+  expect(wholeUnits(-12_050)).toBe('−121')
+  expect(wholeUnits(0)).toBe('0')
 })

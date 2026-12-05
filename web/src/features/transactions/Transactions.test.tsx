@@ -442,7 +442,7 @@ test('Back and Forward over a type change bring back the search the address held
   const box = () => screen.getByLabelText('Search descriptions')
 
   await user.click(screen.getByRole('button', { name: 'Income' }))
-  await user.type(box(), 'zabka')
+  await user.type(box(), 'zabka{Enter}')
   await act(() => router.navigate(-1))
   expect(box()).toHaveValue('')
   await act(() => router.navigate(1))
@@ -451,7 +451,7 @@ test('Back and Forward over a type change bring back the search the address held
   // Back to the first entry, a new branch from it, and Back to it again.
   await act(() => router.navigate(-1))
   await user.click(screen.getByRole('button', { name: 'Expense' }))
-  await user.type(box(), 'rent')
+  await user.type(box(), 'rent{Enter}')
   await act(() => router.navigate(-1))
   expect(router.state.location.search).toBe('')
   expect(box()).toHaveValue('')

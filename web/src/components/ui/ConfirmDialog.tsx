@@ -10,6 +10,7 @@ import {
   dialogWidthClass,
 } from '@/components/ui/dialogStyles'
 import { RetryAlert } from '@/components/ui/RetryAlert'
+import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { useBackdropClose } from '@/components/ui/useSheetDrag'
 
 // From a tablet up both are the boards' small card; on a phone, centred stays a card and sheet becomes the action
@@ -74,8 +75,6 @@ export function ConfirmDialog({
 }) {
   const titleId = useId()
   const descriptionId = useId()
-  // Set in the click itself: a pending flag from render would let a second click in the same tick through.
-  const inFlight = useRef(false)
   const [deleting, setDeleting] = useState(false)
   const [failed, setFailed] = useState(false)
   // Shown only on a phone's sheet, so a backdrop tap closes the sheet there and not the centred card.
@@ -86,9 +85,7 @@ export function ConfirmDialog({
   const close = () => {
     ref.current?.close()
   }
-  const confirm = async () => {
-    if (inFlight.current) return
-    inFlight.current = true
+  const runConfirm = useOneAtATime(async () => {
     setDeleting(true)
     setFailed(false)
     try {
@@ -97,15 +94,11 @@ export function ConfirmDialog({
       setFailed(true)
       return
     } finally {
-      inFlight.current = false
       setDeleting(false)
     }
     close()
     onDone?.()
-  }
-  const runConfirm = () => {
-    void confirm()
-  }
+  })
 
   return (
     <dialog
