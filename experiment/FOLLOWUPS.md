@@ -17,3 +17,5 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - arch: 'isError swaps cached data' recurred in TagsPage, DashboardPage (fixed) and InsightsPage (fixed) → one shared rule or helper for 'error only when no data', applied app-wide
 - M5-01: a list page left open past midnight shows no label on a row due yesterday (overdue computed server-side) → refetch on focus, or derive overdue client-side from today
 - M5-01: a user whose subscriptions are all cancelled sees 'No subscriptions yet' → M5-05 must handle it
+- M5-02: on a phone the sheet's Tags box has no fill, unlike the other fields (TagField's max-md row style); the card shows TagField's keyboard hint above the board's tags hint → a TagField variant for forms
+- M4-03: editing a budget deleted elsewhere leaves focus undefined after Cancel (its opener is gone) and Save stays enabled → on budget-gone, close the dialog and focus the New budget button
