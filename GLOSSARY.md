@@ -20,6 +20,8 @@
 - **Bulk tagging** — add or remove a tag across selected transactions; never replaces tags, skips ones already at 5.
 - **Budget** — a spending limit for one tag over one date range. Overlaps allowed, identical periods not. Does not repeat. Counts the expenses carrying its tag within its dates; active, past or upcoming against today in the user's time zone.
 - **Subscription** — a recurring charge: price, cadence (weekly / monthly / quarterly / yearly), next charge, status (active / paused / cancelled), tags.
+- **Monthly equivalent** — the active subscriptions' cost per month: weekly ×52⁄12, quarterly ÷3, yearly ÷12, each rounded to the minor unit, then summed.
+- **Charged this month** — expense transactions recorded from subscriptions in this month, in the user's time zone.
 - **Overdue** — a subscription whose next charge date passed without being marked paid.
 - **Mark as paid** — records the subscription's transaction and moves its next charge forward.
 - **Insight** — a question over transactions: metric (spend / income / net) × tags × split × range × interval, optional 3-month forecast. Its total counts each matching transaction once.

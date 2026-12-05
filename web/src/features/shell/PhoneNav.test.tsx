@@ -4,6 +4,7 @@ import { expect, test } from 'vitest'
 import { server } from '@/test/server'
 import { renderApp } from '@/test/renderApp'
 import { signedInAs, signedOut } from '@/test/sessionHandlers'
+import { subscriptionsListed } from '@/test/subscriptionHandlers'
 import { tagsListed } from '@/test/tagHandlers'
 
 test('the tab bar marks the current page and links only pages that exist', async () => {
@@ -51,8 +52,8 @@ test('More opens a sheet with the other pages and your account', async () => {
     '/insights',
   )
   expect(
-    within(pages).queryByRole('link', { name: 'Subscriptions' }),
-  ).not.toBeInTheDocument()
+    within(pages).getByRole('link', { name: 'Subscriptions' }),
+  ).toHaveAttribute('href', '/subscriptions')
   const account = within(sheet).getByRole('region', { name: 'Account' })
   expect(within(account).getByText('chris@example.com')).toBeInTheDocument()
   expect(
@@ -159,4 +160,23 @@ test('More is the current tab on a page it lists, and not on a tab’s own page'
   expect(
     within(tabs).getByRole('button', { name: 'More' }),
   ).not.toHaveAttribute('aria-current')
+})
+
+test('Subscriptions opens from the sheet, and More stays current on it', async () => {
+  server.use(signedInAs(), subscriptionsListed([]))
+  const { user, router } = renderApp('/')
+
+  await user.click(await screen.findByRole('button', { name: 'More' }))
+  const sheet = screen.getByRole('dialog', { name: 'More' })
+  await user.click(within(sheet).getByRole('link', { name: 'Subscriptions' }))
+
+  expect(
+    await screen.findByRole('heading', { level: 1, name: 'Subscriptions' }),
+  ).toBeInTheDocument()
+  expect(router.state.location.pathname).toBe('/subscriptions')
+  const tabs = screen.getByRole('navigation', { name: 'Tab bar' })
+  expect(within(tabs).getByRole('button', { name: 'More' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
 })

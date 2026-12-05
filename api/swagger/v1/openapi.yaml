@@ -874,6 +874,33 @@ paths:
               - token
               - password
               - currency
+  "/api/subscriptions":
+    get:
+      summary: Lists the signed-in user's subscriptions, active by next charge, then
+        paused, then cancelled, with the two totals
+      tags:
+      - Subscriptions
+      operationId: listSubscriptions
+      responses:
+        '200':
+          description: only my subscriptions, each with its tags, monthly equivalent
+            and overdue
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/SubscriptionList"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/SubscriptionList"
+        '401':
+          description: no session
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
   "/api/tag_groups":
     post:
       summary: Creates an empty tag group in the signed-in user's set
@@ -2443,6 +2470,79 @@ components:
       - periods
       - series
       - forecast_months
+      additionalProperties: false
+    Cadence:
+      type: string
+      enum:
+      - weekly
+      - monthly
+      - quarterly
+      - yearly
+    SubscriptionStatus:
+      type: string
+      enum:
+      - active
+      - paused
+      - cancelled
+    Subscription:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        price:
+          type: integer
+        cadence:
+          "$ref": "#/components/schemas/Cadence"
+        next_charge_on:
+          type: string
+          format: date
+        status:
+          "$ref": "#/components/schemas/SubscriptionStatus"
+        notes:
+          type: string
+        tags:
+          type: array
+          items:
+            "$ref": "#/components/schemas/TagChip"
+        monthly_equivalent:
+          type: integer
+        overdue:
+          type: boolean
+      required:
+      - id
+      - name
+      - price
+      - cadence
+      - next_charge_on
+      - status
+      - notes
+      - tags
+      - monthly_equivalent
+      - overdue
+      additionalProperties: false
+    SubscriptionList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            "$ref": "#/components/schemas/Subscription"
+        meta:
+          type: object
+          properties:
+            monthly_equivalent:
+              type: integer
+            charged_this_month:
+              type: integer
+          required:
+          - monthly_equivalent
+          - charged_this_month
+          additionalProperties: false
+      required:
+      - data
+      - meta
       additionalProperties: false
     Invite:
       type: object

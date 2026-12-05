@@ -235,6 +235,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the signed-in user's subscriptions, active by next charge, then paused, then cancelled, with the two totals */
+        get: operations["listSubscriptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tag_groups": {
         parameters: {
             query?: never;
@@ -680,6 +697,30 @@ export interface components {
             periods: components["schemas"]["InsightPeriod"][];
             series: components["schemas"]["InsightSeries"][];
             forecast_months: number | null;
+        };
+        /** @enum {string} */
+        Cadence: "weekly" | "monthly" | "quarterly" | "yearly";
+        /** @enum {string} */
+        SubscriptionStatus: "active" | "paused" | "cancelled";
+        Subscription: {
+            id: number;
+            name: string;
+            price: number;
+            cadence: components["schemas"]["Cadence"];
+            /** Format: date */
+            next_charge_on: string;
+            status: components["schemas"]["SubscriptionStatus"];
+            notes: string;
+            tags: components["schemas"]["TagChip"][];
+            monthly_equivalent: number;
+            overdue: boolean;
+        };
+        SubscriptionList: {
+            data: components["schemas"]["Subscription"][];
+            meta: {
+                monthly_equivalent: number;
+                charged_this_month: number;
+            };
         };
         Invite: {
             id: number;
@@ -1617,6 +1658,37 @@ export interface operations {
                 headers: {
                     /** @description Seconds to wait before trying again */
                     "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listSubscriptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description only my subscriptions, each with its tags, monthly equivalent and overdue */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionList"];
+                    "application/problem+json": components["schemas"]["SubscriptionList"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {

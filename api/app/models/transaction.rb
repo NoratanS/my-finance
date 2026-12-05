@@ -9,6 +9,8 @@ class Transaction < ApplicationRecord
   class TagNotFound < StandardError; end
 
   belongs_to :user
+  # Set when recorded by Mark as paid; deleting the subscription keeps the transaction.
+  belongs_to :subscription, optional: true
   # The database cascades a deleted transaction or tag to its links.
   has_many :transaction_tags, inverse_of: :ledger_transaction # rubocop:disable Rails/HasManyOrHasOneDependent
   has_many :tags, through: :transaction_tags

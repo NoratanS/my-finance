@@ -79,7 +79,7 @@ const pages: (NavItem & { live: boolean })[] = [
     to: '/subscriptions',
     label: 'Subscriptions',
     phoneSlot: 'more',
-    live: false,
+    live: true,
     icon: icon(
       <>
         <path d="M4.5 10a7.5 7.5 0 0 1 13-3.5L19.5 8.5" />

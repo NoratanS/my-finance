@@ -448,6 +448,47 @@ RSpec.configure do |config|
             required: %w[ plan from to transaction_count total overlap_count periods series forecast_months ],
             additionalProperties: false
           },
+          Cadence: { type: :string, enum: Subscription.cadences.keys },
+          SubscriptionStatus: { type: :string, enum: Subscription.statuses.keys },
+          # GLOSSARY: Subscription. Price and monthly_equivalent in minor units; tags A–Z; overdue against today in the user's time zone.
+          Subscription: {
+            type: :object,
+            properties: {
+              id: { type: :integer },
+              name: { type: :string },
+              price: { type: :integer },
+              cadence: { "$ref" => "#/components/schemas/Cadence" },
+              next_charge_on: { type: :string, format: :date },
+              status: { "$ref" => "#/components/schemas/SubscriptionStatus" },
+              notes: { type: :string },
+              tags: { type: :array, items: { "$ref" => "#/components/schemas/TagChip" } },
+              # This row's cost per month, rounded half-up: weekly ×52⁄12, quarterly ÷3, yearly ÷12.
+              monthly_equivalent: { type: :integer },
+              overdue: { type: :boolean }
+            },
+            required: %w[ id name price cadence next_charge_on status notes tags monthly_equivalent overdue ],
+            additionalProperties: false
+          },
+          SubscriptionList: {
+            type: :object,
+            properties: {
+              # Active by next charge, then paused, then cancelled.
+              data: { type: :array, items: { "$ref" => "#/components/schemas/Subscription" } },
+              meta: {
+                type: :object,
+                properties: {
+                  # The active rows' monthly equivalents, summed.
+                  monthly_equivalent: { type: :integer },
+                  # Expenses recorded from subscriptions this month, in the user's time zone.
+                  charged_this_month: { type: :integer }
+                },
+                required: %w[ monthly_equivalent charged_this_month ],
+                additionalProperties: false
+              }
+            },
+            required: %w[ data meta ],
+            additionalProperties: false
+          },
           Invite: {
             type: :object,
             properties: {

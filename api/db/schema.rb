@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "unaccent"
@@ -50,6 +50,35 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_090000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["user_id"], name: "index_sessions_on_user_id"
+  end
+
+  create_table "subscription_tags", force: :cascade do |t|
+    t.bigint "subscription_id", null: false
+    t.bigint "tag_id", null: false
+    t.datetime "created_at", null: false
+    t.index ["subscription_id", "tag_id"], name: "index_subscription_tags_on_subscription_id_and_tag_id", unique: true
+    t.index ["tag_id"], name: "index_subscription_tags_on_tag_id"
+  end
+
+  create_table "subscriptions", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "name", null: false
+    t.bigint "price", null: false
+    t.string "cadence", null: false
+    t.date "next_charge_on", null: false
+    t.integer "charge_day", limit: 2, null: false
+    t.string "status", default: "active", null: false
+    t.string "notes", default: "", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "status", "next_charge_on"], name: "index_subscriptions_on_user_id_and_status_and_next_charge_on"
+    t.check_constraint "cadence::text = ANY (ARRAY['weekly'::character varying, 'monthly'::character varying, 'quarterly'::character varying, 'yearly'::character varying]::text[])", name: "subscriptions_cadence"
+    t.check_constraint "char_length(name::text) >= 1 AND char_length(name::text) <= 60", name: "subscriptions_name_length"
+    t.check_constraint "char_length(notes::text) <= 200", name: "subscriptions_notes_length"
+    t.check_constraint "charge_day >= 1 AND charge_day <= 31", name: "subscriptions_charge_day_range"
+    t.check_constraint "next_charge_on >= '2000-01-01'::date", name: "subscriptions_next_charge_floor"
+    t.check_constraint "price > 0 AND price <= '99999999999'::bigint", name: "subscriptions_price_range"
+    t.check_constraint "status::text = ANY (ARRAY['active'::character varying, 'paused'::character varying, 'cancelled'::character varying]::text[])", name: "subscriptions_status"
   end
 
   create_table "tag_groups", force: :cascade do |t|
@@ -92,6 +121,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_090000) do
     t.string "description", default: "", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "subscription_id"
+    t.index ["subscription_id"], name: "index_transactions_on_subscription_id"
     t.index ["user_id", "date", "id"], name: "index_transactions_on_user_id_and_date_and_id", order: { date: :desc, id: :desc }
     t.check_constraint "amount > 0 AND amount <= '99999999999'::bigint", name: "transactions_amount_range"
     t.check_constraint "char_length(description::text) <= 200", name: "transactions_description_length"
@@ -114,10 +145,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_090000) do
   add_foreign_key "budgets", "users"
   add_foreign_key "invites", "users", column: "created_by_id"
   add_foreign_key "sessions", "users"
+  add_foreign_key "subscription_tags", "subscriptions", on_delete: :cascade
+  add_foreign_key "subscription_tags", "tags", on_delete: :cascade
+  add_foreign_key "subscriptions", "users"
   add_foreign_key "tag_groups", "users"
   add_foreign_key "tags", "tag_groups", on_delete: :nullify
   add_foreign_key "tags", "users"
   add_foreign_key "transaction_tags", "tags", on_delete: :cascade
   add_foreign_key "transaction_tags", "transactions", on_delete: :cascade
+  add_foreign_key "transactions", "subscriptions", on_delete: :nullify
   add_foreign_key "transactions", "users"
 end

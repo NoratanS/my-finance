@@ -49,3 +49,40 @@ The tracer bullet (PRD `experiment/milestones/M5/prd.md`; grilling 1–2, 5, 12�
 
 ## Out of scope
 Adding (M5-02), Mark as paid and Upcoming renewals (M5-03), edit and delete (M5-04), pause/resume/cancel and the Current/Cancelled switch (M5-05), tag merge/delete (M5-06), "From a subscription" (M5-07). No row action buttons yet.
+
+## Design note
+- **Approach.** One migration, exactly grilling 75. `Subscription` (enums `cadence`/`status` as strings, validations 34–38, `charge_day` defaulted from `next_charge_on` only when unset (grilling 10's edit rule is M5-04's, and paying must not move it), `overdue?`, `MONTHLY_EQUIVALENT` = `ROUND(CASE cadence … price::numeric …)::bigint` reused by a `listed` scope (`in_order_of(:status, …)`, next charge, id, tags preloaded A–Z through an ordered `has_many`) and by `SubscriptionTotals#monthly_equivalent` (`SUM` over active). `SubscriptionTotals#charged_this_month` sums `expense` transactions with a subscription in `Month.current`. `GET /api/subscriptions` renders `SubscriptionResource` + `meta`.
+- **Web.** `subscriptionQueries.list()`; `SubscriptionsPage` (PageHeader eyebrow "N current", Summary, List, loading/error/empty); `SubscriptionSummary` (56/28 ≥ md, TotalsCard's 26/15 stacked < md); `SubscriptionList` (six-column table ≥ md in an `overflow-x-auto` card, `<ul>` < md) with a pure `nextChargeLabel(date, today)`. Cancelled rows filtered client-side. No right column yet: full 1136px.
+- **Rejected.** A `SubscriptionList` query object (one scope suffices; KISS); computing the per-month figure in Ruby (standards: aggregates in SQL, and the row value must equal the summed one); `retag!` and `ChargeSchedule` now (M5-02/M5-03 own them).
+- **Departures.** Cadence suffixes "/ wk" and "/ qtr" (the board only draws "/ mo" and "/ yr"). Phone rows are plain `<li>`s, not buttons, until M5-04 gives them an edit sheet. Seeds put the five on `verify-member@example.com`, no transactions (a payment would lock the currency and hide first-run states); the verify adds a Spotify payment and the 60-char rename by `bin/rails runner`.
+- **Touches.** As the slice lists; `navItems.tsx` flips one `live`, `appRouter.tsx` and `routes.rb` gain one line each.
+- **Tests.** Request spec (rswag happy path + 401, other user's rows absent, order, Warsaw midnight overdue, charged-this-month, query count fixed for 1 vs 6 rows, nullify + cascade); `SubscriptionTotals` spec (rounding, paused excluded); small model spec (charge_day anchor, constraints). Web: `Subscriptions.test.tsx` (table, phone list, summary, labels with fixed clock, loading/error/empty), `PhoneNav.test.tsx`.
+- **Risks.** Migration indexes exactly grilling 75 (`index: false` where a composite/unique covers the ref). `SUM` cast `::bigint` so meta stays an integer. `in_order_of` also filters by status (all three listed, harmless). Lane c adds Insights to the same nav array: a one-line conflict at most.
+
+## Verify
+Lane b (rails :3012, vite :5182), verify-member seeded, plus a Spotify payment on 3 Dec and a 60-character rename added by `bin/rails runner` and removed afterwards. Today is 5 Dec 2026, Europe/Warsaw.
+- ✅ Migration: migrate → rollback → migrate on the lane DB; `schema.rb` has the 7 checks; nullify and cascade pass in the request spec; each check is proven in the model spec.
+- ✅ `GET /api/subscriptions`: own rows only, status order (mutation-checked), tags A–Z the Polish way (mutation-checked), no `charge_day`; 401 without a session (rswag).
+- ✅ Rounding: 4,99 / 43,33 / 33,33 / 6,67; paused row keeps its own figure but stays out of the total; 0 with no rows (`SubscriptionTotals` spec).
+- ✅ Overdue at 23:30 UTC on 4 Dec: Warsaw due-yesterday is true, UTC false; due today and paused rows are false (request spec).
+- ✅ Charged this month: only this month's expenses with a subscription, in the user's zone; a cancelled subscription still counts (request spec).
+- ✅ Contract regenerated (`bin/openapi-drift` clean). Query count is the same for 1 row and 6 (request spec).
+- ✅ 1440: Subscriptions follows Budgets and is current; "5 current" above a 40px h1; 101,97 PLN at 56px with the caption; 23,99 PLN at 28px behind a 1px left divider; OVH reads "Bills · renews automatically", Active with a dot, 27 Nov 2026, orange Overdue with its icon, 59,88 PLN / yr, 4,99 PLN; Netflix reads "in 4 days"; Zdrofit is grey with a pause icon, "Paused", no relative label, 129,00 PLN / mo. There is no right column, and both cards span the whole main column (1140px: the shell's `lg:px-8` is 2×30px at the 15px root, not 32px).
+- ✅ 834: six columns with no sideways scroll (759/759); both figures on one line; page 834/834.
+- ✅ 390: the More sheet lists Tags, Subscriptions, Settings; opening Subscriptions marks More current. The summary stacks (26px over 15px) with a top divider. `<ul aria-label="Subscriptions">` rows read "Overdue · 27 Nov 2026", "in 4 days · 9 Dec 2026", with the price and cadence on the right. With a 60-character name the page stays 390/390 and the list 330/330.
+- ✅ Today/Tomorrow/in N days from `todayIn(session.time_zone)` (web test, clock at 23:30 UTC with a Warsaw session).
+- ✅ Loading (`aria-busy`, "Loading subscriptions"), error ("Couldn’t load subscriptions.", Try again, no summary) and empty ("No subscriptions yet", the sentence, 0,00 PLN) are covered by web tests.
+- ✅ Each status has its word, and Overdue its icon. Every `th` has `scope="col"`, and the Actions header is sr-only (snapshot).
+- ✅ `PhoneNav.test.tsx` expects the Subscriptions link and opens the page; `Subscriptions.test.tsx` renders `/subscriptions` through the real router.
+- Console: 0 errors and 0 warnings. Network: no 4xx or 5xx.
+
+## Review
+- Fixed: `with_monthly_equivalent` scope split out of `listed` (model spec: `find` carries it); overdue and cascade examples split to one act each (subscription delete → model spec).
+
+## Report
+```
+✅ The Subscriptions page lists my subscriptions with their monthly equivalent — branch M5-01-subscriptions-list
+Verified: 13/13 criteria · api rspec 392/392, web vitest 341/341, rubocop, brakeman, lint/typecheck/format, openapi-drift
+Commit title: feat(subscriptions): list my subscriptions with their monthly equivalent
+Follow-ups: shell content is 1140px, not the board's 1136 (lg:px-8 at the 15px root), app-wide · M5-02+: render saved rows through `with_monthly_equivalent.find`
+```

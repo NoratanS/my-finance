@@ -13,6 +13,7 @@ import { AppError } from '@/features/shell/AppError'
 import { AppLayout } from '@/features/shell/AppLayout'
 import { AppLoading } from '@/features/shell/AppLoading'
 import { SignupPage } from '@/features/signup/SignupPage'
+import { SubscriptionsPage } from '@/features/subscriptions/SubscriptionsPage'
 import { TagsPage } from '@/features/tags/TagsPage'
 import { TransactionsPage } from '@/features/transactions/TransactionsPage'
 
@@ -63,6 +64,7 @@ export function createAppRouter(
         { path: 'tags', element: <TagsPage /> },
         { path: 'budgets', element: <BudgetsPage /> },
         { path: 'insights', element: <InsightsPage /> },
+        { path: 'subscriptions', element: <SubscriptionsPage /> },
         { path: 'settings', element: <SettingsPage /> },
       ],
     },
