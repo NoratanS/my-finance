@@ -99,7 +99,8 @@ export function TransactionDialog({
   // The tag field, for a page that opens the dialog to add tags.
   tagsRef: RefObject<HTMLInputElement | null>
   onSaved: () => void
-  onDelete: (transaction: Transaction) => void
+  // Only where an edit can delete; adding never shows Delete.
+  onDelete?: (transaction: Transaction) => void
 }) {
   const saveTransaction = useSaveTransaction(transaction?.id)
   const queryClient = useQueryClient()
@@ -200,7 +201,7 @@ export function TransactionDialog({
       .join(' ') || undefined
 
   const deleteThis = () => {
-    if (transaction) onDelete(transaction)
+    if (transaction) onDelete?.(transaction)
   }
 
   // One dialog at every width, so rotating the phone keeps what was typed.

@@ -2,7 +2,13 @@ import { useId } from 'react'
 import { Link } from 'react-router'
 import { primaryButtonClass } from '@/components/ui/buttonStyles'
 
-export function FirstRun({ currency }: { currency: string }) {
+export function FirstRun({
+  currency,
+  onAdd,
+}: {
+  currency: string
+  onAdd: () => void
+}) {
   const titleId = useId()
   return (
     <section
@@ -39,6 +45,7 @@ export function FirstRun({ currency }: { currency: string }) {
       </p>
       <button
         type="button"
+        onClick={onAdd}
         className={`${primaryButtonClass} mt-3 inline-flex min-h-12 items-center gap-2 px-6`}
       >
         <svg

@@ -24,3 +24,4 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - Transactions search has no debounce: each keystroke replaces the address and refetches → debounce ~250ms if load matters
 - M3-04: Transactions' empty state loses focus to <body> after the first save (its opener is removed) → focus the header Add button
 - arch (high): the 15px root font shrinks every rem-based 44px target (min-h-11/size-11 = 41.25px) and 2rem margins app-wide; lanes are pinning px one-off → decide once (root 16px, or a touch-target utility in px) and sweep
+- M3-04: saving from Transactions' empty-state Add unmounts its opener, so focus falls to <body> → focus the header's Add after the first save, as the dashboard now does
