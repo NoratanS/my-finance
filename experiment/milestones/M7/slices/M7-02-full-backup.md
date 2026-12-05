@@ -34,3 +34,7 @@ The Your data card gains a second row: "Full backup (JSON)", hint "Everything yo
 
 ## Out of scope
 Import or restore (ADR 0003). Delete account (M7-03).
+
+## Orchestrator notes (from the M7-01 review)
+- Pull the Backup item schemas out of the inline swagger schema as named components (`BackupTransaction`, `BackupTag`, …) before adding budgets, subscriptions and saved insights.
+- Reword the "kind gives the sign" amounts note in backup.rb: budget limits have no kind.
