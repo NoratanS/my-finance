@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shows the signed-in user's dashboard for a month */
+        get: operations["showDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -470,6 +487,11 @@ export interface components {
             description?: string;
             tag_ids?: number[] | null;
         };
+        Totals: {
+            expense: number;
+            income: number;
+            net: number;
+        };
         TransactionPage: {
             data: components["schemas"]["Transaction"][];
             meta: {
@@ -477,13 +499,13 @@ export interface components {
                 total_pages: number;
                 total_count: number;
                 period: components["schemas"]["Period"];
-                totals: {
-                    expense: number;
-                    income: number;
-                    net: number;
-                };
+                totals: components["schemas"]["Totals"];
                 untagged_count: number;
             };
+        };
+        Dashboard: {
+            totals: components["schemas"]["Totals"];
+            transaction_count: number;
         };
         /** @enum {string} */
         TagColour: "lavender" | "mint" | "sky" | "peach" | "rose" | "butter" | "lilac" | "seafoam";
@@ -756,6 +778,50 @@ export interface operations {
                 };
             };
             /** @description the timing isn't active, past or upcoming */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    showDashboard: {
+        parameters: {
+            query: {
+                /** @description The month the figures cover, as YYYY-MM: the client sends this month in the user's time zone */
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the month's totals and transaction count, the 1st and the last day included */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dashboard"];
+                    "application/problem+json": components["schemas"]["Dashboard"];
+                };
+            };
+            /** @description the month is missing, all, or not a month as YYYY-MM */
             400: {
                 headers: {
                     [name: string]: unknown;

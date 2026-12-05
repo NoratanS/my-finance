@@ -116,6 +116,13 @@ RSpec.configure do |config|
             },
             required: %w[ amount kind date ]
           },
+          # Minor units, net (income minus expenses) signed.
+          Totals: {
+            type: :object,
+            properties: { expense: { type: :integer }, income: { type: :integer }, net: { type: :integer } },
+            required: %w[ expense income net ],
+            additionalProperties: false
+          },
           TransactionPage: {
             type: :object,
             properties: {
@@ -128,13 +135,8 @@ RSpec.configure do |config|
                   total_count: { type: :integer },
                   # The period listed, so a default request learns which month "this month" is.
                   period: { "$ref" => "#/components/schemas/Period" },
-                  # Over every filtered row, not just this page; minor units, net signed.
-                  totals: {
-                    type: :object,
-                    properties: { expense: { type: :integer }, income: { type: :integer }, net: { type: :integer } },
-                    required: %w[ expense income net ],
-                    additionalProperties: false
-                  },
+                  # Over every filtered row, not just this page.
+                  totals: { "$ref" => "#/components/schemas/Totals" },
                   # Every untagged transaction in the ledger, whatever the filters.
                   untagged_count: { type: :integer }
                 },
@@ -143,6 +145,17 @@ RSpec.configure do |config|
               }
             },
             required: %w[ data meta ],
+            additionalProperties: false
+          },
+          # The landing page for one month.
+          Dashboard: {
+            type: :object,
+            properties: {
+              # Every transaction dated in the month.
+              totals: { "$ref" => "#/components/schemas/Totals" },
+              transaction_count: { type: :integer }
+            },
+            required: %w[ totals transaction_count ],
             additionalProperties: false
           },
           TagColour: { type: :string, enum: Tag::COLOURS },

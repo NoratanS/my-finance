@@ -2,7 +2,7 @@ import type { components } from '@/api/schema'
 import { formatAmount, formatNet } from '@/lib/money'
 
 type Currency = components['schemas']['Currency']
-type Totals = components['schemas']['TransactionPage']['meta']['totals']
+type Totals = components['schemas']['Totals']
 
 const labelClass = 'text-[13px] font-semibold text-text-muted'
 const valueClass =

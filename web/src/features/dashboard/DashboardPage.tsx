@@ -1,21 +1,52 @@
-import { useSuspenseQuery } from '@tanstack/react-query'
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { RetryAlert } from '@/components/ui/RetryAlert'
 import { pageHeaderLineClass } from '@/components/ui/textStyles'
 import { sessionQueries } from '@/features/auth/sessionQueries'
+import { DashboardLoading } from '@/features/dashboard/DashboardLoading'
+import { dashboardQueries } from '@/features/dashboard/dashboardQueries'
 import { FirstRun } from '@/features/dashboard/FirstRun'
+import { MonthSummaryCard } from '@/features/dashboard/MonthSummaryCard'
 import { formatCalendarMonth, todayIn } from '@/lib/dates'
 
-// The dashboard's own slice replaces this first run with real figures.
 export function DashboardPage() {
   const { data: session } = useSuspenseQuery(sessionQueries.current())
+  // The header's month is the one asked for, so the two always agree, in the user's zone rather than the device's.
+  const month = todayIn(session.time_zone).slice(0, 7)
+  // First run has nothing to show, so it asks for nothing.
+  const dashboard = useQuery({
+    ...dashboardQueries.show(month),
+    enabled: session.currency_locked,
+  })
   return (
     <>
       <PageHeader title="Dashboard" className="flex flex-col gap-1">
         <div className={`${pageHeaderLineClass} max-md:px-1`}>
-          {formatCalendarMonth(todayIn(session.time_zone).slice(0, 7))}
+          {formatCalendarMonth(month)}
         </div>
       </PageHeader>
-      <FirstRun currency={session.currency} />
+      {!session.currency_locked ? (
+        <FirstRun currency={session.currency} />
+      ) : (
+        // A stack of cards in Main's order; each card branches on its own data, so later ones mount beside these.
+        <>
+          {dashboard.data ? (
+            <MonthSummaryCard
+              dashboard={dashboard.data}
+              currency={session.currency}
+            />
+          ) : dashboard.isError ? (
+            // M3's cards share one request, so this one failure stands in for them all; a failed refresh keeps the figures.
+            <div className="rounded-3xl bg-surface p-6">
+              <RetryAlert onRetry={() => void dashboard.refetch()}>
+                Couldn’t load your dashboard.
+              </RetryAlert>
+            </div>
+          ) : (
+            <DashboardLoading />
+          )}
+        </>
+      )}
     </>
   )
 }

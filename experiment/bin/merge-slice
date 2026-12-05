@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Usage: experiment/bin/merge-slice <branch> "<commit title>"
+# Squash-merges a slice into ai-experiment, regenerates the OpenAPI contract on conflict, runs the gate, pushes.
+set -uo pipefail
+cd "$(dirname "$0")/../.."
+branch=$1; title=$2
+[ "$(git branch --show-current)" = ai-experiment ] || { echo "not on ai-experiment" >&2; exit 1; }
+source experiment/bin/lane-env main >/dev/null
+git add experiment; git diff --cached --quiet || git commit -qm "chore: run notes"
+if ! git merge --squash -q "$branch"; then
+  contract=(api/swagger/v1/openapi.yaml web/src/api/schema.d.ts)
+  other=$(git diff --name-only --diff-filter=U | grep -vxF -e "${contract[0]}" -e "${contract[1]}")
+  [ -z "$other" ] || { echo "CONFLICTS needing a hand: $other" >&2; exit 2; }
+  git checkout --ours "${contract[@]}"
+fi
+# The contract always comes from the specs, so a clean textual merge can't leave it stale.
+(cd api && RAILS_ENV=test bin/rails db:prepare >/dev/null && bundle exec rake rswag:specs:swaggerize >/dev/null 2>&1) && (cd web && npm run --silent api:types >/dev/null) || { echo "contract regen failed" >&2; exit 3; }
+git add -A api web
+git commit -qm "$title" -m "Slice ${branch%%-[a-z]*}." || exit 4
+(cd api && flock "$WEB_SUITE_LOCK" bin/ci > /tmp/my-finance-exp-gate.log 2>&1)
+if grep -q "❌" /tmp/my-finance-exp-gate.log; then grep "❌" /tmp/my-finance-exp-gate.log; echo "GATE RED (log /tmp/my-finance-exp-gate.log)"; exit 5; fi
+git push -q origin ai-experiment:ai-experiment && echo "merged+green+pushed: $(git log --oneline -1)"

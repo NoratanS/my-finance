@@ -130,6 +130,50 @@ paths:
             application/problem+json:
               schema:
                 "$ref": "#/components/schemas/Problem"
+  "/api/dashboard":
+    get:
+      summary: Shows the signed-in user's dashboard for a month
+      tags:
+      - Dashboard
+      operationId: showDashboard
+      parameters:
+      - name: month
+        in: query
+        required: true
+        schema:
+          type: string
+          pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
+        description: 'The month the figures cover, as YYYY-MM: the client sends this
+          month in the user''s time zone'
+      responses:
+        '200':
+          description: the month's totals and transaction count, the 1st and the last
+            day included
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Dashboard"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Dashboard"
+        '400':
+          description: the month is missing, all, or not a month as YYYY-MM
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: no session
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
   "/api/health":
     get:
       summary: Checks that the API reaches the database
@@ -1724,6 +1768,20 @@ components:
       - amount
       - kind
       - date
+    Totals:
+      type: object
+      properties:
+        expense:
+          type: integer
+        income:
+          type: integer
+        net:
+          type: integer
+      required:
+      - expense
+      - income
+      - net
+      additionalProperties: false
     TransactionPage:
       type: object
       properties:
@@ -1743,19 +1801,7 @@ components:
             period:
               "$ref": "#/components/schemas/Period"
             totals:
-              type: object
-              properties:
-                expense:
-                  type: integer
-                income:
-                  type: integer
-                net:
-                  type: integer
-              required:
-              - expense
-              - income
-              - net
-              additionalProperties: false
+              "$ref": "#/components/schemas/Totals"
             untagged_count:
               type: integer
           required:
@@ -1769,6 +1815,17 @@ components:
       required:
       - data
       - meta
+      additionalProperties: false
+    Dashboard:
+      type: object
+      properties:
+        totals:
+          "$ref": "#/components/schemas/Totals"
+        transaction_count:
+          type: integer
+      required:
+      - totals
+      - transaction_count
       additionalProperties: false
     TagColour:
       type: string

@@ -8,7 +8,9 @@ class TransactionFilter
   ALL = "all"
 
   # What a list request asks for: every filter named, nil when not sent.
-  Query = Data.define(:period, :kind, :q, :tag_ids, :untagged)
+  Query = Data.define(:period, :kind, :q, :tag_ids, :untagged) do
+    def initialize(period: nil, kind: nil, q: nil, tag_ids: nil, untagged: nil) = super
+  end
 
   attr_reader :period
 
