@@ -28,7 +28,7 @@ export function PasswordSection({ email }: { email: string }) {
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isDirty },
     reset,
   } = form
   const refusal = useFormRefusal(form, ['current_password', 'password'], {
@@ -50,7 +50,7 @@ export function PasswordSection({ email }: { email: string }) {
   return (
     <section
       aria-labelledby={titleId}
-      className="flex flex-col gap-4 rounded-3xl bg-surface px-8 py-6"
+      className="flex flex-col gap-4 rounded-3xl bg-surface p-5 md:px-8 md:py-6"
     >
       <h2 id={titleId} className={sectionTitleClass}>
         Password
@@ -83,7 +83,7 @@ export function PasswordSection({ email }: { email: string }) {
         aria-busy={saving}
         noValidate
         onSubmit={(event) => void handleSubmit(onSubmit)(event)}
-        className="flex max-w-[400px] flex-col gap-4"
+        className="flex flex-col gap-4 md:max-w-100"
       >
         {/* Lets a password manager file the new password under this email. */}
         <input
@@ -113,7 +113,8 @@ export function PasswordSection({ email }: { email: string }) {
           pending={saving}
           pendingLabel="Changing password…"
           disabled={refusal.waiting}
-          className="self-start px-5"
+          tinted={!isDirty}
+          className="px-5 md:self-start"
         >
           Change password
         </SubmitButton>

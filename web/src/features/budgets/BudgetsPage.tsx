@@ -30,9 +30,9 @@ import { todayIn } from '@/lib/dates'
 
 type Budget = components['schemas']['Budget']
 
-// Two columns from 2×420 + 24 up, one below; the board's grid.
+// Two columns from 2×420 + 24 up, one below; the board's grid. auto-fill keeps the empty column, so a lone card keeps half the row.
 const gridClass =
-  'grid grid-cols-[repeat(auto-fit,minmax(min(100%,420px),1fr))] gap-[24px]'
+  'grid grid-cols-[repeat(auto-fill,minmax(min(100%,26.25rem),1fr))] gap-6'
 
 export function BudgetsPage() {
   const { data: session } = useSuspenseQuery(sessionQueries.current())

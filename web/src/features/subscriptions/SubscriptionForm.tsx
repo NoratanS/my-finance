@@ -325,7 +325,8 @@ export function SubscriptionForm({
           role="group"
           aria-labelledby={ids.cadence}
           aria-describedby={errorId('cadence')}
-          className="grid grid-cols-4 rounded-xl bg-surface-2 p-[3px]"
+          // Tracks size to their labels and share what's left, so a long label keeps clear of the pressed pill.
+          className="grid grid-cols-[repeat(4,auto)] rounded-xl bg-surface-2 p-[3px]"
         >
           {cadences.map((option) => {
             const pressed = cadence.field.value === option.cadence
@@ -339,7 +340,9 @@ export function SubscriptionForm({
                 onClick={() => {
                   cadence.field.onChange(option.cadence)
                 }}
-                className={`${segmentButtonClass} min-w-0 text-[13px]`}
+                // The hidden semibold copy keeps the track as wide pressed or not, so pressing doesn't shift the row.
+                data-label={option.label}
+                className={`${segmentButtonClass} flex min-w-0 flex-col items-center justify-center text-[13px] after:invisible after:h-0 after:overflow-hidden after:font-semibold after:content-[attr(data-label)]`}
               >
                 {option.label}
               </button>

@@ -12,8 +12,8 @@ export function TopBar() {
       className="sticky top-0 z-10 hidden border-b border-divider bg-nav backdrop-blur-[24px] backdrop-saturate-[1.8] glass md:block"
     >
       <div className="mx-auto flex max-w-300 items-center gap-4 px-8 py-3 md:max-lg:gap-2.5 md:max-lg:px-6 md:max-lg:py-2">
-        {/* Hidden on tablet so all six links and the account button fit one row. */}
-        <span className="mr-2 font-[650] tracking-[-0.01em] whitespace-nowrap md:max-lg:hidden">
+        {/* On a tablet the account button folds to its avatar, so the brand and all six links fit one row. */}
+        <span className="mr-2 flex-none font-[650] tracking-[-0.01em] whitespace-nowrap md:max-lg:mr-1">
           my-finance
         </span>
         {/* The links keep their width; when the row runs short, the user menu's email truncates instead of the links running under it. */}

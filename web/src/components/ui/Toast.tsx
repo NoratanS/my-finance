@@ -3,13 +3,14 @@ import {
   type ReactNode,
   useEffect,
   useEffectEvent,
+  useRef,
   useState,
 } from 'react'
 import { floatingClass } from '@/components/ui/floatingStyles'
 import { WarningIcon } from '@/components/ui/WarningIcon'
 
-// Long enough to reach Undo; held while the pointer is on it, or once a key is pressed in it until focus leaves.
-const shownFor = 8000
+// Long enough to reach Undo (WCAG 2.2.1); held while the pointer is on it, or while the user has focus in it.
+const shownFor = 12_000
 
 // The boards' result message: a line, an optional detail, and its actions, leaving on its own.
 // The caller places it and gives it a new key per message, which restarts the wait.
@@ -27,12 +28,16 @@ export function Toast({
   children?: ReactNode
   onDismiss: () => void
 }) {
-  // Focus alone doesn't hold it: a caller may move focus here, and the toast must still leave.
+  // The caller's autoFocus at mount doesn't hold it, or it would never leave; focus the user brings in, or a key pressed in it, does.
   // Apart, so the pointer leaving doesn't release a toast a keyboard user is working in.
   const [hovered, setHovered] = useState(false)
-  const [keyed, setKeyed] = useState(false)
-  const held = hovered || keyed
+  const [engaged, setEngaged] = useState(false)
+  const mounted = useRef(false)
+  const held = hovered || engaged
   const dismiss = useEffectEvent(onDismiss)
+  useEffect(() => {
+    mounted.current = true
+  }, [])
   useEffect(() => {
     if (held) return
     const timer = setTimeout(dismiss, shownFor)
@@ -41,7 +46,7 @@ export function Toast({
     }
   }, [held])
   const release = (event: FocusEvent<HTMLDivElement>) => {
-    if (!event.currentTarget.contains(event.relatedTarget)) setKeyed(false)
+    if (!event.currentTarget.contains(event.relatedTarget)) setEngaged(false)
   }
 
   return (
@@ -55,8 +60,11 @@ export function Toast({
       onMouseLeave={() => {
         setHovered(false)
       }}
+      onFocus={() => {
+        if (mounted.current) setEngaged(true)
+      }}
       onKeyDown={() => {
-        setKeyed(true)
+        setEngaged(true)
       }}
       onBlur={release}
       className={`pointer-events-auto box-border flex w-[440px] max-w-full items-center gap-3.5 rounded-[20px] py-3.5 pr-2 pl-5 ${floatingClass}`}

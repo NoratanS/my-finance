@@ -1,9 +1,14 @@
 import type { ComponentProps, ReactNode } from 'react'
-import { primaryButtonClass } from '@/components/ui/buttonStyles'
+import {
+  primaryButtonClass,
+  tintedSubmitClass,
+} from '@/components/ui/buttonStyles'
 
 type Props = {
   pending: boolean
   pendingLabel: string
+  // The quieter tinted pill, for a form with nothing changed yet.
+  tinted?: boolean
   children: ReactNode
 } & Omit<ComponentProps<'button'>, 'type' | 'aria-disabled'>
 
@@ -11,6 +16,7 @@ type Props = {
 export function SubmitButton({
   pending,
   pendingLabel,
+  tinted = false,
   children,
   className = '',
   ...button
@@ -19,7 +25,7 @@ export function SubmitButton({
     <button
       type="submit"
       aria-disabled={pending}
-      className={`${primaryButtonClass} min-h-12 disabled:cursor-not-allowed disabled:bg-white/8 disabled:text-text-muted aria-disabled:cursor-progress ${className}`}
+      className={`${tinted ? tintedSubmitClass : primaryButtonClass} min-h-12 disabled:cursor-not-allowed disabled:bg-white/8 disabled:text-text-muted aria-disabled:cursor-progress ${className}`}
       {...button}
     >
       {pending ? (

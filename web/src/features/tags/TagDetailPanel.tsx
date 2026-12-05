@@ -14,6 +14,7 @@ import type { components } from '@/api/schema'
 import { phoneHeaderBarClass } from '@/components/ui/PageHeader'
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import { useModal } from '@/components/ui/useModal'
+import { wholeUnits } from '@/features/insights/insightWords'
 import { GroupDialog } from '@/features/tags/GroupDialog'
 import { TagActions } from '@/features/tags/TagActions'
 import { TagDot } from '@/features/tags/TagDot'
@@ -253,7 +254,8 @@ function DetailFrame({
           <h2
             ref={headingRef}
             tabIndex={-1}
-            className="m-0 flex flex-auto items-center gap-2.5 text-[28px] leading-[1.14] font-[650] tracking-[-0.018em] wrap-anywhere max-md:hidden"
+            // Focus lands here when the tablet sheet opens: a rounded ring clear of the colour dot.
+            className="m-0 -ml-1.5 flex flex-auto items-center gap-2.5 rounded-xl pl-1.5 text-[28px] leading-[1.14] font-[650] tracking-[-0.018em] wrap-anywhere outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent max-md:hidden"
           >
             <TagDot colour={tag.colour} size="size-3.5" />
             {tag.name}
@@ -433,21 +435,37 @@ function MonthChart({
         aria-label={`Monthly totals tagged ${tag.name}: ${spoken}`}
         className="mt-3 grid h-[120px] grid-cols-6 items-end border-b border-white/22"
       >
-        {months.map(({ month, expense, income }) => (
-          <div
-            key={month}
-            className="flex h-full items-end justify-center gap-1"
-          >
-            <span
-              style={{ height: height(expense) }}
-              className="w-[22%] max-w-4 rounded-t bg-accent"
-            />
-            <span
-              style={{ height: height(income) }}
-              className="w-[22%] max-w-4 rounded-t bg-income"
-            />
-          </div>
-        ))}
+        {months.map(({ month, expense, income }, index) => {
+          // The current month's taller bar carries its value, as the board's "486".
+          const current = index === months.length - 1
+          const label = (amount: number, other: number) =>
+            current &&
+            amount > 0 &&
+            amount >= other && (
+              <span className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 text-xs font-semibold whitespace-nowrap">
+                {wholeUnits(amount)}
+              </span>
+            )
+          return (
+            <div
+              key={month}
+              className="flex h-full items-end justify-center gap-1"
+            >
+              <span
+                style={{ height: height(expense) }}
+                className="relative w-[22%] max-w-4 rounded-t bg-accent"
+              >
+                {label(expense, income)}
+              </span>
+              <span
+                style={{ height: height(income) }}
+                className="relative w-[22%] max-w-4 rounded-t bg-income"
+              >
+                {label(income, expense + 1)}
+              </span>
+            </div>
+          )
+        })}
       </div>
       <div
         aria-hidden="true"

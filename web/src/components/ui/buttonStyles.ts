@@ -10,6 +10,10 @@ export const primaryButtonClass =
 export const segmentButtonClass =
   'min-h-[38px] cursor-pointer rounded-[9px] border-0 bg-transparent text-sm font-medium text-text-muted aria-pressed:bg-segment aria-pressed:font-semibold aria-pressed:text-text aria-pressed:shadow-[0_1px_3px_rgba(0,0,0,0.4)]'
 
+// A submit with nothing to send yet: the tinted pill in the primary's shape (Save, Change password in Settings).
+export const tintedSubmitClass =
+  'press cursor-pointer rounded-full border-0 bg-accent-tint font-[650] text-accent'
+
 // The boards' tinted button: a filled pill in the accent tint (Show All time, Send invite, Copy link).
 const tintedShape =
   'min-h-11 press cursor-pointer rounded-full border-0 px-[18px] text-sm font-[650]'

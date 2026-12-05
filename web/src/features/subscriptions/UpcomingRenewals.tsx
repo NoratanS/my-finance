@@ -27,7 +27,7 @@ export function UpcomingRenewals({
   return (
     <section
       aria-labelledby={titleId}
-      className="rounded-3xl bg-surface p-5 md:px-8 md:py-6"
+      className="w-full rounded-3xl bg-surface p-5 md:px-8 md:py-6"
     >
       <h2 id={titleId} className={`${sectionTitleClass} mb-2`}>
         Upcoming renewals

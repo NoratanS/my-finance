@@ -1342,6 +1342,41 @@ test('the details chart the last 6 months of spending and income, with an Englis
   ).toEqual(['Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'])
 })
 
+test('the current month carries its value over its bar, in whole units as the board draws it', async () => {
+  server.use(
+    signedInAs(),
+    tagsListed([lidl]),
+    tagDetailShown(
+      tagDetail({
+        months: [
+          { month: '2026-06', expense: 31_000, income: 0 },
+          { month: '2026-07', expense: 0, income: 0 },
+          { month: '2026-08', expense: 0, income: 0 },
+          { month: '2026-09', expense: 47_900, income: 0 },
+          { month: '2026-10', expense: 0, income: 0 },
+          { month: '2026-11', expense: 48_620, income: 2_000 },
+        ],
+      }),
+    ),
+  )
+
+  renderApp('/tags?tag=7')
+
+  const chart = await within(await detailsOf('Lidl')).findByRole('img')
+  expect(within(chart).getByText('486')).toBeInTheDocument()
+  // Only the current month: June's 310 stays unlabelled.
+  expect(within(chart).queryByText('310')).not.toBeInTheDocument()
+})
+
+test('a month with nothing in it carries no value', async () => {
+  server.use(signedInAs(), tagsListed([lidl]), tagDetailShown(tagDetail()))
+
+  renderApp('/tags?tag=7')
+
+  const chart = await within(await detailsOf('Lidl')).findByRole('img')
+  expect(within(chart).queryByText('0')).not.toBeInTheDocument()
+})
+
 test('Often with lists the tags it shares transactions with and how often; a chip selects that tag', async () => {
   server.use(
     signedInAs(),

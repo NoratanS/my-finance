@@ -70,6 +70,7 @@ export function TagSections({
   return sections.map(({ key, title, all, shown, group }) => (
     <TagSection
       key={key}
+      boxed={group !== undefined}
       title={title}
       summary={
         group
@@ -174,6 +175,7 @@ function GroupMenu({
 
 // One section of the Tags page: No group or a tag group, its header, and its cards or what fills it.
 function TagSection({
+  boxed,
   title,
   summary,
   actions,
@@ -183,6 +185,8 @@ function TagSection({
   selectedId,
   stale,
 }: {
+  // A tag group sits on the boards' group panel; No group stays on the page.
+  boxed: boolean
   title: string
   summary: string
   actions?: ReactNode
@@ -199,9 +203,11 @@ function TagSection({
     <section
       aria-labelledby={titleId}
       aria-busy={stale || undefined}
-      className="flex flex-col gap-3"
+      className={`flex flex-col gap-3 ${boxed ? 'rounded-[1.75rem] border border-divider bg-white/3 p-4 max-md:gap-2.5 max-md:rounded-3xl max-md:p-3' : ''}`}
     >
-      <div className="flex min-h-11 items-center gap-2.5 px-2">
+      <div
+        className={`flex min-h-11 items-center gap-2.5 ${boxed ? 'pl-2 max-md:pl-1' : 'px-2'}`}
+      >
         <h2 id={titleId} className={`${sectionTitleClass} wrap-anywhere`}>
           {title}
         </h2>

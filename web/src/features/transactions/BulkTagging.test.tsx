@@ -334,8 +334,43 @@ test('the toast leaves on its own, even with focus moved onto it', async () => {
   const undo = await screen.findByRole('button', { name: 'Undo' })
   expect(undo).toHaveFocus()
 
+  // Long enough to reach Undo (WCAG 2.2.1), then gone.
   act(() => {
-    vi.advanceTimersByTime(8_000)
+    vi.advanceTimersByTime(11_900)
+  })
+  expect(undo).toBeInTheDocument()
+  act(() => {
+    vi.advanceTimersByTime(100)
+  })
+
+  expect(undo).not.toBeInTheDocument()
+})
+
+test('focus the user brings to the toast holds it until focus leaves', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  server.use(twoPages())
+  bulkAsked('transaction_tag_additions', {
+    changed: [{ id: 1, tag_ids: [3, 7] }],
+    skipped_ids: [],
+  })
+  const { user } = renderApp('/transactions')
+  await addTwoTagsToTwoRows(user)
+  const undo = await screen.findByRole('button', { name: 'Undo' })
+
+  // Out of the toast and back in, with no key pressed inside it.
+  await user.tab({ shift: true })
+  await user.tab()
+  expect(undo).toHaveFocus()
+  act(() => {
+    vi.advanceTimersByTime(60_000)
+  })
+  expect(undo).toBeInTheDocument()
+  await user.tab({ shift: true })
+  act(() => {
+    vi.advanceTimersByTime(12_000)
   })
 
   expect(undo).not.toBeInTheDocument()
@@ -363,7 +398,7 @@ test('a key pressed in the toast holds it until focus leaves', async () => {
   expect(undo).toHaveFocus()
   await user.tab()
   act(() => {
-    vi.advanceTimersByTime(8_000)
+    vi.advanceTimersByTime(12_000)
   })
 
   expect(undo).not.toBeInTheDocument()
@@ -386,7 +421,7 @@ test('after Undo, the toast says so and still leaves on its own', async () => {
   await user.click(await screen.findByRole('button', { name: 'Undo' }))
   const undone = await screen.findByText('Undone: the tags are off again')
   act(() => {
-    vi.advanceTimersByTime(8_000)
+    vi.advanceTimersByTime(12_000)
   })
 
   expect(undone).not.toBeInTheDocument()

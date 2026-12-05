@@ -44,7 +44,7 @@ export function InviteForm() {
   }
 
   return (
-    <div className="flex flex-col gap-4 rounded-3xl bg-surface px-8 py-6">
+    <div className="flex flex-col gap-4 rounded-3xl bg-surface p-5 md:px-8 md:py-6">
       <div className="flex flex-col gap-0.5">
         <h3
           id={titleId}

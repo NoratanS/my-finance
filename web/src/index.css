@@ -17,7 +17,8 @@
   --color-over: #ffb86b;
   --color-danger: #ff9d8f;
   --color-menu: rgb(44 44 50 / 0.78);
-  --color-popover: rgb(44 44 50 / 0.96);
+  /* Opaque: the boards draw rgb(44 44 50 / 0.92) over the page background, so this is what they show; over figures, alpha let them read through. */
+  --color-popover: #29292f;
   --color-nav: rgb(12 12 14 / 0.72);
   --color-sheet: rgb(30 30 34 / 0.86);
   --color-dialog: #1e1e22;
