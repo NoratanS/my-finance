@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { expect, test } from 'vitest'
 import type { components } from '@/api/schema'
+import { budgetsListed } from '@/test/budgetHandlers'
 import { server } from '@/test/server'
 import { renderApp } from '@/test/renderApp'
 import { signedInAs, type Problem } from '@/test/sessionHandlers'
@@ -29,6 +30,7 @@ test('adding from the dashboard header refreshes the net, the counts and Recent'
   let dashboard = before
   server.use(
     signedInAs({ currency_locked: true }),
+    budgetsListed({}),
     tagsListed([]),
     http.get('/api/dashboard', () => HttpResponse.json<Dashboard>(dashboard)),
     http.post('/api/transactions', () => {
@@ -66,6 +68,7 @@ test('adding from the dashboard header refreshes the net, the counts and Recent'
 test('Add transaction still opens while the dashboard can’t load', async () => {
   server.use(
     signedInAs({ currency_locked: true }),
+    budgetsListed({}),
     tagsListed([]),
     http.get('/api/dashboard', () =>
       HttpResponse.json<Problem>(
@@ -87,6 +90,7 @@ test('Add transaction still opens while the dashboard can’t load', async () =>
 test('Tab reaches the nudge’s Add tags before Add transaction, as they are drawn', async () => {
   server.use(
     signedInAs({ currency_locked: true }),
+    budgetsListed({}),
     http.get('/api/dashboard', () => HttpResponse.json<Dashboard>(before)),
   )
   const { user } = renderApp('/')

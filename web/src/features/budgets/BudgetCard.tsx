@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import type { components } from '@/api/schema'
+import { WarningIcon } from '@/components/ui/WarningIcon'
 import { percentUsed } from '@/features/budgets/budgetUsage'
 import type { BudgetTiming } from '@/features/budgets/budgetTimings'
 import { TagDot } from '@/features/tags/TagDot'
@@ -84,7 +85,7 @@ export function BudgetCard({
         </div>
         {over ? (
           <div className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-over">
-            {warningIcon}
+            <WarningIcon />
             Over budget
           </div>
         ) : (
@@ -144,22 +145,5 @@ const deleteIcon = (
     strokeLinejoin="round"
   >
     <path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.6 8.5h6.8l.6-8.5" />
-  </svg>
-)
-
-const warningIcon = (
-  <svg
-    aria-hidden="true"
-    width="14"
-    height="14"
-    viewBox="0 0 14 14"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.5"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M7 1.75 13 12.25H1L7 1.75Z" />
-    <path d="M7 5.75v3M7 10.4v.1" />
   </svg>
 )

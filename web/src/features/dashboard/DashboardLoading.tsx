@@ -1,9 +1,9 @@
 const barClass = 'rounded-[7px] bg-white/7'
 
-// The board's skeletons in the cards' shapes, under one busy region; no spinner.
-export function DashboardLoading() {
+// The board's skeletons in M3's cards' shapes; no spinner. This month's carries the one busy name for both.
+export function MonthSummaryLoading() {
   return (
-    <div aria-busy="true" className="flex flex-col gap-6">
+    <div aria-busy="true">
       <span className="sr-only">Loading dashboard</span>
       <div
         aria-hidden="true"
@@ -21,24 +21,30 @@ export function DashboardLoading() {
           </div>
         ))}
       </div>
-      {/* Recent's shape: its title, then a few rows of description, meta and amount. */}
-      <div aria-hidden="true" className="flex flex-wrap items-start gap-6">
-        <div className="flex min-w-0 flex-[1.4_1_480px] flex-col rounded-3xl bg-surface px-3 pt-5 pb-2 md:px-6 md:pt-6 md:pb-3">
-          <span className={`mx-2 mb-4 h-5 w-48 ${barClass}`} />
-          {[0, 1, 2, 3].map((line) => (
-            <div
-              key={line}
-              className="flex min-h-11 items-center gap-3.5 border-t border-divider px-2 py-2.5 first-of-type:border-t-0"
-            >
-              <span className="flex flex-auto flex-col gap-1.5">
-                <span className={`h-3.5 w-40 max-w-full ${barClass}`} />
-                <span className={`h-3 w-28 max-w-full ${barClass}`} />
-              </span>
-              <span className={`h-3.5 w-20 ${barClass}`} />
-            </div>
-          ))}
+    </div>
+  )
+}
+
+// Recent's shape, in its place in Main's row: its title, then a few rows of description, meta and amount.
+export function RecentLoading() {
+  return (
+    <div
+      aria-hidden="true"
+      className="flex min-w-0 flex-[1.4_1_480px] flex-col rounded-3xl bg-surface px-3 pt-5 pb-2 md:px-6 md:pt-6 md:pb-3"
+    >
+      <span className={`mx-2 mb-4 h-5 w-48 ${barClass}`} />
+      {[0, 1, 2, 3].map((line) => (
+        <div
+          key={line}
+          className="flex min-h-11 items-center gap-3.5 border-t border-divider px-2 py-2.5 first-of-type:border-t-0"
+        >
+          <span className="flex flex-auto flex-col gap-1.5">
+            <span className={`h-3.5 w-40 max-w-full ${barClass}`} />
+            <span className={`h-3 w-28 max-w-full ${barClass}`} />
+          </span>
+          <span className={`h-3.5 w-20 ${barClass}`} />
         </div>
-      </div>
+      ))}
     </div>
   )
 }

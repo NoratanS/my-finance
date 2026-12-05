@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import type { components } from '@/api/schema'
+import { budgetsListed } from '@/test/budgetHandlers'
 import { server } from '@/test/server'
 import { renderApp } from '@/test/renderApp'
 import { signedInAs } from '@/test/sessionHandlers'
@@ -52,6 +53,7 @@ test('first run’s Add transaction opens the add dialog, and saving the first o
         time_zone: 'Europe/Warsaw',
       }),
     ),
+    budgetsListed({}),
     http.post('/api/transactions', () => {
       locked = true
       return HttpResponse.json(first, { status: 201 })

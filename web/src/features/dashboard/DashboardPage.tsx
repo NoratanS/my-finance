@@ -8,7 +8,11 @@ import { isShown } from '@/components/ui/useSheetDrag'
 import { useModal } from '@/components/ui/useModal'
 import { pageHeaderLineClass } from '@/components/ui/textStyles'
 import { sessionQueries } from '@/features/auth/sessionQueries'
-import { DashboardLoading } from '@/features/dashboard/DashboardLoading'
+import { BudgetsCard } from '@/features/budgets/BudgetsCard'
+import {
+  MonthSummaryLoading,
+  RecentLoading,
+} from '@/features/dashboard/DashboardLoading'
 import { dashboardQueries } from '@/features/dashboard/dashboardQueries'
 import { FirstRun } from '@/features/dashboard/FirstRun'
 import { MonthSummaryCard } from '@/features/dashboard/MonthSummaryCard'
@@ -113,26 +117,13 @@ export function DashboardPage() {
       {!session.currency_locked ? (
         <FirstRun currency={session.currency} onAdd={openAdd} />
       ) : (
-        // A stack of cards in Main's order; each card branches on its own data, so later ones mount beside these.
+        // A stack of cards in Main's order; each branches on its own data, so Budgets neither waits for M3's request nor goes with it.
         <>
           {dashboard.data ? (
-            <>
-              <MonthSummaryCard
-                dashboard={dashboard.data}
-                currency={session.currency}
-              />
-              {/* Empty only for the moment between deleting the last one and first run's refetch. */}
-              {dashboard.data.recent.length > 0 && (
-                // Main's wrapping row: Budgets (M4) joins Recent here.
-                <div className="flex flex-wrap items-start gap-6">
-                  <RecentTransactions
-                    recent={dashboard.data.recent}
-                    currency={session.currency}
-                    year={month.slice(0, 4)}
-                  />
-                </div>
-              )}
-            </>
+            <MonthSummaryCard
+              dashboard={dashboard.data}
+              currency={session.currency}
+            />
           ) : dashboard.isError ? (
             // M3's cards share one request, so this one failure stands in for them all; a failed refresh keeps the figures.
             <div className="rounded-3xl bg-surface p-6">
@@ -141,8 +132,23 @@ export function DashboardPage() {
               </RetryAlert>
             </div>
           ) : (
-            <DashboardLoading />
+            <MonthSummaryLoading />
           )}
+          {/* Main's wrapping row: Budgets, then Recent. */}
+          <div className="flex flex-wrap items-start gap-6">
+            <BudgetsCard currency={session.currency} />
+            {dashboard.data
+              ? // Empty only for the moment between deleting the last one and first run's refetch.
+                dashboard.data.recent.length > 0 && (
+                  <RecentTransactions
+                    recent={dashboard.data.recent}
+                    currency={session.currency}
+                    year={month.slice(0, 4)}
+                  />
+                )
+              : // A failure is This month's one retry, so Recent's place stays empty.
+                !dashboard.isError && <RecentLoading />}
+          </div>
         </>
       )}
       {/* Outside first run, so saving the first transaction keeps it mounted while the cards replace first run. */}

@@ -2,6 +2,7 @@ import { act, screen, within } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import type { components } from '@/api/schema'
+import { budgetsListed } from '@/test/budgetHandlers'
 import { server } from '@/test/server'
 import { renderApp } from '@/test/renderApp'
 import { signedInAs, type Problem } from '@/test/sessionHandlers'
@@ -71,6 +72,7 @@ test('the figures asked for are the month the header names, in the user’s time
 test('this month’s card shows the signed net, spent, income and how many transactions', async () => {
   server.use(
     signedInAs({ currency_locked: true }),
+    budgetsListed({}),
     dashboardOf(october).handler,
   )
 
@@ -89,6 +91,7 @@ test('this month’s card shows the signed net, spent, income and how many trans
 test('a net below zero carries its minus', async () => {
   server.use(
     signedInAs({ currency_locked: true }),
+    budgetsListed({}),
     dashboardOf({
       totals: { expense: 14_260, income: 0, net: -14_260 },
       transaction_count: 1,
@@ -107,6 +110,7 @@ test('a net below zero carries its minus', async () => {
 test('a month with nothing yet shows zeros, not first run', async () => {
   server.use(
     signedInAs({ currency_locked: true }),
+    budgetsListed({}),
     dashboardOf({
       totals: { expense: 0, income: 0, net: 0 },
       transaction_count: 0,
@@ -149,6 +153,7 @@ test('a user with no transactions sees first run, and the dashboard is never ask
 test('while the dashboard loads, a busy skeleton holds its place', async () => {
   server.use(
     signedInAs({ currency_locked: true }),
+    budgetsListed({}),
     http.get('/api/dashboard', async () => {
       await delay('infinite')
       return HttpResponse.json(null)
@@ -164,6 +169,7 @@ test('while the dashboard loads, a busy skeleton holds its place', async () => {
 test('a dashboard that fails to load offers to try again', async () => {
   server.use(
     signedInAs({ currency_locked: true }),
+    budgetsListed({}),
     http.get('/api/dashboard', () => {
       server.use(dashboardOf(october).handler)
       return HttpResponse.json<Problem>(
@@ -188,6 +194,7 @@ test('a dashboard that fails to load offers to try again', async () => {
 test('a background refresh that fails keeps the figures already shown', async () => {
   server.use(
     signedInAs({ currency_locked: true }),
+    budgetsListed({}),
     dashboardOf(october).handler,
   )
   const { queryClient } = renderApp('/')
@@ -216,6 +223,7 @@ test('a background refresh that fails keeps the figures already shown', async ()
 test('a background refresh that fails keeps the nudge and its figures', async () => {
   server.use(
     signedInAs({ currency_locked: true }),
+    budgetsListed({}),
     dashboardOf({ ...october, untagged: { count: 3, amount: 14_230 } }).handler,
   )
   const { queryClient } = renderApp('/')
@@ -258,6 +266,7 @@ test('recent transactions list the newest rows with their tags A–Z, date and s
   inOctober2026()
   server.use(
     signedInAs({ currency_locked: true }),
+    budgetsListed({}),
     dashboardOf({
       ...october,
       recent: [
@@ -297,6 +306,7 @@ test('a recent row opens its month’s transactions, and View all opens all time
   inOctober2026()
   server.use(
     signedInAs({ currency_locked: true }),
+    budgetsListed({}),
     dashboardOf({
       ...october,
       recent: [
@@ -326,6 +336,7 @@ test('a recent row opens its month’s transactions, and View all opens all time
 test('with no recent transactions the card is left out, not drawn empty', async () => {
   server.use(
     signedInAs({ currency_locked: true }),
+    budgetsListed({}),
     dashboardOf(october).handler,
   )
 
@@ -340,6 +351,7 @@ test('with no recent transactions the card is left out, not drawn empty', async 
 test('the untagged nudge names how many and their expenses, and opens them over all time', async () => {
   server.use(
     signedInAs({ currency_locked: true }),
+    budgetsListed({}),
     dashboardOf({ ...october, untagged: { count: 3, amount: 14_230 } }).handler,
   )
 
@@ -354,6 +366,7 @@ test('the untagged nudge names how many and their expenses, and opens them over 
 test('with nothing untagged the nudge is left out', async () => {
   server.use(
     signedInAs({ currency_locked: true }),
+    budgetsListed({}),
     dashboardOf(october).handler,
   )
 
@@ -368,6 +381,7 @@ test('with nothing untagged the nudge is left out', async () => {
 test('the nudge waits for the dashboard, and stays out when it fails to load', async () => {
   server.use(
     signedInAs({ currency_locked: true }),
+    budgetsListed({}),
     http.get('/api/dashboard', async () => {
       await delay(50)
       return HttpResponse.json<Problem>(
