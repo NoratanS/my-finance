@@ -50,3 +50,4 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - arch: dashboard and insight result keys sit under `transactionQueries.all()`, so transaction writes refresh them by key nesting, not by a stated rule → give them their own roots when that table is extracted
 - X-07: move wholeUnits from insights to lib/money (tags imports it from insights)
 - X-07: an autoFocused Undo toast leaves at 12 s unless the user interacts with it (decision logged); owner may prefer focus alone to hold it
+- X-10: useSearchWrite reads React Router's UNSAFE_DataRouterContext to see a Back before render → recheck on every react-router upgrade (a test pins the behaviour)
