@@ -4,6 +4,7 @@ import { CloseIcon } from '@/components/ui/CloseIcon'
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import type { components } from '@/api/schema'
 import { labelClass } from '@/components/ui/fieldStyles'
+import { floatingClass } from '@/components/ui/floatingStyles'
 import { TagDot } from '@/features/tags/TagDot'
 import { tagLimit, tagLimitReached } from '@/features/tags/tagLimit'
 import { tagGroupNames } from '@/features/tags/tagGroupNames'
@@ -218,7 +219,7 @@ export function TagField({
         {/* Floats, so opening or closing it moves nothing under the pointer. Upward on desktop to keep Save clear; capped to stay inside the dialog. */}
         <div
           hidden={!expanded && !loading}
-          className="absolute inset-x-0 top-full z-10 mt-2 flex flex-col rounded-2xl border border-white/14 bg-popover p-2 shadow-[0_16px_48px_rgba(0,0,0,0.55)] md:top-auto md:bottom-full md:mt-0 md:mb-2 md:max-h-68 md:overflow-y-auto"
+          className={`absolute inset-x-0 top-full z-10 mt-2 flex flex-col rounded-2xl p-2 md:top-auto md:bottom-full md:mt-0 md:mb-2 md:max-h-68 md:overflow-y-auto ${floatingClass}`}
         >
           {loading ? (
             <div role="status" className="px-3 py-2 text-sm text-text-muted">

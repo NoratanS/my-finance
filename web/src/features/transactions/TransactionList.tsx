@@ -1,5 +1,6 @@
 import type { components } from '@/api/schema'
 import { Menu, menuItemClass, menuItemProps } from '@/components/ui/Menu'
+import { floatingClass } from '@/components/ui/floatingStyles'
 import { TagChips, TagChipsPreview } from '@/features/tags/TagChips'
 import { Amount } from '@/features/transactions/Amount'
 import { formatCalendarDay } from '@/lib/dates'
@@ -244,7 +245,7 @@ export function TransactionList({
                     <circle cx="13" cy="8" r="1.4" />
                   </svg>
                 }
-                panelClassName="absolute top-[calc(100%+4px)] right-0 z-20 box-border w-[200px] rounded-2xl border border-white/14 bg-popover p-1.5 shadow-[0_16px_48px_rgba(0,0,0,0.55)]"
+                panelClassName={`absolute top-[calc(100%+4px)] right-0 z-20 box-border w-[200px] rounded-2xl p-1.5 ${floatingClass}`}
               >
                 {(close) => (
                   <>

@@ -1,5 +1,6 @@
 import { type FocusEvent, useId, useRef, useState } from 'react'
 import { CloseIcon } from '@/components/ui/CloseIcon'
+import { floatingClass } from '@/components/ui/floatingStyles'
 import type { components } from '@/api/schema'
 import { TagDot } from '@/features/tags/TagDot'
 import { tagLimit, tagLimitReached } from '@/features/tags/tagLimit'
@@ -120,7 +121,7 @@ export function TagFilterPicker({
               if (!(event.target instanceof HTMLInputElement))
                 event.preventDefault()
             }}
-            className="absolute top-full left-0 z-20 mt-2 flex w-72 max-w-full flex-col rounded-[20px] border border-white/14 bg-popover p-2 shadow-[0_16px_48px_rgba(0,0,0,0.55)]"
+            className={`absolute top-full left-0 z-20 mt-2 flex w-72 max-w-full flex-col rounded-[20px] p-2 ${floatingClass}`}
           >
             <div className="relative py-1">
               <svg
