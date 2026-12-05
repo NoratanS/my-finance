@@ -18,3 +18,33 @@ Grow the dashboard payload with `untagged: {count, amount}` over **all time**. `
 
 ## Out of scope
 A month-scoped count; tagging from the dashboard; Add transaction (M3-04).
+
+## Design note
+- **Approach:** `Dashboard#untagged` reads the `untagged` scope (the one `TransactionFilter#untagged_count` counts) with one Arel `pick`: count and `SUM(amount) FILTER (WHERE kind = 'expense')`, NULL read as 0; `DashboardResource` adds it, the `Dashboard` schema gains `untagged: {count, amount}`. `UntaggedNudge` is the dashed pill, passed as the header's `controls`, rendered only when the dashboard loaded and `count > 0`.
+- **Layout:** the header becomes Transactions' grid from md (month row 1, title row 2, pill in column 2 spanning both rows, `items-end` so it sits on the title's baseline row); on a phone it stays a column, so the pill lands under the month line, `self-start`.
+- **Link:** the pill builds `/transactions?period=all&untagged=true` with `filterSearch`, as `RecentTransactions` does; `TagsPage`'s `untaggedSearch` is the first use, so this second one stays local (rule of three).
+- **Rejected:** reusing `TransactionFilter` (period all + untagged) for count and expenses — two queries where the slice asks one; `group(:kind)` then adding counts in Ruby — totals belong to the database.
+- **Touches:** `dashboard.rb`, `dashboard_resource.rb`, `swagger_helper.rb`, `dashboards_spec.rb`, generated contract, `DashboardPage.tsx`, `UntaggedNudge.tsx` (new), `DashboardPage.test.tsx` (and any other `Dashboard` fixtures).
+- **Tests:** request spec (both kinds counted across months, only expenses summed, tagged and another user's excluded, zero when none); web tests for the accessible name, the link, and absence at 0, while loading and on failure.
+- **Risks:** untagged income only gives "N untagged 0,00 PLN" — consistent with the linked list's Expenses; the accessible name relies on real space text nodes inside an inline-flex link, checked in the browser.
+
+## Verify
+Lane a (rails :3011, vite :5181), verify-member with untagged expenses and income across months, one tagged expense. Chromium.
+- ✅ count both kinds, expenses only, tagged and another user's excluded — request specs (incl. equality with `GET /api/transactions?period=all&untagged=true` meta); in the app the pill read 8 untagged 6 586,90 PLN, the linked list's Expenses read 6 586,90 PLN.
+- ✅ accessible name — Chromium snapshot: link "8 untagged 6 586,90 PLN Add tags"; web test asserts the same shape.
+- ✅ link — href `/transactions?period=all&untagged=true` (web test); clicking it showed 8 rows and "Untagged · 8".
+- ✅ absent at 0, while loading, on failure — web tests.
+- ✅ 1440 — pill right edge 1290 = header's right, bottom 168.3 = h1 bottom, 44 tall, 1px dashed, full radius, 14px text, 16px padding.
+- ✅ 834 — right edge 811.5 = header's right, bottom 160.8 = h1 bottom, 44 tall.
+- ✅ 390 — own line under the month (top 99 > month bottom 88), above the card (bottom 143 < card top 166), left 15 = card's left, 44 tall, scrollWidth 390.
+- ✅ bulk-tagged all 8 on the linked list ("Untagged · 0"), clicked Dashboard in the nav: pill absent at once, no reload.
+- Console/network: clean apart from the expected 401 on `/api/session` before sign-in.
+
+## Review
+- Orchestrator: approved; added the empty-ledger zero spec and a failed-refresh-keeps-the-nudge web test.
+
+## Report
+✅ Untagged nudge: `untagged {count, amount}` (expenses only, one query) and the dashed header pill linking to Untagged over all time — branch M3-03-untagged-nudge
+Verified: 8/8 criteria · full rspec (436), rubocop, full vitest (379), lint, typecheck, format:check, openapi-drift clean after rebase on ai-experiment
+Commit title: feat(dashboard): untagged nudge with count and expenses total, linking to Untagged over all time
+Follow-ups: none

@@ -541,6 +541,10 @@ export interface components {
         Dashboard: {
             totals: components["schemas"]["Totals"];
             transaction_count: number;
+            untagged: {
+                count: number;
+                amount: number;
+            };
             recent: components["schemas"]["Transaction"][];
         };
         /** @enum {string} */

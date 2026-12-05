@@ -1985,6 +1985,17 @@ components:
           "$ref": "#/components/schemas/Totals"
         transaction_count:
           type: integer
+        untagged:
+          type: object
+          properties:
+            count:
+              type: integer
+            amount:
+              type: integer
+          required:
+          - count
+          - amount
+          additionalProperties: false
         recent:
           type: array
           items:
@@ -1992,6 +2003,7 @@ components:
       required:
       - totals
       - transaction_count
+      - untagged
       - recent
       additionalProperties: false
     TagColour:

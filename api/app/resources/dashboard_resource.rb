@@ -2,6 +2,6 @@
 class DashboardResource
   include Alba::Resource
 
-  attributes :totals, :transaction_count
+  attributes :totals, :transaction_count, :untagged
   many :recent, resource: TransactionResource
 end

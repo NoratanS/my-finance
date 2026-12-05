@@ -154,10 +154,17 @@ RSpec.configure do |config|
               # Every transaction dated in the month.
               totals: { "$ref" => "#/components/schemas/Totals" },
               transaction_count: { type: :integer },
+              # Over all time, as the Untagged list it links to: count is either kind, amount the expenses only, in minor units.
+              untagged: {
+                type: :object,
+                properties: { count: { type: :integer }, amount: { type: :integer } },
+                required: %w[ count amount ],
+                additionalProperties: false
+              },
               # The 8 newest of any month, newest first, as the list orders them.
               recent: { type: :array, items: { "$ref" => "#/components/schemas/Transaction" } }
             },
-            required: %w[ totals transaction_count recent ],
+            required: %w[ totals transaction_count untagged recent ],
             additionalProperties: false
           },
           TagColour: { type: :string, enum: Tag::COLOURS },

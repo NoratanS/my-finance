@@ -12,8 +12,11 @@ type Dashboard = components['schemas']['Dashboard']
 const october: Dashboard = {
   totals: { expense: 428_640, income: 820_000, net: 391_360 },
   transaction_count: 37,
+  untagged: { count: 0, amount: 0 },
   recent: [],
 }
+
+const nudgeName = '3 untagged 142,30 PLN Add tags'
 
 // Answers every month with `dashboard`, and keeps the months asked for.
 function dashboardOf(dashboard: Dashboard) {
@@ -89,6 +92,7 @@ test('a net below zero carries its minus', async () => {
     dashboardOf({
       totals: { expense: 14_260, income: 0, net: -14_260 },
       transaction_count: 1,
+      untagged: { count: 0, amount: 0 },
       recent: [],
     }).handler,
   )
@@ -106,6 +110,7 @@ test('a month with nothing yet shows zeros, not first run', async () => {
     dashboardOf({
       totals: { expense: 0, income: 0, net: 0 },
       transaction_count: 0,
+      untagged: { count: 0, amount: 0 },
       recent: [],
     }).handler,
   )
@@ -208,6 +213,35 @@ test('a background refresh that fails keeps the figures already shown', async ()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
+test('a background refresh that fails keeps the nudge and its figures', async () => {
+  server.use(
+    signedInAs({ currency_locked: true }),
+    dashboardOf({ ...october, untagged: { count: 3, amount: 14_230 } }).handler,
+  )
+  const { queryClient } = renderApp('/')
+  await screen.findByRole('link', { name: nudgeName })
+  server.use(
+    http.get('/api/dashboard', () =>
+      HttpResponse.json<Problem>(
+        { type: 'about:blank', title: 'Server error', status: 500 },
+        { status: 500 },
+      ),
+    ),
+  )
+
+  // Inside act, with a macrotask after it: TanStack notifies its observers on a timeout.
+  await act(async () => {
+    await queryClient.invalidateQueries({ queryKey: ['transactions'] })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+
+  expect(screen.getByRole('link', { name: nudgeName })).toHaveAttribute(
+    'href',
+    '/transactions?period=all&untagged=true',
+  )
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
 // Today is 12 October 2026 in the user's zone, so a date from 2025 carries its year.
 function inOctober2026() {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -300,5 +334,57 @@ test('with no recent transactions the card is left out, not drawn empty', async 
   await screen.findByRole('region', { name: 'This month' })
   expect(
     screen.queryByRole('region', { name: 'Recent transactions' }),
+  ).not.toBeInTheDocument()
+})
+
+test('the untagged nudge names how many and their expenses, and opens them over all time', async () => {
+  server.use(
+    signedInAs({ currency_locked: true }),
+    dashboardOf({ ...october, untagged: { count: 3, amount: 14_230 } }).handler,
+  )
+
+  renderApp('/')
+
+  expect(await screen.findByRole('link', { name: nudgeName })).toHaveAttribute(
+    'href',
+    '/transactions?period=all&untagged=true',
+  )
+})
+
+test('with nothing untagged the nudge is left out', async () => {
+  server.use(
+    signedInAs({ currency_locked: true }),
+    dashboardOf(october).handler,
+  )
+
+  renderApp('/')
+
+  await screen.findByRole('region', { name: 'This month' })
+  expect(
+    screen.queryByRole('link', { name: /untagged/ }),
+  ).not.toBeInTheDocument()
+})
+
+test('the nudge waits for the dashboard, and stays out when it fails to load', async () => {
+  server.use(
+    signedInAs({ currency_locked: true }),
+    http.get('/api/dashboard', async () => {
+      await delay(50)
+      return HttpResponse.json<Problem>(
+        { type: 'about:blank', title: 'Not found', status: 404 },
+        { status: 404 },
+      )
+    }),
+  )
+
+  renderApp('/')
+
+  await screen.findByText('Loading dashboard')
+  expect(
+    screen.queryByRole('link', { name: /untagged/ }),
+  ).not.toBeInTheDocument()
+  await screen.findByRole('alert')
+  expect(
+    screen.queryByRole('link', { name: /untagged/ }),
   ).not.toBeInTheDocument()
 })

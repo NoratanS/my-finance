@@ -29,7 +29,7 @@ RSpec.describe "Dashboard", type: :request do
         end
 
         run_test! do |response|
-          expect(response.parsed_body.except("recent")).to eq(
+          expect(response.parsed_body.except("recent", "untagged")).to eq(
             "totals" => { "expense" => 4_500, "income" => 210_000, "net" => 205_500 }, "transaction_count" => 3
           )
         end
@@ -63,7 +63,7 @@ RSpec.describe "Dashboard", type: :request do
 
     get "/api/dashboard", params: { month: "2026-10" }
 
-    expect(response.parsed_body.except("recent")).to eq("totals" => { "expense" => 14_260, "income" => 0, "net" => -14_260 }, "transaction_count" => 1)
+    expect(response.parsed_body.except("recent", "untagged")).to eq("totals" => { "expense" => 14_260, "income" => 0, "net" => -14_260 }, "transaction_count" => 1)
   end
 
   it "counts a month with nothing in it at zero" do
@@ -74,7 +74,7 @@ RSpec.describe "Dashboard", type: :request do
 
     get "/api/dashboard", params: { month: "2026-09" }
 
-    expect(response.parsed_body.except("recent")).to eq("totals" => { "expense" => 0, "income" => 0, "net" => 0 }, "transaction_count" => 0)
+    expect(response.parsed_body.except("recent", "untagged")).to eq("totals" => { "expense" => 0, "income" => 0, "net" => 0 }, "transaction_count" => 0)
   end
 
   it "lists the 8 newest transactions of any month, the newer entry first within a day, and never another user's" do
@@ -103,6 +103,51 @@ RSpec.describe "Dashboard", type: :request do
       "description" => "Weekly groceries", "amount" => 8_640, "kind" => "expense", "date" => "2026-10-09",
       "tags" => contain_exactly(include("name" => "Groceries"), include("name" => "Biedronka"))
     ) ])
+  end
+
+  it "counts untagged transactions of both kinds in every month, sums only their expenses, and never a tagged one or another user's" do
+    marta = create(:user, password: "correct horse battery")
+    create(:transaction, user: marta, date: "2026-10-02", amount: 4_230)
+    create(:transaction, user: marta, date: "2025-03-14", amount: 10_000)
+    create(:transaction, user: marta, date: "2026-09-30", amount: 820_000, kind: "income")
+    create(:transaction, user: marta, date: "2026-10-03", amount: 5_000, tags: [ create(:tag, user: marta, name: "Groceries") ])
+    create(:transaction, date: "2026-10-04", amount: 7_700)
+    sign_in_as marta, password: "correct horse battery"
+
+    get "/api/dashboard", params: { month: "2026-10" }
+
+    expect(response.parsed_body["untagged"]).to eq("count" => 3, "amount" => 14_230)
+  end
+
+  it "matches the Untagged list over all time: its count, and its Expenses total" do
+    marta = create(:user, password: "correct horse battery")
+    create(:transaction, user: marta, date: "2025-03-14", amount: 10_000)
+    create(:transaction, user: marta, date: "2026-09-30", amount: 820_000, kind: "income")
+    sign_in_as marta, password: "correct horse battery"
+
+    get "/api/dashboard", params: { month: "2026-10" }
+    untagged = response.parsed_body["untagged"]
+    get "/api/transactions", params: { period: "all", untagged: "true" }
+
+    expect(untagged).to eq("count" => response.parsed_body["meta"]["untagged_count"], "amount" => response.parsed_body["meta"]["totals"]["expense"])
+  end
+
+  it "counts nothing untagged at zero in an empty ledger" do
+    sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery"
+
+    get "/api/dashboard", params: { month: "2026-10" }
+
+    expect(response.parsed_body["untagged"]).to eq("count" => 0, "amount" => 0)
+  end
+
+  it "sums untagged income to no expenses at zero" do
+    marta = create(:user, password: "correct horse battery")
+    create(:transaction, user: marta, date: "2026-10-02", amount: 1_000, kind: "income")
+    sign_in_as marta, password: "correct horse battery"
+
+    get "/api/dashboard", params: { month: "2026-10" }
+
+    expect(response.parsed_body["untagged"]).to eq("count" => 1, "amount" => 0)
   end
 
   it "answers a missing month with a 400" do

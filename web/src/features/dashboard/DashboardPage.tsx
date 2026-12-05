@@ -8,6 +8,7 @@ import { dashboardQueries } from '@/features/dashboard/dashboardQueries'
 import { FirstRun } from '@/features/dashboard/FirstRun'
 import { MonthSummaryCard } from '@/features/dashboard/MonthSummaryCard'
 import { RecentTransactions } from '@/features/dashboard/RecentTransactions'
+import { UntaggedNudge } from '@/features/dashboard/UntaggedNudge'
 import { formatCalendarMonth, todayIn } from '@/lib/dates'
 
 export function DashboardPage() {
@@ -21,8 +22,22 @@ export function DashboardPage() {
   })
   return (
     <>
-      <PageHeader title="Dashboard" className="flex flex-col gap-1">
-        <div className={`${pageHeaderLineClass} max-md:px-1`}>
+      {/* Main's header: month and title on the left, the nudge on the right, bottom-aligned with the title; on a phone, its own line. */}
+      <PageHeader
+        title="Dashboard"
+        className="flex flex-col gap-1 md:grid md:grid-cols-[minmax(0,1fr)_auto] md:items-end md:justify-items-start md:gap-x-4"
+        controls={
+          dashboard.data &&
+          dashboard.data.untagged.count > 0 && (
+            <UntaggedNudge
+              untagged={dashboard.data.untagged}
+              currency={session.currency}
+              className="max-md:mt-2 max-md:self-start md:col-start-2 md:row-span-2 md:row-start-1"
+            />
+          )
+        }
+      >
+        <div className={`${pageHeaderLineClass} max-md:px-1 md:row-start-1`}>
           {formatCalendarMonth(month)}
         </div>
       </PageHeader>
