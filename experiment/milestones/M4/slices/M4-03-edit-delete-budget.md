@@ -22,3 +22,9 @@ Touches: `api/app/controllers/budgets_controller.rb` (update, destroy), `api/spe
 
 ## Out of scope
 Undo for a deleted budget.
+
+## Orchestrator notes (from the M4-02 review)
+- BudgetDialog `owns: [status.notFound]` assumes create: an edit can 404 because the budget is gone (tag deleted). Claim 404 only when creating, or close and refetch on a budget-gone 404.
+- Make the dialog take an optional `budget` prop (title, labels, defaults); `useSaveBudget` PATCHes when it has an id; the no-tags branch shows only on create.
+- PATCH needs a `changes` parser like TagsController (400 on an empty body); `Budget#save_with_tag!` already accepts a subset.
+- The 390 touch target and margins (41/15px) come from the 15px root font; leave them to the app-wide fix in FOLLOWUPS.

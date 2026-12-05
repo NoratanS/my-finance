@@ -12,7 +12,7 @@ The main session runs this. Re-read it and `STATE.md` after every context summar
 - A lane agent gets the runbook, the slice file path, its lane letter and its worktree.
 
 ## Review (one round, ≤ 2 fix rounds)
-When a lane hands back, run in parallel against `ai-experiment`: `bug-hunter`, and a general-purpose reviewer on the Standards (`docs/agents/standards.md`) and Spec (the slice file) axes. Send the hard violations, spec gaps and proven findings to the lane via SendMessage. A judgement call becomes a line in `FOLLOWUPS.md`.
+Small or read-only slices get one combined reviewer (standards + spec + bugs). Otherwise, when a lane hands back, run in parallel against `ai-experiment`: `bug-hunter`, and a general-purpose reviewer on the Standards (`docs/agents/standards.md`) and Spec (the slice file) axes. Send the hard violations, spec gaps and proven findings to the lane via SendMessage. A judgement call becomes a line in `FOLLOWUPS.md`.
 
 ## Merge
 Run `experiment/bin/merge-slice <branch> "<title>"` in the main worktree: it squash-merges, regenerates the OpenAPI contract, runs the gate under the web-suite lock and pushes. Exit 2 means a real conflict to resolve by hand; exit 5 means the gate went red. Then update `STATE.md` and check `date`.
