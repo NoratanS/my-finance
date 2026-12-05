@@ -94,6 +94,7 @@ const changeNoList = [
   '/src/features/settings/PasswordSection.tsx',
   '/src/features/settings/useDownload.ts',
   '/src/features/settings/useCreateResetLink.ts',
+  '/src/features/settings/useDeleteAccount.ts',
   ...exempt,
 ]
 

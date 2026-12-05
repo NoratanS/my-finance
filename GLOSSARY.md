@@ -32,3 +32,4 @@
 - **Saved insight** — a named insight; can be pinned to the dashboard. Up to 50, up to 4 pinned.
 - **Backup** — a JSON file of everything a user entered (transactions, tags and groups, budgets, subscriptions and saved insights), downloaded from Settings; the app can't import it. `GET /api/backup` is the one read both downloads are built from.
 - **Transactions CSV** — every transaction, one row each, for a spreadsheet; built in the browser from the backup.
+- **Delete account** — removes the user and the whole ledger (and the invites naming their email) after the current password, from Settings; the admin can't. `DELETE /api/account`. The email can be invited again.

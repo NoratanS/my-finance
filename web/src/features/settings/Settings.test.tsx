@@ -293,7 +293,7 @@ test('a wrong current password says so on its field', async () => {
           type: 'about:blank',
           title: 'Check the highlighted fields',
           status: 422,
-          errors: { current_password: ['That isn’t your current password.'] },
+          errors: { current_password: ['That’s not your current password.'] },
         },
         { status: 422 },
       ),
@@ -306,7 +306,7 @@ test('a wrong current password says so on its field', async () => {
   const current = within(password).getByLabelText('Current password')
   await waitFor(() => {
     expect(current).toHaveAccessibleDescription(
-      'That isn’t your current password.',
+      'That’s not your current password.',
     )
   })
   expect(current).toBeInvalid()
@@ -324,7 +324,7 @@ test('when both password fields are refused, focus goes to the current password'
           title: 'Check the highlighted fields',
           status: 422,
           errors: {
-            current_password: ['That isn’t your current password.'],
+            current_password: ['That’s not your current password.'],
             password: ['is too common'],
           },
         },

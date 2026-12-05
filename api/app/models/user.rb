@@ -32,6 +32,8 @@ class User < ApplicationRecord
     errors.add(:currency, "can’t change after your first transaction") if persisted? && currency_locked?
   end
   validate { errors.add(:password, "can’t contain a NUL character") if @password_has_nul }
+  # The admin is the only inviter (ADR 0012); without them nobody could invite or reset.
+  validate(on: :account_deletion) { errors.add(:base, "The admin account can’t be deleted.") if admin? }
   # has_secure_password skips a blank password, which would keep the old one and leave a reset link alive.
   validates :password, presence: true, on: :password_change, unless: -> { @password_has_nul }
 
@@ -72,6 +74,18 @@ class User < ApplicationRecord
       sessions.excluding(keeping).delete_all
     end
     self
+  end
+
+  # Leaving for good (grilling 36–39): with the current password, every row of the user's goes in one transaction,
+  # and the invites naming their email with it. Locked first, so no row of theirs can be added mid-delete.
+  def delete_account!(current_password:)
+    with_lock do
+      # to_s: a nil challenge would skip the check entirely.
+      self.password_challenge = current_password.to_s
+      validate!(:account_deletion)
+      Invite.where(email:).delete_all
+      destroy!
+    end
   end
 
   def currency_locked?

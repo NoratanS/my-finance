@@ -61,6 +61,57 @@ paths:
                 time_zone:
                   "$ref": "#/components/schemas/TimeZone"
               minProperties: 1
+    delete:
+      summary: Deletes the signed-in user's account and everything in their ledger,
+        then signs them out (not the admin)
+      tags:
+      - Account
+      operationId: deleteAccount
+      parameters: []
+      responses:
+        '204':
+          description: the account, its ledger and its sessions are gone, and the
+            cookie is cleared
+        '422':
+          description: the current password is wrong, or the account is the admin's;
+            nothing is deleted
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '400':
+          description: the current password is missing, blank or not a string
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: no session
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '429':
+          description: too many attempts from this address
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Seconds to wait before trying again
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                current_password:
+                  type: string
+              required:
+              - current_password
   "/api/backup":
     get:
       summary: Returns the signed-in user's whole ledger in one read, for the Settings

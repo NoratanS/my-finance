@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useId, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { z } from 'zod'
 import {
   api,
@@ -19,6 +19,9 @@ import { useSessionMutation } from '@/features/auth/useSessionMutation'
 
 export type Credentials = RequestBody<'createSession'>
 
+// What a deleted account leaves behind in the router, so sign in can confirm it (grilling 40).
+export const accountDeletedState = { accountDeleted: true }
+
 const credentialsSchema = z.object({
   email: z.email('Enter an email like name@example.com.'),
   password: z.string().min(1, 'Enter your password.'),
@@ -26,6 +29,9 @@ const credentialsSchema = z.object({
 
 export function SignInPage() {
   const navigate = useNavigate()
+  const accountDeleted =
+    (useLocation().state as Partial<typeof accountDeletedState> | null)
+      ?.accountDeleted === true
   const signIn = useSessionMutation(
     (credentials: Credentials) =>
       call(api.POST('/api/session', { body: credentials })),
@@ -75,6 +81,15 @@ export function SignInPage() {
         </div>
         <PageTitle id={titleId}>Sign in</PageTitle>
       </header>
+
+      {accountDeleted && (
+        <p
+          role="status"
+          className="m-0 rounded-xl bg-income/12 px-3.5 py-3 text-sm font-medium text-income"
+        >
+          Your account and its data were deleted.
+        </p>
+      )}
 
       <form
         aria-labelledby={titleId}

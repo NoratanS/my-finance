@@ -42,7 +42,7 @@ RSpec.describe "Password", type: :request do
         end
 
         run_test! do |response|
-          expect(response.parsed_body["errors"]).to eq("current_password" => [ "That isn’t your current password." ])
+          expect(response.parsed_body["errors"]).to eq("current_password" => [ "That’s not your current password." ])
         end
       end
 
@@ -105,7 +105,7 @@ RSpec.describe "Password", type: :request do
       patch "/api/password", params: { current_password: "correct horse\u0000battery", password: "a long and quiet evening" }, as: :json
 
       expect([ response.status, response.parsed_body["errors"] ])
-        .to eq([ 422, { "current_password" => [ "That isn’t your current password." ] } ])
+        .to eq([ 422, { "current_password" => [ "That’s not your current password." ] } ])
     end
 
     it "keeps the old password and the other sessions after a wrong current password" do

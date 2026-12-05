@@ -49,6 +49,14 @@ class ApplicationController < ActionController::API
     render_problem :conflict, "Another change got in the way. Try again.", type: "try-again"
   end
 
+  # A write for a user whose account was deleted while it waited on the user row (User#delete_account! holds it FOR
+  # UPDATE): only a gone user fails an FK to users, so it's an ended session, like the next request would find.
+  rescue_from ActiveRecord::InvalidForeignKey do |invalid|
+    raise invalid unless invalid.message.include?('table "users"')
+
+    render_problem :unauthorized, "Sign in to continue"
+  end
+
   rescue_from ActiveRecord::RecordInvalid do |invalid|
     render_problem :unprocessable_content, "Check the highlighted fields", errors: invalid.record.errors.to_hash
   end

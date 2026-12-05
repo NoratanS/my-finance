@@ -4,6 +4,7 @@ import { pageHeaderLineClass } from '@/components/ui/textStyles'
 import { sessionQueries } from '@/features/auth/sessionQueries'
 import { AdminSection } from '@/features/settings/AdminSection'
 import { DataSection } from '@/features/settings/DataSection'
+import { DeleteAccountSection } from '@/features/settings/DeleteAccountSection'
 import { LedgerSection } from '@/features/settings/LedgerSection'
 import { PasswordSection } from '@/features/settings/PasswordSection'
 
@@ -24,7 +25,7 @@ export function SettingsPage() {
         />
         <PasswordSection email={session.email} />
         <DataSection />
-        {session.admin && <AdminSection />}
+        {session.admin ? <AdminSection /> : <DeleteAccountSection />}
       </div>
     </>
   )

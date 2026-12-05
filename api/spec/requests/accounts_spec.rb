@@ -62,6 +62,129 @@ RSpec.describe "Account", type: :request do
         run_test!
       end
     end
+
+    delete "Deletes the signed-in user's account and everything in their ledger, then signs them out (not the admin)" do
+      tags "Account"
+      operationId "deleteAccount"
+      consumes "application/json"
+      produces "application/problem+json"
+      parameter name: :deletion, in: :body, schema: {
+        type: :object,
+        properties: { current_password: { type: :string } },
+        required: %w[ current_password ]
+      }
+
+      response "204", "the account, its ledger and its sessions are gone, and the cookie is cleared" do
+        let(:deletion) { { current_password: "correct horse battery" } }
+
+        before do
+          marta = create(:user, email: "marta@example.com", password: "correct horse battery")
+          create(:transaction, user: marta)
+          sign_in_as marta, password: "correct horse battery"
+        end
+
+        run_test! do
+          cleared = cookies[:session_id]
+          post "/api/session", params: { email: "marta@example.com", password: "correct horse battery" }, as: :json
+
+          expect([ cleared, User.exists?(email: "marta@example.com"), Session.count, Transaction.count, response.status ])
+            .to eq([ "", false, 0, 0, 401 ])
+        end
+      end
+
+      response "422", "the current password is wrong, or the account is the admin's; nothing is deleted" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:deletion) { { current_password: "wrong horse battery" } }
+
+        before { sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery" }
+
+        run_test! do |response|
+          expect([ response.parsed_body["errors"], User.count ]).to eq([ { "current_password" => [ "That’s not your current password." ] }, 1 ])
+        end
+      end
+
+      response "400", "the current password is missing, blank or not a string" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:deletion) { {} }
+
+        before { sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery" }
+
+        run_test! { expect(User.count).to eq(1) }
+      end
+
+      response "401", "no session" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:deletion) { { current_password: "correct horse battery" } }
+
+        run_test!
+      end
+
+      response "429", "too many attempts from this address" do
+        let(:deletion) { { current_password: "correct horse battery" } }
+
+        before { sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery" }
+
+        it_behaves_like "an attempt limit", -> { delete "/api/account", params: { current_password: "guess" }, as: :json }
+      end
+    end
+  end
+
+  describe "deleting, in detail" do
+    it "refuses the admin, keeping the account and the session" do
+      sign_in_as create(:user, :admin, password: "correct horse battery"), password: "correct horse battery"
+
+      delete "/api/account", params: { current_password: "correct horse battery" }, as: :json
+      refusal = [ response.status, response.parsed_body["errors"] ]
+      get "/api/session"
+
+      expect([ *refusal, response.status ]).to eq([ 422, { "base" => [ "The admin account can’t be deleted." ] }, 200 ])
+    end
+
+    it "signs out the account's other devices too" do
+      marta = create(:user, password: "correct horse battery")
+      sign_in_as marta, password: "correct horse battery"
+      other_device = cookies[:session_id]
+      sign_in_as marta, password: "correct horse battery"
+
+      delete "/api/account", params: { current_password: "correct horse battery" }, as: :json
+      cookies[:session_id] = other_device
+      get "/api/session"
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it "keeps the account once the attempts run out, even with the right password" do
+      sign_in_as create(:user, email: "marta@example.com", password: "correct horse battery"), password: "correct horse battery"
+      10.times { delete "/api/account", params: { current_password: "guess" }, as: :json }
+
+      delete "/api/account", params: { current_password: "correct horse battery" }, as: :json
+
+      expect([ response.status, User.exists?(email: "marta@example.com") ]).to eq([ 429, true ])
+    end
+
+    it "frees the email, so the admin can invite it again" do
+      admin = create(:user, :admin)
+      create(:invite, :accepted, email: "marta@example.com", created_by: admin)
+      sign_in_as create(:user, email: "marta@example.com", password: "correct horse battery"), password: "correct horse battery"
+
+      delete "/api/account", params: { current_password: "correct horse battery" }, as: :json
+
+      expect(Invite.issue!(email: "marta@example.com", by: admin)).to be_persisted
+    end
+
+    it "leaves another user's account and ledger alone" do
+      ola = create(:user, password: "ola's own long password")
+      create(:transaction, user: ola)
+      sign_in_as ola, password: "ola's own long password"
+      olas_session = cookies[:session_id]
+      sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery"
+
+      delete "/api/account", params: { current_password: "correct horse battery" }, as: :json
+      cookies[:session_id] = olas_session
+      get "/api/session"
+
+      expect([ response.status, ola.transactions.count ]).to eq([ 200, 1 ])
+    end
   end
 
   describe "details" do

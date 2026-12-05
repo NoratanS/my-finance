@@ -48,13 +48,14 @@ const shapes = {
 
 // A delete confirmation: the question, what goes with it (children), Cancel first in focus, and Delete. It runs
 // onConfirm once however fast Delete is pressed, offers Try again when it fails, and closes before onDone so focus
-// can leave the modal.
+// can leave the modal. Its content is a form, so Enter in a field among the children confirms too.
 export function ConfirmDialog({
   ref,
   layout,
   title,
   description,
   confirmLabel,
+  confirmDisabled,
   failure,
   onConfirm,
   onDone,
@@ -65,8 +66,11 @@ export function ConfirmDialog({
   title: ReactNode
   description: ReactNode
   confirmLabel: string
+  // Off while the caller waits out a refusal (an attempt limit's Retry-After).
+  confirmDisabled?: boolean
   // What the alert says when onConfirm fails: "Couldn’t delete the budget."
   failure: string
+  // Resolving false means refused, and the children show why (a field error, a wait): it stays open, with no Try again.
   onConfirm: () => Promise<unknown>
   onDone?: () => void
   // What goes with it, under the question. On a phone's sheet it sits between the question's card and Cancel's,
@@ -89,7 +93,7 @@ export function ConfirmDialog({
     setDeleting(true)
     setFailed(false)
     try {
-      await onConfirm()
+      if ((await onConfirm()) === false) return
     } catch {
       setFailed(true)
       return
@@ -109,7 +113,12 @@ export function ConfirmDialog({
       {...backdropProps}
       className={`${dialogClass} ${dialogWidthClass} p-7 ${shape.dialog}`}
     >
-      <div
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault()
+          runConfirm()
+        }}
         className={`flex flex-col gap-4 ${shape.stack}`}
         aria-busy={deleting}
       >
@@ -142,9 +151,9 @@ export function ConfirmDialog({
             Cancel
           </button>
           <button
-            type="button"
+            type="submit"
+            disabled={confirmDisabled}
             aria-disabled={deleting}
-            onClick={runConfirm}
             className={`${dangerButtonClass} ${shape.confirm}`}
           >
             {deleting ? 'Deleting…' : confirmLabel}
@@ -164,7 +173,7 @@ export function ConfirmDialog({
             </button>
           )}
         </div>
-      </div>
+      </form>
     </dialog>
   )
 }

@@ -2,9 +2,19 @@
 class AccountsController < ApplicationController
   SETTINGS = %i[ currency time_zone ].freeze
 
+  limit_attempts only: :destroy
+
   def update
     Current.user.update!(settings)
     render json: SessionResource.new(Current.user).serialize
+  end
+
+  # Leaving for good, with the current password (grilling 37–40). The session row went with the account, so only the
+  # cookie is left to clear.
+  def destroy
+    Current.user.delete_account!(current_password: expect_string(:current_password))
+    cookies.delete(:session_id)
+    head :no_content
   end
 
   private

@@ -54,7 +54,7 @@ RSpec.describe User do
         invalid.record.errors.to_hash
       end
 
-      expect(messages).to all(eq(current_password: [ "That isn’t your current password." ]))
+      expect(messages).to all(eq(current_password: [ "That’s not your current password." ]))
     end
   end
 
