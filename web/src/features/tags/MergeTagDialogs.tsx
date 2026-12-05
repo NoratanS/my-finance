@@ -185,15 +185,20 @@ export function MergeConfirmDialog({
     ref.current?.close()
   }
   const merging = mergeTag.isPending
+  // Set in the click itself, as ConfirmDialog does: isPending from render would let a second click in the same tick through.
+  const inFlight = useRef(false)
   const confirm = () => {
-    if (!target || merging) return
+    if (!target || inFlight.current) return
+    inFlight.current = true
     // A 404 means a tag is gone: retrying can't help, so the picker opens again. A promise, not mutate's callbacks:
     // the merge closes the details this dialog sits in, and only the promise still settles once they are gone.
     mergeTag.mutateAsync(target.id).then(
       () => {
+        inFlight.current = false
         onMerged(target)
       },
       (error: unknown) => {
+        inFlight.current = false
         if (isNotFound(error)) onTargetGone()
       },
     )

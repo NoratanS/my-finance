@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw'
 import { expect, test } from 'vitest'
 import type { RequestBody } from '@/api/client'
@@ -754,6 +754,49 @@ test('after a merge, focus moves to the kept tag’s card and a status says so',
   expect(tagsStatus()).toHaveTextContent(
     'Merged “Restaurant” into “Eating out”.',
   )
+})
+
+test('two clicks on Merge tags in one tick send one merge', async () => {
+  let merges = 0
+  const { state: detail, handler } = tagDetailUntilGone(restaurant.id, 3)
+  server.use(
+    signedInAs(),
+    carryingBoth(0),
+    tagsListed([restaurant, alcohol, eatingOut]),
+    handler,
+    http.post('/api/tags/:tagId/merges', async () => {
+      merges += 1
+      await delay(50)
+      detail.gone = true
+      server.use(tagsListed([alcohol, { ...eatingOut, transaction_count: 3 }]))
+      return HttpResponse.json<Tag>(eatingOut, { status: 201 })
+    }),
+  )
+  const { user } = renderApp('/tags?tag=7')
+  const menu = await openTagMenu(user, 'Restaurant')
+  await user.click(within(menu).getByRole('menuitem', { name: 'Merge into…' }))
+  const picker = screen.getByRole('dialog', {
+    name: 'Merge “Restaurant” into…',
+  })
+  await user.selectOptions(
+    within(picker).getByLabelText('Tag to keep'),
+    'Eating out',
+  )
+  await user.click(within(picker).getByRole('button', { name: 'Continue' }))
+  const confirm = within(screen.getByRole('alertdialog')).getByRole('button', {
+    name: 'Merge tags',
+  })
+
+  // Both in one act, so no render lands between them: a guard read from render state would let the second through.
+  act(() => {
+    fireEvent.click(confirm)
+    fireEvent.click(confirm)
+  })
+
+  await waitFor(() => {
+    expect(screen.getByRole('link', { name: /^Eating out/ })).toHaveFocus()
+  })
+  expect(merges).toBe(1)
 })
 
 test('the merge confirmation counts only the transactions that gain the kept tag', async () => {

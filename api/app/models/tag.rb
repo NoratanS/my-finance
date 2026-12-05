@@ -2,6 +2,27 @@
 class Tag < ApplicationRecord
   COLOURS = %w[ lavender mint sky peach rose butter lilac seafoam ].freeze
 
+  # A table holding a tag: the private step that moves its rows in a merge, what a delete does to them (its FK's
+  # :cascade, or with no FK, as tag ids in jsonb, the private step that lets go of them), and the TagDetail method
+  # counting them for the confirmations.
+  Dependent = Data.define(:table, :merge_step, :on_delete, :detail)
+  # Every one of them, in merge order (merge_into! runs the steps from here, and the lock order needs transaction rows
+  # before subscription rows). spec/models/tag_dependents_spec.rb fails, naming the table, on one the schema has and
+  # this misses; a table holding tag ids in jsonb has no FK to find, so it fails until listed here or in TAG_FREE_JSONB.
+  DEPENDENTS = [
+    Dependent.new(table: "transaction_tags", merge_step: :move_links_to, on_delete: :cascade, detail: :transaction_count),
+    Dependent.new(table: "subscription_tags", merge_step: :move_subscriptions_to, on_delete: :cascade, detail: :subscription_count),
+    Dependent.new(table: "budgets", merge_step: :move_budgets_to, on_delete: :cascade, detail: :budgets)
+  ].freeze
+  # A table that holds tags before the slice covering it lands, by that slice: its guard example runs as pending, so the
+  # trunk stays green between the two and an unexpected pass still fails. A table in neither list fails.
+  PENDING_DEPENDENTS = {
+    # TODO(M6-07): saved plans hold tag ids from M6-06; M6-07 moves this line into DEPENDENTS.
+    "saved_insights" => "M6-07"
+  }.freeze
+  # "table.column" for each jsonb column that holds no tag ids.
+  TAG_FREE_JSONB = [].freeze
+
   # An id sent is gone or another user's; the API answers it apart from a missing record.
   class NotFound < StandardError; end
 
@@ -17,6 +38,9 @@ class Tag < ApplicationRecord
   has_many :budgets # rubocop:disable Rails/HasManyOrHasOneDependent
 
   include TagName
+
+  # The delete steps of dependents no FK cascades to, before the row goes.
+  before_destroy { DEPENDENTS.reject { it.on_delete == :cascade }.each { send(it.on_delete) } }
 
   validates :colour, inclusion: { in: COLOURS }, allow_nil: true
 
@@ -46,9 +70,7 @@ class Tag < ApplicationRecord
     refuse_merging_into_itself(target)
     transaction do
       lock_with(target)
-      move_links_to(target)
-      move_subscriptions_to(target)
-      move_budgets_to(target)
+      DEPENDENTS.each { send(it.merge_step, target) }
       destroy!
     end
     target.with_totals

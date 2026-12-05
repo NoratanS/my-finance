@@ -3,6 +3,23 @@ import type { components } from '@/api/schema'
 type TagDetail = components['schemas']['TagDetail']
 type TagBudget = components['schemas']['TagBudget']
 
+// What a tag holds, as Tag::DEPENDENTS lists it: the table, the noun a row of the confirmations uses, and the
+// TagDetail field counting it. tagDependents.test.ts fails on a TagDetail *_count missing here: deleteLines and
+// mergeOutcome below then need its row.
+export const tagDependents = [
+  {
+    table: 'transaction_tags',
+    noun: 'transaction',
+    detail: 'transaction_count',
+  },
+  {
+    table: 'subscription_tags',
+    noun: 'subscription',
+    detail: 'subscription_count',
+  },
+  { table: 'budgets', noun: 'budget', detail: 'budgets' },
+] as const satisfies { table: string; noun: string; detail: keyof TagDetail }[]
+
 // One row of a delete or merge confirmation: how many of something the tag holds, then what happens to them.
 export type CountLine = { noun: string; count: number; says: string }
 
