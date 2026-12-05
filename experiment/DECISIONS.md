@@ -47,3 +47,5 @@ Calls the run made on the owner's behalf. One line each: `<date> · <where> · <
 - 2026-12-05 · M5 subscriptions · A subscription doesn't lock the currency; the first payment's transaction does — currency_locked doubles as "has transactions" for the Transactions and FirstRun empty states.
 - 2026-12-05 · M5 subscriptions · Tag merge moves subscriptions to the target and the merge/delete dialogs gain a subscription count line; transactions from a subscription show "From a subscription" under the description — PRD #48 hid both canvas items until M5.
 - 2026-12-05 · M2-01 · The transaction row menu is phone-only, so its before/after screenshot is taken at 390 instead of 1440 — the slice's 1440 criterion can't show it.
+- 2026-12-05 · M2-01 · The transaction row menu is phone-only, so its before/after screenshot is taken at 390 instead of 1440 — the slice's 1440 criterion can't show it.
+- 2026-12-05 · M2-03 · One PlusIcon glyph (the 14-box path five of six copies share); TransactionsPage's 16-box phone Add plus adopts it, about 0.3px heavier at 18px — #103 calls it a copy, so there is no variant.

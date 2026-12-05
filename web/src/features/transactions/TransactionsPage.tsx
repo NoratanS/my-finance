@@ -10,6 +10,8 @@ import type { components } from '@/api/schema'
 import { primaryButtonClass } from '@/components/ui/buttonStyles'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { RetryAlert } from '@/components/ui/RetryAlert'
+import { pageHeaderLineClass } from '@/components/ui/textStyles'
+import { PlusIcon } from '@/components/ui/PlusIcon'
 import { sessionQueries } from '@/features/auth/sessionQueries'
 import { tagQueries } from '@/features/tags/tagQueries'
 import { BulkTagging } from '@/features/transactions/BulkTagging'
@@ -163,24 +165,12 @@ export function TransactionsPage() {
             }}
             className={`${addButtonClass} flex-none max-md:size-11 max-md:p-0 md:col-start-2 md:row-span-2 md:row-start-1`}
           >
-            <svg
-              aria-hidden="true"
-              width="18"
-              height="18"
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              className="md:hidden"
-            >
-              <path d="M8 2.5v11M2.5 8h11" />
-            </svg>
+            <PlusIcon size={18} className="md:hidden" />
             <span className="max-md:sr-only">Add transaction</span>
           </button>
         }
       >
-        <div className="text-[13px] font-semibold tracking-[0.01em] text-text-muted max-md:hidden md:row-start-1">
+        <div className={`${pageHeaderLineClass} max-md:hidden md:row-start-1`}>
           {period && formatPeriod(period)}
         </div>
       </PageHeader>

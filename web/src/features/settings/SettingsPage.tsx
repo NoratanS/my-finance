@@ -1,5 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { pageHeaderLineClass } from '@/components/ui/textStyles'
 import { sessionQueries } from '@/features/auth/sessionQueries'
 import { AdminSection } from '@/features/settings/AdminSection'
 import { LedgerSection } from '@/features/settings/LedgerSection'
@@ -10,7 +11,7 @@ export function SettingsPage() {
   return (
     <>
       <PageHeader title="Settings" className="flex flex-col gap-1">
-        <div className="text-[13px] font-semibold tracking-[0.01em] text-text-muted max-md:px-1">
+        <div className={`${pageHeaderLineClass} max-md:px-1`}>
           {session.email}
         </div>
       </PageHeader>

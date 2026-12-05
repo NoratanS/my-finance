@@ -11,7 +11,11 @@ import {
 import { PageHeader } from '@/components/ui/PageHeader'
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import { useModal } from '@/components/ui/useModal'
-import { sectionTitleClass } from '@/components/ui/textStyles'
+import {
+  pageHeaderLineClass,
+  sectionTitleClass,
+} from '@/components/ui/textStyles'
+import { PlusIcon } from '@/components/ui/PlusIcon'
 import { sessionQueries } from '@/features/auth/sessionQueries'
 import { NewTagDialog } from '@/features/tags/NewTagDialog'
 import { DeleteGroupDialog } from '@/features/tags/DeleteGroupDialog'
@@ -88,7 +92,7 @@ export function TagsPage() {
               }}
               className={`${tintedButtonClass} inline-flex flex-none items-center justify-center gap-2 max-md:size-11 max-md:p-0 md:col-start-3 md:row-span-2 md:row-start-1 lg:col-start-4`}
             >
-              {plusIcon}
+              <PlusIcon />
               <span className="max-md:sr-only">New tag</span>
             </button>
           )
@@ -120,7 +124,9 @@ export function TagsPage() {
           )
         }
       >
-        <div className="col-start-1 row-start-1 self-center px-1 text-[13px] font-semibold tracking-[0.01em] text-text-muted md:mb-1 md:self-end md:px-0">
+        <div
+          className={`${pageHeaderLineClass} col-start-1 row-start-1 self-center px-1 md:mb-1 md:self-end md:px-0`}
+        >
           {tags && groups
             ? empty
               ? 'No tags yet'
@@ -335,7 +341,7 @@ function NoTags({
         onClick={onNewTag}
         className={`${primaryButtonClass} mt-1 inline-flex min-h-11 items-center justify-center gap-2 px-5 text-sm`}
       >
-        {plusIcon}
+        <PlusIcon />
         New tag
       </button>
       {untaggedCount > 0 && (
@@ -370,18 +376,3 @@ function TagsLoading() {
     </section>
   )
 }
-
-const plusIcon = (
-  <svg
-    aria-hidden="true"
-    width="14"
-    height="14"
-    viewBox="0 0 14 14"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-  >
-    <path d="M7 2v10M2 7h10" />
-  </svg>
-)

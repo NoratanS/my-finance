@@ -1,6 +1,7 @@
 import { type FocusEvent, useId, useRef, useState } from 'react'
 import { CloseIcon } from '@/components/ui/CloseIcon'
 import { floatingClass } from '@/components/ui/floatingStyles'
+import { PlusIcon } from '@/components/ui/PlusIcon'
 import type { components } from '@/api/schema'
 import { TagDot } from '@/features/tags/TagDot'
 import { tagLimit, tagLimitReached } from '@/features/tags/tagLimit'
@@ -8,21 +9,6 @@ import { matchesSearch } from '@/lib/search'
 import { aToZ } from '@/lib/tagOrder'
 
 type Tag = components['schemas']['Tag']
-
-const plusIcon = (
-  <svg
-    aria-hidden="true"
-    width="12"
-    height="12"
-    viewBox="0 0 14 14"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-  >
-    <path d="M7 2v10M2 7h10" />
-  </svg>
-)
 
 const triggerClass =
   'press inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-dashed border-white/22 bg-transparent px-3.5 text-sm text-text-muted disabled:cursor-not-allowed disabled:opacity-50'
@@ -100,7 +86,7 @@ export function TagFilterPicker({
           }}
           className={triggerClass}
         >
-          {plusIcon}
+          <PlusIcon size={12} />
           {value.length === 0 && 'Filter by tag'}
         </button>
         {open && (
