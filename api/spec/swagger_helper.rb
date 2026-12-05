@@ -153,9 +153,11 @@ RSpec.configure do |config|
             properties: {
               # Every transaction dated in the month.
               totals: { "$ref" => "#/components/schemas/Totals" },
-              transaction_count: { type: :integer }
+              transaction_count: { type: :integer },
+              # The 8 newest of any month, newest first, as the list orders them.
+              recent: { type: :array, items: { "$ref" => "#/components/schemas/Transaction" } }
             },
-            required: %w[ totals transaction_count ],
+            required: %w[ totals transaction_count recent ],
             additionalProperties: false
           },
           TagColour: { type: :string, enum: Tag::COLOURS },

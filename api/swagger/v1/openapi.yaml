@@ -148,7 +148,7 @@ paths:
       responses:
         '200':
           description: the month's totals and transaction count, the 1st and the last
-            day included
+            day included, and the newest transactions
           content:
             application/json:
               schema:
@@ -1823,9 +1823,14 @@ components:
           "$ref": "#/components/schemas/Totals"
         transaction_count:
           type: integer
+        recent:
+          type: array
+          items:
+            "$ref": "#/components/schemas/Transaction"
       required:
       - totals
       - transaction_count
+      - recent
       additionalProperties: false
     TagColour:
       type: string

@@ -1,16 +1,18 @@
-import { act, screen } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import type { components } from '@/api/schema'
 import { server } from '@/test/server'
 import { renderApp } from '@/test/renderApp'
 import { signedInAs, type Problem } from '@/test/sessionHandlers'
+import { row } from '@/test/transactionHandlers'
 
 type Dashboard = components['schemas']['Dashboard']
 
 const october: Dashboard = {
   totals: { expense: 428_640, income: 820_000, net: 391_360 },
   transaction_count: 37,
+  recent: [],
 }
 
 // Answers every month with `dashboard`, and keeps the months asked for.
@@ -87,6 +89,7 @@ test('a net below zero carries its minus', async () => {
     dashboardOf({
       totals: { expense: 14_260, income: 0, net: -14_260 },
       transaction_count: 1,
+      recent: [],
     }).handler,
   )
 
@@ -103,6 +106,7 @@ test('a month with nothing yet shows zeros, not first run', async () => {
     dashboardOf({
       totals: { expense: 0, income: 0, net: 0 },
       transaction_count: 0,
+      recent: [],
     }).handler,
   )
 
@@ -202,4 +206,99 @@ test('a background refresh that fails keeps the figures already shown', async ()
     '+3 913,60 PLN',
   )
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+// Today is 12 October 2026 in the user's zone, so a date from 2025 carries its year.
+function inOctober2026() {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-10-12T10:00:00Z'))
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+}
+
+const groceries = { id: 1, name: 'Groceries', colour: null }
+const biedronka = { id: 2, name: 'Biedronka', colour: null }
+
+test('recent transactions list the newest rows with their tags A–Z, date and signed amount', async () => {
+  inOctober2026()
+  server.use(
+    signedInAs({ currency_locked: true }),
+    dashboardOf({
+      ...october,
+      recent: [
+        row(1, 'Weekly groceries', {
+          amount: 8_640,
+          date: '2026-10-10',
+          tags: [groceries, biedronka],
+        }),
+        row(2, 'October salary', {
+          amount: 820_000,
+          kind: 'income',
+          date: '2026-10-05',
+        }),
+        row(3, '', { amount: 5_820, date: '2025-12-02' }),
+      ],
+    }).handler,
+  )
+
+  renderApp('/')
+
+  const card = await screen.findByRole('region', {
+    name: 'Recent transactions',
+  })
+  const rows = within(card).getAllByRole('listitem')
+  expect(rows.map((each) => each.textContent)).toEqual([
+    'Weekly groceriesBiedronka · Groceries · 10 Oct−86,40 PLN',
+    'October salaryNo tags · 5 Oct+8 200,00 PLN',
+    'No descriptionNo tags · 2 Dec 2025−58,20 PLN',
+  ])
+  expect(within(card).getByText('+8 200,00 PLN')).toHaveClass('text-income')
+  expect(within(card).getByText('No description')).toHaveClass(
+    'text-text-muted',
+  )
+})
+
+test('a recent row opens its month’s transactions, and View all opens all time', async () => {
+  inOctober2026()
+  server.use(
+    signedInAs({ currency_locked: true }),
+    dashboardOf({
+      ...october,
+      recent: [
+        row(1, 'Weekly groceries', { date: '2026-10-10' }),
+        row(2, 'Prescription', { date: '2025-12-02' }),
+      ],
+    }).handler,
+  )
+
+  renderApp('/')
+
+  const card = await screen.findByRole('region', {
+    name: 'Recent transactions',
+  })
+  expect(
+    within(card).getByRole('link', { name: /Weekly groceries/ }),
+  ).toHaveAttribute('href', '/transactions?period=2026-10')
+  expect(
+    within(card).getByRole('link', { name: /Prescription/ }),
+  ).toHaveAttribute('href', '/transactions?period=2025-12')
+  expect(within(card).getByRole('link', { name: 'View all' })).toHaveAttribute(
+    'href',
+    '/transactions?period=all',
+  )
+})
+
+test('with no recent transactions the card is left out, not drawn empty', async () => {
+  server.use(
+    signedInAs({ currency_locked: true }),
+    dashboardOf(october).handler,
+  )
+
+  renderApp('/')
+
+  await screen.findByRole('region', { name: 'This month' })
+  expect(
+    screen.queryByRole('region', { name: 'Recent transactions' }),
+  ).not.toBeInTheDocument()
 })

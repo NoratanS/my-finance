@@ -506,6 +506,7 @@ export interface components {
         Dashboard: {
             totals: components["schemas"]["Totals"];
             transaction_count: number;
+            recent: components["schemas"]["Transaction"][];
         };
         /** @enum {string} */
         TagColour: "lavender" | "mint" | "sky" | "peach" | "rose" | "butter" | "lilac" | "seafoam";
@@ -811,7 +812,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description the month's totals and transaction count, the 1st and the last day included */
+            /** @description the month's totals and transaction count, the 1st and the last day included, and the newest transactions */
             200: {
                 headers: {
                     [name: string]: unknown;

@@ -7,6 +7,7 @@ import { DashboardLoading } from '@/features/dashboard/DashboardLoading'
 import { dashboardQueries } from '@/features/dashboard/dashboardQueries'
 import { FirstRun } from '@/features/dashboard/FirstRun'
 import { MonthSummaryCard } from '@/features/dashboard/MonthSummaryCard'
+import { RecentTransactions } from '@/features/dashboard/RecentTransactions'
 import { formatCalendarMonth, todayIn } from '@/lib/dates'
 
 export function DashboardPage() {
@@ -31,10 +32,23 @@ export function DashboardPage() {
         // A stack of cards in Main's order; each card branches on its own data, so later ones mount beside these.
         <>
           {dashboard.data ? (
-            <MonthSummaryCard
-              dashboard={dashboard.data}
-              currency={session.currency}
-            />
+            <>
+              <MonthSummaryCard
+                dashboard={dashboard.data}
+                currency={session.currency}
+              />
+              {/* Empty only for the moment between deleting the last one and first run's refetch. */}
+              {dashboard.data.recent.length > 0 && (
+                // Main's wrapping row: Budgets (M4) joins Recent here.
+                <div className="flex flex-wrap items-start gap-[24px]">
+                  <RecentTransactions
+                    recent={dashboard.data.recent}
+                    currency={session.currency}
+                    year={month.slice(0, 4)}
+                  />
+                </div>
+              )}
+            </>
           ) : dashboard.isError ? (
             // M3's cards share one request, so this one failure stands in for them all; a failed refresh keeps the figures.
             <div className="rounded-3xl bg-surface p-6">
