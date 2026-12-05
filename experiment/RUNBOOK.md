@@ -12,7 +12,7 @@ The orchestrator gives you a lane letter, a worktree path and a slice file `expe
 cd <worktree> && source experiment/bin/lane-env <lane>
 ```
 
-That sets your own databases (`DB_SUFFIX`), Rails port `API_PORT`, Vite port `VITE_PORT` and `PW_SESSION`. Other lanes run beside you, so use only your own ports and databases. Run Rails with `bin/rails server -p $API_PORT`, Vite with `npm run dev` (it reads both ports) and the browser with `playwright-cli -s=$PW_SESSION`. Kill only the processes you started. Wrap every `npm test` run: `flock $WEB_SUITE_LOCK npm test ...`.
+That sets your own databases (`DB_SUFFIX`), Rails port `API_PORT`, Vite port `VITE_PORT` and `PW_SESSION`. Other lanes run beside you, so use only your own ports and databases. Run Rails with `bin/rails server -p $API_PORT`, Vite with `npm run dev` (it reads both ports) and the browser with `playwright-cli -s=$PW_SESSION`. Stop only the processes you started, by the PID you saved when starting them (`pkill` by name reaches other lanes). Wrap every `npm test` run: `flock $WEB_SUITE_LOCK npm test ...`.
 
 ## Steps
 
