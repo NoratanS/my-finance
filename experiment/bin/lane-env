@@ -4,6 +4,8 @@
 case "${1:?lane: a, b, c or main}" in
   main) n=0 ;; a) n=1 ;; b) n=2 ;; c) n=3 ;; *) echo "unknown lane $1" >&2; return 1 ;;
 esac
+# Puts the pinned Ruby and Node first on PATH (the shell may carry older ones).
+eval "$(mise env -s bash)"
 export LANE="$1"
 export DB_SUFFIX="_exp_$1"
 export API_PORT=$((3010 + n))
