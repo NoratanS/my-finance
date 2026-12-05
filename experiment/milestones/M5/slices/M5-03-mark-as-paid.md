@@ -56,3 +56,6 @@ ADR 0007's call ("'Mark as paid' records the transaction and moves the next char
 
 ## Out of scope
 Undo, skipping a charge, paying early (grilling 14, 18). Edit, Delete, Pause and Cancel menu items (M5-04, M5-05).
+
+## Orchestrator notes (from the M5-01 bug-hunt)
+- Nothing in the models stops a subscription_tag linking to another user's tag, or a transaction taking another user's subscription_id (proven in a runner). Every write here loads tags and subscriptions through `Current.user`, and a request spec proves another user's tag or subscription id gets a 404.

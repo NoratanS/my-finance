@@ -41,3 +41,6 @@ Touches: `api/app/models/subscription.rb` (status changes), `api/app/models/char
 
 ## Out of scope
 Tag merge/delete (M5-06).
+
+## Orchestrator notes
+- A user whose subscriptions are all cancelled currently sees "No subscriptions yet" (SubscriptionsPage.tsx:43). Fix that here.

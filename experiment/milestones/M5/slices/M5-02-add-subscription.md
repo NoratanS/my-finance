@@ -29,3 +29,6 @@ At ≥ md the form is the inline "Add subscription" card in the right column. At
 
 ## Out of scope
 Editing (M5-04: reuses this form), Mark as paid (M5-03).
+
+## Orchestrator notes (from the M5-01 bug-hunt)
+- Nothing in the models stops a subscription_tag linking to another user's tag, or a transaction taking another user's subscription_id (proven in a runner). Every write here loads tags and subscriptions through `Current.user`, and a request spec proves another user's tag or subscription id gets a 404.
