@@ -31,6 +31,7 @@ export function TagFilterPicker({
   label = 'Filter by tag',
   hint = 'Shows transactions that carry all chosen tags.',
   startOpen = false,
+  pickedOrder = false,
 }: {
   tags: Tag[]
   value: number[]
@@ -49,13 +50,17 @@ export function TagFilterPicker({
   hint?: string
   // Shown at once, its search focused: the picker is what the button that revealed it asked for.
   startOpen?: boolean
+  // Chips in the order picked rather than A–Z, where the order means something (Insights' "Tags I pick", whose title
+  // and table follow it).
+  pickedOrder?: boolean
 }) {
   const [open, setOpen] = useState(startOpen)
   const [query, setQuery] = useState('')
   const trigger = useRef<HTMLButtonElement>(null)
   const pickerId = useId()
 
-  const chosen = aToZ(tags.filter((tag) => value.includes(tag.id)))
+  const picked = value.flatMap((id) => tags.filter((tag) => tag.id === id))
+  const chosen = pickedOrder ? picked : aToZ(picked)
   const options = aToZ(tags.filter((tag) => matchesSearch(tag.name, query)))
   const full = value.length >= limit
   const listbox = useActiveOption(options.length)

@@ -959,9 +959,11 @@ test('after a group is deleted, the saved insight splitting by it opens to the g
       return new HttpResponse(null, { status: 204 })
     }),
   )
+  // Leaving out the starters' look at which tags share transactions (split by tags).
+  const runs = () => insight.asked.filter((each) => each.split !== 'tags')
   const { user, router } = renderApp('/insights?saved=5')
   await waitFor(() => {
-    expect(insight.asked).toEqual([byOccasion])
+    expect(runs()).toEqual([byOccasion])
   })
   await act(() => router.navigate('/tags'))
 
@@ -982,7 +984,7 @@ test('after a group is deleted, the saved insight splitting by it opens to the g
       name: 'The group “Occasions” no longer exists',
     }),
   ).toBeInTheDocument()
-  expect(insight.asked).toEqual([byOccasion])
+  expect(runs()).toEqual([byOccasion])
 })
 
 const groupSelect = (dialog: HTMLElement) =>

@@ -27,6 +27,8 @@ export function ResultTable({
   format: (minor: number) => string
 }) {
   const amountClass = `${cellClass} text-right whitespace-nowrap tabular-nums`
+  // Forecast rows sit under a heavier line, and the total says it counts the actual months alone.
+  const ahead = periods.findIndex((period) => period.forecast)
   return (
     <div className="-mx-3 overflow-x-auto">
       <table className="w-full border-collapse">
@@ -50,7 +52,14 @@ export function ResultTable({
         </thead>
         <tbody>
           {periods.map((period, index) => (
-            <tr key={period.key} className="border-t border-divider">
+            <tr
+              key={period.key}
+              className={
+                index === ahead
+                  ? 'border-t-2 border-dashed border-white/22'
+                  : 'border-t border-divider'
+              }
+            >
               <th
                 scope="row"
                 className={`${cellClass} text-left font-normal whitespace-nowrap`}
@@ -69,7 +78,7 @@ export function ResultTable({
         <tfoot>
           <tr className="border-t border-divider font-semibold">
             <th scope="row" className={`${cellClass} text-left`}>
-              Total
+              {ahead === -1 ? 'Total' : 'Total (actual)'}
             </th>
             {series.map((each) => (
               <td key={each.tag?.id ?? each.kind} className={amountClass}>

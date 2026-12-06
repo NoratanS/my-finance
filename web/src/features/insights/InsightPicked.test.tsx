@@ -57,10 +57,13 @@ test('picked tags each get a row with their own colour, then None of these in gr
   renderApp('/insights?tag_ids=7&split=tags&split_tag_ids=21&split_tag_ids=22')
 
   await resultHeading('Food: Lidl vs Biedronka')
-  expect(insight.asked[0]).toMatchObject({
-    split: 'tags',
-    split_tag_ids: [21, 22],
-  })
+  expect(insight.asked).toContainEqual(
+    expect.objectContaining({
+      tag_ids: [7],
+      split: 'tags',
+      split_tag_ids: [21, 22],
+    }),
+  )
   expect(
     within(plan()).getByText(
       'Spend tagged Food · split by tags I pick · last 3 months',
@@ -156,6 +159,13 @@ test('Tags I pick counts the picks, refuses a ninth, and Run puts them in the ad
     await user.click(within(picker).getByRole('option', { name }))
 
   expect(within(plan()).getByText('8 of 8')).toBeInTheDocument()
+  // The chips keep the picked order, as the title and table do.
+  expect(
+    within(plan())
+      .getAllByRole('button', { name: /^Remove split tag/ })
+      .slice(0, 2)
+      .map((chip) => chip.getAttribute('aria-label')),
+  ).toEqual(['Remove split tag Tag 2', 'Remove split tag Tag 1'])
   expect(within(picker).getByRole('option', { name: 'Tag 9' })).toHaveAttribute(
     'aria-disabled',
     'true',
@@ -211,12 +221,16 @@ test('Which of two tags costs more? fills the plan with the two most-spent tags,
   expect(
     within(plan()).queryByRole('button', { name: /^Remove tag/ }),
   ).not.toBeInTheDocument()
-  expect(insight.asked).toHaveLength(1)
+  expect(insight.asked).not.toContainEqual(
+    expect.objectContaining({ split_tag_ids: [7, 21], interval: 'month' }),
+  )
   expect(within(result()).getByRole('heading')).toHaveTextContent('Spend')
 
   await user.click(within(plan()).getByRole('button', { name: 'Run' }))
 
   await resultHeading('Spend: Food vs Lidl, monthly')
+  // The Plan stays mounted through Run, so Run keeps focus.
+  expect(within(plan()).getByRole('button', { name: 'Run' })).toHaveFocus()
 })
 
 test('Income vs spending fills Net, no tags, per month, last 12 months', async () => {
@@ -259,7 +273,7 @@ test('a starter needing a group is off with no groups', async () => {
       ['How much do I spend on one tag?', true],
       ["Where does a tag's money go?", false],
       ['Which of two tags costs more?', true],
-      ['What do two tags cost together?', true],
+      ['What do two tags cost together?', false],
       ['Income vs spending', true],
     ])
   })
@@ -367,4 +381,139 @@ test('starters offer the page’s retry when the tags fail to load', async () =>
       name: /Which of two tags costs more\?/,
     }),
   ).toBeEnabled()
+})
+
+test('the two starters about shared transactions pick from the top tag’s spend split by the other spending tags', async () => {
+  const shops = tagGroup(5, 'Shops')
+  const places = tagGroup(6, 'Places')
+  const grouped = [
+    { ...food, group_id: 6 },
+    { ...lidl, group_id: 5 },
+    { ...biedronka, group_id: 5 },
+  ]
+  const insight = insightAnswered((asked) =>
+    asked.split === 'tags' && asked.tag_ids[0] === 7
+      ? {
+          total: 295_000,
+          transaction_count: 12,
+          series: [
+            seriesOf(chip(lidl), 0),
+            seriesOf(chip(biedronka), 40_000),
+            seriesOf(null, 255_000),
+          ],
+        }
+      : {},
+  )
+  server.use(
+    signedInAs(),
+    tagsListed(grouped, {}, [places, shops]),
+    insight.handler,
+  )
+  const { user } = renderApp('/insights')
+  await resultHeading('Spend')
+  await waitFor(() => {
+    expect(startersEnabled()).toEqual([
+      ['How much do I spend on one tag?', true],
+      ["Where does a tag's money go?", true],
+      ['Which of two tags costs more?', true],
+      ['What do two tags cost together?', true],
+      ['Income vs spending', true],
+    ])
+  })
+  expect(insight.asked).toContainEqual(
+    expect.objectContaining({
+      tag_ids: [7],
+      split: 'tags',
+      split_tag_ids: [21, 22],
+      range: 'last_3_months',
+      interval: 'total',
+    }),
+  )
+
+  await user.click(
+    within(starters()).getByRole('button', { name: /money go\?/ }),
+  )
+  expect(
+    within(plan()).getByRole('button', { name: 'Remove tag Food' }),
+  ).toBeInTheDocument()
+  expect(
+    within(plan()).getByRole('combobox', { name: 'Tag group' }),
+  ).toHaveDisplayValue('Shops')
+
+  await user.click(
+    within(starters()).getByRole('button', { name: /cost together\?/ }),
+  )
+  expect(
+    within(plan()).getByRole('button', { name: 'Remove tag Biedronka' }),
+  ).toBeInTheDocument()
+  expect(
+    within(plan()).getByRole('button', { name: 'Remove tag Food' }),
+  ).toBeInTheDocument()
+})
+
+test('with no spending tag sharing the top tag’s transactions, those two starters are off and say why', async () => {
+  server.use(
+    signedInAs(),
+    tagsListed([{ ...food, group_id: 5 }, lidl], {}, [
+      tagGroup(5, 'Shops'),
+      tagGroup(6, 'Places'),
+    ]),
+    insightAnswered().handler,
+  )
+  renderApp('/insights')
+  await resultHeading('Spend')
+
+  await waitFor(() => {
+    expect(
+      within(starters()).getByRole('button', { name: /money go\?/ }),
+    ).toHaveTextContent(
+      'Needs a tag whose transactions also carry another group’s tag.',
+    )
+  })
+  expect(
+    within(starters()).getByRole('button', { name: /money go\?/ }),
+  ).toBeDisabled()
+  expect(
+    within(starters()).getByRole('button', { name: /cost together\?/ }),
+  ).toBeDisabled()
+  expect(
+    within(starters()).getByRole('button', { name: /cost together\?/ }),
+  ).toHaveTextContent('Needs two tags on the same transactions.')
+})
+
+test('when the top tag shares no transactions, the shared-transaction starters take the next tag that does', async () => {
+  const rent = tag(9, 'Rent', { expense: 500_000 })
+  const insight = insightAnswered((asked) =>
+    asked.split === 'tags' && asked.tag_ids[0] === 7
+      ? {
+          total: 295_000,
+          transaction_count: 3,
+          series: [seriesOf(chip(rent), 0), seriesOf(chip(lidl), 40_000)],
+        }
+      : {},
+  )
+  server.use(
+    signedInAs(),
+    tagsListed([rent, food, { ...lidl, group_id: 5 }], {}, [
+      tagGroup(5, 'Shops'),
+    ]),
+    insight.handler,
+  )
+  const { user } = renderApp('/insights')
+  await resultHeading('Spend')
+  await waitFor(() => {
+    expect(
+      within(starters()).getByRole('button', { name: /cost together\?/ }),
+    ).toBeEnabled()
+  })
+
+  await user.click(
+    within(starters()).getByRole('button', { name: /money go\?/ }),
+  )
+  expect(
+    within(plan()).getByRole('button', { name: 'Remove tag Food' }),
+  ).toBeInTheDocument()
+  expect(
+    within(plan()).getByRole('combobox', { name: 'Tag group' }),
+  ).toHaveDisplayValue('Shops')
 })

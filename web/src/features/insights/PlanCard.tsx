@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useState } from 'react'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import type { components } from '@/api/schema'
 import {
@@ -31,14 +31,21 @@ export function PlanCard({
   tags,
   groups,
   plan,
+  focusFirst = false,
   onRun,
 }: {
   tags: Tag[]
   groups: readonly Group[]
   plan: InsightPlan
+  // A starter filled it: its first control takes focus, as the starter's button is left behind.
+  focusFirst?: boolean
   onRun: (plan: InsightPlan) => void
 }) {
   const [draft, setDraft] = useState(plan)
+  const card = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (focusFirst) card.current?.querySelector('button')?.focus()
+  }, [focusFirst])
   const hintId = useId()
   const forecastHintId = useId()
   // A forecast is of months only (GLOSSARY Forecast), so a draft leaving Per month drops it.
@@ -47,7 +54,11 @@ export function PlanCard({
   const forecastOff = draft.interval !== 'month'
 
   return (
-    <section aria-label="Plan" className={`${insightCardClass} gap-1`}>
+    <section
+      ref={card}
+      aria-label="Plan"
+      className={`${insightCardClass} gap-1`}
+    >
       <h2 className={`${sectionTitleClass} mb-2`}>Plan</h2>
       <PlanRow label="Show" first>
         <div
@@ -135,58 +146,63 @@ export function PlanCard({
         />
       </PlanRow>
       <PlanRow label="Over">
-        {/* One line at every width: on a phone the pair shrinks rather than wraps. */}
-        <div className="flex min-w-0 gap-2 md:gap-3">
-          <select
-            aria-label="Range"
-            value={draft.range}
-            onChange={(event) => {
-              const range = insightRanges.find(
-                (each) => each.range === event.target.value,
-              )?.range
-              if (range)
-                setDraft((latest) => {
-                  const interval = fitInterval(range, latest.interval)
-                  return {
+        {/* Range, Interval and Forecast on one line from a tablet up; on a phone the pair shares a line, shrinking rather
+            than wrapping, and Forecast takes the next. */}
+        <div
+          role="group"
+          aria-label="Over"
+          className="flex min-w-0 flex-1 flex-wrap gap-2 md:gap-3"
+        >
+          <div className="flex min-w-0 gap-2 max-md:basis-full md:contents">
+            <select
+              aria-label="Range"
+              value={draft.range}
+              onChange={(event) => {
+                const range = insightRanges.find(
+                  (each) => each.range === event.target.value,
+                )?.range
+                if (range)
+                  setDraft((latest) => {
+                    const interval = fitInterval(range, latest.interval)
+                    return {
+                      ...latest,
+                      range,
+                      interval,
+                      forecast: fitForecast(interval, latest.forecast),
+                    }
+                  })
+              }}
+              className={selectClass}
+            >
+              {insightRanges.map(({ range, label }) => (
+                <option key={range} value={range}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Interval"
+              value={draft.interval}
+              onChange={(event) => {
+                const interval = intervalsFor(draft.range).find(
+                  (each) => each.interval === event.target.value,
+                )?.interval
+                if (interval)
+                  setDraft((latest) => ({
                     ...latest,
-                    range,
                     interval,
                     forecast: fitForecast(interval, latest.forecast),
-                  }
-                })
-            }}
-            className={selectClass}
-          >
-            {insightRanges.map(({ range, label }) => (
-              <option key={range} value={range}>
-                {label}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Interval"
-            value={draft.interval}
-            onChange={(event) => {
-              const interval = intervalsFor(draft.range).find(
-                (each) => each.interval === event.target.value,
-              )?.interval
-              if (interval)
-                setDraft((latest) => ({
-                  ...latest,
-                  interval,
-                  forecast: fitForecast(interval, latest.forecast),
-                }))
-            }}
-            className={selectClass}
-          >
-            {intervalsFor(draft.range).map(({ interval, label }) => (
-              <option key={interval} value={interval}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                  }))
+              }}
+              className={selectClass}
+            >
+              {intervalsFor(draft.range).map(({ interval, label }) => (
+                <option key={interval} value={interval}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
           <select
             aria-label="Forecast"
             aria-describedby={forecastOff ? forecastHintId : undefined}
@@ -201,12 +217,15 @@ export function PlanCard({
             <option value="false">No forecast</option>
             <option value="true">+3 months</option>
           </select>
-          {forecastOff && (
-            <span id={forecastHintId} className="text-[13px] text-text-muted">
-              Forecast needs “Per month”.
-            </span>
-          )}
         </div>
+        {forecastOff && (
+          <span
+            id={forecastHintId}
+            className="basis-full text-[13px] text-text-muted md:pl-36"
+          >
+            Forecast needs “Per month”.
+          </span>
+        )}
       </PlanRow>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-divider pt-3.5">
         <button

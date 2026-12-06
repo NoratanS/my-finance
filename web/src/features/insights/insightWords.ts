@@ -264,11 +264,17 @@ export function forecastNote(months: number | null) {
 // What the figure covers, under it.
 export function insightSubline(plan: Plan, tags: readonly NamedTag[]) {
   const names = tagNames(plan, tags)
-  if (names.length > 0)
-    return `Everything tagged ${names.join(' + ')} in this range`
-  return plan.untagged
-    ? 'Every untagged transaction in this range'
-    : 'Every transaction in this range'
+  const what =
+    names.length > 0
+      ? `everything tagged ${names.join(' + ')} in this range`
+      : plan.untagged
+        ? 'every untagged transaction in this range'
+        : 'every transaction in this range'
+  // Income and Net say so, as a tag's title alone reads as spend.
+  const lead = { spend: '', income: 'Income from ', net: 'Net of ' }[
+    plan.metric
+  ]
+  return lead ? `${lead}${what}` : what.charAt(0).toUpperCase() + what.slice(1)
 }
 
 const quarterOf = (date: string) =>

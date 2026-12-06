@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { components } from '@/api/schema'
-import { AmountFigure } from '@/components/ui/AmountFigure'
+import { AmountFigure, anyLongFigure } from '@/components/ui/AmountFigure'
 import { segmentButtonClass } from '@/components/ui/buttonStyles'
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import { sectionTitleClass } from '@/components/ui/textStyles'
@@ -151,7 +151,10 @@ function Answer({
         )}
       </div>
       <div className="flex flex-col gap-0.5">
-        <AmountFigure className="text-[40px] leading-[1.08] font-bold tracking-[-0.024em]">
+        {/* A figure of 12 digits or more steps down on a phone, so it fits the card. */}
+        <AmountFigure
+          className={`text-[40px] leading-[1.08] font-bold tracking-[-0.024em] ${anyLongFigure([format(total)], currency) ? 'max-md:text-3xl' : ''}`}
+        >
           {format(total)}
         </AmountFigure>
         <div className="text-[13px] text-text-muted">

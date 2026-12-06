@@ -1,5 +1,5 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { RetryAlert } from '@/components/ui/RetryAlert'
@@ -15,6 +15,7 @@ import { BrokenPlanAlert } from '@/features/insights/BrokenPlanAlert'
 import { insightQueries } from '@/features/insights/insightQueries'
 import { insightTitle } from '@/features/insights/insightWords'
 import { PlanCard } from '@/features/insights/PlanCard'
+import { metricFormat } from '@/features/insights/resultShape'
 import { insightCardClass, ResultCard } from '@/features/insights/ResultCard'
 import { SaveInsightForm } from '@/features/insights/SaveInsightForm'
 import { SavedInsights } from '@/features/insights/SavedInsights'
@@ -38,6 +39,17 @@ export function InsightsPage() {
   // The saved insight whose plan was just fixed: its result takes focus as it shows.
   const [fixedId, setFixedId] = useState<number>()
   const search = searchParams.toString()
+  // The Plan is keyed on the address's generation: Back or a saved insight starts it afresh, but the address its own Run
+  // wrote doesn't, so Run keeps its node and focus.
+  const [ranSearch, setRanSearch] = useState<string>()
+  const [address, setAddress] = useState({ search, generation: 0 })
+  if (address.search !== search) {
+    setAddress({
+      search,
+      generation: address.generation + (search === ranSearch ? 0 : 1),
+    })
+    setRanSearch(undefined)
+  }
   const started = starter?.search === search ? starter : undefined
   const tags = tagList.data?.data
   const groups = tagList.data?.groups
@@ -69,10 +81,31 @@ export function InsightsPage() {
           groups.map((group) => group.id),
         )
       : undefined
+  // A link naming a tag deleted since: the plan already runs without it; the address drops it too, and a line says so.
+  const [droppedTag, setDroppedTag] = useState(false)
+  const unknownTag =
+    tags !== undefined &&
+    !opened &&
+    [
+      ...searchParams.getAll('tag_ids'),
+      ...searchParams.getAll('split_tag_ids'),
+    ].some((id) => !tags.some((tag) => String(tag.id) === id))
+  const knownSearch = plan && planSearch(plan)
+  if (unknownTag && !droppedTag) setDroppedTag(true)
+  useEffect(() => {
+    if (unknownTag && knownSearch !== undefined)
+      setSearchParams(knownSearch, { replace: true })
+  }, [unknownTag, knownSearch, setSearchParams])
   const result = useQuery({
     ...insightQueries.result(plan ?? defaultPlan),
     enabled: plan !== undefined && !broken,
   })
+  // After a Run, a polite line names the new answer; focus stays on Run.
+  const [ran, setRan] = useState(false)
+  const ranAnswer =
+    ran && result.data && !result.isPlaceholderData
+      ? `${insightTitle(result.data.plan, tags ?? [], groups ?? [])}: ${metricFormat(result.data.plan.metric, session.currency)(result.data.total)}`
+      : ''
 
   return (
     <>
@@ -81,6 +114,9 @@ export function InsightsPage() {
           One question at a time
         </div>
       </PageHeader>
+      <p role="status" className="sr-only">
+        {ranAnswer}
+      </p>
       {/* The board's two columns, wrapping to one (Plan, Result, then the right column) below 964 px of page. */}
       <div className="flex flex-wrap items-start gap-6">
         {/* Starters fill the Plan; it is brought into view, as on a phone it sits far above them. */}
@@ -88,6 +124,11 @@ export function InsightsPage() {
           ref={planArea}
           className="flex min-w-0 flex-[999_1_600px] flex-col gap-6"
         >
+          {droppedTag && (
+            <p role="status" className="m-0 text-sm text-text-muted">
+              A tag in this link no longer exists, so it was left out.
+            </p>
+          )}
           {opened?.broken && tags && groups ? (
             // The board's broken state stands in for Plan and Result: its own chips, and Run off.
             <BrokenPlanAlert
@@ -102,13 +143,18 @@ export function InsightsPage() {
             />
           ) : tags && groups && plan ? (
             <PlanCard
-              key={`${search}#${String(started?.count ?? 0)}`}
+              key={`${String(address.generation)}#${String(starter?.count ?? 0)}`}
               tags={tags}
               groups={groups}
               plan={started?.plan ?? plan}
+              focusFirst={started !== undefined}
               onRun={(next) => {
                 setGoneNotice(undefined)
-                setSearchParams(planSearch(next))
+                setDroppedTag(false)
+                setRan(true)
+                const nextSearch = planSearch(next)
+                if (nextSearch !== search) setRanSearch(nextSearch)
+                setSearchParams(nextSearch)
               }}
             />
           ) : tagsFailed ? (

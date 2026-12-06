@@ -354,3 +354,40 @@ test('two rows whose tags share a colour are told apart: the later takes the fir
       .map((entry) => entry.querySelector('span')?.style.backgroundColor),
   ).toEqual(['rgb(168, 205, 236)', 'rgb(195, 179, 238)'])
 })
+
+test('a grouped chart shows a column’s value on focus, stepping with the arrows, and on hover', async () => {
+  server.use(
+    signedInAs(),
+    tagsListed(tags, {}, [shops]),
+    insightAnswered(() => ({
+      total: 3_000,
+      transaction_count: 4,
+      periods: monthPeriods('2026-08', 2),
+      series: [
+        seriesOf(chip(lidl), 2_000, [500, 1_500]),
+        seriesOf(chip(zabka), 700, [700, 0]),
+      ],
+    })).handler,
+  )
+  const { user } = renderApp('/insights?split=group&group_id=1&interval=month')
+  await resultHeading('Spend by Shops, monthly')
+  const chart = within(result()).getByRole('img', { name: /^Monthly spend/ })
+  // The value shown over the column in focus or under the pointer.
+  const tip = () => within(chart).queryByText(/ · .+: \d+$/)
+
+  expect(tip()).toBeNull()
+  chart.focus()
+  await user.keyboard('{ArrowRight}')
+  expect(chart).toHaveFocus()
+  expect(tip()).toHaveTextContent('Aug 2026 · Żabka: 7')
+  await user.keyboard('{ArrowRight}')
+  expect(tip()).toHaveTextContent('Sep 2026 · Lidl: 15')
+  await user.keyboard('{ArrowLeft}{ArrowLeft}')
+  expect(tip()).toHaveTextContent('Aug 2026 · Lidl: 5')
+
+  await user.tab()
+  expect(tip()).toBeNull()
+  // Each column's own label, hidden in CSS while its slot is narrow.
+  await user.hover(within(chart).getByText('0'))
+  expect(tip()).toHaveTextContent('Sep 2026 · Żabka: 0')
+})

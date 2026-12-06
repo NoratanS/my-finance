@@ -137,10 +137,18 @@ test('a tag the address names that no longer exists is dropped, not asked for', 
   const insight = insightAnswered()
   server.use(signedInAs(), tagsListed([food]), insight.handler)
 
-  renderApp('/insights?tag_ids=99&tag_ids=7')
+  const { router } = renderApp('/insights?tag_ids=99&tag_ids=7')
 
   await resultHeading('Food')
   expect(insight.asked.map((asked) => asked.tag_ids)).toEqual([[7]])
+  expect(
+    screen.getByText(
+      'A tag in this link no longer exists, so it was left out.',
+    ),
+  ).toBeInTheDocument()
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('?tag_ids=7')
+  })
 })
 
 test('Untagged only turns the picker off and drops the tags; a sixth tag can’t be added', async () => {
@@ -518,4 +526,59 @@ test('an address asking all time per week asks per month', async () => {
 
   await resultHeading('Spend, monthly')
   expect(insight.asked.map((asked) => asked.interval)).toEqual(['month'])
+})
+
+test('a Run that changes the address keeps the Plan and focus on Run, and says what it found', async () => {
+  const insight = insightAnswered((asked) => ({
+    total: asked.metric === 'income' ? 820_000 : 4_000,
+    transaction_count: 3,
+  }))
+  server.use(signedInAs(), tagsListed([food]), insight.handler)
+  const { user, router } = renderApp('/insights')
+  await resultHeading('Spend')
+  const run = within(plan()).getByRole('button', { name: 'Run' })
+
+  await user.click(within(plan()).getByRole('button', { name: 'Income' }))
+  await user.click(run)
+
+  await resultHeading('Income')
+  expect(router.state.location.search).toBe('?metric=income')
+  expect(within(plan()).getByRole('button', { name: 'Run' })).toBe(run)
+  expect(run).toHaveFocus()
+  expect(await screen.findByText('Income: 8 200,00 PLN')).toHaveAttribute(
+    'role',
+    'status',
+  )
+})
+
+test('a starter moves focus to the Plan’s first control', async () => {
+  const insight = insightAnswered(() => ({
+    total: 4_000,
+    transaction_count: 3,
+  }))
+  server.use(
+    signedInAs(),
+    tagsListed([{ ...food, expense: 5_000 }]),
+    insight.handler,
+  )
+  const { user } = renderApp('/insights')
+  await resultHeading('Spend')
+
+  await user.click(screen.getByRole('button', { name: /Income vs spending/ }))
+
+  expect(within(plan()).getByRole('button', { name: 'Spend' })).toHaveFocus()
+})
+
+test('a figure of 12 digits or more steps down a size on a phone', async () => {
+  const insight = insightAnswered(() => ({
+    total: 99_999_999_999,
+    transaction_count: 1,
+  }))
+  server.use(signedInAs(), tagsListed([food]), insight.handler)
+  renderApp('/insights')
+  await resultHeading('Spend')
+
+  expect(
+    within(result()).getByText('999 999 999,99').parentElement,
+  ).toHaveClass('max-md:text-3xl')
 })

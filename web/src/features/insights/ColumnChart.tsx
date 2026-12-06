@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import type { components } from '@/api/schema'
 import { columnAxis } from '@/features/insights/columnAxis'
 import { columnScale } from '@/features/insights/columnScale'
+import { periodLabel } from '@/features/insights/insightWords'
 import { wholeUnits } from '@/lib/money'
 import { seriesColours } from '@/features/insights/seriesColours'
 
@@ -35,7 +37,9 @@ const labelShownClass = (longest: number) =>
 // a column per series side by side, on one scale, in the series' colours, under a legend (grilling 79).
 // Forecast columns (GLOSSARY Forecast) are a dashed outline in the series' colour with no fill, "Forecast" under their
 // slots, so they never differ by colour alone (grilling 34).
-// Its words are its label; the columns and legend are drawing only.
+// Its words are its label; the columns and legend are drawing only. Grouped columns are too narrow for most labels, so the
+// chart takes focus and shows one column's name and value at a time: the first on focus, the arrows stepping through them
+// period by period, or the one under the pointer.
 export function ColumnChart({
   label,
   periods,
@@ -57,6 +61,20 @@ export function ColumnChart({
     gridTemplateColumns: `repeat(${String(periods.length)}, minmax(0, 1fr))`,
   }
   const axis = columnAxis(periods, interval)
+  // The column showing its value, counted period by period: each period's series in order.
+  const [active, setActive] = useState<number>()
+  const count = periods.length * series.length
+  const at = active === undefined ? -1 : Math.floor(active / series.length)
+  const which = active === undefined ? -1 : active % series.length
+  const shownPeriod = periods[at]
+  const shown = shownPeriod && {
+    period: periodLabel(shownPeriod, interval, 'table'),
+    name: names[which] ?? '',
+    value: wholeUnits(series[which]?.amounts[at] ?? 0),
+  }
+  const step = (by: number) => {
+    setActive((last) => ((((last ?? 0) + by) % count) + count) % count)
+  }
   const ahead = periods.findIndex((period) => period.forecast)
   const labelClass = labelShownClass(
     Math.max(
@@ -69,7 +87,22 @@ export function ColumnChart({
     <div
       role="img"
       aria-label={label}
-      className="mt-[22px] flex flex-col gap-[8px]"
+      {...(grouped && {
+        tabIndex: 0,
+        onFocus: () => {
+          setActive(0)
+        },
+        onBlur: () => {
+          setActive(undefined)
+        },
+        onKeyDown: (event: React.KeyboardEvent) => {
+          const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
+          if (by === undefined) return
+          event.preventDefault()
+          step(by)
+        },
+      })}
+      className="mt-[22px] flex flex-col gap-[8px] rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
     >
       {grouped && (
         <ul
@@ -86,6 +119,16 @@ export function ColumnChart({
             </li>
           ))}
         </ul>
+      )}
+      {/* The column in focus or under the pointer: its period, name and value, on one line of its own so it never runs
+          past the card; kept in place while empty, so the plot doesn't move. */}
+      {grouped && (
+        <p
+          aria-hidden="true"
+          className="m-0 -mt-4 mb-2 min-h-5 truncate text-sm font-semibold text-text"
+        >
+          {shown && `${shown.period} · ${shown.name}: ${shown.value}`}
+        </p>
       )}
       {/* Room under the plot for the lowest negative column's label. */}
       <div
@@ -112,6 +155,16 @@ export function ColumnChart({
                 grouped={grouped}
                 forecast={period.forecast}
                 labelClass={labelClass}
+                active={grouped && active === at * series.length + index}
+                onHover={
+                  grouped
+                    ? (hovered) => {
+                        setActive(
+                          hovered ? at * series.length + index : undefined,
+                        )
+                      }
+                    : undefined
+                }
               />
             ))}
           </div>
@@ -162,6 +215,8 @@ function Column({
   grouped,
   forecast,
   labelClass,
+  active,
+  onHover,
 }: {
   value: number
   height: number
@@ -171,14 +226,31 @@ function Column({
   forecast: boolean
   // When its value label shows, by the chart's longest label.
   labelClass: string
+  // In focus or hovered (grouped only): outlined, its value in the line above the plot.
+  active: boolean
+  onHover: ((hovered: boolean) => void) | undefined
 }) {
   const below = value < 0
   return (
+    // Drawing only, inside the chart's aria-hidden plot; the pointer shows its value.
     <div
+      role="presentation"
       className={`@container relative h-full flex-1 ${grouped ? 'max-w-[40px]' : ''}`}
+      onMouseEnter={
+        onHover &&
+        (() => {
+          onHover(true)
+        })
+      }
+      onMouseLeave={
+        onHover &&
+        (() => {
+          onHover(false)
+        })
+      }
     >
       <div
-        className={`absolute left-1/2 max-w-[40px] -translate-x-1/2 ${grouped ? 'w-full' : 'w-[44%]'} ${below ? 'rounded-b-[4px]' : 'rounded-t-[4px]'} ${forecast ? 'border-2 border-dashed' : ''}`}
+        className={`absolute left-1/2 max-w-[40px] -translate-x-1/2 ${active ? 'outline-2 outline-offset-1 outline-text' : ''} ${grouped ? 'w-full' : 'w-[44%]'} ${below ? 'rounded-b-[4px]' : 'rounded-t-[4px]'} ${forecast ? 'border-2 border-dashed' : ''}`}
         style={{
           ...(forecast ? { borderColor: colour } : { backgroundColor: colour }),
           height: percent(height),

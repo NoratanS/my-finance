@@ -1,12 +1,16 @@
+import { useQueries } from '@tanstack/react-query'
 import type { components } from '@/api/schema'
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import { sectionTitleClass } from '@/components/ui/textStyles'
 import {
   defaultPlan,
   type InsightPlan,
+  splitTagLimit,
 } from '@/features/insights/insightAddress'
+import { insightQueries } from '@/features/insights/insightQueries'
 
 type Tag = components['schemas']['Tag']
+type Insight = components['schemas']['Insight']
 type Group = { id: number; name: string }
 
 type Starter = {
@@ -19,15 +23,73 @@ type Starter = {
 
 const needsOne = 'Needs a tag with spending in the last 3 months.'
 const needsTwo = 'Needs two tags with spending in the last 3 months.'
+const needsShared = 'Needs two tags on the same transactions.'
+const needsOtherGroup =
+  'Needs a tag whose transactions also carry another group’s tag.'
 
-// Grilling 92's five, in the board's order; "What goes with a tag?" and "Top tags this month" are cut with "Every other
-// tag" (grilling 2). `tags` carry their spend over the last 3 months; only a tag with some is a top tag.
-function starters(tags: readonly Tag[], groups: readonly Group[]): Starter[] {
-  const [first, second] = tags
+// The tags with spend over the last 3 months, most spent first.
+const spending = (tags: readonly Tag[]) =>
+  tags
     .filter((tag) => tag.expense > 0)
     .toSorted((a, b) => b.expense - a.expense)
-  const elsewhere = groups.find((group) => group.id !== first?.group_id)
+
+// How many of the top spending tags are looked at: the top one is often one that stands alone, like Rent.
+const probed = 3
+
+// Each of the top spending tags' spend split by the other spending tags: which of them share its transactions, so the two
+// starters about shared transactions fill plans with rows.
+function sharedPlans(tags: readonly Tag[]): InsightPlan[] {
+  const ranked = spending(tags)
+  return ranked.slice(0, probed).flatMap((tag) => {
+    const others = ranked.filter((other) => other.id !== tag.id)
+    return others.length === 0
+      ? []
+      : [
+          {
+            ...defaultPlan,
+            tag_ids: [tag.id],
+            split: 'tags' as const,
+            split_tag_ids: others
+              .slice(0, splitTagLimit)
+              .map((other) => other.id),
+          },
+        ]
+  })
+}
+
+// A probed tag, and the tags sharing its transactions, most shared spend first.
+function sharing(tags: readonly Tag[], shared: Insight) {
+  const base = tags.find((tag) => tag.id === shared.plan.tag_ids[0])
+  const partners = shared.series
+    .filter((each) => each.kind === 'tag' && each.total > 0)
+    .toSorted((a, b) => b.total - a.total)
+    .flatMap((each) => tags.filter((tag) => tag.id === each.tag?.id))
+  return base ? [{ base, partners }] : []
+}
+
+// Grilling 92's five, in the board's order; "What goes with a tag?" and "Top tags this month" are cut with "Every other
+// tag" (grilling 2). `tags` carry their spend over the last 3 months; only a tag with some is a top tag. `shared` holds
+// the top tags' splits by the others, in spend order; a starter about shared transactions takes the first with a row of
+// spend that fits it.
+function starters(
+  tags: readonly Tag[],
+  groups: readonly Group[],
+  shared: readonly Insight[],
+): Starter[] {
+  const [first, second] = spending(tags)
   const two = first && second ? [first.id, second.id] : undefined
+  const found = shared.flatMap((each) => sharing(tags, each))
+  const pair = found.find(({ partners }) => partners.length > 0)
+  const split = found.flatMap(({ base, partners }) =>
+    partners
+      .flatMap((tag) =>
+        groups.filter(
+          (group) => group.id === tag.group_id && group.id !== base.group_id,
+        ),
+      )
+      .slice(0, 1)
+      .map((group) => ({ base, group })),
+  )[0]
   return [
     {
       question: 'How much do I spend on one tag?',
@@ -43,16 +105,13 @@ function starters(tags: readonly Tag[], groups: readonly Group[]): Starter[] {
     {
       question: "Where does a tag's money go?",
       example: 'One tag split by a group, like Food by Shops.',
-      plan: first &&
-        elsewhere && {
-          ...defaultPlan,
-          tag_ids: [first.id],
-          split: 'group',
-          group_id: elsewhere.id,
-        },
-      needs: first
-        ? 'Needs a tag group that doesn’t hold your top tag.'
-        : needsOne,
+      plan: split && {
+        ...defaultPlan,
+        tag_ids: [split.base.id],
+        split: 'group',
+        group_id: split.group.id,
+      },
+      needs: first ? needsOtherGroup : needsOne,
     },
     {
       question: 'Which of two tags costs more?',
@@ -68,8 +127,15 @@ function starters(tags: readonly Tag[], groups: readonly Group[]): Starter[] {
     {
       question: 'What do two tags cost together?',
       example: 'Transactions carrying both, like Alcohol and Party.',
-      plan: two && { ...defaultPlan, tag_ids: two, interval: 'month' },
-      needs: needsTwo,
+      plan: pair && {
+        ...defaultPlan,
+        tag_ids: [
+          pair.base.id,
+          ...pair.partners.slice(0, 1).map((tag) => tag.id),
+        ],
+        interval: 'month',
+      },
+      needs: two ? needsShared : needsTwo,
     },
     {
       question: 'Income vs spending',
@@ -101,6 +167,12 @@ export function StarterQuestions({
   onRetry: () => void
   onPick: (plan: InsightPlan) => void
 }) {
+  const shared = useQueries({
+    queries: sharedPlans(tags ?? []).map((plan) => ({
+      ...insightQueries.result(plan),
+      placeholderData: undefined,
+    })),
+  }).flatMap((query) => (query.data ? [query.data] : []))
   return (
     <section
       aria-labelledby="starters-heading"
@@ -124,7 +196,7 @@ export function StarterQuestions({
           className="m-0 flex list-none flex-col p-0"
           aria-busy={tags === undefined}
         >
-          {starters(tags ?? [], groups).map(
+          {starters(tags ?? [], groups, shared).map(
             ({ question, example, plan, needs }) => (
               <li key={question}>
                 <button

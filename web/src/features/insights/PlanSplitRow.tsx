@@ -132,6 +132,7 @@ export function PlanSplitRow({
             }}
             disabled={false}
             removeLabel={(name) => `Remove split tag ${name}`}
+            pickedOrder
             addLabel="Add a tag to split by"
             limit={splitTagLimit}
             label="Split by tag"

@@ -278,3 +278,15 @@ test('the picked tags’ note explains None of these by how many were picked, sa
     `“None of these” is money in and out that carries neither picked tag. ${colours}`,
   )
 })
+
+test('the subline names the metric whenever it isn’t spend', () => {
+  expect(
+    insightSubline({ ...defaultPlan, metric: 'income', tag_ids: [7] }, tags),
+  ).toBe('Income from everything tagged Food in this range')
+  expect(insightSubline({ ...defaultPlan, metric: 'net' }, tags)).toBe(
+    'Net of every transaction in this range',
+  )
+  expect(
+    insightSubline({ ...defaultPlan, metric: 'income', untagged: true }, tags),
+  ).toBe('Income from every untagged transaction in this range')
+})

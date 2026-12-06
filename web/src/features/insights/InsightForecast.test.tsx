@@ -94,8 +94,14 @@ test('the table marks the forecast months and keeps them out of the total', asyn
     'Jan 2027 (forecast)1 141,00 PLN',
     'Feb 2027 (forecast)1 141,00 PLN',
     'Mar 2027 (forecast)1 141,00 PLN',
-    'Total5 430,00 PLN',
+    'Total (actual)5 430,00 PLN',
   ])
+  // A heavier line sets the forecast rows apart, at the first of them only.
+  const divided = within(within(result()).getByRole('table'))
+    .getAllByRole('row')
+    .filter((row) => row.classList.contains('border-t-2'))
+    .map((row) => row.textContent)
+  expect(divided).toEqual(['Jan 2027 (forecast)1 141,00 PLN'])
   expect(result()).toHaveTextContent('5 430,00 PLN')
   expect(
     within(result()).getByText(
@@ -171,6 +177,12 @@ test('Forecast needs Per month: off it, the select is disabled and says so; leav
 
   expect(forecastSelect()).toBeDisabled()
   expect(forecastSelect()).toHaveDisplayValue('No forecast')
+  // It sits in the Over row's controls with Range and Interval, not on a line of its own.
+  expect(
+    within(within(plan()).getByRole('group', { name: 'Over' }))
+      .getAllByRole('combobox')
+      .map((select) => select.getAttribute('aria-label')),
+  ).toEqual(['Range', 'Interval', 'Forecast'])
   expect(forecastSelect()).toHaveAccessibleDescription(
     'Forecast needs “Per month”.',
   )
