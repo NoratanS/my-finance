@@ -24,8 +24,9 @@ class ApplicationController < ActionController::API
     render_problem :not_found, "Not found"
   end
 
-  # Every multi-row lock takes rows in one order, so this is a safety net: nothing was written, and a resend goes through.
-  rescue_from ActiveRecord::Deadlocked do
+  # Every multi-row lock takes rows in one order, so a deadlock is a safety net; a lock held past the lock timeout
+  # (TransactionTimeouts) is another write's long hold. Either way nothing was written, and a resend goes through.
+  rescue_from ActiveRecord::Deadlocked, ActiveRecord::LockWaitTimeout do
     render_problem :conflict, "Another change got in the way. Try again.", type: "try-again"
   end
 

@@ -11,9 +11,26 @@ module ConcurrentWrite
     holder.commit_db_transaction
     writer.value
   ensure
-    # Begun raw, so transaction_open? can't see it; ask Postgres, so a write that never waited still frees the held locks and cleanup doesn't hang.
-    holder.rollback_db_transaction if holder && holder.raw_connection.transaction_status != PG::PQTRANS_IDLE
-    ActiveRecord::Base.connection_pool.checkin(holder) if holder
+    release(holder) if holder
+  end
+
+  # The other write holds until the block has answered, then rolls back: the block meets the lock for as long as it
+  # waits, so only its own limit ends the wait. Past `within` seconds the example fails, and the rollback frees the block.
+  def while_held(holds:, within: 10, &write)
+    holder = ActiveRecord::Base.connection_pool.checkout.tap(&:begin_db_transaction)
+    holds.call(holder)
+    writer = write_in_thread(&write)
+    raise "the write waited past #{within} s for the held lock" unless writer.join(within)
+
+    writer.value
+  ensure
+    release(holder) if holder
+  end
+
+  # Begun raw, so transaction_open? can't see it; ask Postgres, so a write that never waited still frees the held locks and cleanup doesn't hang.
+  def release(holder)
+    holder.rollback_db_transaction if holder.raw_connection.transaction_status != PG::PQTRANS_IDLE
+    ActiveRecord::Base.connection_pool.checkin(holder)
   end
 
   # As while_another_write, with the app's own code holding: holds runs in a DB transaction on its own thread, which
