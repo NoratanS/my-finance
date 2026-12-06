@@ -73,3 +73,6 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - X-19: Undo on Mark as paid (useUndoPayment) deletes a charge but, unlike a transaction delete, doesn't drop it from the dashboard's Recent → `dropFromRecent` there too → done X-21
 - X-19: on a phone the subscription sheet's filled Tags box is 58px tall beside 44px fields (its input keeps the 44px touch height inside the box's padding) → decide whether the box or the input gives → done X-21
 - Before deploy: confirm pg_trgm can be enabled on Neon (X-23 migration runs enable_extension)
+- W3 (insights, after X-12): a fixed broken insight keeps the deleted tag's name ("Lidl, monthly" over Groceries) and there's no rename · Save/Pin/Unpin announce nothing · pinned tiles show no total or values (single at 1440, split at all widths) · tiles' links are all named "Open" · an old link with a deleted tag drops it silently
+- W3 (owner decision): a new user can't create a tag from the add form ("create it later on the Tags page") — allow "Create 'Coffee'" in the picker?
+- W3 (owner decision): Restore brings a paused-then-cancelled subscription back Active; restoring to the status before cancel needs a stored prior status (migration)
