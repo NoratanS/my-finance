@@ -3,7 +3,7 @@
 Started 2026-12-05 19:49 CET · deadline 2026-12-06 05:49 CET · branch `ai-experiment` (from dev 8c3527f).
 
 ## Now
-- Lanes: a = X-20 (split per route) · b = free · c = final arch review (read-only) · d = X-12 (insights reading, hand back 04:30) · main = W3 final walkthrough
+- Lanes: a = X-20 (split per route) · b = X-23 (search; holds the migration) · c = final arch review (read-only) · d = X-12 (insights reading, hand back 04:30) · main = W3 final walkthrough
 - Queue: X-12 (W2 insights) after M6-09 (shares ResultCard); then a W3 full walkthrough + final arch pass
 - End of run: 05:09 start wrap-up (no new lanes), 05:49 deadline
 - 00:50–02:50 usage limit paused every lane; resumed 02:52. Lane hand-back target 03:45; then X-12 + W3 walkthrough if time.
