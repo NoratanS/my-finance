@@ -15,4 +15,4 @@ async (page) => {
       nodes: v.nodes.map((n) => n.target.join(" ")).slice(0, 5),
       count: v.nodes.length,
     }));
-};
+}
