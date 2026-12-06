@@ -1,6 +1,6 @@
 # X-12 Insights keeps focus, fits its figures and says what it measures
 
-Status: ready · Blocked by: M6-08 (same insights web files) · Boards: Insights.dc.html, StatesInsights.dc.html · Source: walkthrough experiment/walkthroughs/W2-m5-m6.md (major 1 and 2; minors and polish on Insights).
+Status: ready · Blocked by: none (M6-08, M6-09 merged) · Boards: Insights.dc.html, StatesInsights.dc.html · Source: walkthrough experiment/walkthroughs/W2-m5-m6.md (major 1 and 2; minors and polish on Insights).
 
 ## What
 1. (major) Run that changes the address remounts the Plan card; focus drops to <body>. Keep the Plan mounted (stable keys), keep focus on Run, and announce the new result in a polite live region.
