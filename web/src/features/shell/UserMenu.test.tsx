@@ -71,7 +71,7 @@ test('a click outside closes the user menu and returns focus to it', async () =>
   const trigger = await screen.findByRole('button', { name: /account menu/ })
   await user.click(trigger)
 
-  await user.click(screen.getByRole('heading', { level: 1 }))
+  await user.click(await screen.findByRole('heading', { level: 1 }))
 
   expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   expect(trigger).toHaveFocus()

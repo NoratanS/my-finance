@@ -1,21 +1,66 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
+import { Suspense } from 'react'
+import type { ReactNode } from 'react'
 import type { DataRouter, RouteObject } from 'react-router'
 import { isUnauthorized, isUnreachable } from '@/api/client'
 import { leaveEndedSession } from '@/features/auth/leaveEndedSession'
 import { requireSession } from '@/features/auth/requireSession'
-import { SignInPage } from '@/features/auth/SignInPage'
-import { BudgetsPage } from '@/features/budgets/BudgetsPage'
-import { DashboardPage } from '@/features/dashboard/DashboardPage'
-import { InsightsPage } from '@/features/insights/InsightsPage'
-import { ResetPasswordPage } from '@/features/password-reset/ResetPasswordPage'
-import { SettingsPage } from '@/features/settings/SettingsPage'
 import { AppError } from '@/features/shell/AppError'
 import { AppLayout } from '@/features/shell/AppLayout'
 import { AppLoading } from '@/features/shell/AppLoading'
-import { SignupPage } from '@/features/signup/SignupPage'
-import { SubscriptionsPage } from '@/features/subscriptions/SubscriptionsPage'
-import { TagsPage } from '@/features/tags/TagsPage'
-import { TransactionsPage } from '@/features/transactions/TransactionsPage'
+import { lazyPage } from '@/features/shell/lazyPage'
+import type { LazyPage } from '@/features/shell/lazyPage'
+import { PageLoadError } from '@/features/shell/PageLoadError'
+import { PageLoading } from '@/features/shell/PageLoading'
+
+// Each page is its own chunk, so the shell and sign-in don't download Insights or Settings.
+const SignInPage = lazyPage(
+  () => import('@/features/auth/SignInPage'),
+  'SignInPage',
+)
+const SignupPage = lazyPage(
+  () => import('@/features/signup/SignupPage'),
+  'SignupPage',
+)
+const ResetPasswordPage = lazyPage(
+  () => import('@/features/password-reset/ResetPasswordPage'),
+  'ResetPasswordPage',
+)
+const DashboardPage = lazyPage(
+  () => import('@/features/dashboard/DashboardPage'),
+  'DashboardPage',
+)
+const TransactionsPage = lazyPage(
+  () => import('@/features/transactions/TransactionsPage'),
+  'TransactionsPage',
+)
+const TagsPage = lazyPage(() => import('@/features/tags/TagsPage'), 'TagsPage')
+const BudgetsPage = lazyPage(
+  () => import('@/features/budgets/BudgetsPage'),
+  'BudgetsPage',
+)
+const InsightsPage = lazyPage(
+  () => import('@/features/insights/InsightsPage'),
+  'InsightsPage',
+)
+const SubscriptionsPage = lazyPage(
+  () => import('@/features/subscriptions/SubscriptionsPage'),
+  'SubscriptionsPage',
+)
+const SettingsPage = lazyPage(
+  () => import('@/features/settings/SettingsPage'),
+  'SettingsPage',
+)
+
+// A boundary per page, keyed so moving between pages mounts a new one: an existing boundary would hold the last page during the router's transition.
+const page = ({ name, Component }: LazyPage, fallback: ReactNode) => (
+  <Suspense key={name} fallback={fallback}>
+    <Component />
+  </Suspense>
+)
+const signedIn = (Page: LazyPage) => page(Page, <PageLoading />)
+// A signed-out page's centred card has no frame to draw ahead of it, and its chunk is a few kB.
+const signedOut = (Page: LazyPage) => page(Page, null)
 
 // One factory for the app and its tests; only the router kind (browser or memory) differs.
 export function createAppRouter(
@@ -49,9 +94,18 @@ export function createAppRouter(
     router.navigate(to, options)
 
   const router = createRouter([
-    { path: '/sign-in', element: <SignInPage /> },
-    { path: '/signup/:token', element: <SignupPage /> },
-    { path: '/reset/:token', element: <ResetPasswordPage /> },
+    {
+      errorElement: (
+        <main className="px-6 pt-28 pb-12">
+          <PageLoadError />
+        </main>
+      ),
+      children: [
+        { path: '/sign-in', element: signedOut(SignInPage) },
+        { path: '/signup/:token', element: signedOut(SignupPage) },
+        { path: '/reset/:token', element: signedOut(ResetPasswordPage) },
+      ],
+    },
     {
       path: '/',
       loader: () => requireSession(queryClient),
@@ -59,13 +113,19 @@ export function createAppRouter(
       errorElement: <AppError />,
       hydrateFallbackElement: <AppLoading />,
       children: [
-        { index: true, element: <DashboardPage /> },
-        { path: 'transactions', element: <TransactionsPage /> },
-        { path: 'tags', element: <TagsPage /> },
-        { path: 'budgets', element: <BudgetsPage /> },
-        { path: 'insights', element: <InsightsPage /> },
-        { path: 'subscriptions', element: <SubscriptionsPage /> },
-        { path: 'settings', element: <SettingsPage /> },
+        {
+          // Inside the shell, so a page that didn't load keeps the navigation around it.
+          errorElement: <PageLoadError />,
+          children: [
+            { index: true, element: signedIn(DashboardPage) },
+            { path: 'transactions', element: signedIn(TransactionsPage) },
+            { path: 'tags', element: signedIn(TagsPage) },
+            { path: 'budgets', element: signedIn(BudgetsPage) },
+            { path: 'insights', element: signedIn(InsightsPage) },
+            { path: 'subscriptions', element: signedIn(SubscriptionsPage) },
+            { path: 'settings', element: signedIn(SettingsPage) },
+          ],
+        },
       ],
     },
   ])
