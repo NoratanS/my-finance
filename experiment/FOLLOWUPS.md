@@ -63,3 +63,4 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - X-18: axe runs only through the verify skill (.claude/skills/verify/axe.js); a CI axe job is optional
 - X-12: Insights loses focus to <body> twice on the keyboard: choosing a "Start from a question" starter (the starter list unmounts) and pressing Run (focus lands on body while the result renders) → move focus to the Plan's first control after a starter, and keep it on Run (or the result heading) after a run. axe: Insights plan/result/table/saved are otherwise clean at 1440 and 390.
 - X-18: axe runs only when a lane runs the verify skill's `axe.js` → consider a CI a11y job if regressions appear
+- X-19: Undo on Mark as paid doesn't drop the charge from the dashboard's Recent · the phone Tags box is 58px beside 44px fields · Insights keeps three p-[3px] pins

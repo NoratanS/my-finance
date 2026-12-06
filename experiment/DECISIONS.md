@@ -187,3 +187,4 @@ Calls the run made on the owner's behalf. One line each: `<date> · <where> · <
 - 2026-12-06 · process · A usage limit paused all lanes 00:50–02:50; lanes resumed where they stopped, with a 03:45 hand-back target to leave room for X-12, a final walkthrough and the wrap-up.
 - 2026-12-06 · X-18 · `axe-core` is a web dev dependency, injected by the verify skill's `axe.js` via `playwright-cli run-code`, not `@axe-core/playwright` in `web/e2e` — e2e is the prod smoke (ADR 0005); the browser check the lanes already run is the verify skill.
 - 2026-12-06 · X-18 · The account menu's avatar initial is drawn by CSS (`content: attr(data-initial)`), so the trigger's text is exactly the email inside its "<email>, account menu" name — axe's label-content-name-mismatch (WCAG 2.5.3) counts the aria-hidden letter as visible text.
+- 2026-12-06 · process · X-19 merged on my read + the lane's browser/test checks.
