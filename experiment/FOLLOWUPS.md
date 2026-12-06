@@ -66,3 +66,4 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - X-19: Undo on Mark as paid doesn't drop the charge from the dashboard's Recent · the phone Tags box is 58px beside 44px fields · Insights keeps three p-[3px] pins
 - X-19: Undo on Mark as paid (useUndoPayment) deletes a charge but, unlike a transaction delete, doesn't drop it from the dashboard's Recent → `dropFromRecent` there too
 - X-19: on a phone the subscription sheet's filled Tags box is 58px tall beside 44px fields (its input keeps the 44px touch height inside the box's padding) → decide whether the box or the input gives
+- M6-09: .claude/skills/verify/axe.js fails with --filename because of its trailing ';'
