@@ -34,3 +34,33 @@ Binding decisions: grilling 56–60, 65, 86, 88. M3 left no placeholder; this ca
 
 ## Out of scope
 Reordering pins. Pinning from the dashboard.
+
+## Design note
+- **Approach.** `PinnedInsights` (section: saved list filtered to pinned, in API order; names from `tagQueries.list()`, which the dashboard's add dialog already loads) renders a `PinnedInsightTile` per pin, keyed by id, or `BrokenPinnedTile` (no query). Each tile runs `insightQueries.result(saved.query)` at once (not after tags, so 4 requests start together, same key as the page) and branches on `isLoadingError` / data. `resultShape(insight)` + `chartCap` + `metricFormat` move out of ResultCard's `Answer` into `resultShape.ts`; Answer and the tile both read it. ResultCard's figure uses the existing `AmountFigure` (the money-figure component already exists since M3; ResultCard was the last copy). `SplitRows` gets a `compact` prop (96 px name, 10 px bar, `auto` value column). DashboardPage gets one mount line.
+- **Departures.** Over the chart cap a tile shows the figure (+ split rows of totals) and "Too many points to chart. Open shows them all." instead of the table: a 9-column or 366-row table can't sit in a 390 tile without a sideways scroll or a page of rows. Refresh stays on `insightQueries.all()` in `staleAfter` (its own root now), not under `transactionQueries.all()` as the slice says. Tags pending → tile body skeleton; tags failing → the tile's own retry. A plan missing both a tag and a group reads "a tag was deleted". Interval with nothing matched shows the zero figure and "No transactions match this plan.", as the page.
+- **Rejected.** A shared `<Answer compact>` render component (flags per caller); waiting for tags before running results (waterfall); `insightQueries.tags()` for names (`list('3')` is an extra request on the dashboard).
+- **Touches.** insights/{PinnedInsights,PinnedInsightTile,resultShape,ResultCard,SplitRows,ColumnChart}.tsx (ColumnChart added in verify: value labels by longest label), dashboard/DashboardPage.tsx (mount), GLOSSARY Dashboard, FOLLOWUPS (2 arch lines done).
+- **Tests.** PinnedInsights.test.tsx through renderApp('/'): two tiles, order, empty card + first run, broken tile sends no /api/insight, one tile failing, add expense refreshes, unpin on /insights. Insights suites re-run for the ResultCard refactor.
+- **Risks.** Long nowrap labels at 390 (value labels, split values, a 60-char name) → measured in verify; lane b also edits DashboardPage.tsx (one-line mount keeps the rebase small).
+
+## Verify
+Lane d, real app (Rails :3014, Vite :5184), verify-admin with seeded Food/Shops/Groceries data.
+- ✅ 1440: Food by Shops (figure, Lidl/Biedronka/Żabka/"No Shops tag" rows on one shared grid) and Groceries, monthly (6 labelled columns, `role="img"` "Monthly spend tagged Groceries: July 2026 980, …") side by side, as Main.
+- ✅ Pin order = pinned_at order (4 tiles). Unpinning "Daily spend this year" on /insights, then the Dashboard link: the tile is gone, no reload.
+- ✅ Nothing pinned: the dashed StatesEmpty card; "Open Insights" → /insights. A fresh user's first run shows neither, and sends no saved_insights or insight request.
+- ✅ Broken pin: "Needs fixing: a tag was deleted" in over colour, no `/api/insight` for its plan; Open → /insights?saved=23 with "The tag “Party” no longer exists" and its fixes.
+- ✅ One tile's request routed to 404: that tile shows "Couldn’t load this insight." + Try again (which then draws the chart); the other tile, This month and Recent render.
+- ✅ Adding a 120 PLN Groceries expense from the dashboard: POST, then both insight requests re-run; December went 1 184 → 1 304 in the chart label, no reload.
+- ✅ 834: one tile per row, 786 px wide. 390: one column, tiles padded 20. With a 999 999 999,99 transaction and a 60-character unspaced name, no element passes its tile's edge and the document is 390 wide at 390, 834 at 834 and 1440 at 1440. (First pass found a 13-character value label sticking 2 px out of its tile at 390; fixed: a label shows only from a slot wide enough for the chart's longest label.)
+- ✅ Keyboard: Tab reaches "All insights", each "Open" and "Open Insights", each with a 2 px solid outline. Charts carry their text label.
+- Requests with 4 runnable pins: session, dashboard, budgets, tags, saved_insights and 4× insight, 9 in all. The section adds 5 (1 list + 4 results, sent together once the list is in); `/api/tags` is the add dialog's list, already loaded. Matches grilling 88.
+- Console/network: clean (only the 401 on /api/session before sign-in). axe (X-18's verify/axe.js, after the rebase) on the dashboard with split, chart, over-cap and broken tiles: no violations. Its `--filename` form fails with "Unexpected token ';'" in this playwright-cli; inline `run-code` with the trailing `;` dropped works.
+
+## Report
+```
+✅ Pinned insights on the dashboard: up to four tiles in pin order, each running its own result, failing on its own; broken tile, empty card — branch M6-09-pinned-on-dashboard
+Verified: 8/8 criteria (1440, 834, 390) · web vitest 657/657 (after the final rebase), lint, typecheck, format; rubocop, brakeman clean
+Commit title: feat(insights): pinned insights on the dashboard, each tile loading and failing on its own
+Decisions to confirm: no table in a tile over the 60-cell cap (totals + "Open shows them all", though the empty card says "full chart or table"); value labels hide by the chart's longest label, Insights page too (DECISIONS)
+Follow-ups: verify/axe.js fails via --filename (trailing ';'). X-19's day turn invalidates every query, so tiles roll over too
+```

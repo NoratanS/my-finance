@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { components } from '@/api/schema'
+import { AmountFigure } from '@/components/ui/AmountFigure'
 import { segmentButtonClass } from '@/components/ui/buttonStyles'
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import { sectionTitleClass } from '@/components/ui/textStyles'
@@ -17,15 +18,12 @@ import {
 import { ResultTable } from '@/features/insights/ResultTable'
 import { seriesColours } from '@/features/insights/seriesColours'
 import { SplitRows } from '@/features/insights/SplitRows'
-import { formatAmount, formatNet } from '@/lib/money'
+import { metricFormat, resultShape } from '@/features/insights/resultShape'
 
 type Insight = components['schemas']['Insight']
 type Currency = components['schemas']['Currency']
 type NamedTag = { id: number; name: string }
 type View = 'chart' | 'table'
-
-// More periods × series than this would draw columns too thin to read at 390 (about 5 px), so the table shows them (grilling 80).
-const chartCap = 60
 
 // The boards' Insights card: 24 px corners, padded 24/32 from a tablet up and 20 on a phone.
 export const insightCardClass =
@@ -97,33 +95,15 @@ function Answer({
   const { plan, total, periods, series } = insight
   // Local and unsaved, Chart first; over the cap the table is the only view.
   const [chosen, setChosen] = useState<View>('chart')
-  const format = (minor: number) =>
-    plan.metric === 'net'
-      ? formatNet(minor, currency)
-      : formatAmount(minor, currency)
-  const figure = format(total)
-  // The number never breaks inside; on a narrow card the code moves to the next line.
-  const codeAt = figure.lastIndexOf(' ')
+  const format = metricFormat(plan.metric, currency)
   const title = insightTitle(plan, tags, groups)
   const rest = restName(plan, groups)
   const names = series.map((each) => seriesName(each, rest))
-  const matched = insight.transaction_count > 0
-  // A forecast with something in it: nothing in range and nothing ahead is the empty state, not a bare "Forecast".
-  const forecasting = periods.some(
-    (period, at) =>
-      period.forecast && series.some((each) => (each.amounts[at] ?? 0) !== 0),
-  )
-  // As one total keeps the figure, and its split rows; nothing matching draws nothing but a forecast from earlier months.
-  const overTime = plan.interval !== 'total' && (matched || forecasting)
-  const split = plan.split !== 'none' && matched
+  const { overTime, split, overCap } = resultShape(insight)
   const note = splitNote(plan, tags, groups, {
     overlaps: insight.overlap_count,
     rest: series.some((each) => each.kind === 'rest'),
   })
-  // The forecast's three months don't count, so turning it on never takes the chart away.
-  const overCap =
-    periods.filter((period) => !period.forecast).length * series.length >
-    chartCap
   const view = overCap ? 'table' : chosen
   return (
     <>
@@ -171,10 +151,9 @@ function Answer({
         )}
       </div>
       <div className="flex flex-col gap-0.5">
-        <div className="text-[40px] leading-[1.08] font-bold tracking-[-0.024em] tabular-nums">
-          <span className="whitespace-nowrap">{figure.slice(0, codeAt)}</span>{' '}
-          {figure.slice(codeAt + 1)}
-        </div>
+        <AmountFigure className="text-[40px] leading-[1.08] font-bold tracking-[-0.024em]">
+          {format(total)}
+        </AmountFigure>
         <div className="text-[13px] text-text-muted">
           {insightSubline(plan, tags)}
         </div>

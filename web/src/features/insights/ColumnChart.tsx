@@ -18,6 +18,18 @@ const shownClasses = [
 
 const percent = (share: number) => `${String(share * 100)}%`
 
+// The slot width from which a value label shows: 36 px (grilling 77), or more for a longer label, so a label never runs past
+// its slot and out of the card (12 px digits are about 7 px). Whole strings, so Tailwind sees each class.
+const labelShownClasses = [
+  [5, '@min-[36px]:block'],
+  [7, '@min-[56px]:block'],
+  [10, '@min-[80px]:block'],
+  [13, '@min-[104px]:block'],
+] as const
+const labelShownClass = (longest: number) =>
+  labelShownClasses.find(([chars]) => longest <= chars)?.[1] ??
+  '@min-[128px]:block'
+
 // The Main board's column chart: 150 px tall over a 1 px axis, the value above each column, and the zero line where the
 // scale puts it, so a net loss hangs below it. One series: columns 44% of their slot (at most 40 px). Split: each slot holds
 // a column per series side by side, on one scale, in the series' colours, under a legend (grilling 79).
@@ -46,6 +58,13 @@ export function ColumnChart({
   }
   const axis = columnAxis(periods, interval)
   const ahead = periods.findIndex((period) => period.forecast)
+  const labelClass = labelShownClass(
+    Math.max(
+      ...series.flatMap((each) =>
+        each.amounts.map((amount) => wholeUnits(amount).length),
+      ),
+    ),
+  )
   return (
     <div
       role="img"
@@ -92,6 +111,7 @@ export function ColumnChart({
                 colour={colours[index]}
                 grouped={grouped}
                 forecast={period.forecast}
+                labelClass={labelClass}
               />
             ))}
           </div>
@@ -133,7 +153,7 @@ export function ColumnChart({
 }
 
 // One column, at most 40 px wide: alone, 44% of its slot; grouped, a share of it. A container (the slot alone, the
-// column grouped), so one under 36 px hides its value label in CSS.
+// column grouped), so one narrower than its chart's longest label (36 px at least) hides its value label in CSS.
 function Column({
   value,
   height,
@@ -141,6 +161,7 @@ function Column({
   colour,
   grouped,
   forecast,
+  labelClass,
 }: {
   value: number
   height: number
@@ -148,6 +169,8 @@ function Column({
   colour: string | undefined
   grouped: boolean
   forecast: boolean
+  // When its value label shows, by the chart's longest label.
+  labelClass: string
 }) {
   const below = value < 0
   return (
@@ -163,7 +186,7 @@ function Column({
         }}
       >
         <span
-          className={`absolute left-1/2 hidden -translate-x-1/2 text-[12px] font-semibold whitespace-nowrap @min-[36px]:block ${below ? 'top-full mt-1' : 'bottom-full mb-1'}`}
+          className={`absolute left-1/2 hidden -translate-x-1/2 text-[12px] font-semibold whitespace-nowrap ${labelClass} ${below ? 'top-full mt-1' : 'bottom-full mb-1'}`}
         >
           {wholeUnits(value)}
         </span>

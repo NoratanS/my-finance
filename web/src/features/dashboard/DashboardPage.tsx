@@ -18,6 +18,7 @@ import { FirstRun } from '@/features/dashboard/FirstRun'
 import { MonthSummaryCard } from '@/features/dashboard/MonthSummaryCard'
 import { RecentTransactions } from '@/features/dashboard/RecentTransactions'
 import { UntaggedNudge } from '@/features/dashboard/UntaggedNudge'
+import { PinnedInsights } from '@/features/insights/PinnedInsights'
 import { TransactionDialog } from '@/features/transactions/TransactionDialog'
 import { formatCalendarMonth } from '@/lib/dates'
 import { useToday } from '@/lib/useToday'
@@ -136,6 +137,7 @@ export function DashboardPage() {
           ) : (
             <MonthSummaryLoading />
           )}
+          <PinnedInsights currency={session.currency} />
           {/* Main's wrapping row: Budgets, then Recent. */}
           <div className="flex flex-wrap items-start gap-6">
             <BudgetsCard currency={session.currency} />
