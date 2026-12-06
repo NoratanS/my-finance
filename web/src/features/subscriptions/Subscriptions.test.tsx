@@ -1,11 +1,14 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { RequestBody } from '@/api/client'
+import type { components } from '@/api/schema'
+import { budgetsListed } from '@/test/budgetHandlers'
 import { server } from '@/test/server'
 import { renderApp } from '@/test/renderApp'
 import { type Problem, signedInAs } from '@/test/sessionHandlers'
 import { tag, tagsListed } from '@/test/tagHandlers'
+import { row } from '@/test/transactionHandlers'
 import {
   type Subscription,
   subscription,
@@ -756,6 +759,59 @@ test('Undo on the payment toast deletes the recorded charge, and the row is due 
   expect(
     screen.getByRole('menuitem', { name: 'Mark as paid' }),
   ).toBeInTheDocument()
+})
+
+test('an undone charge leaves the dashboard’s Recent even when the dashboard fails to reload', async () => {
+  const paying = subscriptionsPaying(board, ovhPaid)
+  const charge = row(900, 'OVH domain')
+  const lidl = row(1, 'Lidl')
+  server.use(
+    signedInAs({ currency_locked: true }),
+    budgetsListed({}),
+    ...paying.handlers,
+    http.get<never, never, components['schemas']['Dashboard'] | Problem>(
+      '/api/dashboard',
+      () => {
+        if (paying.undone.length > 0)
+          return HttpResponse.json<Problem>(
+            { type: 'about:blank', title: 'Server error', status: 500 },
+            { status: 500 },
+          )
+        return HttpResponse.json({
+          totals: { expense: 0, income: 0, net: 0 },
+          transaction_count: 2,
+          untagged: { count: 0, amount: 0 },
+          recent: [charge, lidl],
+        })
+      },
+    ),
+  )
+  const { router, user } = renderApp('/')
+  await screen.findByRole('region', { name: 'Recent transactions' })
+
+  await act(() => router.navigate('/subscriptions'))
+  await screen.findByRole('table')
+  await user.click(
+    within(table()).getByRole('button', {
+      name: 'More actions for OVH domain',
+    }),
+  )
+  await user.click(screen.getByRole('menuitem', { name: 'Mark as paid' }))
+  const toast = await screen.findByRole('status')
+  await user.click(within(toast).getByRole('button', { name: 'Undo' }))
+  await screen.findByText(
+    'Undone: deleted the 59,88 PLN charge for OVH domain.',
+  )
+  await act(() => router.navigate('/'))
+
+  const card = await screen.findByRole('region', {
+    name: 'Recent transactions',
+  })
+  expect(
+    within(card)
+      .getAllByRole('listitem')
+      .map((each) => each.textContent),
+  ).toEqual([expect.stringContaining('Lidl')])
 })
 
 test('an Undo after the subscription changed elsewhere says the charge went but the next charge stayed', async () => {

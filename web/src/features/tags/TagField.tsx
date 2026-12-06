@@ -47,7 +47,8 @@ export function TagField({
   describedBy?: string
   className?: string
   labelClassName?: string
-  // A row of a phone sheet's grouped card, as the transaction sheet draws it: no fill of its own.
+  // A row of a phone sheet's grouped card, as the transaction sheet draws it: no fill of its own, a 44px input.
+  // Otherwise a phone keeps the filled box at its fields' 44px, the input inside it.
   phoneRow?: boolean
 }) {
   const tags = useQuery(tagQueries.list())
@@ -151,7 +152,7 @@ export function TagField({
       {/* Anchors the list to the box; on a phone it drops out so the list spans the whole row. */}
       <div className="relative max-md:contents">
         <div
-          className={`flex min-h-13 flex-wrap items-center gap-1.5 rounded-xl border border-transparent bg-surface-2 px-2 py-1.5 focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-accent has-aria-invalid:border-danger ${phoneRow ? 'max-md:min-h-11 max-md:flex-1 max-md:border-0 max-md:bg-transparent max-md:px-0 max-md:focus-within:outline-none' : ''}`}
+          className={`flex min-h-13 flex-wrap items-center gap-1.5 rounded-xl border border-transparent bg-surface-2 px-2 py-1.5 focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-accent has-aria-invalid:border-danger ${phoneRow ? 'max-md:min-h-11 max-md:flex-1 max-md:border-0 max-md:bg-transparent max-md:px-0 max-md:focus-within:outline-none' : 'max-md:min-h-11 max-md:py-0.5'}`}
         >
           {chips.map((chip) => (
             <span
@@ -214,7 +215,7 @@ export function TagField({
               setOpen(false)
             }}
             onKeyDown={onKeyDown}
-            className="min-h-9 min-w-0 flex-[1_1_80px] border-0 bg-transparent text-text outline-none max-md:min-h-11 max-md:text-[16px]"
+            className={`min-h-9 min-w-0 flex-[1_1_80px] border-0 bg-transparent text-text outline-none max-md:text-[16px] ${phoneRow ? 'max-md:min-h-11' : ''}`}
           />
         </div>
 

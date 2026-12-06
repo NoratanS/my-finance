@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, call, isNotFound } from '@/api/client'
 import { useRefresh } from '@/api/refresh'
+import { dropFromRecent } from '@/features/dashboard/dashboardQueries'
 import { transactionQueries } from '@/features/transactions/transactionQueries'
 import { dropFromLists } from '@/lib/dropFromLists'
 
@@ -26,6 +27,7 @@ export function useUndoPayment() {
     },
     onSuccess: (_, transactionId) => {
       dropFromLists(queryClient, transactionQueries.lists(), transactionId)
+      dropFromRecent(queryClient, transactionId)
       return refresh()
     },
   })
