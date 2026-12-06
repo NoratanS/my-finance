@@ -1,4 +1,3 @@
-import { transactionPage } from '@/test/transactionHandlers'
 import { delay, http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
 import type { Problem } from '@/test/sessionHandlers'
@@ -116,10 +115,21 @@ export const tagDetailUntilGone = (id: number, transactionCount: number) => {
   return { state, handler }
 }
 
-// How many transactions, all time, already carry both tags of a merge: the transactions list's count.
-export const carryingBoth = (count: number) =>
-  http.get('/api/transactions', () =>
-    HttpResponse.json(
-      transactionPage([], { total_count: count, period: 'all' }),
-    ),
+type TagMergePreview = components['schemas']['TagMergePreview']
+
+// What the server says merging a tag would do: nothing moves unless given.
+export const mergePreview = (
+  extra: Partial<TagMergePreview> = {},
+): TagMergePreview => ({
+  transaction_count: 0,
+  subscription_count: 0,
+  budgets: [],
+  saved_insight_count: 0,
+  budget_clashes: [],
+  ...extra,
+})
+
+export const mergePreviewShown = (extra: Partial<TagMergePreview> = {}) =>
+  http.get('/api/tags/:tagId/merge_preview', () =>
+    HttpResponse.json(mergePreview(extra)),
   )

@@ -51,4 +51,23 @@ export const tagQueries = {
           ? previous
           : undefined,
     }),
+  // What merging the tag into another would do; under its details, so forgetting the tag drops it. Either tag deleted
+  // elsewhere is a 404: the lists reload without it.
+  mergePreview: (id: number, into: number) =>
+    queryOptions({
+      queryKey: [...tagQueries.detailsOf(id), 'merge-preview', into],
+      queryFn: ({ signal, client }) =>
+        call(
+          api.GET('/api/tags/{tag_id}/merge_preview', {
+            params: { path: { tag_id: id }, query: { into } },
+            signal,
+          }),
+        ).catch((error: unknown) => {
+          if (isNotFound(error))
+            void client.invalidateQueries({
+              queryKey: tagQueries.lists(),
+            })
+          throw error
+        }),
+    }),
 }

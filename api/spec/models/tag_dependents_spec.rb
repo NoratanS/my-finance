@@ -7,7 +7,8 @@ module TagHoldingTables
     (tables.select { holds_tag_id?(it) } + tables.select { holds_unlisted_jsonb?(it) }).uniq.sort
   end
 
-  # What Tag::DEPENDENTS misses for the table: none when a merge moves it, a delete lets go of it and TagDetail counts it.
+  # What Tag::DEPENDENTS misses for the table: none when a merge moves it, a delete lets go of it, and TagDetail and
+  # TagMergePreview count it.
   def self.gaps(table)
     dependent = Tag::DEPENDENTS.find { it.table == table }
     return [ "#{table} holds tags but isn’t in Tag::DEPENDENTS" ] unless dependent
@@ -15,7 +16,8 @@ module TagHoldingTables
     [
       ("#{table}: Tag has no #{dependent.merge_step}" unless Tag.private_method_defined?(dependent.merge_step)),
       delete_gap(table, dependent.on_delete),
-      ("#{table}: TagDetail has no #{dependent.detail}" unless TagDetail.method_defined?(dependent.detail))
+      ("#{table}: TagDetail has no #{dependent.detail}" unless TagDetail.method_defined?(dependent.detail)),
+      ("#{table}: TagMergePreview has no #{dependent.detail}" unless TagMergePreview.method_defined?(dependent.detail))
     ].compact
   end
 
@@ -50,7 +52,7 @@ end
 RSpec.describe Tag do
   describe "::DEPENDENTS" do
     TagHoldingTables.names.each do |table|
-      it "covers #{table} in a merge, a delete and the details panel" do
+      it "covers #{table} in a merge, its preview, a delete and the details panel" do
         slice = Tag::PENDING_DEPENDENTS[table]
         pending "#{table} is covered by #{slice}" if slice
         expect(TagHoldingTables.gaps(table)).to eq([])

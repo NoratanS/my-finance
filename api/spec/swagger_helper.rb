@@ -403,6 +403,30 @@ RSpec.configure do |config|
             required: %w[ month expense income ],
             additionalProperties: false
           },
+          # What merging a tag would do: each of Tag::DEPENDENTS named as TagDetail counts it, but only the rows that move
+          # (one already carrying the kept tag gains nothing), and each source budget the kept tag's own replaces.
+          TagMergePreview: {
+            type: :object,
+            properties: {
+              transaction_count: { type: :integer },
+              subscription_count: { type: :integer },
+              budgets: { type: :array, items: { "$ref" => "#/components/schemas/TagBudget" } },
+              saved_insight_count: { type: :integer },
+              budget_clashes: { type: :array, items: { "$ref" => "#/components/schemas/TagBudgetClash" } }
+            },
+            required: %w[ transaction_count subscription_count budgets saved_insight_count budget_clashes ],
+            additionalProperties: false
+          },
+          # Both tags have a budget for exactly these dates: the kept tag's stays, the merged tag's is removed.
+          TagBudgetClash: {
+            type: :object,
+            properties: {
+              kept: { "$ref" => "#/components/schemas/TagBudget" },
+              removed: { "$ref" => "#/components/schemas/TagBudget" }
+            },
+            required: %w[ kept removed ],
+            additionalProperties: false
+          },
           # A budget as a tag's details list it: its dates (YYYY-MM-DD) and limit in minor units, without what it spent.
           TagBudget: {
             type: :object,

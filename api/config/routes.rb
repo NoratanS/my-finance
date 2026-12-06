@@ -16,6 +16,7 @@ Rails.application.routes.draw do
     resources :transaction_tag_removals, only: :create
     resources :tags, only: %i[ index show create update destroy ] do
       resources :merges, only: :create, controller: "tag_merges"
+      resource :merge_preview, only: :show, controller: "tag_merge_previews"
     end
     resources :tag_groups, only: %i[ create update destroy ]
     resources :budgets, only: %i[ index create update destroy ]

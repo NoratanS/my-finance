@@ -4,7 +4,7 @@ class Tag < ApplicationRecord
 
   # A table holding a tag: the private step that moves its rows in a merge, what a delete does to them (its FK's
   # :cascade, or with no FK, as tag ids in jsonb, the private step that lets go of them), and the TagDetail method
-  # counting them for the confirmations.
+  # counting them for the confirmations (TagMergePreview counts what a merge moves under the same name).
   Dependent = Data.define(:table, :merge_step, :on_delete, :detail)
   # Every one of them, in merge order (merge_into! runs the steps from here, and the lock order needs transaction rows
   # before subscription rows). spec/models/tag_dependents_spec.rb fails, naming the table, on one the schema has and
@@ -76,6 +76,18 @@ class Tag < ApplicationRecord
     target.with_totals
   end
 
+  # What merge_into! would do, read without writing.
+  def merge_preview(target)
+    refuse_merging_into_itself(target)
+    TagMergePreview.new(self, target)
+  end
+
+  # The budgets a merge removes: the target keeps its own for exactly the same dates. No dates is none (an empty
+  # composite IN is invalid SQL).
+  def budgets_clashing(dates)
+    dates.empty? ? budgets.none : budgets.where([ :starts_on, :ends_on ] => dates)
+  end
+
   # As the tags index shows it this month, totals and all.
   def with_totals
     TagTotals.new(user, period: nil).tags.find(id)
@@ -112,7 +124,7 @@ class Tag < ApplicationRecord
     # lands first and its dates no longer clash.
     def move_budgets_to(target)
       dates = Budget.where(tag_id: target.id).order(:id).lock.pluck(:starts_on, :ends_on)
-      Budget.where(tag_id: id).where([ :starts_on, :ends_on ] => dates).delete_all if dates.any?
+      budgets_clashing(dates).delete_all
       Budget.where(tag_id: id).update_all(tag_id: target.id, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations -- the clashes are gone, so the unique index holds
     end
 

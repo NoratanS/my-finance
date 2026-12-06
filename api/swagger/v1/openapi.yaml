@@ -1648,6 +1648,63 @@ paths:
             application/problem+json:
               schema:
                 "$ref": "#/components/schemas/Problem"
+  "/api/tags/{tag_id}/merge_preview":
+    parameters:
+    - name: tag_id
+      in: path
+      schema:
+        type: integer
+      description: The tag merged away
+      required: true
+    - name: into
+      in: query
+      schema:
+        type: integer
+      description: The tag kept
+    get:
+      summary: 'What merging one of the signed-in user''s tags into another would
+        do, without doing it: what moves (rows already carrying the target gain nothing)
+        and the source budgets the target''s own replace'
+      tags:
+      - Tags
+      operationId: previewTagMerge
+      responses:
+        '200':
+          description: what the merge would move and drop
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TagMergePreview"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/TagMergePreview"
+        '404':
+          description: the tag kept is another user's
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '422':
+          description: a tag can't merge into itself
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: no session
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
   "/api/tags/{tag_id}/merges":
     parameters:
     - name: tag_id
@@ -3013,6 +3070,41 @@ components:
       - month
       - expense
       - income
+      additionalProperties: false
+    TagMergePreview:
+      type: object
+      properties:
+        transaction_count:
+          type: integer
+        subscription_count:
+          type: integer
+        budgets:
+          type: array
+          items:
+            "$ref": "#/components/schemas/TagBudget"
+        saved_insight_count:
+          type: integer
+        budget_clashes:
+          type: array
+          items:
+            "$ref": "#/components/schemas/TagBudgetClash"
+      required:
+      - transaction_count
+      - subscription_count
+      - budgets
+      - saved_insight_count
+      - budget_clashes
+      additionalProperties: false
+    TagBudgetClash:
+      type: object
+      properties:
+        kept:
+          "$ref": "#/components/schemas/TagBudget"
+        removed:
+          "$ref": "#/components/schemas/TagBudget"
+      required:
+      - kept
+      - removed
       additionalProperties: false
     TagBudget:
       type: object

@@ -17,7 +17,7 @@ import { renderApp } from '@/test/renderApp'
 import { signedInAs } from '@/test/sessionHandlers'
 import { subscription, subscriptionsPaying } from '@/test/subscriptionHandlers'
 import {
-  carryingBoth,
+  mergePreviewShown,
   type Tag,
   tag,
   tagDetailUntilGone,
@@ -207,7 +207,7 @@ test('a tag merge refreshes the saved insights', async () => {
   const { state: detail, handler } = tagDetailUntilGone(restaurant.id, 3)
   server.use(
     signedInAs(),
-    carryingBoth(0),
+    mergePreviewShown(),
     tagsListed([restaurant, eatingOut]),
     handler,
     http.post('/api/tags/:tagId/merges', () => {

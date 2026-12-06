@@ -15,10 +15,8 @@ import { errorClass, fieldClass, labelClass } from '@/components/ui/fieldStyles'
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { CountRows } from '@/features/tags/CountRows'
-import { type BudgetClash, mergeOutcome } from '@/features/tags/tagDependents'
-import { subscriptionQueries } from '@/features/subscriptions/subscriptionQueries'
+import { mergeLines } from '@/features/tags/tagDependents'
 import { tagQueries } from '@/features/tags/tagQueries'
-import { transactionQueries } from '@/features/transactions/transactionQueries'
 import type { TagPeriod } from '@/features/tags/tagPeriods'
 import { useMergeTag } from '@/features/tags/useMergeTag'
 import { formatDateRange } from '@/lib/dates'
@@ -26,7 +24,7 @@ import { formatAmount } from '@/lib/money'
 import { aToZ } from '@/lib/tagOrder'
 
 type Tag = components['schemas']['Tag']
-type TagDetail = components['schemas']['TagDetail']
+type BudgetClash = components['schemas']['TagBudgetClash']
 type Currency = components['schemas']['Currency']
 
 // Merge into…: picks the tag to keep among my other tags, A–Z; Continue opens the confirmation.
@@ -136,7 +134,6 @@ export function MergePickerDialog({
 export function MergeConfirmDialog({
   ref,
   tag,
-  detail,
   target,
   currency,
   period,
@@ -145,7 +142,6 @@ export function MergeConfirmDialog({
 }: {
   ref: RefObject<HTMLDialogElement | null>
   tag: Tag
-  detail: TagDetail
   target: Tag | undefined
   currency: Currency
   period: TagPeriod
@@ -153,55 +149,13 @@ export function MergeConfirmDialog({
   onMerged: (kept: Tag) => void
 }) {
   const mergeTag = useMergeTag(tag.id, period)
-  // The target's budgets, only when there are budgets to compare them with.
-  const hasBudgets = detail.budgets.length > 0
   // No target yet (the dialog is closed): -1 names no tag, and the query stays off.
-  const targetDetail = useQuery({
-    ...tagQueries.detail(target?.id ?? -1),
-    enabled: target !== undefined && hasBudgets,
-  })
-  // Deleted elsewhere: TagActions sends the merge back to the picker, so no retry is offered.
-  const targetGone = isNotFound(targetDetail.error)
-  const targetBudgets = hasBudgets ? targetDetail.data?.budgets : []
-  // The transactions that already carry both, all time: they gain nothing.
-  const both = useQuery({
-    ...transactionQueries.list({
-      period: 'all',
-      tags: [tag.id, target?.id ?? -1],
-      q: '',
-      page: 1,
-    }),
+  const preview = useQuery({
+    ...tagQueries.mergePreview(tag.id, target?.id ?? -1),
     enabled: target !== undefined,
   })
-  // And the subscriptions, counted from the list: fetched only when the tag is on any.
-  const onSubscriptions = detail.subscription_count > 0
-  const subscriptions = useQuery({
-    ...subscriptionQueries.list(),
-    enabled: target !== undefined && onSubscriptions,
-  })
-  const subscriptionsCarryingBoth = onSubscriptions
-    ? subscriptions.data?.data.filter(({ tags }) =>
-        [tag.id, target?.id].every((id) => tags.some((one) => one.id === id)),
-      ).length
-    : 0
-  const carryingBoth =
-    both.data && subscriptionsCarryingBoth !== undefined
-      ? {
-          transactions: both.data.meta.total_count,
-          subscriptions: subscriptionsCarryingBoth,
-        }
-      : undefined
-  const countFailed = both.isLoadingError || subscriptions.isLoadingError
-  const recount = () => {
-    if (both.isLoadingError) void both.refetch()
-    if (subscriptions.isLoadingError) void subscriptions.refetch()
-  }
-  const { lines, clashes } = mergeOutcome(
-    detail,
-    target?.name ?? '',
-    targetBudgets,
-    carryingBoth,
-  )
+  const lines = preview.data ? mergeLines(preview.data, target?.name ?? '') : []
+  const clashes = preview.data?.budget_clashes ?? []
   const titleId = useId()
   const descriptionId = useId()
 
@@ -241,25 +195,18 @@ export function MergeConfirmDialog({
           {tag.name} is removed. This can’t be undone.
         </p>
         <CountRows lines={lines} />
-        {carryingBoth === undefined &&
-          (countFailed ? (
-            <RetryAlert onRetry={recount}>
-              Couldn’t count what moves to {target?.name}.
-            </RetryAlert>
+        {preview.data === undefined &&
+          (preview.isLoadingError ? (
+            // A tag deleted elsewhere: TagActions sends the merge back to the picker, so no retry is offered.
+            !isNotFound(preview.error) && (
+              <RetryAlert onRetry={() => void preview.refetch()}>
+                Couldn’t count what moves to {target?.name}.
+              </RetryAlert>
+            )
           ) : (
             <p className="m-0 text-sm text-text-muted">
               Checking transactions…
             </p>
-          ))}
-        {targetBudgets === undefined &&
-          (targetDetail.isLoadingError ? (
-            !targetGone && (
-              <RetryAlert onRetry={() => void targetDetail.refetch()}>
-                Couldn’t check {target?.name}’s budgets.
-              </RetryAlert>
-            )
-          ) : (
-            <p className="m-0 text-sm text-text-muted">Checking budgets…</p>
           ))}
         {clashes.map((clash) => (
           <BudgetClashNotice

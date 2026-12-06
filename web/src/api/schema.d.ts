@@ -408,6 +408,29 @@ export interface paths {
         patch: operations["renameTagGroup"];
         trace?: never;
     };
+    "/api/tags/{tag_id}/merge_preview": {
+        parameters: {
+            query?: {
+                /** @description The tag kept */
+                into?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The tag merged away */
+                tag_id: number;
+            };
+            cookie?: never;
+        };
+        /** What merging one of the signed-in user's tags into another would do, without doing it: what moves (rows already carrying the target gain nothing) and the source budgets the target's own replace */
+        get: operations["previewTagMerge"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tags/{tag_id}/merges": {
         parameters: {
             query?: never;
@@ -790,6 +813,17 @@ export interface components {
             month: string;
             expense: number;
             income: number;
+        };
+        TagMergePreview: {
+            transaction_count: number;
+            subscription_count: number;
+            budgets: components["schemas"]["TagBudget"][];
+            saved_insight_count: number;
+            budget_clashes: components["schemas"]["TagBudgetClash"][];
+        };
+        TagBudgetClash: {
+            kept: components["schemas"]["TagBudget"];
+            removed: components["schemas"]["TagBudget"];
         };
         TagBudget: {
             id: number;
@@ -2770,6 +2804,63 @@ export interface operations {
                 };
             };
             /** @description the name is another group's, ignoring case and surrounding spaces: the same error as on create */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    previewTagMerge: {
+        parameters: {
+            query?: {
+                /** @description The tag kept */
+                into?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The tag merged away */
+                tag_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description what the merge would move and drop */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagMergePreview"];
+                    "application/problem+json": components["schemas"]["TagMergePreview"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the tag kept is another user's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description a tag can't merge into itself */
             422: {
                 headers: {
                     [name: string]: unknown;

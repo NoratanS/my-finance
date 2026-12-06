@@ -6,7 +6,8 @@ import { server } from '@/test/server'
 import { renderApp } from '@/test/renderApp'
 import { type Problem, signedInAs } from '@/test/sessionHandlers'
 import {
-  carryingBoth,
+  mergePreview,
+  mergePreviewShown,
   type Tag,
   tag,
   tagDetail,
@@ -16,7 +17,6 @@ import {
   tagsListed,
 } from '@/test/tagHandlers'
 import { subscription, subscriptionsListed } from '@/test/subscriptionHandlers'
-import { transactionPage } from '@/test/transactionHandlers'
 import { insightAnswered } from '@/test/insightHandlers'
 import { savedInsight, savedInsightsListed } from '@/test/savedInsightHandlers'
 
@@ -92,7 +92,7 @@ test('renaming to a name I already have offers to merge into that tag, confirms 
   let merged: { id: string; body: RequestBody<'mergeTag'> } | undefined
   server.use(
     signedInAs(),
-    carryingBoth(0),
+    mergePreviewShown({ transaction_count: 14 }),
     tagsListed([restaurant, eatingOut]),
     handler,
     http.patch('/api/tags/:id', () =>
@@ -169,7 +169,7 @@ test('renaming to a name I already have offers to merge into that tag, confirms 
 test('Merge into… picks the tag to keep from my other tags A–Z, then confirms', async () => {
   server.use(
     signedInAs(),
-    carryingBoth(0),
+    mergePreviewShown({ transaction_count: 3 }),
     tagsListed([restaurant, eatingOut, alcohol]),
     tagDetailShown(tagDetail({ transaction_count: 3 })),
   )
@@ -397,7 +397,29 @@ const confirmMergeIntoEatingOut = async (
 test('the merge confirmation says which budgets move, names a budget both tags have for the same dates, and has no subscription row for a tag on none', async () => {
   server.use(
     signedInAs(),
-    carryingBoth(0),
+    mergePreviewShown({
+      transaction_count: 14,
+      budgets: [
+        {
+          id: 42,
+          starts_on: '2026-11-01',
+          ends_on: '2026-11-30',
+          amount: 30_000,
+        },
+        {
+          id: 43,
+          starts_on: '2026-12-01',
+          ends_on: '2026-12-31',
+          amount: 30_000,
+        },
+      ],
+      budget_clashes: [
+        {
+          kept: { id: 51, ...october, amount: 60_000 },
+          removed: { id: 41, ...october, amount: 20_000 },
+        },
+      ],
+    }),
     tagsListed([restaurant, eatingOut]),
     tagDetailsById({
       7: tagDetail({
@@ -442,7 +464,7 @@ test('the merge confirmation says which budgets move, names a budget both tags h
 test('the merge confirmation says how many subscriptions move, under the transactions', async () => {
   server.use(
     signedInAs(),
-    carryingBoth(0),
+    mergePreviewShown({ transaction_count: 14, subscription_count: 1 }),
     subscriptionsListed([
       subscription(1, 'Spotify', { tags: [restaurant] }),
       subscription(2, 'Netflix', { tags: [alcohol] }),
@@ -466,7 +488,11 @@ test('the merge confirmation says how many subscriptions move, under the transac
 test('the merge confirmation says how many saved insights move, under the subscriptions', async () => {
   server.use(
     signedInAs(),
-    carryingBoth(0),
+    mergePreviewShown({
+      transaction_count: 14,
+      subscription_count: 1,
+      saved_insight_count: 1,
+    }),
     subscriptionsListed([subscription(1, 'Spotify', { tags: [restaurant] })]),
     tagsListed([restaurant, eatingOut]),
     tagDetailsById({
@@ -502,7 +528,7 @@ test('after a merge, the saved insight opened again runs with the kept tag, and 
   })
   server.use(
     signedInAs(),
-    carryingBoth(0),
+    mergePreviewShown({ saved_insight_count: 1 }),
     tagsListed([restaurant, eatingOut]),
     tagDetailsById({ 7: tagDetail({ saved_insight_count: 1 }) }),
     insight.handler,
@@ -536,7 +562,18 @@ test('after a merge, the saved insight opened again runs with the kept tag, and 
 test('with only overlapping budgets, the merge confirmation counts them all as moving and names no clash', async () => {
   server.use(
     signedInAs(),
-    carryingBoth(0),
+    mergePreviewShown({
+      transaction_count: 3,
+      budgets: [
+        { id: 41, ...october, amount: 20_000 },
+        {
+          id: 42,
+          starts_on: '2026-10-01',
+          ends_on: '2026-12-31',
+          amount: 50_000,
+        },
+      ],
+    }),
     tagsListed([restaurant, eatingOut, alcohol]),
     tagDetailsById({
       7: tagDetail({
@@ -574,66 +611,15 @@ test('with only overlapping budgets, the merge confirmation counts them all as m
   expect(confirm).not.toHaveTextContent('Both tags')
 })
 
-test('when the target’s budgets can’t load, the merge confirmation counts no budgets and offers a retry', async () => {
+test('a target deleted elsewhere before the confirmation counts sends the merge back to the picker, which says so', async () => {
   server.use(
     signedInAs(),
-    carryingBoth(0),
-    tagsListed([restaurant, eatingOut]),
-    http.get('/api/tags/:id', ({ params }) =>
-      params.id === '7'
-        ? HttpResponse.json(
-            tagDetail({
-              transaction_count: 3,
-              budgets: [{ id: 41, ...october, amount: 20_000 }],
-            }),
-          )
-        : HttpResponse.json<Problem>(
-            { type: 'about:blank', title: 'Bad request', status: 400 },
-            { status: 400 },
-          ),
+    http.get('/api/tags/:tagId/merge_preview', () =>
+      HttpResponse.json<Problem>(
+        { type: 'about:blank', title: 'Not found', status: 404 },
+        { status: 404 },
+      ),
     ),
-  )
-  const { user } = renderApp('/tags?tag=7')
-
-  const confirm = await confirmMergeIntoEatingOut(user)
-
-  expect(
-    await within(confirm).findByText('Couldn’t check Eating out’s budgets.'),
-  ).toBeInTheDocument()
-  expect(confirm).toHaveTextContent('3 transactionsmove to Eating out')
-  expect(confirm).not.toHaveTextContent('1 budget')
-})
-
-test('until the target’s budgets load, the merge confirmation says it is checking them and counts no budgets', async () => {
-  server.use(
-    signedInAs(),
-    carryingBoth(0),
-    tagsListed([restaurant, eatingOut]),
-    http.get('/api/tags/:id', async ({ params }) => {
-      if (params.id !== '7') await delay('infinite')
-      return HttpResponse.json(
-        tagDetail({
-          transaction_count: 3,
-          budgets: [{ id: 41, ...october, amount: 20_000 }],
-        }),
-      )
-    }),
-  )
-  const { user } = renderApp('/tags?tag=7')
-
-  const confirm = await confirmMergeIntoEatingOut(user)
-
-  expect(
-    await within(confirm).findByText('Checking budgets…'),
-  ).toBeInTheDocument()
-  expect(confirm).toHaveTextContent('3 transactionsmove to Eating out')
-  expect(confirm).not.toHaveTextContent('1 budget')
-})
-
-test('a target deleted elsewhere before its budgets load sends the merge back to the picker, which says so', async () => {
-  server.use(
-    signedInAs(),
-    carryingBoth(0),
     tagsListed([restaurant, eatingOut, alcohol]),
     http.get('/api/tags/:id', ({ params }) =>
       params.id === '7'
@@ -728,7 +714,7 @@ test('Merge into… is off when there is no other tag to keep', async () => {
 test('a target deleted elsewhere sends the merge back to the picker, which says so and no longer offers it', async () => {
   server.use(
     signedInAs(),
-    carryingBoth(0),
+    mergePreviewShown(),
     tagsListed([restaurant, eatingOut, alcohol]),
     tagDetailShown(),
     http.post('/api/tags/:tagId/merges', () => {
@@ -834,7 +820,7 @@ test('after a merge, focus moves to the kept tag’s card and a status says so',
   const { state: detail, handler } = tagDetailUntilGone(restaurant.id, 3)
   server.use(
     signedInAs(),
-    carryingBoth(0),
+    mergePreviewShown({ transaction_count: 3 }),
     tagsListed([restaurant, alcohol, eatingOut]),
     handler,
     http.post('/api/tags/:tagId/merges', () => {
@@ -874,7 +860,7 @@ test('two clicks on Merge tags in one tick send one merge', async () => {
   const { state: detail, handler } = tagDetailUntilGone(restaurant.id, 3)
   server.use(
     signedInAs(),
-    carryingBoth(0),
+    mergePreviewShown({ transaction_count: 3 }),
     tagsListed([restaurant, alcohol, eatingOut]),
     handler,
     http.post('/api/tags/:tagId/merges', async () => {
@@ -918,11 +904,10 @@ test('the merge confirmation counts only the transactions that gain the kept tag
     signedInAs(),
     tagsListed([restaurant, eatingOut]),
     tagDetailShown(tagDetail({ transaction_count: 3 })),
-    http.get('/api/transactions', ({ request }) => {
+    http.get('/api/tags/:tagId/merge_preview', ({ request, params }) => {
       asked = new URL(request.url).searchParams
-      return HttpResponse.json(
-        transactionPage([], { total_count: 2, period: 'all' }),
-      )
+      asked.set('tag', String(params.tagId))
+      return HttpResponse.json(mergePreview({ transaction_count: 1 }))
     }),
   )
   const { user } = renderApp('/tags?tag=7')
@@ -944,8 +929,8 @@ test('the merge confirmation counts only the transactions that gain the kept tag
   await waitFor(() => {
     expect(confirm).toHaveTextContent('1 transactionmoves to Eating out')
   })
-  expect(asked?.get('period')).toBe('all')
-  expect(asked?.getAll('tag_ids[]')).toEqual(['7', '8'])
+  expect(asked?.get('tag')).toBe('7')
+  expect(asked?.get('into')).toBe('8')
 })
 
 test('when every transaction already carries the kept tag, the merge confirmation has no transactions row', async () => {
@@ -953,7 +938,7 @@ test('when every transaction already carries the kept tag, the merge confirmatio
     signedInAs(),
     tagsListed([restaurant, eatingOut]),
     tagDetailShown(tagDetail({ transaction_count: 3 })),
-    carryingBoth(3),
+    mergePreviewShown(),
   )
   const { user } = renderApp('/tags?tag=7')
 
@@ -1038,16 +1023,14 @@ test('until the transactions both tags carry are counted, the merge confirmation
     signedInAs(),
     tagsListed([restaurant, eatingOut]),
     tagDetailShown(tagDetail({ transaction_count: 3 })),
-    http.get('/api/transactions', async () => {
+    http.get('/api/tags/:tagId/merge_preview', async () => {
       await delay(50)
       if (fail)
         return HttpResponse.json<Problem>(
           { type: 'about:blank', title: 'Bad request', status: 400 },
           { status: 400 },
         )
-      return HttpResponse.json(
-        transactionPage([], { total_count: 1, period: 'all' }),
-      )
+      return HttpResponse.json(mergePreview({ transaction_count: 2 }))
     }),
   )
   const { user } = renderApp('/tags?tag=7')
@@ -1079,7 +1062,7 @@ test('until the transactions both tags carry are counted, the merge confirmation
 test('a subscription already carrying both tags isn’t counted as moving, and a line at 0 is hidden', async () => {
   server.use(
     signedInAs(),
-    carryingBoth(0),
+    mergePreviewShown({ transaction_count: 14, subscription_count: 1 }),
     subscriptionsListed([
       subscription(1, 'Spotify', { tags: [restaurant, eatingOut] }),
       subscription(2, 'Tidal', { tags: [restaurant], status: 'cancelled' }),
@@ -1104,7 +1087,7 @@ test('a subscription already carrying both tags isn’t counted as moving, and a
 test('when every subscription already carries both tags, the merge confirmation has no subscription line', async () => {
   server.use(
     signedInAs(),
-    carryingBoth(2),
+    mergePreviewShown({ transaction_count: 3 }),
     subscriptionsListed([
       subscription(1, 'Spotify', { tags: [restaurant, eatingOut] }),
     ]),

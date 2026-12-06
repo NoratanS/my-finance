@@ -65,18 +65,19 @@ export function TagActions({
     mergeConfirmRef.current?.close()
     openPicker(gone)
   }
-  // From one dialog to the next: the first closes, so only one is open. With budgets to compare, the target's are
-  // fetched here, in the event, so a target found gone sends the merge back as Merge does (the confirmation shows the same query).
+  // From one dialog to the next: the first closes, so only one is open. The preview is fetched here, in the event, so a
+  // target found gone sends the merge back as Merge does (the confirmation shows the same query).
   const confirmMergeInto = (from: HTMLDialogElement | null, picked: Tag) => {
     from?.close()
     mergeConfirm.open(() => {
       setTarget(picked)
     })
-    if (detail.budgets.length === 0) return
-    queryClient.query(tagQueries.detail(picked.id)).catch((error: unknown) => {
-      if (isNotFound(error) && mergeConfirmRef.current?.open)
-        sendBackToPicker(picked)
-    })
+    queryClient
+      .query(tagQueries.mergePreview(tag.id, picked.id))
+      .catch((error: unknown) => {
+        if (isNotFound(error) && mergeConfirmRef.current?.open)
+          sendBackToPicker(picked)
+      })
   }
   const items = [
     { label: 'Rename', open: rename.open },
@@ -168,7 +169,6 @@ export function TagActions({
         key={mergeConfirm.key}
         ref={mergeConfirmRef}
         tag={tag}
-        detail={detail}
         target={target}
         currency={currency}
         period={period}
