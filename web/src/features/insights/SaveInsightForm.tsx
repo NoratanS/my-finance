@@ -43,7 +43,7 @@ export function SaveInsightForm({
   title: string
   // Why the last save was refused, kept by the page across the remount.
   notice: string | undefined
-  onSaved: (id: number) => void
+  onSaved: (saved: { id: number; name: string }) => void
   onGone: (notice: string) => void
 }) {
   const saveInsight = useSaveInsight()
@@ -78,7 +78,7 @@ export function SaveInsightForm({
       { name, query: plan },
       {
         onSuccess: (saved) => {
-          onSaved(saved.id)
+          onSaved(saved)
         },
         onError: (error) => {
           refusal.onError(error)

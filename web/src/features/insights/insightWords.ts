@@ -121,6 +121,33 @@ export function insightTitle(
 }
 
 // The rest row's name: "None of these" for picked tags (grilling 12), else "No Shops tag", the group's name verbatim (grilling 11).
+// The title a broken plan had before its tags or group were deleted, rebuilt from the names `broken` keeps: a saved
+// insight still named so was named by the page, and a fix may rename it (picked split tags lost go last, so a title
+// whose order they changed stays as named).
+export function formerTitle(
+  plan: Plan,
+  broken: components['schemas']['BrokenPlan'],
+  tags: readonly NamedTag[],
+  groups: readonly NamedTag[],
+) {
+  let next = -1
+  const dead = (names: readonly string[] = []) =>
+    names.map((name) => ({ id: next--, name }))
+  const tagged = dead(broken.tags)
+  const split = dead(broken.split_tags)
+  const group = broken.group && { id: next--, name: broken.group.name }
+  return insightTitle(
+    {
+      ...plan,
+      tag_ids: [...plan.tag_ids, ...tagged.map((tag) => tag.id)],
+      split_tag_ids: [...plan.split_tag_ids, ...split.map((tag) => tag.id)],
+      ...(group && { split: 'group' as const, group_id: group.id }),
+    },
+    [...tags, ...tagged, ...split],
+    group ? [...groups, group] : groups,
+  )
+}
+
 export const restName = (plan: Plan, groups: readonly NamedTag[]) =>
   plan.split === 'tags'
     ? 'None of these'

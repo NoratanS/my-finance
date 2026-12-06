@@ -51,11 +51,14 @@ class SavedInsight < ApplicationRecord
     refused(:name, taken_message)
   end
 
-  # A fix for a broken plan (grilling 64): checked and held as on create; it runs again, so it is no longer broken.
-  def replan!(plan)
+  # A fix for a broken plan (grilling 64): checked and held as on create; it runs again, so it is no longer broken. A name
+  # sent with it (the fixed plan's title, for a name that was the old one's) is taken only if valid and free: the fix never
+  # fails on its name.
+  def replan!(plan, name: nil)
     transaction do
       hold(plan)
       lock!
+      self.name = name if name && renamable?(name)
       update!(query: plan.to_stored, broken: nil)
     end
     self
@@ -119,6 +122,11 @@ class SavedInsight < ApplicationRecord
     def former_group(change)
       group = broken&.dig("group")
       group ? { "group" => group.merge("tag_ids" => change.call(group["tag_ids"])) } : {}
+    end
+
+    def renamable?(name)
+      SavedInsight.new(user:, name:, query:).tap(&:validate).errors[:name].empty? &&
+        !user.saved_insights.where.not(id:).exists?([ "lower(name) = lower(?)", name.strip ])
     end
 
     def refuse_past_the_cap

@@ -113,7 +113,12 @@ export function savedInsightsServer(initial: SavedInsight[] = []) {
       found.row = { ...found.row, pinned: found.pinnedAt !== null }
       // A fixed plan replaces the old one, and the insight runs again.
       if (body.query)
-        found.row = { ...found.row, query: body.query, broken: null }
+        found.row = {
+          ...found.row,
+          query: body.query,
+          broken: null,
+          name: body.name ?? found.row.name,
+        }
       return HttpResponse.json(found.row)
     }),
     http.delete('/api/saved_insights/:id', ({ params }) => {

@@ -355,6 +355,30 @@ RSpec.describe "Saved insights", type: :request do
       expect([ response.status, response.parsed_body["broken"], response.parsed_body.dig("query", "tag_ids") ]).to eq([ 200, nil, [ 7 ] ])
     end
 
+    it "renames a fixed one when a name comes with its plan, keeping the old name when the new one is taken" do
+      marta = create(:user, password: "correct horse battery")
+      create(:tag, id: 7, user: marta)
+      saved, other, = [ "Lidl, monthly", "Lidl, monthly 2", "Groceries" ].map { create(:saved_insight, user: marta, name: it, broken: { tags: [ "Lidl" ] }) }
+      sign_in_as marta, password: "correct horse battery"
+
+      change(saved, query: { tag_ids: [ 7 ] }, name: "Groceries, monthly")
+      renamed = response.parsed_body["name"]
+      change(other, query: { tag_ids: [ 7 ] }, name: "groceries")
+
+      expect([ renamed, response.status, response.parsed_body.values_at("name", "broken") ])
+        .to eq([ "Groceries, monthly", 200, [ "Lidl, monthly 2", nil ] ])
+    end
+
+    it "refuses a name sent with a pin" do
+      marta = create(:user, password: "correct horse battery")
+      saved = create(:saved_insight, user: marta)
+      sign_in_as marta, password: "correct horse battery"
+
+      change(saved, pinned: true, name: "New")
+
+      expect(response.status).to eq(400)
+    end
+
     it "refuses a fixed plan naming another user's tag, and keeps the old one" do
       marta = create(:user, password: "correct horse battery")
       create(:tag, id: 8)

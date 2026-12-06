@@ -15,11 +15,19 @@ export function useFixSavedInsight(onFixed: () => void) {
   const refreshTags = useRefresh('tag')
   const refreshGroups = useRefresh('group')
   return useMutation({
-    mutationFn: ({ id, query }: { id: number; query: InsightPlan }) =>
+    mutationFn: ({
+      id,
+      ...body
+    }: {
+      id: number
+      query: InsightPlan
+      // The fixed plan's title, for an insight whose name was its old plan's (the API keeps the old one if it's taken).
+      name?: string
+    }) =>
       call(
         api.PATCH('/api/saved_insights/{id}', {
           params: { path: { id } },
-          body: { query },
+          body,
         }),
       ),
     onSuccess: (fixed) => {

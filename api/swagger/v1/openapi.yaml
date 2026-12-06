@@ -3456,8 +3456,10 @@ components:
           type: boolean
         query:
           "$ref": "#/components/schemas/InsightPlan"
+        name:
+          type: string
       minProperties: 1
-      maxProperties: 1
+      maxProperties: 2
       additionalProperties: false
     SavedInsightList:
       type: object

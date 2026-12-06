@@ -9,10 +9,10 @@ class SavedInsightsController < ApplicationController
     render json: SavedInsightResource.new(saved).serialize, status: :created
   end
 
-  # Either a pin or a fixed plan (grilling 64); another user's saved insight is a 404.
+  # Either a pin or a fixed plan (grilling 64), the plan maybe with a new name; another user's saved insight is a 404.
   def update
     saved = Current.user.saved_insights.find(params.expect(:id))
-    fixing_plan? ? saved.replan!(expect_plan) : saved.pin!(expect_pinned)
+    fixing_plan? ? saved.replan!(expect_plan, name: fixed_name) : saved.pin!(expect_pinned)
     render json: SavedInsightResource.new(saved).serialize
   end
 
@@ -27,6 +27,7 @@ class SavedInsightsController < ApplicationController
     def fixing_plan?
       fixing = !sent(:query).nil?
       raise ActionController::ParameterMissing, :saved_insight if fixing == !sent(:pinned).nil?
+      raise ActionController::ParameterMissing, :query unless fixing || sent(:name).nil?
 
       fixing
     end
@@ -42,6 +43,14 @@ class SavedInsightsController < ApplicationController
       raise ActionController::ParameterMissing, :query unless query.is_a?(Hash)
 
       Insight.new(**query.symbolize_keys)
+    end
+
+    # A name comes only with a fixed plan.
+    def fixed_name
+      name = sent(:name)
+      raise ActionController::ParameterMissing, :name unless name.nil? || name.is_a?(String)
+
+      name
     end
 
     def expect_pinned

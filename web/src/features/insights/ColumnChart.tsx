@@ -37,9 +37,9 @@ const labelShownClass = (longest: number) =>
 // a column per series side by side, on one scale, in the series' colours, under a legend (grilling 79).
 // Forecast columns (GLOSSARY Forecast) are a dashed outline in the series' colour with no fill, "Forecast" under their
 // slots, so they never differ by colour alone (grilling 34).
-// Its words are its label; the columns and legend are drawing only. Grouped columns are too narrow for most labels, so the
-// chart takes focus and shows one column's name and value at a time: the first on focus, the arrows stepping through them
-// period by period, or the one under the pointer.
+// Its words are its label; the columns and legend are drawing only. Columns are often too narrow for their labels (a
+// tile, or a group), so the chart takes focus and shows one column's period and value (and name, grouped) at a time:
+// the first on focus, the arrows stepping through them period by period, or the one under the pointer.
 export function ColumnChart({
   label,
   periods,
@@ -83,25 +83,27 @@ export function ColumnChart({
       ),
     ),
   )
+  // An image with one tab stop: its label says every value, and focus, the arrows or the pointer show one column's value
+  // to the eye.
   return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <div
       role="img"
       aria-label={label}
-      {...(grouped && {
-        tabIndex: 0,
-        onFocus: () => {
-          setActive(0)
-        },
-        onBlur: () => {
-          setActive(undefined)
-        },
-        onKeyDown: (event: React.KeyboardEvent) => {
-          const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
-          if (by === undefined) return
-          event.preventDefault()
-          step(by)
-        },
-      })}
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+      tabIndex={0}
+      onFocus={() => {
+        setActive(0)
+      }}
+      onBlur={() => {
+        setActive(undefined)
+      }}
+      onKeyDown={(event) => {
+        const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
+        if (by === undefined) return
+        event.preventDefault()
+        step(by)
+      }}
       className="mt-[22px] flex flex-col gap-[8px] rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
     >
       {grouped && (
@@ -122,14 +124,15 @@ export function ColumnChart({
       )}
       {/* The column in focus or under the pointer: its period, name and value, on one line of its own so it never runs
           past the card; kept in place while empty, so the plot doesn't move. */}
-      {grouped && (
-        <p
-          aria-hidden="true"
-          className="m-0 -mt-4 mb-2 min-h-5 truncate text-sm font-semibold text-text"
-        >
-          {shown && `${shown.period} · ${shown.name}: ${shown.value}`}
-        </p>
-      )}
+      <p
+        aria-hidden="true"
+        className={`m-0 mb-2 min-h-5 truncate text-sm font-semibold text-text ${grouped ? '-mt-4' : ''}`}
+      >
+        {shown &&
+          (grouped
+            ? `${shown.period} · ${shown.name}: ${shown.value}`
+            : `${shown.period}: ${shown.value}`)}
+      </p>
       {/* Room under the plot for the lowest negative column's label. */}
       <div
         aria-hidden="true"
@@ -155,16 +158,10 @@ export function ColumnChart({
                 grouped={grouped}
                 forecast={period.forecast}
                 labelClass={labelClass}
-                active={grouped && active === at * series.length + index}
-                onHover={
-                  grouped
-                    ? (hovered) => {
-                        setActive(
-                          hovered ? at * series.length + index : undefined,
-                        )
-                      }
-                    : undefined
-                }
+                active={active === at * series.length + index}
+                onHover={(hovered) => {
+                  setActive(hovered ? at * series.length + index : undefined)
+                }}
               />
             ))}
           </div>
@@ -226,7 +223,7 @@ function Column({
   forecast: boolean
   // When its value label shows, by the chart's longest label.
   labelClass: string
-  // In focus or hovered (grouped only): outlined, its value in the line above the plot.
+  // In focus or hovered: outlined, its value in the line above the plot.
   active: boolean
   onHover: ((hovered: boolean) => void) | undefined
 }) {

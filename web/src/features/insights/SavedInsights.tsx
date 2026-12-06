@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useRef, useState, useEffect } from 'react'
 import { Link } from 'react-router'
 import { ApiError } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -24,11 +24,17 @@ const rowButtonClass =
 // The board's "Saved" card: each row opens its insight, pins it to the dashboard, or deletes it after asking.
 export function SavedInsights({
   openId,
+  focusId,
   onDeleted,
+  onSaid,
 }: {
   // The saved insight the address opened, if any.
   openId: number | undefined
+  // Just saved: its row's link takes focus once it is listed.
+  focusId?: number
   onDeleted: (saved: SavedInsight) => void
+  // A pin or unpin to announce.
+  onSaid: (words: string) => void
 }) {
   const list = useQuery(savedInsightQueries.list())
   const pin = usePinSavedInsight()
@@ -39,6 +45,14 @@ export function SavedInsights({
   const rows = list.data?.data
   const pinnedCount = rows?.filter((row) => row.pinned).length ?? 0
   const full = pinnedCount >= pinLimit
+  const focused = useRef<number>(undefined)
+  useEffect(() => {
+    if (focusId === undefined || focused.current === focusId) return
+    const link = document.getElementById(linkId(focusId))
+    if (!link) return
+    focused.current = focusId
+    link.focus()
+  }, [focusId, rows])
 
   // The row after the deleted one takes focus, else the heading: the deleted row's buttons are gone.
   const afterDelete = (gone: SavedInsight) => {
@@ -108,9 +122,23 @@ export function SavedInsights({
                   type="button"
                   aria-pressed={row.pinned}
                   aria-disabled={off || undefined}
-                  aria-label={`${row.pinned ? 'Unpin' : 'Pin'} ${row.name}`}
+                  // Its visible text, then the name: a voice user says what they see (aria-pressed says pinned or not).
+                  aria-label={`${row.pinned ? 'Pinned' : 'Pin'} ${row.name}`}
                   onClick={() => {
-                    if (!off) pin.mutate({ id: row.id, pinned: !row.pinned })
+                    if (off) return
+                    const pinned = !row.pinned
+                    pin.mutate(
+                      { id: row.id, pinned },
+                      {
+                        onSuccess: () => {
+                          onSaid(
+                            pinned
+                              ? `Pinned “${row.name}” to the dashboard.`
+                              : `Unpinned “${row.name}”.`,
+                          )
+                        },
+                      },
+                    )
                   }}
                   className={`${rowButtonClass} inline-flex flex-none items-center gap-1.5 px-3 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ${row.pinned ? 'text-accent' : 'text-text-muted'}`}
                 >

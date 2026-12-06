@@ -627,15 +627,17 @@ RSpec.configure do |config|
             },
             required: %w[ name query ]
           },
-          # One of: pinned (at most 4 pinned; the plan isn't checked), or query (a fixed plan, checked as on create, clearing broken).
+          # One of: pinned (at most 4 pinned; the plan isn't checked), or query (a fixed plan, checked as on create, clearing broken),
+          # maybe with name (taken only if valid and free; the fix never fails on it).
           SavedInsightUpdate: {
             type: :object,
             properties: {
               pinned: { type: :boolean },
-              query: { "$ref" => "#/components/schemas/InsightPlan" }
+              query: { "$ref" => "#/components/schemas/InsightPlan" },
+              name: { type: :string }
             },
             minProperties: 1,
-            maxProperties: 1,
+            maxProperties: 2,
             additionalProperties: false
           },
           SavedInsightList: {

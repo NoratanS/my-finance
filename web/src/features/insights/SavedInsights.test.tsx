@@ -73,6 +73,14 @@ test('Save stores the plan on screen under its title, lists it and opens it in t
   expect(savedList.requests).toEqual([
     { method: 'POST', body: { name: 'Food by Shops', query: foodByShops } },
   ])
+  // The new row takes focus, and the save is said.
+  await waitFor(() => {
+    expect(link).toHaveFocus()
+  })
+  expect(screen.getByText('Saved “Food by Shops”.')).toHaveAttribute(
+    'role',
+    'status',
+  )
 })
 
 test('a taken name shows the server’s message under the field, which stays editable', async () => {
@@ -147,11 +155,15 @@ test('Pin turns a row to Pinned and moves it to the top', async () => {
 
   await user.click(pin)
 
+  // Named by its visible text, so the name a voice user says matches what they see.
   const unpin = await within(saved()).findByRole('button', {
-    name: 'Unpin Groceries, monthly',
+    name: 'Pinned Groceries, monthly',
   })
   expect(unpin).toHaveAttribute('aria-pressed', 'true')
   expect(unpin).toHaveTextContent('Pinned')
+  expect(
+    await screen.findByText('Pinned “Groceries, monthly” to the dashboard.'),
+  ).toHaveAttribute('role', 'status')
   await waitFor(() => {
     expect(savedLinks()).toEqual([
       'Groceries, monthly',
@@ -161,6 +173,12 @@ test('Pin turns a row to Pinned and moves it to the top', async () => {
   expect(savedList.requests).toEqual([
     { method: 'PATCH', id: 1, body: { pinned: true } },
   ])
+
+  await user.click(unpin)
+
+  expect(
+    await screen.findByText('Unpinned “Groceries, monthly”.'),
+  ).toHaveAttribute('role', 'status')
 })
 
 test('with four pinned, the other Pin buttons are off and a line says why', async () => {

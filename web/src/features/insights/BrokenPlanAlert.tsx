@@ -7,6 +7,7 @@ import {
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import { sectionTitleClass } from '@/components/ui/textStyles'
 import { splitTagLimit } from '@/features/insights/insightAddress'
+import { formerTitle, insightTitle } from '@/features/insights/insightWords'
 import { insightCardClass } from '@/features/insights/ResultCard'
 import { useFixSavedInsight } from '@/features/insights/useFixSavedInsight'
 import { TagDot } from '@/features/tags/TagDot'
@@ -92,7 +93,15 @@ export function BrokenPlanAlert({
     if (fix.isPending) return
     setChoosing(undefined)
     if (part === 'tags' && group) setHeld(next)
-    else fix.mutate({ id: saved.id, query: next })
+    // A name the page gave it follows the fixed plan; a name of the user's own stays.
+    else
+      fix.mutate({
+        id: saved.id,
+        query: next,
+        ...(saved.name === formerTitle(saved.query, broken, tags, groups) && {
+          name: insightTitle(next, tags, groups),
+        }),
+      })
   }
   const named = (ids: readonly number[]) =>
     ids.flatMap((id) => tags.filter((tag) => tag.id === id))

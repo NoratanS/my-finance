@@ -947,6 +947,7 @@ export interface components {
         SavedInsightUpdate: {
             pinned?: boolean;
             query?: components["schemas"]["InsightPlan"];
+            name?: string;
         };
         SavedInsightList: {
             data: components["schemas"]["SavedInsight"][];

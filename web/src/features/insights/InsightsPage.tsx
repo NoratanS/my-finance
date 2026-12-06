@@ -100,8 +100,12 @@ export function InsightsPage() {
     ...insightQueries.result(plan ?? defaultPlan),
     enabled: plan !== undefined && !broken,
   })
-  // After a Run, a polite line names the new answer; focus stays on Run.
+  // After a Run, a polite line names the new answer; focus stays on Run. A save or pin says itself there too, until the
+  // next Run.
   const [ran, setRan] = useState(false)
+  const [said, setSaid] = useState<string>()
+  // Just saved: its row in Saved takes focus once listed.
+  const [savedFocus, setSavedFocus] = useState<number>()
   const ranAnswer =
     ran && result.data && !result.isPlaceholderData
       ? `${insightTitle(result.data.plan, tags ?? [], groups ?? [])}: ${metricFormat(result.data.plan.metric, session.currency)(result.data.total)}`
@@ -115,7 +119,7 @@ export function InsightsPage() {
         </div>
       </PageHeader>
       <p role="status" className="sr-only">
-        {ranAnswer}
+        {said ?? ranAnswer}
       </p>
       {/* The board's two columns, wrapping to one (Plan, Result, then the right column) below 964 px of page. */}
       <div className="flex flex-wrap items-start gap-6">
@@ -151,6 +155,7 @@ export function InsightsPage() {
               onRun={(next) => {
                 setGoneNotice(undefined)
                 setDroppedTag(false)
+                setSaid(undefined)
                 setRan(true)
                 const nextSearch = planSearch(next)
                 if (nextSearch !== search) setRanSearch(nextSearch)
@@ -192,14 +197,18 @@ export function InsightsPage() {
               notice={goneNotice}
               onGone={setGoneNotice}
               // With no list in hand (it failed to load) the address keeps the plan: it can't open what it can't list.
-              onSaved={(id) => {
+              onSaved={({ id, name }) => {
                 setGoneNotice(undefined)
+                setSaid(`Saved “${name}”.`)
+                setSavedFocus(id)
                 if (savedList.data) setSearchParams({ saved: String(id) })
               }}
             />
           )}
           <SavedInsights
             openId={opened?.id}
+            focusId={savedFocus}
+            onSaid={setSaid}
             // The result stays on screen; only the address stops naming what no longer exists.
             onDeleted={(gone) => {
               if (gone.id === opened?.id && plan)

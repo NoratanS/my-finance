@@ -134,7 +134,8 @@ function Tile({
         </div>
         <Link
           to={`/insights?saved=${String(saved.id)}`}
-          aria-describedby={headingId}
+          // Named by its insight, so a list of tiles isn't "Open, Open".
+          aria-label={`Open ${saved.name}`}
           className={openClass}
         >
           Open
@@ -163,15 +164,21 @@ function TileAnswer({
   const format = metricFormat(plan.metric, currency)
   const rest = restName(plan, groups)
   const names = series.map((each) => seriesName(each, rest))
+  // Over time, the total sits above the columns, so the tile says one figure without Open.
   if (overTime && !overCap)
     return (
-      <ColumnChart
-        label={chartLabel(plan, tags, periods, series, currency, groups)}
-        periods={periods}
-        series={series}
-        names={names}
-        interval={plan.interval}
-      />
+      <>
+        <AmountFigure className="text-xl font-semibold">
+          {format(total)}
+        </AmountFigure>
+        <ColumnChart
+          label={chartLabel(plan, tags, periods, series, currency, groups)}
+          periods={periods}
+          series={series}
+          names={names}
+          interval={plan.interval}
+        />
+      </>
     )
   return (
     <>

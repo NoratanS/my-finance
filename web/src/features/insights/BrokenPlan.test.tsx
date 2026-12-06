@@ -117,8 +117,13 @@ test('Remove it from the plan saves the plan without the tag, then runs it with 
   await waitFor(() => {
     expect(insight.asked).toEqual([fixed])
   })
+  // Its name was the plan's own title, so it takes the fixed plan's.
   expect(savedList.requests).toEqual([
-    { method: 'PATCH', id: 5, body: { query: fixed } },
+    {
+      method: 'PATCH',
+      id: 5,
+      body: { query: fixed, name: 'Alcohol, monthly' },
+    },
   ])
   const result = await screen.findByRole('region', { name: 'Result' })
   await waitFor(() => {
@@ -126,7 +131,7 @@ test('Remove it from the plan saves the plan without the tag, then runs it with 
   })
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   expect(
-    within(savedRow('Alcohol + Party, monthly') as HTMLElement).queryByText(
+    within(savedRow('Alcohol, monthly') as HTMLElement).queryByText(
       'Needs fixing',
     ),
   ).not.toBeInTheDocument()
@@ -142,6 +147,30 @@ test('Choose another tag puts the pick in the dead tag’s list and saves it', a
   await user.click(screen.getByRole('option', { name: 'Eating out' }))
 
   const fixed = planOf({ tag_ids: [3, 9], interval: 'month' })
+  await waitFor(() => {
+    expect(insight.asked).toEqual([fixed])
+  })
+  expect(savedList.requests).toEqual([
+    {
+      method: 'PATCH',
+      id: 5,
+      body: { query: fixed, name: 'Alcohol + Eating out, monthly' },
+    },
+  ])
+})
+
+test('a fixed insight with a name of its own keeps it', async () => {
+  const { user, insight, savedList } = openBroken({
+    ...alcoholAndParty,
+    name: 'Friday nights',
+  })
+  await brokenCard('Friday nights')
+
+  await user.click(
+    within(fixAlert()).getByRole('button', { name: 'Remove it from the plan' }),
+  )
+
+  const fixed = planOf({ tag_ids: [3], interval: 'month' })
   await waitFor(() => {
     expect(insight.asked).toEqual([fixed])
   })

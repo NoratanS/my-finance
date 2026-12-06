@@ -135,10 +135,9 @@ test('pinned insights show as tiles in pin order, each with its own chart', asyn
     'Żabka310,00 PLN',
     'No Shops tag240,00 PLN',
   ])
-  expect(within(split).getByRole('link', { name: 'Open' })).toHaveAttribute(
-    'href',
-    '/insights?saved=1',
-  )
+  expect(
+    within(split).getByRole('link', { name: 'Open Food by Shops' }),
+  ).toHaveAttribute('href', '/insights?saved=1')
 
   const monthly = await tile('Groceries, monthly')
   expect(
@@ -146,10 +145,14 @@ test('pinned insights show as tiles in pin order, each with its own chart', asyn
       name: /^Monthly spend tagged Groceries: May 2026 980, June 2026 1 040/,
     }),
   ).toBeInTheDocument()
-  expect(within(monthly).getByRole('link', { name: 'Open' })).toHaveAttribute(
-    'href',
-    '/insights?saved=2',
-  )
+  // Over time, the tile shows its total too, and a column's value on focus.
+  expect(monthly).toHaveTextContent(/\d,\d\d PLN/)
+  const chart = within(monthly).getByRole('img', { name: /^Monthly spend/ })
+  chart.focus()
+  expect(await within(chart).findByText('May 2026: 980')).toBeInTheDocument()
+  expect(
+    within(monthly).getByRole('link', { name: 'Open Groceries, monthly' }),
+  ).toHaveAttribute('href', '/insights?saved=2')
 })
 
 test('an unsplit total shows its figure alone', async () => {
@@ -277,10 +280,9 @@ test('a pinned insight whose tag or group was deleted says so and runs nothing',
 
   const party = await tile('Alcohol + Party, monthly')
   expect(party).toHaveTextContent('Needs fixing: a tag was deleted')
-  expect(within(party).getByRole('link', { name: 'Open' })).toHaveAttribute(
-    'href',
-    '/insights?saved=6',
-  )
+  expect(
+    within(party).getByRole('link', { name: 'Open Alcohol + Party, monthly' }),
+  ).toHaveAttribute('href', '/insights?saved=6')
   expect(await tile('Food by Shops')).toHaveTextContent(
     'Needs fixing: a group was deleted',
   )
@@ -409,10 +411,12 @@ test('unpinning on Insights takes the tile off the dashboard', async () => {
   expect(await tile('Food by Shops')).toBeInTheDocument()
 
   await user.click(
-    within(await tile('Food by Shops')).getByRole('link', { name: 'Open' }),
+    within(await tile('Food by Shops')).getByRole('link', {
+      name: 'Open Food by Shops',
+    }),
   )
   await user.click(
-    await screen.findByRole('button', { name: 'Unpin Food by Shops' }),
+    await screen.findByRole('button', { name: 'Pinned Food by Shops' }),
   )
   await waitFor(() => {
     expect(
