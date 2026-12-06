@@ -61,13 +61,49 @@ export const staleAfter = {
 
 export type Change = keyof typeof staleAfter
 
-// Settles once every active query the change made stale has reloaded.
+// Cached rows a removed record is listed in: a query's `data` list, or the dashboard's `recent`.
+type Rows = { queryKey: QueryKey; rows: 'data' | 'recent' }
+type Listing = Partial<Record<Rows['rows'], { id: number }[]>>
+
+const transactionRows: Rows[] = [
+  { queryKey: transactionQueries.lists(), rows: 'data' },
+  { queryKey: dashboardQueries.all(), rows: 'recent' },
+]
+
+// Where each kind of change drops a removed record at once, removed here or found gone elsewhere (a 404).
+export const dropAfter: Record<Change, Rows[]> = {
+  transaction: transactionRows,
+  // Undo on Mark as paid deletes the charge.
+  payment: transactionRows,
+  tag: [{ queryKey: tagQueries.lists(), rows: 'data' }],
+  // Its tags stay, in No group.
+  group: [],
+  budget: [{ queryKey: budgetQueries.lists(), rows: 'data' }],
+  subscription: [{ queryKey: subscriptionQueries.lists(), rows: 'data' }],
+  savedInsight: [{ queryKey: savedInsightQueries.lists(), rows: 'data' }],
+  // A revoked invite leaves its list with the reload.
+  invite: [],
+}
+
+// Settles once every active query the change made stale has reloaded. `without(id)` drops the removed record first: a
+// reload that fails keeps the cached rows, which must not hold it.
 export function useRefresh(kind: Change) {
   const queryClient = useQueryClient()
-  return () =>
+  const refresh = () =>
     Promise.all(
       staleAfter[kind].map((queryKey) =>
         queryClient.invalidateQueries({ queryKey }),
       ),
     )
+  const without = (id: number) => {
+    for (const { queryKey, rows } of dropAfter[kind])
+      queryClient.setQueriesData<Listing>({ queryKey }, (cached) => {
+        const listed = cached?.[rows]
+        return (
+          listed && { ...cached, [rows]: listed.filter((row) => row.id !== id) }
+        )
+      })
+    return refresh()
+  }
+  return Object.assign(refresh, { without })
 }

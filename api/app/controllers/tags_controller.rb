@@ -1,5 +1,8 @@
 # The signed-in user's own tags (GLOSSARY: Tag).
 class TagsController < ApplicationController
+  # Each field a tag takes, with the check its value must pass; group_id is read as the group itself.
+  FIELDS = { name: :expect_string, colour: :colour, group_id: :optional_group }.freeze
+
   def index
     totals = TagTotals.new(Current.user, period: params[:period])
     # By hand, not Alba's root_key: the groups sit beside the tags, and Alba offers only data and meta.
@@ -14,7 +17,7 @@ class TagsController < ApplicationController
   end
 
   def create
-    tag = Current.user.tags.add!(name: expect_string(:name), colour:, tag_group: optional_group)
+    tag = Current.user.tags.add!(**grouped(fields(FIELDS)))
     render json: TagResource.new(tag).serialize, status: :created
   end
 
@@ -32,14 +35,14 @@ class TagsController < ApplicationController
 
   private
     # Optional, so absent or null is no colour, but a hash, array or number is a 400, not a 422.
-    def colour
-      params[:colour].tap { raise ActionController::ParameterMissing, :colour unless it.nil? || it.is_a?(String) }
+    def colour(name)
+      params[name].tap { raise ActionController::ParameterMissing, name unless it.nil? || it.is_a?(String) }
     end
 
     # Absent or null is no group; another user's group is a 404, and anything but an integer a 400.
-    def optional_group
-      params[:group_id].then do |id|
-        raise ActionController::ParameterMissing, :group_id unless id.nil? || id.is_a?(Integer)
+    def optional_group(name)
+      params[name].then do |id|
+        raise ActionController::ParameterMissing, name unless id.nil? || id.is_a?(Integer)
 
         id && Current.user.tag_groups.find(id)
       end
@@ -47,10 +50,11 @@ class TagsController < ApplicationController
 
     # Only the fields sent, so a sent null colour or group_id clears it.
     def changes
-      edits = {}
-      edits[:name] = expect_string(:name) if params.key?(:name)
-      edits[:colour] = colour if params.key?(:colour)
-      edits[:tag_group] = optional_group if params.key?(:group_id)
-      edits.presence || raise(ActionController::ParameterMissing, :tag)
+      grouped(changed(FIELDS)).presence || raise(ActionController::ParameterMissing, :tag)
+    end
+
+    # A tag holds its group, not the id sent.
+    def grouped(fields)
+      fields.transform_keys(group_id: :tag_group)
     end
 end

@@ -18,7 +18,7 @@ Read at `ai-experiment` 84ef447 (M2–M7, X-01…X-21 merged; X-20 and X-21 land
    - The fix: a read-only merge-preview resource (e.g. `GET /api/tags/:tag_id/merge_preview?into=`) computed from `Tag::DEPENDENTS`.
    - It deletes `mergeOutcome`, three of the queries, the "Checking budgets…" partial state and `recount`, and leaves one place that knows what a merge does. The deletion test passes: the complexity sits in the client, not behind a seam.
    - Files: `tag.rb`, `tag_detail.rb`, `tag_merges_controller.rb`, `MergeTagDialogs.tsx`, `tagDependents.ts`.
-2. **Drop-after-remove as a table (S).** Four hooks are near-identical: `useDeleteBudget`, `useDeleteSubscription`, `useDeleteTransaction` and `useDeleteSavedInsight` each run DELETE, treat a 404 as done, then `dropFromLists` and `refresh`.
+2. **Drop-after-remove as a table (S).** → done X-24. Four hooks are near-identical: `useDeleteBudget`, `useDeleteSubscription`, `useDeleteTransaction` and `useDeleteSavedInsight` each run DELETE, treat a 404 as done, then `dropFromLists` and `refresh`.
    - Three are variants: `useDeleteTag` (via `useForgetTag`), `useDeleteTagGroup` (resets saved insights) and `useUndoPayment` (returns a body).
    - Each hook hand-picks which caches to drop from. That is how `useUndoPayment` missed Recent (X-19's follow-up, patched in X-21 with a second `dropFromRecent` call).
    - The deep part is a `dropAfter` table keyed by change kind, beside `staleAfter`, applied inside `useRefresh`. That fixes the class of bug, not just the X-21 instance.
@@ -30,7 +30,7 @@ Read at `ai-experiment` 84ef447 (M2–M7, X-01…X-21 merged; X-20 and X-21 land
 4. **Ledger lock order as one module (M).** The order lives in comments across 8 files: `tag.rb`, `taggable.rb`, `subscription.rb`, `subscription_payment.rb`, `saved_insight.rb`, `tag_group.rb`, `bulk_tagging.rb` and `user.rb`, and in `spec/support/tag_races.rb`.
    - Each new writer re-derives the order. Two deadlocks were found only by hunts (M5-03, X-04).
    - The fix: one `hold(tags:, transactions:, subscriptions:)` entry that always locks in canonical order. The race specs then test that one module.
-5. **API PATCH param readers (S).** `budgets_controller.rb` and `subscriptions_controller.rb` each have a `FIELDS` table plus a partial-`changes` reader. `tags_controller.rb#changes`/`#colour` hand-roll the same thing.
+5. **API PATCH param readers (S).** → done X-24. `budgets_controller.rb` and `subscriptions_controller.rb` each have a `FIELDS` table plus a partial-`changes` reader. `tags_controller.rb#changes`/`#colour` hand-roll the same thing.
    - That makes three, the rule of three. `saved_insights_controller.rb` takes query-xor-pinned, a different shape, so it doesn't count.
    - The fix: `fields(FIELDS)`, `changed(FIELDS)` and `optional_text` move into `ApplicationController` next to the other `expect_*` readers.
 

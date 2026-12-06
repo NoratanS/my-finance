@@ -9,7 +9,7 @@ class BudgetsController < ApplicationController
   end
 
   def create
-    budget = Current.user.budgets.new.save_with_tag!(budget_params)
+    budget = Current.user.budgets.new.save_with_tag!(fields(FIELDS))
     render json: BudgetResource.new(budget).serialize, status: :created
   end
 
@@ -26,13 +26,8 @@ class BudgetsController < ApplicationController
   end
 
   private
-    def budget_params
-      FIELDS.to_h { |name, check| [ name, send(check, name) ] }
-    end
-
     # Only the fields sent; none at all is a 400.
     def changes
-      FIELDS.filter_map { |name, check| [ name, send(check, name) ] if params.key?(name) }.to_h
-        .presence || raise(ActionController::ParameterMissing, :budget)
+      changed(FIELDS).presence || raise(ActionController::ParameterMissing, :budget)
     end
 end

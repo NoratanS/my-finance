@@ -69,6 +69,21 @@ class ApplicationController < ActionController::API
       sent(name).tap { raise ActionController::ParameterMissing, name unless it.is_a?(Array) && it.all?(Integer) }
     end
 
+    # Optional, so absent or null is "", but a hash, array or number is a 400, not stored as text.
+    def optional_text(name)
+      params[name].tap { raise ActionController::ParameterMissing, name unless it.nil? || it.is_a?(String) }.to_s
+    end
+
+    # Every field of a FIELDS table ({ name => reader }), each read by its reader.
+    def fields(table)
+      table.to_h { |name, reader| [ name, send(reader, name) ] }
+    end
+
+    # Only the fields of the table that were sent (a PATCH), each read by its reader.
+    def changed(table)
+      table.filter_map { |name, reader| [ name, send(reader, name) ] if params.key?(name) }.to_h
+    end
+
     # Rails parses the body first, so broken JSON is its ParseError, answered as a 400 above.
     def sent(name)
       request.request_parameters

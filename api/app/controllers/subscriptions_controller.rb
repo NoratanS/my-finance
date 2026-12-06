@@ -11,7 +11,7 @@ class SubscriptionsController < ApplicationController
   end
 
   def create
-    subscription = Current.user.subscriptions.new.save_with_tags!(subscription_params, tag_ids:)
+    subscription = Current.user.subscriptions.new.save_with_tags!(fields(FIELDS), tag_ids:)
     render json: SubscriptionResource.new(subscription).serialize, status: :created
   end
 
@@ -32,13 +32,9 @@ class SubscriptionsController < ApplicationController
       Current.user.subscriptions.find(params.expect(:id))
     end
 
-    def subscription_params
-      FIELDS.to_h { |name, check| [ name, send(check, name) ] }
-    end
-
     # Only the fields sent; none at all, tags included, is a 400.
     def changes
-      EDIT_FIELDS.filter_map { |name, check| [ name, send(check, name) ] if params.key?(name) }.to_h.tap do
+      changed(EDIT_FIELDS).tap do
         raise ActionController::ParameterMissing, :subscription if it.empty? && !params.key?(:tag_ids)
       end
     end
@@ -46,11 +42,6 @@ class SubscriptionsController < ApplicationController
     # Required and a string, but maybe blank: a blank name is the model's field error, not a 400.
     def text(name)
       params[name].tap { raise ActionController::ParameterMissing, name unless it.is_a?(String) }
-    end
-
-    # Optional, so absent or null is "", but a hash, array or number is a 400, not stored as text.
-    def optional_text(name)
-      params[name].tap { raise ActionController::ParameterMissing, name unless it.nil? || it.is_a?(String) }.to_s
     end
 
     # What the tab showed: the next charge, if sent, and the status, which every status change sends.

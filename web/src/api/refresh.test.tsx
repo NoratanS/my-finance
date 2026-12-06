@@ -3,7 +3,7 @@ import type { QueryClient, QueryKey } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { components } from '@/api/schema'
-import { staleAfter } from '@/api/refresh'
+import { dropAfter, staleAfter } from '@/api/refresh'
 import { budgetQueries } from '@/features/budgets/budgetQueries'
 import { dashboardQueries } from '@/features/dashboard/dashboardQueries'
 import { insightQueries } from '@/features/insights/insightQueries'
@@ -109,6 +109,45 @@ test('every mutation hook refreshes through useRefresh', () => {
   expect(hooks.length).toBeGreaterThanOrEqual(19)
   for (const [path, code] of hooks)
     expect(code, path).toMatch(/import \{[^}]*\buse(Refresh|ForgetTag)\b/)
+})
+
+test('every kind of change says which rows it drops', () => {
+  expect(Object.keys(dropAfter).toSorted()).toEqual(
+    Object.keys(staleAfter).toSorted(),
+  )
+})
+
+// A list a delete leaves behind: a reload that fails keeps the cached list, which must not hold the removed row.
+test('every listed query family drops a removed row through some kind of change', () => {
+  const factories = files.filter(
+    ([path, code]) => path.endsWith('Queries.ts') && code.includes('lists: ('),
+  )
+  expect(factories.length).toBeGreaterThanOrEqual(5)
+  const dropped = new Set(
+    Object.values(dropAfter)
+      .flat()
+      .map(({ queryKey }) => rootOf(queryKey)),
+  )
+  for (const [path, code] of factories) {
+    const root = /all: \(\) => \['([\w-]+)'/.exec(code)?.[1]
+    expect(root, `${path} has no root`).toBeDefined()
+    expect(dropped, path).toContain(JSON.stringify(root))
+  }
+})
+
+test('the dashboard drops a removed transaction from Recent', () => {
+  for (const kind of ['transaction', 'payment'] as const)
+    expect(dropAfter[kind], kind).toContainEqual({
+      queryKey: dashboardQueries.all(),
+      rows: 'recent',
+    })
+})
+
+test('no rows are dropped outside the drop table', () => {
+  const dropping = files
+    .filter(([, code]) => code.includes('setQueriesData'))
+    .map(([path]) => path)
+  expect(dropping).toEqual(['/src/api/refresh.ts'])
 })
 
 const seed = (queryClient: QueryClient, keys: QueryKey[]) => {
