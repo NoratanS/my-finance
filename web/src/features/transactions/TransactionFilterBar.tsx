@@ -174,7 +174,9 @@ export function TransactionFilterBar({
           className="inline-flex min-h-11 press cursor-pointer items-center rounded-full border-0 bg-surface px-3.5 text-sm text-text-muted disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:bg-accent-tint aria-pressed:font-semibold aria-pressed:text-text"
         >
           Untagged
-          {untaggedCount !== undefined && ` · ${String(untaggedCount)}`}
+          {/* The count is the whole ledger's, so a month's list says so (DECISIONS X-28). */}
+          {untaggedCount !== undefined &&
+            ` · ${String(untaggedCount)}${period === 'all' ? '' : ' all time'}`}
         </button>
         {untagged && (
           <span

@@ -84,3 +84,5 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - X-12: the two shared-transaction starters show their "Needs…" hint while their probes load → hide the hint (or say "Checking…") until the probes answer
 - X-12: BrokenPlan "a starter picked while a broken insight is open" failed once under the full parallel suite and passed 10 runs alone → make its Plan assertions findBy if it recurs
 - X-28: at 834 the totals card wraps a five-digit Net onto two lines (tablet layout) · a 16-digit tag total fits a desktop card at ~12px
+- X-28: Transactions totals @ 834 (md three-column grid) wrap a five-digit Net ("+15 674,77 / PLN") onto two lines → size the md columns to content as lg now does, or step the md figure down
+- X-28: a 16-digit tag total shrinks to ~12px in a 6-across desktop card (fits, but small) → consider fewer cards per row when a group holds a long figure

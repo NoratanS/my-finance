@@ -21,6 +21,7 @@ import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { useSheetDrag } from '@/components/ui/useSheetDrag'
 import { TagField } from '@/features/tags/TagField'
 import { useDropDeletedTags } from '@/features/tags/useDropDeletedTags'
+import { phoneAmountSize } from '@/features/transactions/phoneAmountSize'
 import { useSaveTransaction } from '@/features/transactions/useSaveTransaction'
 import { formatCalendarDate, todayIn } from '@/lib/dates'
 import { amountMessages, formatAmountInput } from '@/lib/money'
@@ -144,6 +145,7 @@ export function TransactionDialog({
   const tagIds = useController({ control, name: 'tag_ids' })
   const kind = useWatch({ control, name: 'kind' })
   const description = useWatch({ control, name: 'description' })
+  const typedAmount = useWatch({ control, name: 'amount' })
   const { grabberRef, dragHandleProps, backdropProps } = useSheetDrag(ref)
   const titleId = useId()
   const fieldId = useId()
@@ -289,7 +291,7 @@ export function TransactionDialog({
               readOnly={saving}
               aria-invalid={errors.amount ? true : undefined}
               aria-describedby={describedBy('amount')}
-              className={`${fieldClass} min-h-14 pr-[76px] pl-3.5 text-[28px] font-[650] tracking-[-0.018em] tabular-nums max-md:min-h-16 max-md:border-0 max-md:bg-transparent max-md:px-0 max-md:text-center max-md:text-[52px] max-md:leading-[1.1] max-md:font-bold max-md:tracking-[-0.03em]`}
+              className={`${fieldClass} min-h-14 pr-[76px] pl-3.5 text-[28px] font-[650] tracking-[-0.018em] tabular-nums max-md:min-h-16 max-md:border-0 max-md:bg-transparent max-md:px-0 max-md:text-center ${phoneAmountSize(typedAmount)} max-md:leading-[1.1] max-md:font-bold max-md:tracking-[-0.03em]`}
               suffixClassName="absolute top-3.5 right-4 text-xl font-semibold text-text-muted max-md:hidden"
             />
             <FieldError

@@ -110,16 +110,30 @@ test('after Back, a filter change builds on the address Back showed', async () =
   })
 })
 
-test('Untagged shows the all-time count, narrows the list, and turns the tag filter off while on', async () => {
+test('over All time, Untagged’s count needs no scope', async () => {
+  listAsked({ untagged_count: 3 })
+  renderApp('/transactions?period=all')
+
+  expect(
+    await screen.findByRole('button', { name: 'Untagged · 3' }),
+  ).toBeInTheDocument()
+})
+
+test('Untagged shows the all-time count and says so, narrows the list, and turns the tag filter off while on', async () => {
   const asked = listAsked({ untagged_count: 3 })
   const { user, router } = renderApp('/transactions')
 
-  const untagged = await screen.findByRole('button', { name: 'Untagged · 3' })
+  const untagged = await screen.findByRole('button', {
+    name: 'Untagged · 3 all time',
+  })
   await user.click(untagged)
 
   // Query again: the chip can re-render after the click, leaving `untagged` stale.
   expect(
-    await screen.findByRole('button', { name: 'Untagged · 3', pressed: true }),
+    await screen.findByRole('button', {
+      name: 'Untagged · 3 all time',
+      pressed: true,
+    }),
   ).toBeInTheDocument()
   await waitFor(() => {
     expect(router.state.location.search).toBe('?untagged=true')

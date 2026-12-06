@@ -110,7 +110,9 @@ test('the selection clears when a filter changes', async () => {
   const { user } = renderApp('/transactions')
 
   await user.click(await screen.findByRole('checkbox', { name: 'Select Rent' }))
-  await user.click(screen.getByRole('button', { name: 'Untagged · 3' }))
+  await user.click(
+    screen.getByRole('button', { name: 'Untagged · 3 all time' }),
+  )
 
   await waitFor(() => {
     expect(

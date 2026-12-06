@@ -226,13 +226,16 @@ export function TransactionList({
               >
                 {/* Wraps, so an amount too wide to sit beside the description drops under it, inside the card. */}
                 <span className="flex flex-wrap items-baseline gap-x-3">
-                  <span className="min-w-0 flex-[1_1_7rem] truncate font-medium">
-                    {transaction.description || (
-                      <span className="font-normal text-text-muted">
-                        No description
-                      </span>
-                    )}{' '}
-                    <span className="font-normal text-text-muted">
+                  {/* The date tells rows apart, so only the description gives way. */}
+                  <span className="flex min-w-0 flex-[1_1_7rem] items-baseline gap-1 font-medium">
+                    <span className="min-w-0 truncate">
+                      {transaction.description || (
+                        <span className="font-normal text-text-muted">
+                          No description
+                        </span>
+                      )}
+                    </span>{' '}
+                    <span className="flex-none font-normal whitespace-nowrap text-text-muted">
                       · {formatCalendarDay(transaction.date)}
                     </span>
                   </span>

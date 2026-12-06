@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import type { components } from '@/api/schema'
+import { AmountFigure, anyLongFigure } from '@/components/ui/AmountFigure'
 import { TagDot } from '@/features/tags/TagDot'
 import { tagsPageSearch } from '@/features/tags/tagsAddress'
 import type { TagPeriod } from '@/features/tags/tagPeriods'
@@ -25,6 +26,27 @@ export function tagCardAfter(id: number) {
 const totalClass =
   'text-[length:min(1.25rem,11cqi)] leading-[1.2] font-[650] tracking-[-0.012em] whitespace-nowrap tabular-nums'
 
+// A longer figure takes a smaller step, so its digits fit the line and its code wraps under them.
+function Total({
+  figure,
+  currency,
+  className = '',
+}: {
+  figure: string
+  currency: Currency
+  className?: string
+}) {
+  if (!anyLongFigure([figure], currency))
+    return <span className={`${totalClass} ${className}`}>{figure}</span>
+  return (
+    <AmountFigure
+      className={`text-[length:min(1.25rem,9cqi)] leading-[1.2] font-[650] tracking-[-0.012em] ${className}`}
+    >
+      {figure}
+    </AmountFigure>
+  )
+}
+
 // The board's tag card: what it cost, a green + for what it earned, and how many transactions over the period.
 // A link that selects the tag, or closes its details when it is the selected one.
 export function TagCard({
@@ -39,6 +61,8 @@ export function TagCard({
   selected: boolean
 }) {
   const incomeOnly = tag.expense === 0 && tag.income > 0
+  const expense = formatAmount(tag.expense, currency)
+  const income = formatAmount(tag.income, currency, 'income')
   return (
     <li className="flex">
       <Link
@@ -53,17 +77,13 @@ export function TagCard({
           {tag.name}
         </span>
         {incomeOnly ? (
-          <span className={`${totalClass} text-income`}>
-            {formatAmount(tag.income, currency, 'income')}
-          </span>
+          <Total figure={income} currency={currency} className="text-income" />
         ) : (
           <>
-            <span className={totalClass}>
-              {formatAmount(tag.expense, currency)}
-            </span>
+            <Total figure={expense} currency={currency} />
             {tag.income > 0 && (
               <span className="text-sm font-semibold whitespace-nowrap text-income tabular-nums">
-                {formatAmount(tag.income, currency, 'income')}
+                {income}
               </span>
             )}
           </>
