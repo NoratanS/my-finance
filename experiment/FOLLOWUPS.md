@@ -83,3 +83,4 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - X-12: the Insights figure steps to text-3xl from 12 digits; a total a digit group longer (≥ 10 000 000 000,00 net of many) could still overflow at 390 → a further step, or measure-to-fit
 - X-12: the two shared-transaction starters show their "Needs…" hint while their probes load → hide the hint (or say "Checking…") until the probes answer
 - X-12: BrokenPlan "a starter picked while a broken insight is open" failed once under the full parallel suite and passed 10 runs alone → make its Plan assertions findBy if it recurs
+- X-28: at 834 the totals card wraps a five-digit Net onto two lines (tablet layout) · a 16-digit tag total fits a desktop card at ~12px
