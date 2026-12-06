@@ -1,6 +1,6 @@
 # Architecture review: end of the ai-experiment run
 
-Read at `ai-experiment` 5dc4a8f (M2–M7 and X-01…X-19 merged, M6-09 included). Still on branches or queued: X-20 (split per route), X-21 (Undo leaves Recent, phone Tags box), X-12 (Insights focus). Lens: deep modules, seams, locality.
+Read at `ai-experiment` 84ef447 (M2–M7, X-01…X-21 merged; X-20 and X-21 landed while this was written). Still queued: X-12 (Insights focus). Lens: deep modules, seams, locality.
 
 ## 1. Shape now
 
@@ -20,7 +20,7 @@ Read at `ai-experiment` 5dc4a8f (M2–M7 and X-01…X-19 merged, M6-09 included)
    - Files: `tag.rb`, `tag_detail.rb`, `tag_merges_controller.rb`, `MergeTagDialogs.tsx`, `tagDependents.ts`.
 2. **Drop-after-remove as a table (S).** Four hooks are near-identical: `useDeleteBudget`, `useDeleteSubscription`, `useDeleteTransaction` and `useDeleteSavedInsight` each run DELETE, treat a 404 as done, then `dropFromLists` and `refresh`.
    - Three are variants: `useDeleteTag` (via `useForgetTag`), `useDeleteTagGroup` (resets saved insights) and `useUndoPayment` (returns a body).
-   - Each hook hand-picks which caches to drop from. That is how `useUndoPayment` missed Recent (X-19's follow-up, now X-21's patch).
+   - Each hook hand-picks which caches to drop from. That is how `useUndoPayment` missed Recent (X-19's follow-up, patched in X-21 with a second `dropFromRecent` call).
    - The deep part is a `dropAfter` table keyed by change kind, beside `staleAfter`, applied inside `useRefresh`. That fixes the class of bug, not just the X-21 instance.
    - A shared wrapper hook would need flags for the variants, so keep the hooks.
    - Files: `api/refresh.ts`, `lib/dropFromLists.ts` and the seven hooks.
@@ -45,11 +45,11 @@ Read at `ai-experiment` 5dc4a8f (M2–M7 and X-01…X-19 merged, M6-09 included)
 - **`AttemptLimit` is per process** (a `MemoryStore`), already accepted in the ADR 0013 amendment. It now also guards the delete-account password.
 - **`InvalidForeignKey` → 401** depends on the `'table "users"'` text of the Postgres error message.
 - **Deadlock net**: only `SubscriptionForm` reads 409 by name. Other forms show their generic failure. That is acceptable, but it is untested against Neon's pooler.
-- **Client**: `useSearchWrite` reads React Router's `UNSAFE_DataRouterContext`, so recheck it on every upgrade. One 742 kB chunk (X-20 open). Blob downloads in an installed iOS PWA can only be checked by hand.
+- **Client**: `useSearchWrite` reads React Router's `UNSAFE_DataRouterContext`, so recheck it on every upgrade. X-20 split the bundle; `vercel.json` sets no immutable `Cache-Control` for `/assets` (X-20 follow-up). Blob downloads in an installed iOS PWA can only be checked by hand.
 - **Security, as read**: every controller load goes through `Current.user`; the only bare `User.find` is admin-only reset links. Each new resource's request spec has an other-user example, and the backup is covered by the FK-closure spec. Cookies are `SameSite=Lax` and httponly. JSON-only bodies block login CSRF. The CSV formula guard was widened in X-19. Brakeman runs in each lane's gate. Raw SQL in insights interpolates only constant fragments chosen from validated enums.
 - **v1 data**: the docs describe no import path, and the backup is export-only (ADR 0003 defers restore). If the owner wants v1 history, that is a one-off script still to plan.
 
-## 4. FOLLOWUPS triage (67 entries at 5dc4a8f)
+## 4. FOLLOWUPS triage (entries at 84ef447)
 
 **Keep (open).** Duplicates are merged into one line each:
 - "M2-03: three more identical plus SVGs": still inline in `TransactionList.tsx:81`, `FirstRun.tsx:61` and `BulkTagging.tsx:189`.
@@ -67,9 +67,7 @@ Read at `ai-experiment` 5dc4a8f (M2–M7 and X-01…X-19 merged, M6-09 included)
 - X-12 Insights focus ×2: one line, X-12 queued.
 - X-18 CI axe ×2: one line, optional.
 - Insights' three `p-[3px]` pins (X-19).
-- X-21 items: Undo payment leaves Recent, phone Tags box 58px (×3 lines). Close them when X-21 merges.
-- M6-09 `axe.js` trailing `;` (×2 lines into one).
-- X-20 (742 kB chunk): close when X-20 merges.
+- X-20: `/assets` Cache-Control in `vercel.json` (owner), and two shared sign-in chunks.
 - Flaky, claimed fixed but unverified:
   - `retag!` race ×2 (M4-04, flaky api); lock order fixed in X-04.
   - Insights "last result stays" and "budgets that fail to load…": X-15 took 20/20 runs green.
@@ -86,7 +84,8 @@ Read at `ai-experiment` 5dc4a8f (M2–M7 and X-01…X-19 merged, M6-09 included)
 - "X-03: Dashboard's `recent`" · "arch: one `rescue_from` per domain error" (X-16) · "arch: Tag#merge_into!, tag/group delete" (X-09)
 - "arch: the amount field is built 3×" (X-11) · "arch: `dropDeletedTags`" (X-11) · "arch: \"wrap only before the currency code\"" (M6-09) · "arch: M6-09's tile needs ResultCard" (M6-09)
 - "arch: 14 mutation hooks each hand-list" (X-14) · "arch: dashboard and insight result keys" (X-14) · "X-07: move wholeUnits" · "M5-05 tests read a list straight after"
-- "M7-02: no guard for a new user-entered column" · "X-13: a 12-digit subscription price"
+- "M7-02: no guard for a new user-entered column" · "X-13: a 12-digit subscription price" · "X-17: the web is one 742 kB" (X-20)
+- X-21 closed both "X-19: Undo on Mark as paid…" lines and "X-19: on a phone the subscription sheet's…" (all copies; the Insights `p-[3px]` residue stays) · both "M6-09: …axe.js fails with --filename" lines
 
 ## 5. ADR candidates
 
