@@ -69,11 +69,13 @@ test('a saved insight saved, pinned or deleted makes the tags stale', () => {
   )
 })
 
-// A refused link re-reads only itself; a gone tag's detail reloads the lists only, or the 404ing detail would loop.
+// A refused link re-reads only itself; a gone tag's detail reloads the lists only, or the 404ing detail would loop;
+// a new day re-reads everything, no change in particular.
 const exempt = [
   '/src/features/signup/useSignup.ts',
   '/src/features/password-reset/useResetPassword.ts',
   '/src/features/tags/tagQueries.ts',
+  '/src/lib/useToday.ts',
 ]
 
 test('no query is made stale outside the refresh table', () => {

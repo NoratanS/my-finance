@@ -12,10 +12,10 @@ export const anyLongFigure = (figures: string[], currency: Currency) =>
 // A formatted amount that wraps only before its currency code, never between digit groups.
 export function AmountFigure({
   children,
-  className,
+  className = '',
 }: {
   children: string
-  className: string
+  className?: string
 }) {
   const codeAt = children.lastIndexOf(' ')
   return (

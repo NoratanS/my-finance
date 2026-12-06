@@ -1,4 +1,5 @@
 import type { components } from '@/api/schema'
+import { AmountFigure, anyLongFigure } from '@/components/ui/AmountFigure'
 import { ChargeStatus, pauseIcon } from '@/components/ui/ChargeStatus'
 import {
   overduePauseHint,
@@ -93,10 +94,23 @@ export function SubscriptionList({
     </>
   )
 
+  // Wraps before the currency code and the cadence, never inside the figure, when one is long (TotalsCard's rule);
+  // otherwise the figures keep to one line and Service takes the slack.
+  const figureCellClass = anyLongFigure(
+    subscriptions.flatMap(({ price, monthly_equivalent }) => [
+      formatAmount(price, currency),
+      formatAmount(monthly_equivalent, currency),
+    ]),
+    currency,
+  )
+    ? `${cellClass} text-right tabular-nums`
+    : `${cellClass} text-right whitespace-nowrap tabular-nums`
   const price = (subscription: Subscription) => (
     <>
-      {formatAmount(subscription.price, currency)}{' '}
-      <span className={mutedClass}>{cadenceSuffix[subscription.cadence]}</span>
+      <AmountFigure>{formatAmount(subscription.price, currency)}</AmountFigure>{' '}
+      <span className={`${mutedClass} whitespace-nowrap`}>
+        {cadenceSuffix[subscription.cadence]}
+      </span>
     </>
   )
 
@@ -171,17 +185,18 @@ export function SubscriptionList({
                       </>
                     )}
                   </td>
-                  <td
-                    className={`${cellClass} text-right whitespace-nowrap tabular-nums`}
-                  >
-                    {price(subscription)}
-                  </td>
-                  <td
-                    className={`${cellClass} text-right whitespace-nowrap tabular-nums`}
-                  >
-                    {cancelled
-                      ? '—'
-                      : formatAmount(subscription.monthly_equivalent, currency)}
+                  <td className={figureCellClass}>{price(subscription)}</td>
+                  <td className={figureCellClass}>
+                    {cancelled ? (
+                      '—'
+                    ) : (
+                      <AmountFigure>
+                        {formatAmount(
+                          subscription.monthly_equivalent,
+                          currency,
+                        )}
+                      </AmountFigure>
+                    )}
                   </td>
                   <td className="p-1 text-right whitespace-nowrap">
                     {!cancelled && (

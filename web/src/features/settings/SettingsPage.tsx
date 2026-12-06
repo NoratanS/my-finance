@@ -17,7 +17,8 @@ export function SettingsPage() {
           {session.email}
         </div>
       </PageHeader>
-      <div className="flex max-w-[760px] flex-col gap-6">
+      {/* The desktop board's 760 column; the tablet board's cards fill the width (786 at 834). */}
+      <div className="flex flex-col gap-6 lg:max-w-190">
         <LedgerSection
           currency={session.currency}
           locked={session.currency_locked}

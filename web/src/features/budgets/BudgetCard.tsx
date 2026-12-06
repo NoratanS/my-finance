@@ -9,14 +9,14 @@ import { formatAmount } from '@/lib/money'
 
 type Budget = components['schemas']['Budget']
 
-// The board's card in px (the root is 15px, so rem would shrink it): 24/24/24/32 padding, 20 on a phone.
+// The board's card: 24/24/24/32 padding, 20 on a phone.
 export const budgetCardClass =
-  'flex min-w-0 flex-col gap-4 rounded-[24px] bg-surface p-[20px] md:py-[24px] md:pr-[24px] md:pl-[32px]'
+  'flex min-w-0 flex-col gap-4 rounded-3xl bg-surface p-5 md:py-6 md:pr-6 md:pl-8'
 type Currency = components['schemas']['Currency']
 
-// 44 px pinned, as the board draws them: the 15px root would make size-11 41 px.
+// The board's 44 px round buttons.
 const iconButtonClass =
-  'inline-flex size-[44px] press cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-text-muted hover:text-text'
+  'inline-flex size-11 press cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-text-muted hover:text-text'
 
 // A card's Edit button, so focus can move to it once its card shows.
 export const editButtonId = (budgetId: number) =>

@@ -174,7 +174,7 @@ export function BulkTagging({
               onClick={() => {
                 togglePicker('add')
               }}
-              className={`${picking === 'remove' ? quietButtonClass : primaryButtonClass} inline-flex min-h-11 items-center gap-2 px-[18px] text-sm`}
+              className={`${picking === 'remove' ? quietButtonClass : primaryButtonClass} inline-flex min-h-11 items-center gap-2 px-4.5 text-sm`}
             >
               <svg
                 aria-hidden="true"
@@ -217,7 +217,7 @@ export function BulkTagging({
               onClick={() => {
                 togglePicker('remove')
               }}
-              className={`${picking === 'remove' ? primaryButtonClass : quietButtonClass} min-h-11 px-[18px] text-sm`}
+              className={`${picking === 'remove' ? primaryButtonClass : quietButtonClass} min-h-11 px-4.5 text-sm`}
             >
               Remove tags
             </button>

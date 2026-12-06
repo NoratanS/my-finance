@@ -1,6 +1,8 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { RequestBody } from '@/api/client'
+import type { components } from '@/api/schema'
 import { server } from '@/test/server'
 import { renderApp } from '@/test/renderApp'
 import { signedInAs } from '@/test/sessionHandlers'
@@ -202,4 +204,29 @@ test('on a phone a long name keeps its full text as the row’s name', async () 
       name: new RegExp(`^${long.replace(/[()]/g, '\\$&')}`),
     }),
   ).toBeInTheDocument()
+})
+
+// The API decides overdue against its own today, so a page left open overnight has to ask again.
+test('a page left open past midnight shows yesterday’s charge as overdue', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+  vi.setSystemTime(new Date('2026-12-05T22:59:30Z'))
+  const due = subscription(11, 'Netflix', { next_charge_on: '2026-12-05' })
+  server.use(
+    signedInAs(),
+    http.get('/api/subscriptions', () =>
+      HttpResponse.json<components['schemas']['SubscriptionList']>({
+        data: [
+          { ...due, overdue: Date.now() >= Date.parse('2026-12-05T23:00:00Z') },
+        ],
+        meta: { monthly_equivalent: 1_000, charged_this_month: 0 },
+      }),
+    ),
+  )
+  renderApp('/subscriptions')
+  await screen.findByRole('table')
+  expect(within(table()).queryByText('Overdue')).not.toBeInTheDocument()
+
+  await act(() => vi.advanceTimersByTime(60_000))
+
+  expect(await within(table()).findByText('Overdue')).toBeInTheDocument()
 })

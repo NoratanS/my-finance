@@ -1,6 +1,6 @@
 // The boards' secondary button: a quiet outlined pill beside a primary one (Cancel, Try again).
 export const ghostButtonClass =
-  'min-h-11 press cursor-pointer rounded-full border border-divider bg-white/6 px-[18px] text-sm font-semibold text-text'
+  'min-h-11 press cursor-pointer rounded-full border border-divider bg-white/6 px-4.5 text-sm font-semibold text-text'
 
 // The boards' primary button: the accent pill; each caller sets its height and padding.
 export const primaryButtonClass =
@@ -16,11 +16,11 @@ export const tintedSubmitClass =
 
 // The boards' tinted button: a filled pill in the accent tint (Show All time, Send invite, Copy link).
 const tintedShape =
-  'min-h-11 press cursor-pointer rounded-full border-0 px-[18px] text-sm font-[650]'
+  'min-h-11 press cursor-pointer rounded-full border-0 px-4.5 text-sm font-[650]'
 export const tintedButtonClass = `${tintedShape} bg-accent-tint text-accent`
 // The same pill once its action is done (Copied).
 export const doneButtonClass = `${tintedShape} bg-income/16 text-income`
 
 // The boards' destructive button in a confirmation: a danger-tinted outlined pill (Delete group, Delete tag).
 export const dangerButtonClass =
-  'min-h-11 press cursor-pointer rounded-full border border-danger/40 bg-danger/14 px-[18px] text-sm font-[650] text-danger aria-disabled:cursor-progress'
+  'min-h-11 press cursor-pointer rounded-full border border-danger/40 bg-danger/14 px-4.5 text-sm font-[650] text-danger aria-disabled:cursor-progress'

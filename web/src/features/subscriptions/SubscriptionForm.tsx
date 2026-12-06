@@ -321,7 +321,7 @@ export function SubscriptionForm({
           aria-labelledby={ids.cadence}
           aria-describedby={errorId('cadence')}
           // Tracks size to their labels and share what's left, so a long label keeps clear of the pressed pill.
-          className="grid grid-cols-[repeat(4,auto)] rounded-xl bg-surface-2 p-[3px]"
+          className="grid grid-cols-[repeat(4,auto)] rounded-xl bg-surface-2 p-0.75"
         >
           {cadences.map((option) => {
             const pressed = cadence.field.value === option.cadence

@@ -328,7 +328,7 @@ function ListLoading() {
   )
 }
 
-const addButtonClass = `${primaryButtonClass} inline-flex min-h-11 items-center justify-center px-[18px] text-sm`
+const addButtonClass = `${primaryButtonClass} inline-flex min-h-11 items-center justify-center px-4.5 text-sm`
 
 function AddButton({ onClick }: { onClick: () => void }) {
   return (

@@ -214,7 +214,7 @@ export function NewTagDialog({
             <SubmitButton
               pending={saving}
               pendingLabel="Creating…"
-              className="min-h-11 px-[18px] text-sm"
+              className="min-h-11 px-4.5 text-sm"
             >
               Create tag
             </SubmitButton>

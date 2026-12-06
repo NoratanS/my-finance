@@ -189,7 +189,7 @@ export function RenameTagDialog({
             <SubmitButton
               pending={saving}
               pendingLabel="Saving…"
-              className="min-h-11 px-[18px] text-sm"
+              className="min-h-11 px-4.5 text-sm"
             >
               Save name
             </SubmitButton>

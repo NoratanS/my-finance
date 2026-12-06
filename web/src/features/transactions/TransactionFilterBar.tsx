@@ -90,7 +90,7 @@ export function TransactionFilterBar({
       <div
         role="group"
         aria-label="Type"
-        className="inline-flex rounded-xl bg-surface p-[3px] max-md:grid max-md:w-full max-md:grid-cols-3"
+        className="inline-flex rounded-xl bg-surface p-0.75 max-md:grid max-md:w-full max-md:grid-cols-3"
       >
         {types.map(({ label, kind }) => (
           <button

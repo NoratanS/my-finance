@@ -221,7 +221,7 @@ function TimingSegments({
     <div
       role="group"
       aria-label="Period"
-      className="mt-3.5 inline-flex justify-self-start rounded-xl bg-surface p-[3px] max-md:grid max-md:w-full max-md:grid-cols-3 md:row-start-3 md:mt-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0"
+      className="mt-3.5 inline-flex justify-self-start rounded-xl bg-surface p-0.75 max-md:grid max-md:w-full max-md:grid-cols-3 md:row-start-3 md:mt-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0"
     >
       {budgetTimings.map(({ timing, label }) => (
         <button

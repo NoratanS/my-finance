@@ -155,7 +155,7 @@ export function GroupDialog({
           <SubmitButton
             pending={saving}
             pendingLabel={copy.pending}
-            className="min-h-11 px-[18px] text-sm"
+            className="min-h-11 px-4.5 text-sm"
           >
             {copy.submit}
           </SubmitButton>

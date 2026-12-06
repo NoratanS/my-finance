@@ -40,9 +40,10 @@ import {
   useMarkPaid,
   usePayingIds,
 } from '@/features/subscriptions/useMarkPaid'
-import { formatCalendarDate, formatCalendarDay, todayIn } from '@/lib/dates'
+import { formatCalendarDate, formatCalendarDay } from '@/lib/dates'
 import { formatAmount } from '@/lib/money'
 import { aToZ } from '@/lib/tagOrder'
+import { useToday } from '@/lib/useToday'
 
 type Subscription = components['schemas']['Subscription']
 type Status = components['schemas']['SubscriptionStatus']
@@ -67,7 +68,8 @@ export function SubscriptionsPage() {
     list.data &&
     aToZ(list.data.data.filter(({ status }) => status === 'cancelled'))
   const shown = shownList === 'cancelled' ? cancelled : current
-  const today = todayIn(session.time_zone)
+  // Overdue is the API's call against its today, so a new day re-reads the list.
+  const today = useToday(session.time_zone)
 
   const titleRef = useRef<HTMLHeadingElement>(null)
   const pay = useMarkPaid()
@@ -338,7 +340,7 @@ function ListSwitch({
     <div
       role="group"
       aria-label="List"
-      className="inline-flex rounded-xl bg-surface p-[3px] max-md:grid max-md:w-full max-md:grid-cols-2 md:col-start-2 md:row-span-2 md:row-start-1 md:self-end"
+      className="inline-flex rounded-xl bg-surface p-0.75 max-md:grid max-md:w-full max-md:grid-cols-2 md:col-start-2 md:row-span-2 md:row-start-1 md:self-end"
     >
       {lists.map(({ list, label }) => (
         <button

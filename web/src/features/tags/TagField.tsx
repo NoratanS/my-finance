@@ -33,6 +33,7 @@ export function TagField({
   describedBy,
   className = '',
   labelClassName = '',
+  phoneRow = false,
 }: {
   id: string
   value: number[]
@@ -46,6 +47,8 @@ export function TagField({
   describedBy?: string
   className?: string
   labelClassName?: string
+  // A row of a phone sheet's grouped card, as the transaction sheet draws it: no fill of its own.
+  phoneRow?: boolean
 }) {
   const tags = useQuery(tagQueries.list())
   const tagList = tags.data?.data
@@ -148,7 +151,7 @@ export function TagField({
       {/* Anchors the list to the box; on a phone it drops out so the list spans the whole row. */}
       <div className="relative max-md:contents">
         <div
-          className={`flex min-h-13 flex-wrap items-center gap-1.5 rounded-xl border border-transparent bg-surface-2 px-2 py-1.5 focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-accent has-aria-invalid:border-danger max-md:min-h-11 max-md:flex-1 max-md:border-0 max-md:bg-transparent max-md:px-0 max-md:focus-within:outline-none`}
+          className={`flex min-h-13 flex-wrap items-center gap-1.5 rounded-xl border border-transparent bg-surface-2 px-2 py-1.5 focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-accent has-aria-invalid:border-danger ${phoneRow ? 'max-md:min-h-11 max-md:flex-1 max-md:border-0 max-md:bg-transparent max-md:px-0 max-md:focus-within:outline-none' : ''}`}
         >
           {chips.map((chip) => (
             <span

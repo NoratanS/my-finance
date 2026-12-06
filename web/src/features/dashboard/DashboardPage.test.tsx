@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import type { components } from '@/api/schema'
@@ -6,7 +6,8 @@ import { budgetsListed } from '@/test/budgetHandlers'
 import { server } from '@/test/server'
 import { renderApp } from '@/test/renderApp'
 import { signedInAs, type Problem } from '@/test/sessionHandlers'
-import { row } from '@/test/transactionHandlers'
+import { tagsListed } from '@/test/tagHandlers'
+import { row, transactionPage } from '@/test/transactionHandlers'
 
 type Dashboard = components['schemas']['Dashboard']
 
@@ -401,4 +402,113 @@ test('the nudge waits for the dashboard, and stays out when it fails to load', a
   expect(
     screen.queryByRole('link', { name: /untagged/ }),
   ).not.toBeInTheDocument()
+})
+
+test('a transaction deleted elsewhere leaves Recent even when the dashboard fails to reload', async () => {
+  inOctober2026()
+  const rent = row(1, 'Rent')
+  const lidl = row(2, 'Lidl')
+  let deleted = false
+  server.use(
+    signedInAs({ currency_locked: true }),
+    budgetsListed({}),
+    tagsListed([]),
+    http.get<never, never, Dashboard | Problem>('/api/dashboard', () => {
+      if (!deleted)
+        return HttpResponse.json<Dashboard>({
+          ...october,
+          recent: [rent, lidl],
+        })
+      return HttpResponse.json<Problem>(
+        { type: 'about:blank', title: 'Server error', status: 500 },
+        { status: 500 },
+      )
+    }),
+    http.get('/api/transaction_months', () =>
+      HttpResponse.json<string[]>(['2026-10']),
+    ),
+    http.get('/api/transactions', () =>
+      HttpResponse.json(transactionPage(deleted ? [lidl] : [rent, lidl])),
+    ),
+    http.delete('/api/transactions/:id', () => {
+      deleted = true
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const { router, user } = renderApp('/')
+  await screen.findByRole('region', { name: 'Recent transactions' })
+
+  await act(() => router.navigate('/transactions'))
+  await user.click(
+    await screen.findByRole('button', { name: 'Delete transaction Rent' }),
+  )
+  await user.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', {
+      name: 'Delete transaction',
+    }),
+  )
+  await waitFor(() => {
+    expect(
+      screen.queryByRole('button', { name: 'Delete transaction Rent' }),
+    ).not.toBeInTheDocument()
+  })
+  await act(() => router.navigate('/'))
+
+  const card = await screen.findByRole('region', {
+    name: 'Recent transactions',
+  })
+  expect(
+    within(card)
+      .getAllByRole('listitem')
+      .map((each) => each.textContent),
+  ).toEqual([expect.stringContaining('Lidl')])
+})
+
+test('a dashboard left open past midnight into a new month turns to that month and its figures', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+  vi.setSystemTime(new Date('2026-11-30T22:59:30Z'))
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  const dashboard = dashboardOf(october)
+  server.use(
+    signedInAs({ time_zone: 'Europe/Warsaw', currency_locked: true }),
+    budgetsListed({}),
+    tagsListed([]),
+    dashboard.handler,
+  )
+  renderApp('/')
+  await screen.findByRole('region', { name: 'This month' })
+  expect(screen.getByText('November 2026')).toBeInTheDocument()
+
+  await act(() => vi.advanceTimersByTime(60_000))
+
+  expect(await screen.findByText('December 2026')).toBeInTheDocument()
+  await waitFor(() => {
+    expect(dashboard.months).toEqual(['2026-11', '2026-12'])
+  })
+})
+
+test('a dashboard brought back into focus after midnight turns to the new month', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-30T22:59:30Z'))
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  server.use(
+    signedInAs({ time_zone: 'Europe/Warsaw', currency_locked: true }),
+    budgetsListed({}),
+    tagsListed([]),
+    dashboardOf(october).handler,
+  )
+  renderApp('/')
+  await screen.findByRole('region', { name: 'This month' })
+  expect(screen.getByText('November 2026')).toBeInTheDocument()
+
+  vi.setSystemTime(new Date('2026-12-01T07:00:00Z'))
+  act(() => {
+    window.dispatchEvent(new Event('focus'))
+  })
+
+  expect(await screen.findByText('December 2026')).toBeInTheDocument()
 })

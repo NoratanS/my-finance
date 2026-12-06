@@ -130,7 +130,7 @@ export function BulkPopoverFooter({
         onClick={() => {
           if (ready) onAct()
         }}
-        className={`${primaryButtonClass} min-h-11 flex-none px-[18px] text-sm aria-disabled:cursor-not-allowed aria-disabled:opacity-50`}
+        className={`${primaryButtonClass} min-h-11 flex-none px-4.5 text-sm aria-disabled:cursor-not-allowed aria-disabled:opacity-50`}
       >
         {action}
       </button>

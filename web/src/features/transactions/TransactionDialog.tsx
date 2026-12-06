@@ -306,7 +306,7 @@ export function TransactionDialog({
               <div
                 role="group"
                 aria-labelledby={ids.type}
-                className="grid grid-cols-2 rounded-xl bg-surface-2 p-[3px]"
+                className="grid grid-cols-2 rounded-xl bg-surface-2 p-0.75"
               >
                 {kinds.map((option) => (
                   <button
@@ -366,6 +366,7 @@ export function TransactionDialog({
                   describedBy={describedBy('tag_ids')}
                   className="max-md:min-h-13 max-md:flex-row max-md:flex-wrap max-md:items-center max-md:gap-x-3 max-md:py-1"
                   labelClassName={phoneRowLabelClass}
+                  phoneRow
                 />
                 <div className="empty:hidden max-md:pb-2">
                   <FieldError
@@ -439,7 +440,7 @@ export function TransactionDialog({
             <SubmitButton
               pending={saving}
               pendingLabel="Saving…"
-              className="min-h-11 px-[18px] text-sm max-md:min-h-13 max-md:text-[16px]"
+              className="min-h-11 px-4.5 text-sm max-md:min-h-13 max-md:text-[16px]"
             >
               {transaction ? 'Save changes' : 'Save transaction'}
             </SubmitButton>

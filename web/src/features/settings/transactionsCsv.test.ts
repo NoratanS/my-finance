@@ -98,6 +98,30 @@ test('a cell that a spreadsheet would read as a formula starts with an apostroph
   ])
 })
 
+test('a formula behind leading spaces of any kind, or written in full-width signs, starts with an apostrophe too', () => {
+  const csv = transactionsCsv(
+    ledger([
+      { description: ' =SUM(A1)' },
+      { description: '　 +48 600' },
+      { description: '＝SUM(A1)' },
+      { description: '＋48' },
+      { description: '－5' },
+      { description: '＠home' },
+      { description: ' Lunch = 20' },
+    ]),
+  )
+
+  expect(csv.split('\r\n').slice(1, -1)).toEqual([
+    "2026-10-08,Expense,-23.99,PLN,' =SUM(A1),",
+    "2026-10-08,Expense,-23.99,PLN,'　 +48 600,",
+    "2026-10-08,Expense,-23.99,PLN,'＝SUM(A1),",
+    "2026-10-08,Expense,-23.99,PLN,'＋48,",
+    "2026-10-08,Expense,-23.99,PLN,'－5,",
+    "2026-10-08,Expense,-23.99,PLN,'＠home,",
+    '2026-10-08,Expense,-23.99,PLN, Lunch = 20,',
+  ])
+})
+
 test('tags come out A–Z the Polish way, joined with a semicolon', () => {
   const csv = transactionsCsv(
     ledger(

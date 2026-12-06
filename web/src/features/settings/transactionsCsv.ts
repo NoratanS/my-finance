@@ -10,8 +10,9 @@ const types = { expense: 'Expense', income: 'Income' } as const
 // The BOM makes Excel read UTF-8, so Polish letters survive; the others ignore it (grilling 18).
 const bom = '﻿'
 
-// Typed text a spreadsheet would run as a formula gets a leading ' (OWASP CSV injection, grilling 20).
-const formulaStart = /^[=+\-@\t\r]/
+// Typed text a spreadsheet would run as a formula gets a leading ' (OWASP CSV injection, grilling 20); a spreadsheet
+// may trim leading spaces (no-break and ideographic too) or read full-width signs as their ASCII twins.
+const formulaStart = /^[\t\r]|^\s*[=+\-@＝＋－＠]/
 const guarded = (text: string) => (formulaStart.test(text) ? `'${text}` : text)
 
 // RFC 4180: a cell holding a comma, quote or line break is quoted, its quotes doubled.

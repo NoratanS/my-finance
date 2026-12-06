@@ -345,7 +345,7 @@ export function BudgetDialog({
             <SubmitButton
               pending={saving}
               pendingLabel={says.pending}
-              className="min-h-11 px-[18px] text-sm"
+              className="min-h-11 px-4.5 text-sm"
             >
               {says.action}
             </SubmitButton>

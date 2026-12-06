@@ -19,12 +19,14 @@ import { MonthSummaryCard } from '@/features/dashboard/MonthSummaryCard'
 import { RecentTransactions } from '@/features/dashboard/RecentTransactions'
 import { UntaggedNudge } from '@/features/dashboard/UntaggedNudge'
 import { TransactionDialog } from '@/features/transactions/TransactionDialog'
-import { formatCalendarMonth, todayIn } from '@/lib/dates'
+import { formatCalendarMonth } from '@/lib/dates'
+import { useToday } from '@/lib/useToday'
 
 export function DashboardPage() {
   const { data: session } = useSuspenseQuery(sessionQueries.current())
-  // The header's month is the one asked for, so the two always agree, in the user's zone rather than the device's.
-  const month = todayIn(session.time_zone).slice(0, 7)
+  // The header's month is the one asked for, so the two always agree, in the user's zone rather than the device's,
+  // and it turns with the month on a page left open.
+  const month = useToday(session.time_zone).slice(0, 7)
   // First run has nothing to show, so it asks for nothing.
   const dashboard = useQuery({
     ...dashboardQueries.show(month),
