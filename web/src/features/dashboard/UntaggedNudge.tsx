@@ -30,7 +30,13 @@ export function UntaggedNudge({
       to={{ pathname: '/transactions', search: untaggedSearch }}
       className={`box-border inline-flex min-h-11 max-w-full press flex-wrap items-center gap-x-2.5 rounded-full border border-dashed border-white/22 px-4 py-1.5 text-[14px] text-text-muted no-underline ${className}`}
     >
-      <span className="font-semibold text-text">{untagged.count} untagged</span>{' '}
+      {/* All time, said, since the month sits right above it (the Transactions chip says it too). */}
+      <span>
+        <span className="font-semibold text-text">
+          {untagged.count} untagged
+        </span>{' '}
+        all time
+      </span>{' '}
       <span>{formatAmount(untagged.amount, currency)}</span>{' '}
       <span className="font-semibold text-accent">Add tags</span>
     </Link>

@@ -18,7 +18,8 @@ const october: Dashboard = {
   recent: [],
 }
 
-const nudgeName = '3 untagged 142,30 PLN Add tags'
+// All time, as the list it opens: the month above it isn't its scope.
+const nudgeName = '3 untagged all time 142,30 PLN Add tags'
 
 // Answers every month with `dashboard`, and keeps the months asked for.
 function dashboardOf(dashboard: Dashboard) {
@@ -349,7 +350,7 @@ test('with no recent transactions the card is left out, not drawn empty', async 
   ).not.toBeInTheDocument()
 })
 
-test('the untagged nudge names how many and their expenses, and opens them over all time', async () => {
+test('the untagged nudge names how many and their expenses over all time, and opens them over all time', async () => {
   server.use(
     signedInAs({ currency_locked: true }),
     budgetsListed({}),

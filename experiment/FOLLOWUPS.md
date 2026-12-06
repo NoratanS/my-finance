@@ -86,4 +86,4 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - X-28: Transactions totals @ 834 (md three-column grid) wrap a five-digit Net ("+15 674,77 / PLN") onto two lines → size the md columns to content as lg now does, or step the md figure down → done X-32
 - X-28: a 16-digit tag total shrinks to ~12px in a 6-across desktop card (fits, but small) → consider fewer cards per row when a group holds a long figure → done X-32
 - X-30: the column chart is a focusable non-interactive element with key handlers (two jsx-a11y eslint-disables, like DiscardConfirm and Toast) → consider role=application or a listbox of columns if screen-reader testing on a device disagrees
-- W4: the Dashboard's untagged nudge sits under the month but shows the all-time figure, without saying so (Transactions' chip now says "all time")
+- W4: the Dashboard's untagged nudge sits under the month but shows the all-time figure, without saying so (Transactions' chip now says "all time") → done X-33
