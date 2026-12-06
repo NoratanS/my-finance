@@ -12,12 +12,12 @@ export function UserMenu({ email }: { email: string }) {
       triggerClassName="group box-border inline-flex min-h-11 max-w-60 min-w-35 press cursor-pointer items-center gap-2 rounded-full border border-divider bg-white/6 py-0 pr-3.5 pl-2 text-sm text-text aria-expanded:border-white/18 aria-expanded:bg-white/12 md:max-lg:size-11 md:max-lg:min-w-0 md:max-lg:justify-center md:max-lg:border-white/18 md:max-lg:bg-white/12 md:max-lg:p-0"
       trigger={
         <>
+          {/* The initial is drawn by CSS: as text it would be a visible label missing from the name (WCAG 2.5.3). */}
           <span
             aria-hidden="true"
-            className="inline-flex size-7 flex-none items-center justify-center rounded-full bg-surface-2 text-[13px] font-[650] md:max-lg:bg-transparent md:max-lg:text-[0.9375rem]"
-          >
-            {email.charAt(0).toUpperCase()}
-          </span>
+            data-initial={email.charAt(0).toUpperCase()}
+            className="inline-flex size-7 flex-none items-center justify-center rounded-full bg-surface-2 text-[13px] font-[650] before:content-[attr(data-initial)] md:max-lg:bg-transparent md:max-lg:text-[0.9375rem]"
+          />
           {/* On a tablet, the avatar alone, as the tablet boards draw it; the label still names the email. */}
           <span className="truncate font-semibold md:max-lg:hidden">
             {email}

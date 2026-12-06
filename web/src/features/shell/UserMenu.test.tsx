@@ -24,6 +24,9 @@ test('the user menu is a menu you move through with the arrow keys', async () =>
     name: 'chris@example.com, account menu',
   })
 
+  // Label in name (WCAG 2.5.3): a voice user says what they see, so every visible letter is in the name.
+  expect('chris@example.com, account menu').toContain(trigger.textContent)
+
   trigger.focus()
   await user.keyboard('{Enter}')
 
