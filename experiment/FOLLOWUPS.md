@@ -76,3 +76,4 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - W3 (insights, after X-12): a fixed broken insight keeps the deleted tag's name ("Lidl, monthly" over Groceries) and there's no rename · Save/Pin/Unpin announce nothing · pinned tiles show no total or values (single at 1440, split at all widths) · tiles' links are all named "Open" · an old link with a deleted tag drops it silently
 - W3 (owner decision): a new user can't create a tag from the add form ("create it later on the Tags page") — allow "Create 'Coffee'" in the picker?
 - W3 (owner decision): Restore brings a paused-then-cancelled subscription back Active; restoring to the status before cancel needs a stored prior status (migration)
+- X-25: TransactionTimeouts prepends to the Postgres adapter's begin_db_transaction (Rails internals) → recheck on every Rails upgrade; migrations also run under the 15 s statement limit (DB_STATEMENT_TIMEOUT=0 for a long backfill)
