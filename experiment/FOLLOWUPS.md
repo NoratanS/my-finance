@@ -68,3 +68,4 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - X-19: on a phone the subscription sheet's filled Tags box is 58px tall beside 44px fields (its input keeps the 44px touch height inside the box's padding) → decide whether the box or the input gives
 - M6-09: .claude/skills/verify/axe.js fails with --filename because of its trailing ';'
 - M6-09: `.claude/skills/verify/axe.js` fails with `--filename` ("Unexpected token ';'") in this playwright-cli → drop the trailing `;` after the arrow function
+- X-20: sign-in pulls two shared chunks (106 + 129 kB, forms/vendor); vercel.json sets no immutable Cache-Control for /assets (owner: Vercel config)
