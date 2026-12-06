@@ -117,7 +117,9 @@ test('with eight active budgets the card shows six, and All budgets opens the Ac
     'Tag 3',
   ])
   await user.click(within(card).getByRole('link', { name: 'All budgets' }))
-  expect(router.state.location.pathname).toBe('/budgets')
+  await waitFor(() => {
+    expect(router.state.location.pathname).toBe('/budgets')
+  })
   expect(
     await screen.findByRole('button', { name: 'Active', pressed: true }),
   ).toBeInTheDocument()
@@ -142,7 +144,9 @@ test('with no budget running today the card says so and links to Budgets; past a
   expect(card).not.toHaveTextContent(/September|November/)
 
   await user.click(within(card).getByRole('link', { name: 'New budget' }))
-  expect(router.state.location.pathname).toBe('/budgets')
+  await waitFor(() => {
+    expect(router.state.location.pathname).toBe('/budgets')
+  })
 })
 
 test('while budgets load, the card holds three skeleton rows', async () => {

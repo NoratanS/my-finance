@@ -153,7 +153,9 @@ test('the segments show past and upcoming budgets, kept in the address, and Back
 
   await user.click(within(segments).getByRole('button', { name: 'Active' }))
 
-  expect(router.state.location.search).toBe('')
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('')
+  })
 })
 
 test('a link to past budgets opens on them', async () => {
@@ -645,7 +647,9 @@ test('with no tags at all, New budget says to create one first and links to Tags
 
   await user.click(within(dialog).getByRole('link', { name: 'Go to Tags' }))
 
-  expect(router.state.location.pathname).toBe('/tags')
+  await waitFor(() => {
+    expect(router.state.location.pathname).toBe('/tags')
+  })
 })
 
 test('the first budget, made from the empty state, leaves focus on the header’s New budget', async () => {

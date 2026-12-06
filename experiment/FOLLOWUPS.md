@@ -25,16 +25,16 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - M3-04: Transactions' empty state loses focus to <body> after the first save (its opener is removed) → focus the header Add button
 - arch (high): the 15px root font shrinks every rem-based 44px target (min-h-11/size-11 = 41.25px) and 2rem margins app-wide; lanes are pinning px one-off → decide once (root 16px, or a touch-target utility in px) and sweep
 - M3-04: saving from Transactions' empty-state Add unmounts its opener, so focus falls to <body> → focus the header's Add after the first save, as the dashboard now does
-- M4-04: spec helper ConcurrentWrite never rolls back its holder transaction when the write doesn't wait, so a failing race spec hangs instead of failing → rollback in ensure, plus a timeout
+- M4-04: spec helper ConcurrentWrite never rolls back its holder transaction when the write doesn't wait, so a failing race spec hangs instead of failing → rollback in ensure, plus a timeout → done X-22 (already rolls back in ensure, 5 s deadline; broken spec fails in 5.1 s)
 - M4-04: the warning-triangle icon is copied in 3 files (BudgetCard, SubscriptionList, MergeTagDialogs) → components/ui/WarningIcon
-- M4-04: the Transaction#retag! race spec failed once in a full run (seed unknown) → watch for flakiness
+- M4-04: the Transaction#retag! race spec failed once in a full run (seed unknown) → watch for flakiness → done X-22 (40/40 green, 20 under load)
 - X-01: BudgetCard.tsx (`size-[44px]`, px card padding + "root is 15px" comment) and SubscriptionsPage.tsx (`size-[44px]`, `min-h-[44px]`) still carry 15px-root pins, left because M5-03 edits both → `size-11`/`min-h-11`/`p-5 md:py-6 md:pr-6 md:pl-8`, no visual change at 16px → done X-19
 - X-01 regression, for M6-03 to carry: Insights at 390, the Range and Interval selects no longer share a row now that `max-md:text-base` is a real 16px (PlanCard selectClass) → let them share the row (`flex-1 min-w-0`), keeping 16px so iOS doesn't zoom
 - X-01: with the browser font at 20px the desktop TopBar's nav runs under the user menu at 1440 → let the nav scroll or collapse when it doesn't fit
 - X-01: px spacing pins that equal the scale at 16px (`px-[18px]` in dialogs and popovers, `p-[3px]` segments) can go back to scale classes when their files are next touched → done X-19 outside Insights (its three `p-[3px]` segments stay, M6-08 in flight)
-- flaky: api transaction_spec.rb:12 (retag! lock race) fails ~1 in 5 full runs under parallel lanes; suspect the unordered owned_tag_ids lock (being fixed in M5-03) — recheck after it merges
+- flaky: api transaction_spec.rb:12 (retag! lock race) fails ~1 in 5 full runs under parallel lanes; suspect the unordered owned_tag_ids lock (being fixed in M5-03) — recheck after it merges → done X-22 (40/40 green after M5-03, 20 under 16 busy loops)
 - flaky: web Insights.test 'the last result stays…' failed 1 in 4 full runs
-- M4-05: a BudgetsCard test takes ~7s because the test QueryClient retries 5xx → a flake risk against the 10s timeout; turn retries off in the test client, or per test
+- M4-05: a BudgetsCard test takes ~7s because the test QueryClient retries 5xx → a flake risk against the 10s timeout; turn retries off in the test client, or per test → done X-22 (renderApp retry: false; retries opt-in)
 - X-02: a failed reload right after the user's own delete keeps the deleted card up on Tags, Budgets, Subscriptions and Dashboard (cached data now wins over the alert) → on delete success, drop the record from the cached lists before invalidating
 - X-02: Transactions' list still swaps cached data for the alert on any failed background refresh (kept: DeleteFocus pins the alert after a delete whose reload fails) → once deletes drop the row from the cache, swap it to `isLoadingError` and retarget that test
 - X-03: after a delete whose reload fails, the kept `meta` (Transactions totals, budget/subscription counts, tag group counts) still includes the deleted record; Transactions' copy says totals never disagree with the list → decide whether a failed post-delete reload should hide the totals
@@ -51,7 +51,7 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - X-07: move wholeUnits from insights to lib/money (tags imports it from insights)
 - X-07: an autoFocused Undo toast leaves at 12 s unless the user interacts with it (decision logged); owner may prefer focus alone to hold it
 - X-10: useSearchWrite reads React Router's UNSAFE_DataRouterContext to see a Back before render → recheck on every react-router upgrade (a test pins the behaviour)
-- flaky: web 'budgets that fail to load offer to try again inside the card only' failed 1 in 4 full runs (126ms, fails fast → a sync read)
+- flaky: web 'budgets that fail to load offer to try again inside the card only' failed 1 in 4 full runs (126ms, fails fast → a sync read) → done X-22 (fixed in X-15; 13 more address reads awaited, 10 loaded runs green)
 - M5-05 tests read a list straight after the Current/Cancelled switch (each is its own query); orchestrator wrapped 3 in waitFor at the M6-06 merge
 - M7-02: no guard for a new user-entered column on a table already in the backup → extend backup_coverage_spec to columns (allow-list of derived ones like charge_day)
 - M7-02: saved insights keep pinned_at; 20k transactions = 3.30 MB, 0.11 s, no streaming (PRD production-size follow-up stands)

@@ -211,7 +211,9 @@ test('Clear filters turns tags and Untagged off too', async () => {
   )
   await user.click(within(empty).getByRole('button', { name: 'Clear filters' }))
 
-  expect(router.state.location.search).toBe('')
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('')
+  })
 })
 
 test('with nothing over all time, the page offers other tags too', async () => {

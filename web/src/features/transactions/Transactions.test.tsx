@@ -295,7 +295,9 @@ test('changing a filter goes back to page 1, and paging keeps the filters', asyn
   const { user, router } = renderApp('/transactions?q=rent&page=2')
 
   await user.click(await screen.findByRole('button', { name: 'Next page' }))
-  expect(router.state.location.search).toBe('?q=rent&page=3')
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('?q=rent&page=3')
+  })
   await user.click(
     within(screen.getByRole('group', { name: 'Type' })).getByRole('button', {
       name: 'Expense',
@@ -463,7 +465,9 @@ test('Show All time keeps the type and search, over every month', async () => {
 
   await user.click(await screen.findByRole('button', { name: 'Show All time' }))
 
-  expect(router.state.location.search).toBe('?period=all&kind=income&q=zabka')
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('?period=all&kind=income&q=zabka')
+  })
 })
 
 test('with no transactions at all, the page invites the first one', async () => {

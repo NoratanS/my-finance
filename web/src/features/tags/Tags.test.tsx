@@ -1191,7 +1191,9 @@ test('the period switch keeps the selected tag', async () => {
 
   await user.click(screen.getByRole('button', { name: '12 months' }))
 
-  expect(router.state.location.search).toBe('?period=12&tag=7')
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('?period=12&tag=7')
+  })
   expect(await detailsOf('Lidl')).toBeInTheDocument()
 })
 
@@ -1202,7 +1204,9 @@ test('selecting the selected tag again closes its details', async () => {
 
   await user.click(screen.getByRole('link', { name: /^Lidl/ }))
 
-  expect(router.state.location.search).toBe('')
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('')
+  })
   await waitFor(() => {
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
   })
@@ -1256,7 +1260,9 @@ test('Escape closes the details', async () => {
 
   await user.keyboard('{Escape}')
 
-  expect(router.state.location.search).toBe('?period=3')
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('?period=3')
+  })
   await waitFor(() => {
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
   })
@@ -1291,7 +1297,9 @@ test('Escape in the details’ menu or one of its dialogs closes only that', asy
   await user.click(screen.getByRole('menuitem', { name: 'Rename' }))
   await user.keyboard('{Escape}')
 
-  expect(router.state.location.search).toBe('?tag=7')
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('?tag=7')
+  })
   expect(await detailsOf('Lidl')).toBeInTheDocument()
 })
 
@@ -1306,7 +1314,9 @@ test('on a phone, Tags goes back from the details to the list, keeping the perio
 
   await user.click(within(details).getByRole('link', { name: 'Tags' }))
 
-  expect(router.state.location.search).toBe('?period=12')
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('?period=12')
+  })
   await waitFor(() => {
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
   })
@@ -1496,7 +1506,9 @@ test('Often with lists the tags it shares transactions with and how often; a chi
   expect(chips[0]).toHaveAccessibleName('Party, 5 shared transactions')
   await user.click(chips[0] as HTMLElement)
 
-  expect(router.state.location.search).toBe('?period=3&tag=8')
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('?period=3&tag=8')
+  })
   expect(await detailsOf('Party')).toBeInTheDocument()
 })
 
