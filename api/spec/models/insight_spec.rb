@@ -33,6 +33,47 @@ RSpec.describe Insight do
     expect(accepted).to be_empty
   end
 
+  describe "stored" do
+    it "writes its version beside the plan, and reads a plan stored without one as version 1" do
+      plan = described_class.new(metric: "net", tag_ids: [ 7 ])
+
+      stored = JSON.parse(plan.to_stored.to_json)
+      unversioned = JSON.parse(plan.to_h.to_json)
+
+      expect([ stored["v"], described_class.stored(stored), described_class.stored(unversioned) ]).to eq([ 1, plan, plan ])
+    end
+
+    it "refuses a plan stored under a version it doesn't know" do
+      expect { described_class.stored(described_class.new.to_stored.merge(v: 2).as_json) }.to raise_error(described_class::Unknown)
+    end
+  end
+
+  describe "rewrites" do
+    it "swaps a merged tag for its target in both lists, each tag once, in the order picked" do
+      plan = described_class.new(tag_ids: [ 1, 2 ], split: "tags", split_tag_ids: [ 3, 1, 2 ])
+
+      swapped = plan.with_tag_swapped(1, 2)
+
+      expect([ swapped.tag_ids, swapped.split_tag_ids, plan.tag_ids ]).to eq([ [ 2 ], [ 3, 2 ], [ 1, 2 ] ])
+    end
+
+    it "drops a deleted tag from both lists, even when the split is left with none" do
+      plan = described_class.new(tag_ids: [ 1, 2 ], split: "tags", split_tag_ids: [ 1 ])
+
+      left = plan.without_tag(1)
+
+      expect([ left.tag_ids, left.split_tag_ids, left.split ]).to eq([ [ 2 ], [], "tags" ])
+    end
+
+    it "keeps a split by a deleted group, with no group" do
+      plan = described_class.new(split: "group", group_id: 4)
+
+      left = plan.without_group
+
+      expect([ left.split, left.group_id ]).to eq([ "group", nil ])
+    end
+  end
+
   describe "#periods" do
     it "starts weeks on Monday and clips the first and last to the range" do
       plan = described_class.new(range: "this_month", interval: "week")

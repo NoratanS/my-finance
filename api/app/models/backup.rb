@@ -40,6 +40,7 @@ class Backup
     def saved_insights
       rows(@user.saved_insights.order(:id), :id, :name, :query, :broken, :pinned_at)
         .each { it[:pinned] = !it.delete(:pinned_at).nil? }
+        .each { it[:query] = SavedInsight.shown(it[:query]) }
     end
 
     # Each row gains its tag ids from the join table, sorted, so the same ledger always gives the same file.

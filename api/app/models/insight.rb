@@ -4,6 +4,8 @@ Insight = Data.define(:metric, :tag_ids, :untagged, :split, :group_id, :split_ta
 
 # A class body, not the define block, so the constants are Insight's rather than top-level.
 class Insight
+  include Stored
+
   # A plan the page doesn't offer, naming the field.
   class Unknown < ApplicationError
     problem :bad_request, "Pick a plan the page offers", type: "about:blank"
@@ -76,11 +78,12 @@ class Insight
   private_constant :READERS
 
   # Every way in (a query, a JSON body, a stored jsonb read back) passes here, so no plan the page doesn't offer exists;
-  # a key it doesn't know is refused too, so a stored plan of another shape can't pass silently.
-  def initialize(**fields)
+  # a key it doesn't know is refused too, so a stored plan of another shape can't pass silently. A stored or rewritten plan
+  # may not run as it stands (a deleted group or last split tag), so it is checked field by field only: runnable: false.
+  def initialize(runnable: true, **fields)
     plan = DEFAULTS.merge(fields)
     plan.each { |name, value| raise Unknown, name unless VALID[name]&.call(value) }
-    refuse_mismatched(plan)
+    refuse_mismatched(plan) if runnable
 
     super(**plan, tag_ids: plan[:tag_ids].uniq, split_tag_ids: plan[:split_tag_ids].uniq)
   end

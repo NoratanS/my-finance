@@ -1,4 +1,5 @@
-# GLOSSARY: Saved insight. `query` holds the plan in the API's keys, defaults written out; `broken` is set when a tag or group it
+# GLOSSARY: Saved insight. `query` holds the plan in the API's keys, defaults written out, with its version (`v`, Insight#to_stored);
+# `broken` is set when a tag or group it
 # named is deleted (M6-07). Only save_plan! and replan! check the plan, so a pin, or a merge or delete rewriting it, saves a plan
 # that no longer runs as it stands.
 class SavedInsight < ApplicationRecord
@@ -31,13 +32,18 @@ class SavedInsight < ApplicationRecord
 
   def pinned? = pinned_at.present?
 
+  # The stored plan as the API and a backup show it: the version is how the row is kept, not part of the plan.
+  def self.shown(query) = query.except("v")
+
+  def plan = Insight.stored(query)
+
   # Create: the plan checked and its tags and group held, then the user locked so the count can't race past the cap.
   def save_plan!(name:, plan:)
     transaction do
       hold(plan)
       user.lock!
       refuse_past_the_cap
-      update!(name:, query: plan.to_h, broken: nil)
+      update!(name:, query: plan.to_stored, broken: nil)
     end
     self
   rescue ActiveRecord::RecordNotUnique
@@ -50,7 +56,7 @@ class SavedInsight < ApplicationRecord
     transaction do
       hold(plan)
       lock!
-      update!(query: plan.to_h, broken: nil)
+      update!(query: plan.to_stored, broken: nil)
     end
     self
   end
@@ -69,23 +75,22 @@ class SavedInsight < ApplicationRecord
     self
   end
 
-  # GLOSSARY: Merge. The source becomes the target wherever the plan names it, each tag once, in the order picked; broken or not,
-  # it stays so.
+  # GLOSSARY: Merge. The plan swaps the source for the target (Insight#with_tag_swapped); broken or not, it stays so.
   def swap_tag(source_id, target_id)
     swap = ->(ids) { ids.map { it == source_id ? target_id : it }.uniq }
-    update!(query: query.merge(rewritten(query, swap)), broken: broken && broken.merge(former_group(swap)))
+    update!(query: plan.with_tag_swapped(source_id, target_id).to_stored, broken: broken && broken.merge(former_group(swap)))
   end
 
   # The tag is deleted: it leaves the plan and is named in broken (tags or split_tags, by the list that held it); a deleted
   # group's former tags drop it unnamed (grilling 62).
   def forget_tag(tag)
     lose = ->(ids) { ids - [ tag.id ] }
-    update!(query: query.merge(rewritten(query, lose)), broken: naming(tag, (broken || {}).merge(former_group(lose))).presence)
+    update!(query: plan.without_tag(tag.id).to_stored, broken: naming(tag, (broken || {}).merge(former_group(lose))).presence)
   end
 
   # The group it splits by is deleted: the plan keeps its split with no group, and broken keeps what the group was (grilling 63).
   def forget_group(former)
-    update!(query: query.merge("group_id" => nil), broken: (broken || {}).merge("group" => former))
+    update!(query: plan.without_group.to_stored, broken: (broken || {}).merge("group" => former))
   end
 
   # Names the insight already saved, as it was typed, rather than the attempt that differs only in letter case.
@@ -103,9 +108,6 @@ class SavedInsight < ApplicationRecord
 
       raise TagGroup::NotFound unless user.tag_groups.where(id: plan.group_id).lock("FOR KEY SHARE").exists?
     end
-
-    # The plan's two tag lists, each passed through change.
-    def rewritten(plan, change) = plan.slice(*TAG_LISTS.values).transform_values(&change)
 
     # What is broken, with the tag's name added under each list of the plan that held it.
     def naming(tag, gone)
