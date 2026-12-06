@@ -365,13 +365,12 @@ const bookedOn = (date: string, today: string) =>
     ? formatCalendarDay(date)
     : formatCalendarDate(date)
 
-// What a status change is called: back to active is Restore from cancelled, Resume from paused.
+// What a status change is called: any move out of cancelled is Restore; back to active from paused is Resume.
 const changeNames = (from: Status, to: Status) => {
+  if (from === 'cancelled') return { verb: 'restore', done: 'Restored' }
   if (to === 'paused') return { verb: 'pause', done: 'Paused' }
   if (to === 'cancelled') return { verb: 'cancel', done: 'Cancelled' }
-  return from === 'cancelled'
-    ? { verb: 'restore', done: 'Restored' }
-    : { verb: 'resume', done: 'Resumed' }
+  return { verb: 'resume', done: 'Resumed' }
 }
 
 function NoSubscriptions({

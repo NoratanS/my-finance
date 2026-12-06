@@ -642,6 +642,8 @@ export interface components {
             /** Format: date */
             next_charge_on: string;
             status: components["schemas"]["SubscriptionStatus"];
+            /** @enum {string|null} */
+            cancelled_from: "active" | "paused" | null;
             notes: string;
             tag_ids: number[];
         };
@@ -931,6 +933,8 @@ export interface components {
             tags: components["schemas"]["TagChip"][];
             monthly_equivalent: number;
             overdue: boolean;
+            /** @enum {string|null} */
+            restores_to: "active" | "paused" | null;
         };
         SubscriptionInput: {
             name: string;

@@ -2543,6 +2543,13 @@ components:
           format: date
         status:
           "$ref": "#/components/schemas/SubscriptionStatus"
+        cancelled_from:
+          type: string
+          enum:
+          - active
+          - paused
+          -
+          nullable: true
         notes:
           type: string
         tag_ids:
@@ -2556,6 +2563,7 @@ components:
       - cadence
       - next_charge_on
       - status
+      - cancelled_from
       - notes
       - tag_ids
       additionalProperties: false
@@ -3408,6 +3416,13 @@ components:
           type: integer
         overdue:
           type: boolean
+        restores_to:
+          type: string
+          enum:
+          - active
+          - paused
+          -
+          nullable: true
       required:
       - id
       - name
@@ -3419,6 +3434,7 @@ components:
       - tags
       - monthly_equivalent
       - overdue
+      - restores_to
       additionalProperties: false
     SubscriptionInput:
       type: object

@@ -26,7 +26,7 @@ RSpec.describe "Subscriptions", type: :request do
           expect(response.parsed_body).to eq(
             "data" => [ { "id" => 31, "name" => "OVH domain", "price" => 5_988, "cadence" => "yearly", "next_charge_on" => "2026-11-27",
                           "status" => "active", "notes" => "renews automatically", "tags" => [ { "id" => 7, "name" => "Bills", "colour" => "sky" } ],
-                          "monthly_equivalent" => 499, "overdue" => true } ],
+                          "monthly_equivalent" => 499, "overdue" => true, "restores_to" => nil } ],
             "meta" => { "monthly_equivalent" => 499, "charged_this_month" => 0 }
           )
         end
@@ -61,7 +61,8 @@ RSpec.describe "Subscriptions", type: :request do
         run_test! do |response|
           expect(response.parsed_body.except("id")).to eq(
             "name" => "Disney+", "price" => 3_799, "cadence" => "yearly", "next_charge_on" => "2026-12-08", "status" => "active",
-            "notes" => "family plan", "tags" => [ { "id" => 7, "name" => "Bills", "colour" => "sky" } ], "monthly_equivalent" => 317, "overdue" => false
+            "notes" => "family plan", "tags" => [ { "id" => 7, "name" => "Bills", "colour" => "sky" } ], "monthly_equivalent" => 317, "overdue" => false,
+            "restores_to" => nil
           )
         end
       end
@@ -139,7 +140,8 @@ RSpec.describe "Subscriptions", type: :request do
         run_test! do |response|
           expect(response.parsed_body).to eq(
             "id" => 31, "name" => "Netflix", "price" => 6_700, "cadence" => "monthly", "next_charge_on" => "2026-12-12", "status" => "active",
-            "notes" => "family plan", "tags" => [ { "id" => 7, "name" => "Bills", "colour" => "sky" } ], "monthly_equivalent" => 6_700, "overdue" => false
+            "notes" => "family plan", "tags" => [ { "id" => 7, "name" => "Bills", "colour" => "sky" } ], "monthly_equivalent" => 6_700, "overdue" => false,
+            "restores_to" => nil
           )
         end
       end
@@ -545,6 +547,61 @@ RSpec.describe "Subscriptions", type: :request do
       edit(domain, status: "active", seen_status: "cancelled", seen_next_charge_on: "2028-02-29")
 
       expect([ response.parsed_body["next_charge_on"], domain.reload.charge_day ]).to eq([ "2030-02-28", 29 ])
+    end
+
+    it "restores one cancelled while paused as paused, its next charge kept, still out of the monthly equivalent" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      spotify = create(:subscription, user: marta, status: "paused", price: 2_399, next_charge_on: "2026-11-10")
+      sign_in_as marta, password: "correct horse battery"
+
+      edit(spotify, status: "cancelled", seen_status: "paused")
+      cancelled = response.parsed_body["restores_to"]
+      edit(spotify, status: "paused", seen_status: "cancelled")
+      restored = response.parsed_body.slice("status", "next_charge_on", "restores_to")
+
+      expect([ cancelled, restored, SubscriptionTotals.new(marta).monthly_equivalent ])
+        .to eq([ "paused", { "status" => "paused", "next_charge_on" => "2026-11-10", "restores_to" => nil }, 0 ])
+    end
+
+    it "restores one cancelled while active as active" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      netflix = create(:subscription, user: marta, next_charge_on: "2026-12-12")
+      sign_in_as marta, password: "correct horse battery"
+
+      edit(netflix, status: "cancelled", seen_status: "active")
+      cancelled = response.parsed_body["restores_to"]
+      edit(netflix, status: "active", seen_status: "cancelled", seen_next_charge_on: "2026-12-12")
+
+      expect([ cancelled, response.parsed_body["status"] ]).to eq([ "active", "active" ])
+    end
+
+    it "restores a row cancelled before Cancel kept its status as active, and refuses a restore to another status" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      gym = create(:subscription, user: marta, status: "cancelled", next_charge_on: "2026-12-20")
+      sign_in_as marta, password: "correct horse battery"
+
+      get "/api/subscriptions"
+      shown = response.parsed_body["data"].sole["restores_to"]
+      edit(gym, status: "paused", seen_status: "cancelled")
+      refused = response.status
+      edit(gym, status: "active", seen_status: "cancelled", seen_next_charge_on: "2026-12-20")
+
+      expect([ shown, refused, response.status, gym.reload.status ]).to eq([ "active", 422, 200, "active" ])
+    end
+
+    it "refuses a restore from a tab that showed it before it was cancelled" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      spotify = create(:subscription, user: marta, status: "paused", next_charge_on: "2026-11-10")
+      sign_in_as marta, password: "correct horse battery"
+      edit(spotify, status: "cancelled", seen_status: "paused")
+
+      edit(spotify, status: "paused", seen_status: "active")
+
+      expect([ response.status, response.parsed_body["type"], spotify.reload.status ]).to eq([ 409, "subscription-changed", "cancelled" ])
     end
 
     it "cancels one and keeps its next charge and its recorded charges" do

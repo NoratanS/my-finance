@@ -7,4 +7,5 @@ class SubscriptionResource
   # read_attribute: only Subscription.with_monthly_equivalent selects it.
   attribute(:monthly_equivalent) { it.read_attribute(:monthly_equivalent) }
   attribute(:overdue, &:overdue?)
+  attribute(:restores_to, &:restores_to)
 end

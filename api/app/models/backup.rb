@@ -32,7 +32,7 @@ class Backup
 
     # charge_day stays out: it is how a step lands, not something the user sets.
     def subscriptions
-      with_tag_ids(rows(@user.subscriptions.order(:id), :id, :name, :price, :cadence, :next_charge_on, :status, :notes),
+      with_tag_ids(rows(@user.subscriptions.order(:id), :id, :name, :price, :cadence, :next_charge_on, :status, :cancelled_from, :notes),
                    SubscriptionTag.where(subscription_id: @user.subscriptions.select(:id)), :subscription_id)
     end
 

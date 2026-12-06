@@ -6,7 +6,7 @@ import type { Problem } from '@/test/sessionHandlers'
 export type Subscription = components['schemas']['Subscription']
 type SubscriptionList = components['schemas']['SubscriptionList']
 
-// An active monthly subscription, due on 5 Dec 2026, untagged unless given.
+// An active monthly subscription, due on 5 Dec 2026, untagged unless given; a cancelled one restores to active.
 export const subscription = (
   id: number,
   name: string,
@@ -22,6 +22,7 @@ export const subscription = (
   tags: [],
   monthly_equivalent: extra.price ?? 1_000,
   overdue: false,
+  restores_to: extra.status === 'cancelled' ? 'active' : null,
   ...extra,
 })
 

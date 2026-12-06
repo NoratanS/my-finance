@@ -95,7 +95,13 @@ export function SubscriptionActions({
         }
         return (
           <>
-            {cancelled && item('Restore', restorePath, changeTo('active'))}
+            {/* Back to the status Cancel left: a paused one stays paused. */}
+            {cancelled &&
+              item(
+                'Restore',
+                restorePath,
+                changeTo(subscription.restores_to ?? 'active'),
+              )}
             {place === 'list' &&
               !cancelled &&
               (subscription.status === 'paused'

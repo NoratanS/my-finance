@@ -94,7 +94,7 @@ RSpec.describe "Backup", type: :request do
       get "/api/backup"
 
       expect(response.parsed_body).to include("transactions" => [ include("description" => "Spotify", "amount" => 2_399, "subscription_id" => spotify.id) ],
-                                              "subscriptions" => [ { "id" => spotify.id, "name" => "Spotify", "price" => 2_399, "cadence" => "monthly", "next_charge_on" => "2027-01-03", "status" => "active", "notes" => "Family plan", "tag_ids" => [ music.id, family.id ] } ])
+                                              "subscriptions" => [ { "id" => spotify.id, "name" => "Spotify", "price" => 2_399, "cadence" => "monthly", "next_charge_on" => "2027-01-03", "status" => "active", "cancelled_from" => nil, "notes" => "Family plan", "tag_ids" => [ music.id, family.id ] } ])
     end
 
     it "leaves subscription_id empty on a transaction entered by hand" do

@@ -112,10 +112,12 @@ RSpec.configure do |config|
               cadence: { "$ref" => "#/components/schemas/Cadence" },
               next_charge_on: { type: :string, format: :date },
               status: { "$ref" => "#/components/schemas/SubscriptionStatus" },
+              # The status a cancelled one was cancelled from, for Restore; null otherwise, or when cancelled before it was kept.
+              cancelled_from: { type: :string, enum: [ "active", "paused", nil ], nullable: true },
               notes: { type: :string },
               tag_ids: { type: :array, items: { type: :integer } }
             },
-            required: %w[ id name price cadence next_charge_on status notes tag_ids ],
+            required: %w[ id name price cadence next_charge_on status cancelled_from notes tag_ids ],
             additionalProperties: false
           },
           # The plan, not its results; broken is null unless a tag or group the plan named was deleted.
@@ -636,9 +638,12 @@ RSpec.configure do |config|
               tags: { type: :array, items: { "$ref" => "#/components/schemas/TagChip" } },
               # This row's cost per month, rounded half-up: weekly ×52⁄12, quarterly ÷3, yearly ÷12.
               monthly_equivalent: { type: :integer },
-              overdue: { type: :boolean }
+              overdue: { type: :boolean },
+              # Where Restore takes a cancelled one, the status Cancel left (active for one cancelled before that was kept);
+              # null unless cancelled.
+              restores_to: { type: :string, enum: [ "active", "paused", nil ], nullable: true }
             },
-            required: %w[ id name price cadence next_charge_on status notes tags monthly_equivalent overdue ],
+            required: %w[ id name price cadence next_charge_on status notes tags monthly_equivalent overdue restores_to ],
             additionalProperties: false
           },
           # What create takes; status starts active.

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_040000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_050000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -87,14 +87,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_040000) do
     t.string "notes", default: "", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "cancelled_from"
     t.index ["user_id", "status", "next_charge_on"], name: "index_subscriptions_on_user_id_and_status_and_next_charge_on"
-    t.check_constraint "cadence::text = ANY (ARRAY['weekly'::character varying, 'monthly'::character varying, 'quarterly'::character varying, 'yearly'::character varying]::text[])", name: "subscriptions_cadence"
+    t.check_constraint "cadence::text = ANY (ARRAY['weekly'::character varying::text, 'monthly'::character varying::text, 'quarterly'::character varying::text, 'yearly'::character varying::text])", name: "subscriptions_cadence"
+    t.check_constraint "cancelled_from::text = ANY (ARRAY['active'::character varying, 'paused'::character varying]::text[])", name: "subscriptions_cancelled_from"
     t.check_constraint "char_length(name::text) >= 1 AND char_length(name::text) <= 60", name: "subscriptions_name_length"
     t.check_constraint "char_length(notes::text) <= 200", name: "subscriptions_notes_length"
     t.check_constraint "charge_day >= 1 AND charge_day <= 31", name: "subscriptions_charge_day_range"
     t.check_constraint "next_charge_on >= '2000-01-01'::date", name: "subscriptions_next_charge_floor"
     t.check_constraint "price > 0 AND price <= '99999999999'::bigint", name: "subscriptions_price_range"
-    t.check_constraint "status::text = ANY (ARRAY['active'::character varying, 'paused'::character varying, 'cancelled'::character varying]::text[])", name: "subscriptions_status"
+    t.check_constraint "status::text = ANY (ARRAY['active'::character varying::text, 'paused'::character varying::text, 'cancelled'::character varying::text])", name: "subscriptions_status"
   end
 
   create_table "tag_groups", force: :cascade do |t|

@@ -1615,6 +1615,46 @@ test('the Cancelled list is A–Z; ⋯ offers Restore and Delete, and Restore br
   expect(rowOf('HBO')).toHaveTextContent(/^HBOActive1 Jan 2027/)
 })
 
+test('Restore brings one cancelled while paused back paused, outside the monthly equivalent', async () => {
+  const editing = subscriptionsEditing(
+    [
+      ...board,
+      subscription(23, 'Tidal', {
+        status: 'cancelled',
+        restores_to: 'paused',
+        price: 2_399,
+        next_charge_on: '2026-11-10',
+      }),
+    ],
+    changeStatus,
+  )
+  server.use(signedInAs(), ...editing.handlers)
+  const { user } = renderApp('/subscriptions')
+  const summary = await screen.findByRole('region', {
+    name: 'Monthly equivalent',
+  })
+  const monthly = summary.textContent
+  await switchList(user, 'Cancelled')
+  await user.click(
+    within(table()).getByRole('button', { name: 'More actions for Tidal' }),
+  )
+
+  await user.click(screen.getByRole('menuitem', { name: 'Restore' }))
+
+  await waitFor(() => {
+    expect(title()).toHaveFocus()
+  })
+  expect(editing.edits).toEqual([
+    { status: 'paused', seen_status: 'cancelled' },
+  ])
+  expect(screen.getByRole('status')).toHaveTextContent('Restored Tidal.')
+  await switchList(user, 'Current')
+  expect(rowOf('Tidal')).toHaveTextContent(/^TidalPaused10 Nov 2026/)
+  expect(
+    screen.getByRole('region', { name: 'Monthly equivalent' }).textContent,
+  ).toBe(monthly)
+})
+
 test('an empty Cancelled list says so', async () => {
   server.use(signedInAs(), subscriptionsListed(board, totals))
 

@@ -15,8 +15,8 @@ class Subscription < ApplicationRecord
       ELSE subscriptions.price END)::bigint
   SQL
   STATUS_ORDER = %w[ active paused cancelled ].freeze
-  # Where each status may go; cancelled comes back only through Restore, to active.
-  STATUS_MOVES = { "active" => %w[ paused cancelled ], "paused" => %w[ active cancelled ], "cancelled" => %w[ active ] }.freeze
+  # Where each status may go; cancelled comes back only through Restore, to the status it was cancelled from (restores_to).
+  STATUS_MOVES = { "active" => %w[ paused cancelled ], "paused" => %w[ active cancelled ], "cancelled" => %w[ active paused ] }.freeze
 
   include Taggable
 
@@ -59,6 +59,9 @@ class Subscription < ApplicationRecord
   validate { %i[ name notes ].each { errors.add(it, "can’t contain a NUL character") if self[it]&.include?("\u0000") } }
 
   # GLOSSARY: Overdue. Today in the user's time zone; a charge due today isn't late yet.
+  # Where Restore takes a cancelled one: the status Cancel left, or active for a row cancelled before Cancel kept it.
+  def restores_to = (cancelled_from || "active" if cancelled?)
+
   def overdue?
     active? && next_charge_on.before?(Date.current)
   end
@@ -118,21 +121,38 @@ class Subscription < ApplicationRecord
       raise Changed if seen.any? { |field, value| value != public_send(field) }
     end
 
-    # Pausing an overdue one would let a resume roll past the charge owed, so that charge is settled first.
     def status_move_allowed
-      if STATUS_MOVES.fetch(status_was).exclude?(status)
+      if !move_allowed?
         errors.add(:status, "can’t go from #{status_was} to #{status}")
-      elsif paused? && next_charge_on&.before?(Date.current)
+      elsif pausing_overdue?
         errors.add(:status, "Mark the overdue charge paid, or change its next charge, before pausing.")
       end
     end
+
+    # A cancelled one goes back only to where Restore takes it, as it stood before this edit.
+    def move_allowed?
+      return status == (cancelled_from_was || "active") if status_was == "cancelled"
+
+      STATUS_MOVES.fetch(status_was).include?(status)
+    end
+
+    # Pausing an overdue one would let a resume roll past the charge owed, so that charge is settled first. A restore
+    # to paused keeps its past next charge: Resume is what rolls it.
+    def pausing_overdue? = paused? && status_was == "active" && next_charge_on&.before?(Date.current)
 
     # A next charge moved to another date re-anchors the day; the same date sent back, as the form sends every field,
     # keeps it (grilling 10).
     def assign_edit(attributes)
       assign_attributes(attributes)
       self.charge_day = next_charge_on.day if next_charge_on_changed? && next_charge_on
-      roll_forward if active? && status_changed? && !next_charge_on_changed?
+      moved_status if status_changed?
+    end
+
+    # Resume and restore to active roll the next charge on; Cancel keeps the status it left, for Restore, and any other
+    # move forgets it.
+    def moved_status
+      roll_forward if active? && !next_charge_on_changed?
+      self.cancelled_from = (status_was if cancelled?)
     end
 
     # Resume and restore: the charges a paused or cancelled one skipped weren't made, so none is owed (grilling 22, 24).
