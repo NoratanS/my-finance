@@ -1,5 +1,6 @@
 import { type ReactNode, useId } from 'react'
 import type { components } from '@/api/schema'
+import { anyLongFigure } from '@/components/ui/AmountFigure'
 import { Menu, menuItemClass, menuItemProps } from '@/components/ui/Menu'
 import { sectionTitleClass } from '@/components/ui/textStyles'
 import { floatingClass } from '@/components/ui/floatingStyles'
@@ -216,7 +217,7 @@ function TagSection({
       </div>
       {tags.length > 0 ? (
         <ul
-          className={`m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,168px),1fr))] gap-3 p-0 transition-opacity motion-reduce:transition-none ${stale ? 'opacity-60' : ''}`}
+          className={`m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,168px),1fr))] gap-3 p-0 transition-opacity motion-reduce:transition-none ${holdsLongFigure(tags, currency) ? 'md:grid-cols-[repeat(auto-fill,minmax(240px,1fr))]' : ''} ${stale ? 'opacity-60' : ''}`}
         >
           {tags.map((tag) => (
             <TagCard
@@ -236,3 +237,13 @@ function TagSection({
     </section>
   )
 }
+
+// A total past "+1 000 000,00" needs a wider card from a tablet up to keep the body size (TagCard's Total).
+const holdsLongFigure = (tags: Tag[], currency: Currency) =>
+  anyLongFigure(
+    tags.flatMap((tag) => [
+      formatAmount(tag.expense, currency),
+      formatAmount(tag.income, currency, 'income'),
+    ]),
+    currency,
+  )

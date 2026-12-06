@@ -26,7 +26,8 @@ export function tagCardAfter(id: number) {
 const totalClass =
   'text-[length:min(1.25rem,11cqi)] leading-[1.2] font-[650] tracking-[-0.012em] whitespace-nowrap tabular-nums'
 
-// A longer figure takes a smaller step, so its digits fit the line and its code wraps under them.
+// A longer figure takes a smaller step, so its digits fit the line and its code wraps under them; never
+// below the body size from a tablet up, its section's cards being wider there (TagSections).
 function Total({
   figure,
   currency,
@@ -40,7 +41,7 @@ function Total({
     return <span className={`${totalClass} ${className}`}>{figure}</span>
   return (
     <AmountFigure
-      className={`text-[length:min(1.25rem,9cqi)] leading-[1.2] font-[650] tracking-[-0.012em] ${className}`}
+      className={`text-[length:min(1.25rem,9cqi)] leading-[1.2] font-[650] tracking-[-0.012em] md:text-[length:max(0.9375rem,min(1.25rem,9cqi))] ${className}`}
     >
       {figure}
     </AmountFigure>

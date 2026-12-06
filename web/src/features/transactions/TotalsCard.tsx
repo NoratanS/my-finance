@@ -11,15 +11,15 @@ const valueClass =
 const sideClass = 'flex min-w-0 flex-col gap-0.5'
 const dividedClass = 'md:border-l md:border-divider md:pl-5 lg:pl-6'
 
-// Three columns on a tablet, one row on a desktop.
+// From a tablet up, one row of figures: each takes its own width, so a figure wraps only when the row can't hold it.
+// The caption has its own line on a tablet and the rest of the row on a desktop.
 const layouts = {
-  // On a desktop each figure takes its own width and the caption the rest, so a figure wraps only when the row can't hold it.
   usual: {
-    card: 'md:grid-cols-3 lg:flex lg:flex-wrap lg:items-end lg:gap-x-8 lg:gap-y-4',
-    side: 'lg:flex-none',
-    net: `md:order-none md:col-span-1 ${dividedClass} lg:flex-none`,
+    card: 'md:flex md:flex-wrap md:items-end md:gap-x-6 md:gap-y-4 lg:gap-x-8',
+    side: 'md:flex-none',
+    net: `md:order-none ${dividedClass} md:flex-none`,
     netValue: '',
-    caption: 'md:col-span-3 lg:flex-[1_1_200px] lg:text-right',
+    caption: 'md:basis-full lg:flex-[1_1_200px] lg:basis-auto lg:text-right',
   },
   // A long figure has no room beside two others, so the card keeps the phone's stack at every width:
   // the net on its own line, the other two beneath it, and a smaller net on a phone.
