@@ -10,9 +10,10 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_030000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+  enable_extension "pg_trgm"
   enable_extension "unaccent"
 
   create_table "budgets", force: :cascade do |t|
@@ -138,6 +139,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_180000) do
     t.datetime "updated_at", null: false
     t.bigint "subscription_id"
     t.date "advanced_next_charge_to"
+    t.index "translate((description)::text, 'ÀÁÂÃÄÅÇÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜÝàáâãäåçèéêëìíîïñòóôõöùúûüýÿĀāĂăĄąĆćĈĉĊċČčĎďĒēĔĕĖėĘęĚěĜĝĞğĠġĢģĤĥĨĩĪīĬĭĮįİĴĵĶķĹĺĻļĽľŃńŅņŇňŌōŎŏŐőŔŕŖŗŘřŚśŜŝŞşŠšŢţŤťŨũŪūŬŭŮůŰűŲųŴŵŶŷŸŹźŻżŽžłŁøØđĐħĦı'::text, 'AAAAAACEEEEIIIINOOOOOUUUUYaaaaaaceeeeiiiinooooouuuuyyAaAaAaCcCcCcCcDdEeEeEeEeEeGgGgGgGgHhIiIiIiIiIJjKkLlLlLlNnNnNnOoOoOoRrRrRrSsSsSsSsTtTtUuUuUuUuUuUuWwYyYZzZzZzlLoOdDhHi'::text) gin_trgm_ops", name: "index_transactions_on_folded_description", using: :gin
     t.index ["subscription_id"], name: "index_transactions_on_subscription_id"
     t.index ["user_id", "date", "id"], name: "index_transactions_on_user_id_and_date_and_id", order: { date: :desc, id: :desc }
     t.check_constraint "amount > 0 AND amount <= '99999999999'::bigint", name: "transactions_amount_range"

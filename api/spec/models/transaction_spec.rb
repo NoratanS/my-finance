@@ -88,4 +88,38 @@ RSpec.describe Transaction, type: :model do
       while_another_write(holds: ->(holder) { lock_and_add(holder, tag, to) }, &)
     end
   end
+
+  describe ".matching" do
+    # With sequential scans off, only an index that matches the search's own expression keeps the plan off the table.
+    it "can answer a search from the description index" do
+      marta = create(:user)
+      create(:transaction, user: marta, description: "Netflix")
+      plan = described_class.transaction do
+        described_class.connection.execute("SET LOCAL enable_seqscan = off")
+        described_class.connection.select_values("EXPLAIN #{described_class.matching('netf').to_sql}").join("\n")
+      end
+
+      expect(plan).to include("index_transactions_on_folded_description")
+    end
+
+    # A trigram index can't serve fewer than three letters in a row, and translate costs more per row than unaccent.
+    it "answers a search too short for trigrams without the index, still folding letters" do
+      marta = create(:user)
+      [ "ŁÓDŹ trip", "Rent" ].each { create(:transaction, user: marta, description: it) }
+
+      found = [ "dz", "ł" ].map { marta.transactions.matching(it).pluck(:description) }
+      plan = described_class.connection.select_values("EXPLAIN #{described_class.matching('dz').to_sql}").join("\n")
+
+      expect([ found, plan.include?("unaccent") ]).to eq([ [ [ "ŁÓDŹ trip" ], [ "ŁÓDŹ trip" ] ], true ])
+    end
+
+    it "folds Western European letters too" do
+      marta = create(:user)
+      [ "Café Müller", "Ørsted", "Rent" ].each { create(:transaction, user: marta, description: it) }
+
+      found = [ "cafe muller", "orsted", "CAFÉ" ].map { marta.transactions.matching(it).pluck(:description) }
+
+      expect(found).to eq([ [ "Café Müller" ], [ "Ørsted" ], [ "Café Müller" ] ])
+    end
+  end
 end

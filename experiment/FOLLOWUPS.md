@@ -20,8 +20,8 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - M5-02: on a phone the sheet's Tags box has no fill, unlike the other fields (TagField's max-md row style); the card shows TagField's keyboard hint above the board's tags hint → a TagField variant for forms → fill done X-19 (the duplicate hint stays open)
 - M4-03: editing a budget deleted elsewhere leaves focus undefined after Cancel (its opener is gone) and Save stays enabled → on budget-gone, close the dialog and focus the New budget button
 - M5-02 / app-wide: 'if (saving) return' guards miss two clicks in one tick (act(click;click) sends 2 POSTs); real double-clicks are caught → a ref-based in-flight guard in one shared hook
-- M2-08 review (pre-existing): a letter typed while a Back is landing undoes the Back (useFilterAddress.ts:33-38 replaces the entry Back landed on) → its own slice
-- Transactions search has no debounce: each keystroke replaces the address and refetches → debounce ~250ms if load matters
+- M2-08 review (pre-existing): a letter typed while a Back is landing undoes the Back (useFilterAddress.ts:33-38 replaces the entry Back landed on) → its own slice → done X-10 (re-checked X-23)
+- Transactions search has no debounce: each keystroke replaces the address and refetches → debounce ~250ms if load matters → done X-10 (re-checked X-23)
 - M3-04: Transactions' empty state loses focus to <body> after the first save (its opener is removed) → focus the header Add button
 - arch (high): the 15px root font shrinks every rem-based 44px target (min-h-11/size-11 = 41.25px) and 2rem margins app-wide; lanes are pinning px one-off → decide once (root 16px, or a touch-target utility in px) and sweep
 - M3-04: saving from Transactions' empty-state Add unmounts its opener, so focus falls to <body> → focus the header's Add after the first save, as the dashboard now does
@@ -57,7 +57,7 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - M7-02: saved insights keep pinned_at; 20k transactions = 3.30 MB, 0.11 s, no streaming (PRD production-size follow-up stands)
 - X-13: a 12-digit subscription price squeezes the table's Service column at 834–1440 (overdue hint very tall) and Monthly equivalent overlaps 'Charged this month' → fit figures as Transactions' totals do → done X-19
 - M7-03: DELETE with a JSON body through the Vercel rewrite is unchecked in prod; check the 390 delete sheet against a real phone keyboard (owner, with a device)
-- X-17: all-time search (~40 ms, leading-% unaccent ILIKE) would need a trigram index on an immutable unaccent wrapper
+- X-17: all-time search (~40 ms, leading-% unaccent ILIKE) would need a trigram index on an immutable unaccent wrapper → done X-23 (translate() fold, not an unaccent wrapper)
 - X-17: the web is one 742 kB JS chunk → split per route (React.lazy) when first load matters
 - X-12: Insights focus drops to <body> after choosing a starter question (as well as after Run)
 - X-18: axe runs only through the verify skill (.claude/skills/verify/axe.js); a CI axe job is optional

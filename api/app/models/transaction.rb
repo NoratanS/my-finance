@@ -15,14 +15,17 @@ class Transaction < ApplicationRecord
 
   enum :kind, { expense: "expense", income: "income" }, validate: true
 
-  # Raw SQL: ActiveRecord has no unaccent or ILIKE. The search is bound, then escaped after unaccent,
-  # since unaccent folds fullwidth ％ ＿ ＼ into the LIKE wildcards.
-  scope :matching, lambda { |text|
-    where(<<~SQL.squish, text)
-      unaccent(description) ILIKE
-        '%' || replace(replace(replace(unaccent(?), '\\', '\\\\'), '%', '\\%'), '_', '\\_') || '%'
-    SQL
+  # Raw SQL: ActiveRecord has no ILIKE. With three letters in a row, both sides fold as the trigram index does
+  # (DescriptionFold); shorter, no trigram can narrow the rows and unaccent is the cheaper fold per row. Either way the
+  # search's own % _ \ are escaped after folding, so they match only themselves.
+  SEARCH_SQL = ->(fold) {
+    "#{fold.call("description")} ILIKE " \
+      "'%' || replace(replace(replace(#{fold.call("?")}, '\\', '\\\\'), '%', '\\%'), '_', '\\_') || '%'"
   }
+  INDEXED_SEARCH = SEARCH_SQL.call(DescriptionFold.method(:sql)).freeze
+  SHORT_SEARCH = SEARCH_SQL.call(->(operand) { "unaccent(#{operand})" }).freeze
+  private_constant :SEARCH_SQL
+  scope :matching, ->(text) { where(text.match?(/[[:alnum:]]{3}/) ? INDEXED_SEARCH : SHORT_SEARCH, text) }
   # An id subquery, not a join, so a transaction carrying several of the tags is still one row in counts and totals.
   scope :tagged_with_all, lambda { |tag_ids|
     where(id: TransactionTag.where(tag_id: tag_ids).group(:transaction_id).having("COUNT(*) = ?", tag_ids.size).select(:transaction_id))

@@ -372,7 +372,7 @@ RSpec.describe "Transactions", type: :request do
       expect(found).to eq([ [ "50% off" ], [ "a_b" ] ])
     end
 
-    it "takes fullwidth ％, ＿ and ＼ literally, though unaccent folds them" do
+    it "takes fullwidth ％, ＿ and ＼ literally" do
       marta = create(:user, password: "correct horse battery")
       create(:transaction, user: marta, description: "Biedronka")
       sign_in_as marta, password: "correct horse battery"
