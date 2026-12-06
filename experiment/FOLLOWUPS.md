@@ -59,3 +59,5 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - M7-03: DELETE with a JSON body through the Vercel rewrite is unchecked in prod; check the 390 delete sheet against a real phone keyboard (owner, with a device)
 - X-17: all-time search (~40 ms, leading-% unaccent ILIKE) would need a trigram index on an immutable unaccent wrapper
 - X-17: the web is one 742 kB JS chunk → split per route (React.lazy) when first load matters
+- X-12: Insights focus drops to <body> after choosing a starter question (as well as after Run)
+- X-18: axe runs only through the verify skill (.claude/skills/verify/axe.js); a CI axe job is optional
