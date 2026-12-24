@@ -392,6 +392,56 @@ test('a grouped chart shows a column’s value on focus, stepping with the arrow
   expect(tip()).toHaveTextContent('Sep 2026 · Żabka: 0')
 })
 
+test('a year of daily amounts for 100 series pages by period and keeps full totals', async () => {
+  const many = Array.from({ length: 100 }, (_, i) =>
+    tag(i + 1, `Tag ${String(i + 1)}`),
+  )
+  const amounts = Array.from({ length: 365 }, (_, i) => i + 1)
+  const insight = insightAnswered(() => ({
+    from: '2026-01-01',
+    to: '2026-12-31',
+    total: 6_679_500,
+    transaction_count: 36_500,
+    periods: dayPeriods('2026-01-01', 365),
+    series: many.map((each) => seriesOf(chip(each), 66_795, amounts)),
+  }))
+  server.use(signedInAs(), tagsListed(many), insight.handler)
+  const { user } = renderApp(
+    '/insights?range=last_12_months&interval=day&split=all_tags',
+  )
+  await resultHeading('Spend by tag, daily')
+  const table = within(result()).getByRole('table')
+  expect(table.querySelectorAll('tbody td')).toHaveLength(1000)
+  expect(table.querySelector('tbody tr')).toHaveTextContent(
+    /^1 Jan 20260,01 PLN/,
+  )
+  expect(table.querySelector('tfoot')).toHaveTextContent('667,95 PLN')
+  const previous = within(result()).getByRole('button', {
+    name: 'Previous page',
+  })
+  expect(previous).toBeDisabled()
+  await user.click(within(result()).getByRole('button', { name: 'Next page' }))
+
+  expect(table.querySelector('tbody tr')).toHaveTextContent(
+    /^11 Jan 20260,11 PLN/,
+  )
+  expect(table.querySelector('tfoot th')).toHaveTextContent(
+    'Total (full range)',
+  )
+  expect(table.querySelector('tfoot')).toHaveTextContent('667,95 PLN')
+  expect(result()).toHaveTextContent('66 795,00 PLN')
+  expect(result()).toHaveTextContent('Page 2 of 37')
+  await user.tab()
+  expect(
+    within(result()).getByRole('region', { name: 'Scrollable results' }),
+  ).toHaveFocus()
+  await user.click(previous)
+  expect(table.querySelector('tbody tr')).toHaveTextContent(
+    /^1 Jan 20260,01 PLN/,
+  )
+  expect(insight.asked).toHaveLength(1)
+})
+
 test('All tags splits by every tag with nothing to pick, the untagged last, and the address keeps it', async () => {
   const insight = insightAnswered(({ split }) =>
     split === 'all_tags'

@@ -75,8 +75,13 @@ function starters(
   tags: readonly Tag[],
   groups: readonly Group[],
   shared: readonly Insight[],
+  checkNotice: string | undefined,
 ): Starter[] {
-  const [first, second] = spending(tags)
+  const ranked = spending(tags)
+  const [first, second] = ranked
+  const notice =
+    checkNotice ??
+    (ranked.length > probed ? 'No match among the tags checked.' : undefined)
   const two = first && second ? [first.id, second.id] : undefined
   const found = shared.flatMap((each) => sharing(tags, each))
   const pair = found.find(({ partners }) => partners.length > 0)
@@ -111,7 +116,7 @@ function starters(
         split: 'group',
         group_id: split.group.id,
       },
-      needs: first ? needsOtherGroup : needsOne,
+      needs: first ? (notice ?? needsOtherGroup) : needsOne,
     },
     {
       question: 'Which of two tags costs more?',
@@ -135,7 +140,7 @@ function starters(
         ],
         interval: 'month',
       },
-      needs: two ? needsShared : needsTwo,
+      needs: two ? (notice ?? needsShared) : needsTwo,
     },
     {
       question: 'Income vs spending',
@@ -158,21 +163,34 @@ export function StarterQuestions({
   tags,
   groups,
   failed,
+  answer,
   onRetry,
   onPick,
 }: {
   tags: readonly Tag[] | undefined
   groups: readonly Group[]
   failed: boolean
+  answer: 'waiting' | 'ready' | 'unavailable'
   onRetry: () => void
   onPick: (plan: InsightPlan) => void
 }) {
-  const shared = useQueries({
+  const checks = useQueries({
     queries: sharedPlans(tags ?? []).map((plan) => ({
       ...insightQueries.result(plan),
+      enabled: answer === 'ready',
+      // Reuse checks across runs until a ledger change invalidates them.
+      staleTime: Infinity,
       placeholderData: undefined,
     })),
-  }).flatMap((query) => (query.data ? [query.data] : []))
+  })
+  const shared = checks.flatMap((query) => (query.data ? [query.data] : []))
+  const checking =
+    answer !== 'unavailable' && checks.some((query) => query.isPending)
+  const checkNotice = checking
+    ? 'Checking for shared transactions…'
+    : shared.length < checks.length
+      ? 'Couldn’t check for shared transactions.'
+      : undefined
   return (
     <section
       aria-labelledby="starters-heading"
@@ -196,7 +214,7 @@ export function StarterQuestions({
           className="m-0 flex list-none flex-col p-0"
           aria-busy={tags === undefined}
         >
-          {starters(tags ?? [], groups, shared).map(
+          {starters(tags ?? [], groups, shared, checkNotice).map(
             ({ question, example, plan, needs }) => (
               <li key={question}>
                 <button

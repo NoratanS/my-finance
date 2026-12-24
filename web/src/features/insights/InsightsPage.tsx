@@ -120,6 +120,8 @@ export function InsightsPage() {
     ...insightQueries.result(plan ?? defaultPlan),
     enabled: plan !== undefined && !broken,
   })
+  const answered =
+    plan !== undefined && result.data !== undefined && !result.isPlaceholderData
   // After a Run, a polite line names the new answer; focus stays on Run. A save or pin says itself there too, until the
   // next Run.
   const [ran, setRan] = useState(false)
@@ -127,7 +129,7 @@ export function InsightsPage() {
   // Just saved: its row in Saved takes focus once listed.
   const [savedFocus, setSavedFocus] = useState<number>()
   const ranAnswer =
-    ran && result.data && !result.isPlaceholderData
+    ran && answered
       ? `${insightTitle(result.data.plan, tags ?? [], groups ?? [])}: ${metricFormat(result.data.plan.metric, session.currency)(result.data.total)}`
       : ''
 
@@ -213,9 +215,10 @@ export function InsightsPage() {
           )}
         </div>
         <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-6">
-          {result.data && !broken && (
+          {plan && result.data && !broken && (
             <SaveInsightForm
               key={planSearch(result.data.plan)}
+              loading={result.isPlaceholderData}
               plan={result.data.plan}
               title={insightTitle(result.data.plan, tags ?? [], groups ?? [])}
               notice={goneNotice}
@@ -243,6 +246,13 @@ export function InsightsPage() {
             tags={tags}
             groups={groups ?? []}
             failed={tagsFailed}
+            answer={
+              broken || result.isLoadingError
+                ? 'unavailable'
+                : answered
+                  ? 'ready'
+                  : 'waiting'
+            }
             onRetry={() => void tagList.refetch()}
             onPick={(picked) => {
               // A broken insight is left for a plain page, where the Plan takes the starter.

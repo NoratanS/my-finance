@@ -35,12 +35,14 @@ export const goneNotices = {
 // Keyed on that plan by the page, so a new result starts a fresh form.
 export function SaveInsightForm({
   plan,
+  loading,
   title,
   notice,
   onSaved,
   onGone,
 }: {
   plan: InsightPlan
+  loading: boolean
   title: string
   // Why the last save was refused, kept by the page across the remount.
   notice: string | undefined
@@ -75,6 +77,7 @@ export function SaveInsightForm({
   const saving = saveInsight.isPending
   const saveOnce = useOneAtATime(saveInsight.mutateAsync)
   const onSubmit = ({ name }: z.output<typeof saveSchema>) => {
+    if (loading) return
     saveOnce(
       { name, query: plan },
       {
@@ -101,12 +104,16 @@ export function SaveInsightForm({
       <h2 id={titleId} className={sectionTitleClass}>
         Save this insight
       </h2>
+      <span role="status" className="text-sm text-text-muted empty:sr-only">
+        {loading && 'Loading the new answer…'}
+      </span>
       {notice && <Alert>{notice}</Alert>}
       {refusal.banner}
       {/* One row while both fit; on a narrow card Save wraps under the field. */}
       <div className="flex flex-wrap gap-3">
         <input
           id={nameId}
+          disabled={loading}
           aria-label="Insight name"
           aria-invalid={errors.name ? true : undefined}
           aria-describedby={errors.name ? errorId : undefined}
@@ -115,8 +122,9 @@ export function SaveInsightForm({
         />
         <button
           type="submit"
-          aria-disabled={saving}
-          className={`flex-auto px-5 ${tintedButtonClass} aria-disabled:cursor-progress`}
+          disabled={loading}
+          aria-disabled={saving || loading}
+          className={`flex-auto px-5 ${tintedButtonClass} disabled:opacity-50 aria-disabled:cursor-progress`}
         >
           Save
         </button>

@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { expect, test } from 'vitest'
 import type { components } from '@/api/schema'
-import { insightAnswered } from '@/test/insightHandlers'
+import { askedPlan, insightAnswered, insightOf } from '@/test/insightHandlers'
 import { renderApp } from '@/test/renderApp'
 import {
   savedInsight,
@@ -81,6 +81,57 @@ test('Save stores the plan on screen under its title, lists it and opens it in t
     'role',
     'status',
   )
+})
+
+test('Save waits for Income instead of storing the previous Spend answer', async () => {
+  const savedList = savedInsightsServer()
+  let release: () => void = () => undefined
+  const income = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  server.use(
+    signedInAs(),
+    tagsListed([]),
+    http.get('/api/insight', async ({ request }) => {
+      const plan = askedPlan(request.url)
+      if (plan.metric === 'income') await income
+      return HttpResponse.json(insightOf(plan))
+    }),
+    ...savedList.handlers,
+  )
+  const { user } = renderApp('/insights')
+  const form = await saveForm()
+  const save = within(form).getByRole('button', { name: 'Save' })
+  await user.click(screen.getByRole('button', { name: 'Income' }))
+  await user.click(screen.getByRole('button', { name: 'Run' }))
+  await waitFor(() => {
+    expect(screen.getByRole('region', { name: 'Result' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    )
+  })
+
+  await user.click(save)
+
+  expect(savedList.requests).toEqual([])
+  expect(save).toBeDisabled()
+  expect(within(form).getByRole('textbox')).toBeDisabled()
+  expect(within(form).getByRole('status')).toHaveTextContent(
+    'Loading the new answer',
+  )
+  release()
+  await screen.findByDisplayValue('Income')
+  await user.click(
+    within(await saveForm()).getByRole('button', { name: 'Save' }),
+  )
+  await waitFor(() => {
+    expect(savedList.requests).toEqual([
+      {
+        method: 'POST',
+        body: { name: 'Income', query: planOf({ metric: 'income' }) },
+      },
+    ])
+  })
 })
 
 test('a taken name shows the server’s message under the field, which stays editable', async () => {

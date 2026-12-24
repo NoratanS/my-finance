@@ -5,6 +5,7 @@ import { segmentButtonClass } from '@/components/ui/buttonStyles'
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import { sectionTitleClass } from '@/components/ui/textStyles'
 import { ColumnChart } from '@/features/insights/ColumnChart'
+import { planSearch } from '@/features/insights/insightAddress'
 import {
   chartLabel,
   forecastNote,
@@ -191,6 +192,7 @@ function Answer({
           />
         ) : (
           <ResultTable
+            key={planSearch(plan)}
             caption={title}
             periods={periods}
             series={series}

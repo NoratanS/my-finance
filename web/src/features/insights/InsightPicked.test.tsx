@@ -1,9 +1,15 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
-import { insightAnswered, monthPeriods, seriesOf } from '@/test/insightHandlers'
+import {
+  askedPlan,
+  insightAnswered,
+  insightOf,
+  monthPeriods,
+  seriesOf,
+} from '@/test/insightHandlers'
 import { renderApp } from '@/test/renderApp'
 import { server } from '@/test/server'
-import { signedInAs } from '@/test/sessionHandlers'
+import { type Problem, signedInAs } from '@/test/sessionHandlers'
 import { http, HttpResponse } from 'msw'
 import {
   tag,
@@ -381,6 +387,92 @@ test('starters offer the page’s retry when the tags fail to load', async () =>
       name: /Which of two tags costs more\?/,
     }),
   ).toBeEnabled()
+})
+
+test('starters wait for the main answer, then distinguish checking from a partial failure', async () => {
+  const asked: string[] = []
+  let answer: () => void = () => undefined
+  let finishChecks: () => void = () => undefined
+  const main = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  const checks = new Promise<void>((resolve) => {
+    finishChecks = resolve
+  })
+  server.use(
+    signedInAs(),
+    tagsListed(tags, {}, [tagGroup(5, 'Shops')]),
+    http.get('/api/insight', async ({ request }) => {
+      const plan = askedPlan(request.url)
+      asked.push(plan.split)
+      if (plan.split === 'none') await main
+      else {
+        await checks
+        if (plan.tag_ids[0] === food.id)
+          return HttpResponse.json<Problem>(
+            {
+              type: 'about:blank',
+              title: 'Pick a plan the page offers',
+              status: 400,
+            },
+            { status: 400 },
+          )
+      }
+      return HttpResponse.json(insightOf(plan))
+    }),
+  )
+
+  renderApp('/insights')
+
+  await waitFor(() => {
+    expect(asked).toEqual(['none'])
+  })
+  const together = within(starters()).getByRole('button', {
+    name: /cost together\?/,
+  })
+  const grouped = within(starters()).getByRole('button', { name: /money go\?/ })
+  expect(together).toHaveTextContent('Checking')
+  expect(grouped).toHaveTextContent('Checking')
+  answer()
+  await resultHeading('Spend')
+  await waitFor(() => {
+    expect(asked).toEqual(['none', 'tags', 'tags', 'tags'])
+  })
+  expect(together).toHaveTextContent('Checking')
+  expect(grouped).toHaveTextContent('Checking')
+  finishChecks()
+  await waitFor(() => {
+    expect(together).toHaveTextContent('Couldn’t check')
+    expect(grouped).toHaveTextContent('Couldn’t check')
+  })
+  expect(together).toBeDisabled()
+  expect(grouped).toBeDisabled()
+  expect(
+    within(starters()).getByRole('button', { name: /Which of two tags/ }),
+  ).toBeEnabled()
+})
+
+test('an empty sample only rules out matches among the tags checked', async () => {
+  const five = tags.map((tag) => ({ ...tag, expense: tag.expense || 100 }))
+  const insight = insightAnswered()
+  server.use(
+    signedInAs(),
+    tagsListed(five, {}, [tagGroup(5, 'Shops')]),
+    insight.handler,
+  )
+
+  renderApp('/insights')
+
+  await resultHeading('Spend')
+  await waitFor(() => {
+    expect(
+      within(starters()).getByRole('button', { name: /cost together\?/ }),
+    ).toHaveTextContent('No match among the tags checked.')
+    expect(
+      within(starters()).getByRole('button', { name: /money go\?/ }),
+    ).toHaveTextContent('No match among the tags checked.')
+  })
+  expect(insight.asked).toHaveLength(4)
 })
 
 test('the two starters about shared transactions pick from the top tag’s spend split by the other spending tags', async () => {
