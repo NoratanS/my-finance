@@ -25,28 +25,37 @@ class Restore
         adopt_settings(file["account"])
         Backup::Writer.new(@user, file).write!
       end
-    rescue ActiveRecord::RecordNotUnique => error
-      # PostgreSQL lower(name) can fold two names differently from Ruby. The entire transaction has rolled back.
-      raise unless duplicate_insight?(error)
-
-      raise Backup::Invalid.new("saved_insights", "Duplicate name")
+    rescue ActiveRecord::RecordNotUnique, ActiveRecord::CheckViolation => error
+      invalid_name(error)
     end
 
     # Until autovacuum looks, Postgres plans for the few rows it knew before, and reads of a large restored ledger
     # run into the statement timeout.
     def tell_planner
-      User.connection.execute("ANALYZE tag_groups, tags, subscriptions, transactions, budgets, saved_insights, subscription_tags, transaction_tags")
+      User.connection.execute(<<~SQL.squish)
+        ANALYZE tag_groups, tags, subscriptions, transactions, budgets, saved_insights,
+                subscription_tags, transaction_tags, investment_accounts, holdings
+      SQL
     end
 
-    def duplicate_insight?(error)
-      error.cause.result.error_field(PG::Result::PG_DIAG_CONSTRAINT_NAME) == "index_saved_insights_on_user_id_and_lower_name"
+    # PostgreSQL can fold names and classify whitespace differently from Ruby. The entire write has rolled back.
+    def invalid_name(error)
+      constraint = error.cause.result.error_field(PG::Result::PG_DIAG_CONSTRAINT_NAME)
+      case constraint
+      when "index_saved_insights_on_user_id_and_lower_name"
+        raise Backup::Invalid.new("saved_insights", "Duplicate name")
+      when "investment_accounts_name", "holdings_name"
+        raise Backup::Invalid.new(constraint.delete_suffix("_name"), "Name cannot start or end with whitespace")
+      else
+        raise error
+      end
     end
 
     def empty?
       Backup::COLLECTIONS.none? { @user.public_send(it).exists? }
     end
 
-    # Change the revision even for matching settings, so a first transaction waiting on our lock retries.
+    # Change the revision even for matching settings, so a first write waiting on our lock retries.
     def adopt_settings(account)
       revision = [ Time.current, @user.updated_at + Rational(1, 1_000_000) ].max
       @user.update!(currency: account["currency"], time_zone: account["time_zone"], updated_at: revision)

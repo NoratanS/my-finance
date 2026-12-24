@@ -1,0 +1,81 @@
+class InvestmentAccount < ApplicationRecord
+  KINDS = %w[ savings oki ike ikze broker ].freeze
+  MAX_PER_USER = 50
+
+  belongs_to :user
+  has_many :holdings, dependent: :delete_all
+
+  normalizes :name, with: ->(name) { name.strip }
+  validates :name, presence: true, length: { maximum: 60 }
+  validate { errors.add(:name, :invalid) if name&.include?("\0") }
+  validates :kind, inclusion: { in: KINDS }
+  validates :currency, inclusion: { in: User::CURRENCIES }
+  validate(if: :will_save_change_to_currency?) do
+    errors.add(:currency, "can’t change while there are holdings") if persisted? && holdings.exists?
+  end
+
+  before_validation :pension_defaults
+  validates :contributions, numericality: { only_integer: true, in: 0..Transaction::MAX_AMOUNT }, if: :pension?
+  validates :contributions_year, numericality: { only_integer: true, in: 1..9999 }, if: :pension?
+  validates :contributions, :contributions_year, inclusion: { in: [ nil ] }, unless: :pension?
+  validates :self_employed, inclusion: { in: [ nil ] }, unless: -> { kind == "ikze" }
+  validate :account_limit, on: :create
+
+  def pension? = %w[ike ikze].include?(kind)
+
+  def limit = InvestmentLimits.for(Date.current.year, self_employed ? "self_employed" : kind)
+
+  def remaining
+    [ limit - contributed_this_year, 0 ].max if limit
+  end
+
+  def contributed_this_year
+    return unless pension?
+
+    contributions_year == Date.current.year ? contributions : 0
+  end
+
+  def open!(attributes, holding:)
+    transaction do
+      update!(attributes)
+      holdings.create!(holding) if holding
+    end
+    self
+  end
+
+  def edit!(attributes)
+    with_lock do
+      if attributes[:kind] && attributes[:kind] != kind
+        self.contributions = self.contributions_year = self.self_employed = nil
+      end
+      apply_contribution_year(attributes)
+      update!(attributes)
+    end
+    self
+  end
+
+  private
+    def apply_contribution_year(attributes)
+      if attributes.key?(:contributions)
+        self.contributions_year = Date.current.year
+      elsif pension? && attributes.key?(:contributions_year) && attributes[:contributions_year] != contributions_year
+        self.contributions = 0
+      end
+    end
+
+    def pension_defaults
+      return unless pension?
+
+      self.contributions ||= 0
+      self.contributions_year ||= Date.current.year
+      self.self_employed = false if kind == "ikze" && self_employed.nil?
+    end
+
+    def account_limit
+      return unless user&.persisted?
+
+      # Serialize the count as well as checking for a stale ledger.
+      user.hold_ledger!("FOR UPDATE")
+      errors.add(:base, "Up to #{MAX_PER_USER} investment accounts.") if user.investment_accounts.count >= MAX_PER_USER
+    end
+end

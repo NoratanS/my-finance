@@ -1,6 +1,7 @@
 # In dependency order, so a foreign key can only name a row already checked in this file.
 class Backup::Validator
   include Backup::Fields
+  include Backup::Investments
 
   def initialize(file)
     @file = file
@@ -41,9 +42,7 @@ class Backup::Validator
       end
     end
 
-    def tag_group(row)
-      tag_name(row, TagGroup)
-    end
+    def tag_group(row) = tag_name(row, TagGroup)
 
     def tag(row)
       tag_name(row, Tag)

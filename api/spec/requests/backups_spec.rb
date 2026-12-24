@@ -21,6 +21,7 @@ RSpec.describe "Backup", type: :request do
           create(:budget, user: marta, tag: spotify)
           create(:subscription, user: marta, tags: [ spotify ])
           create(:saved_insight, user: marta)
+          create(:holding, investment_account: create(:investment_account, user: marta))
           sign_in_as marta, password: "correct horse battery"
         end
 
@@ -64,7 +65,8 @@ RSpec.describe "Backup", type: :request do
       get "/api/backup"
 
       expect(response.parsed_body).to include(
-        "tag_groups" => [], "tags" => [], "transactions" => [], "budgets" => [], "subscriptions" => [], "saved_insights" => []
+        "tag_groups" => [], "tags" => [], "transactions" => [], "budgets" => [], "subscriptions" => [], "saved_insights" => [],
+        "investment_accounts" => [], "holdings" => []
       )
     end
 
@@ -156,8 +158,10 @@ RSpec.describe "Backup", type: :request do
     tag = create(:tag, user:, tag_group: group)
     subscription = create(:subscription, user:, tags: [ tag ])
     charge = create(:transaction, user:, subscription:, tags: [ tag ])
+    account = create(:investment_account, user:)
     { "tag_groups" => [ group ], "tags" => [ tag ], "transactions" => [ charge ], "budgets" => [ create(:budget, user:, tag:) ],
-      "subscriptions" => [ subscription ], "saved_insights" => [ create(:saved_insight, user:) ] }
+      "subscriptions" => [ subscription ], "saved_insights" => [ create(:saved_insight, user:) ],
+      "investment_accounts" => [ account ], "holdings" => [ create(:holding, investment_account: account) ] }
   end
 
   # Straight to the tables: 20 000 records through the models would take minutes. Every row is a charge of the

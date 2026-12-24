@@ -45,4 +45,17 @@ RSpec.describe "Ledger logging", type: :request do
     expect(log).to include('"name" => "[FILTERED]"', '"notes" => "[FILTERED]"', '"price" => "[FILTERED]"')
       .and not_include("privateName").and not_include("privateNote").and not_include("876543219")
   end
+
+  it "hides contributions and the first holding's amounts, identifiers and rate", :aggregate_failures do
+    sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery"
+    holding = { name: "Fund", asset_class: "funds", value: 987_654_321, valued_on: "2025-02-01", symbol: "PRIVATE", isin: "IE00B4L5Y983",
+                paid_in: 876_543_219, paid_in_since: "2024-02-01", annual_rate_bps: 9876 }
+    fields = { name: "Pension", kind: "ike", currency: "PLN", contributions: 765_432_198, holding: }
+
+    log = capture_log { post "/api/investment_accounts", params: fields, as: :json }
+
+    expect(response).to have_http_status(:created)
+    expect(log).to include(*%w[contributions value paid_in symbol isin annual_rate_bps].map { %("#{it}" => "[FILTERED]") })
+    expect(log).not_to match(/765432198|987654321|876543219|PRIVATE|IE00B4L5Y983|\b9876\b/)
+  end
 end

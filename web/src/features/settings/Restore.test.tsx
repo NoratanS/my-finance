@@ -25,6 +25,31 @@ const backup: Backup = {
     currency: 'EUR',
     time_zone: 'Europe/Paris',
   },
+  investment_accounts: [
+    {
+      id: 1,
+      name: 'Broker',
+      kind: 'broker',
+      currency: 'USD',
+      contributions: null,
+      contributions_year: null,
+      self_employed: null,
+    },
+  ],
+  holdings: [1, 2].map((id) => ({
+    id,
+    investment_account_id: 1,
+    name: 'Cash',
+    asset_class: 'cash' as const,
+    value: 500,
+    valued_on: '2026-10-03',
+    symbol: null,
+    isin: null,
+    paid_in: null,
+    paid_in_since: null,
+    paid_in_regularly: false,
+    annual_rate_bps: null,
+  })),
   transactions: [
     {
       id: 1,
@@ -55,6 +80,8 @@ const restored = () =>
         budgets: 0,
         subscriptions: 0,
         saved_insights: 0,
+        investment_accounts: 1,
+        holdings: 2,
       },
       warnings: [],
     },
@@ -104,6 +131,8 @@ test('first run previews locally, sends one raw gzip on confirmation and refresh
   expect(dialog.getByText(/Version 2/)).toHaveTextContent('5 Dec 2026')
   expect(dialog.getByText(/Europe\/Paris/)).toHaveTextContent('EUR')
   expect(dialog.getByText('1 transaction')).toBeVisible()
+  expect(dialog.getByText('1 investment account')).toBeVisible()
+  expect(dialog.getByText('2 holdings')).toBeVisible()
   expect(uploads).toHaveLength(0)
   await user.dblClick(restore)
   expect(
@@ -134,7 +163,7 @@ test('first run previews locally, sends one raw gzip on confirmation and refresh
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 
-test('Settings reads an older gzip, showing all six counts and losses before Restore', async () => {
+test('Settings reads an older gzip, showing all eight counts and losses before Restore', async () => {
   server.use(signedInAs(), ledger())
   const { user, dialog } = await open()
   const gzip = gzipSync(legacy)
@@ -152,10 +181,42 @@ test('Settings reads an older gzip, showing all six counts and losses before Res
     'saved insight',
   ])
     expect(dialog.getByText('1 ' + noun)).toBeVisible()
+  expect(dialog.getByText('0 investment accounts')).toBeVisible()
+  expect(dialog.getByText('0 holdings')).toBeVisible()
   expect(dialog.getByText(/billing days/i)).toBeVisible()
   expect(dialog.getByText(/undo/i)).toBeVisible()
   expect(dialog.getByText(/timestamps/i)).toHaveTextContent(/order/i)
   expect(dialog.getByRole('button', { name: 'Restore' })).toBeEnabled()
+})
+
+test('an incomplete version 2 file explains the missing investment lists', async () => {
+  server.use(signedInAs(), ledger())
+  const { user, dialog } = await open()
+  const file = {
+    ...backup,
+    investment_accounts: undefined,
+    holdings: undefined,
+  }
+  await user.upload(
+    await dialog.findByLabelText('Backup file'),
+    new File([JSON.stringify(file)], 'old.json'),
+  )
+  expect(await dialog.findByRole('alert')).toHaveTextContent(
+    /version 2.*investment accounts and holdings/i,
+  )
+  expect(
+    dialog.queryByRole('button', { name: 'Restore' }),
+  ).not.toBeInTheDocument()
+})
+
+test('an investment account alone blocks restore', async () => {
+  server.use(
+    signedInAs(),
+    ledger({ ...emptyBackup, investment_accounts: backup.investment_accounts }),
+  )
+  const { dialog } = await open()
+  expect(await dialog.findByText(/empty account/i)).toBeVisible()
+  expect(dialog.queryByLabelText('Backup file')).not.toBeInTheDocument()
 })
 
 test('a wrong file or unknown version replaces the previous preview and cannot be sent', async () => {

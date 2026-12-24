@@ -1,0 +1,40 @@
+class ExchangeRate < ApplicationRecord
+  def self.cutoff(now)
+    warsaw = now.in_time_zone("Europe/Warsaw")
+    publication = warsaw.change(hour: 12, min: 15)
+    warsaw < publication ? publication.yesterday : publication
+  end
+
+  def self.for_conversion(currencies, target)
+    foreign = currencies - [ target ]
+    return {} if foreign.empty?
+
+    needed = (foreign | [ target ]) - [ "PLN" ]
+    cached = cached_rates(needed)
+    now = Time.current
+    return cached if needed.all? { cached[it] && !cached[it].stale?(now) }
+    return cached unless ExchangeRateRefresh.claim(now)
+
+    refresh(now) ? cached_rates(needed) : cached
+  end
+
+  def self.cached_rates(needed)
+    where(currency: needed).order(:currency).index_by(&:currency)
+  end
+
+  def self.refresh(now)
+    rows = NbpTable.fetch(now)
+    if !rows || exists?(effective_on: (rows.first[:effective_on] + 1)..)
+      ExchangeRateRefresh.find(1).update!(retry_at: 15.minutes.from_now)
+      return
+    end
+
+    transaction do
+      # The complete supported table was checked before replacing any row.
+      upsert_all(rows, unique_by: :currency) # rubocop:disable Rails/SkipsModelValidations -- validated together in NbpTable
+      ExchangeRateRefresh.find(1).update!(retry_at: cutoff(now).tomorrow)
+    end
+  end
+
+  def stale?(now = Time.current) = fetched_at < ExchangeRate.cutoff(now)
+end

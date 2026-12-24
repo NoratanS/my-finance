@@ -111,6 +111,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/investment_accounts/{investment_account_id}/holdings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                investment_account_id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Adds a holding in the account currency */
+        post: operations["createHolding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/holdings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Removes one holding */
+        delete: operations["deleteHolding"];
+        options?: never;
+        head?: never;
+        /** Updates a holding, clearing optional fields with null */
+        patch: operations["updateHolding"];
+        trace?: never;
+    };
     "/api/insight": {
         parameters: {
             query?: never;
@@ -120,6 +159,61 @@ export interface paths {
         };
         /** Answers one question over the signed-in user's transactions: a metric, the tags they carry, over a month-aligned range */
         get: operations["showInsight"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investment_accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Opens an investment account, optionally with its first holding */
+        post: operations["createInvestmentAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investment_accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** Shows the signed-in user's account and all its holdings */
+        get: operations["getInvestmentAccount"];
+        put?: never;
+        post?: never;
+        /** Deletes an investment account and all its holdings */
+        delete: operations["deleteInvestmentAccount"];
+        options?: never;
+        head?: never;
+        /** Changes only the supplied fields */
+        patch: operations["updateInvestmentAccount"];
+        trace?: never;
+    };
+    "/api/investments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Summarizes the signed-in user's investments in their display currency */
+        get: operations["listInvestments"];
         put?: never;
         post?: never;
         delete?: never;
@@ -617,6 +711,188 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Investments: {
+            /** @description Sum of converted holdings in display currency minor units. */
+            total: number;
+            currency: components["schemas"]["Currency"];
+            /** @description A missing exchange rate excludes at least one account. */
+            incomplete: boolean;
+            yearly_return: {
+                /** @description Annual fraction, e.g. 0.1 for 10%. */
+                rate: number | null;
+                /** @description Why the rate is unavailable, or null when known. */
+                reason: string | null;
+                /** @description Fraction of known value with a return. */
+                coverage: number;
+            };
+            accounts: components["schemas"]["InvestmentAccountSummary"][];
+            rates: components["schemas"]["ExchangeRate"][];
+            by_kind: {
+                value: number;
+                share: number;
+                /** @enum {string} */
+                kind: "savings" | "oki" | "ike" | "ikze" | "broker";
+            }[];
+            by_asset_class: {
+                value: number;
+                share: number;
+                /** @enum {string} */
+                asset_class: "cash" | "bonds" | "stocks" | "funds" | "crypto" | "other";
+            }[];
+        };
+        ExchangeRate: {
+            currency: components["schemas"]["Currency"];
+            pln_per_unit: number;
+            /** Format: date */
+            effective_on: string;
+            stale: boolean;
+        };
+        InvestmentAccountSummary: {
+            name: string;
+            /** @enum {string} */
+            kind: "savings" | "oki" | "ike" | "ikze" | "broker";
+            currency: components["schemas"]["Currency"];
+            /** @description PLN minor units paid into IKE or IKZE for the given year, defaulting to this year. */
+            contributions: number | null;
+            contributions_year: number | null;
+            self_employed: boolean | null;
+            id: number;
+            /** @description Annual limit in PLN minor units, when published. */
+            limit: number | null;
+            remaining: number | null;
+            native_value: number;
+            converted_value: number | null;
+            holding_count: number;
+            /** Format: date */
+            oldest_valued_on: string | null;
+            yearly_return: {
+                /** @description Annual fraction, e.g. 0.1 for 10%. */
+                rate: number | null;
+                /** @description Why the rate is unavailable, or null when known. */
+                reason: string | null;
+                /** @description Fraction of known value with a return. */
+                coverage: number;
+            };
+        };
+        BackupInvestmentAccount: {
+            name: string;
+            /** @enum {string} */
+            kind: "savings" | "oki" | "ike" | "ikze" | "broker";
+            currency: components["schemas"]["Currency"];
+            /** @description PLN minor units paid into IKE or IKZE for the given year, defaulting to this year. */
+            contributions: number | null;
+            contributions_year: number | null;
+            self_employed: boolean | null;
+            id: number;
+        };
+        BackupHolding: {
+            name: string;
+            /** @enum {string} */
+            asset_class: "cash" | "bonds" | "stocks" | "funds" | "crypto" | "other";
+            value: number;
+            /** Format: date */
+            valued_on: string;
+            symbol: string | null;
+            isin: string | null;
+            paid_in: number | null;
+            /** Format: date */
+            paid_in_since: string | null;
+            paid_in_regularly: boolean;
+            annual_rate_bps: number | null;
+            id: number;
+            investment_account_id: number;
+        };
+        HoldingInput: {
+            name: string;
+            /** @enum {string} */
+            asset_class: "cash" | "bonds" | "stocks" | "funds" | "crypto" | "other";
+            value: number;
+            /** Format: date */
+            valued_on: string;
+            symbol?: string | null;
+            isin?: string | null;
+            paid_in?: number | null;
+            /** Format: date */
+            paid_in_since?: string | null;
+            paid_in_regularly?: boolean;
+            annual_rate_bps?: number | null;
+        };
+        HoldingUpdate: {
+            name?: string;
+            /** @enum {string} */
+            asset_class?: "cash" | "bonds" | "stocks" | "funds" | "crypto" | "other";
+            value?: number;
+            /** Format: date */
+            valued_on?: string;
+            symbol?: string | null;
+            isin?: string | null;
+            paid_in?: number | null;
+            /** Format: date */
+            paid_in_since?: string | null;
+            paid_in_regularly?: boolean;
+            annual_rate_bps?: number | null;
+        };
+        Holding: {
+            name: string;
+            /** @enum {string} */
+            asset_class: "cash" | "bonds" | "stocks" | "funds" | "crypto" | "other";
+            value: number;
+            /** Format: date */
+            valued_on: string;
+            symbol: string | null;
+            isin: string | null;
+            paid_in: number | null;
+            /** Format: date */
+            paid_in_since: string | null;
+            paid_in_regularly: boolean;
+            annual_rate_bps: number | null;
+            id: number;
+            investment_account_id: number;
+            yearly_return: {
+                /** @description Annual fraction, e.g. 0.1 for 10%. */
+                rate: number | null;
+                /** @description Why the rate is unavailable, or null when known. */
+                reason: string | null;
+            };
+        };
+        InvestmentAccountInput: {
+            name: string;
+            /** @enum {string} */
+            kind: "savings" | "oki" | "ike" | "ikze" | "broker";
+            currency: components["schemas"]["Currency"];
+            /** @description PLN minor units paid into IKE or IKZE for the given year, defaulting to this year. */
+            contributions?: number;
+            contributions_year?: number;
+            /** @description IKZE only. */
+            self_employed?: boolean;
+            holding?: components["schemas"]["HoldingInput"];
+        };
+        InvestmentAccountUpdate: {
+            name?: string;
+            /** @enum {string} */
+            kind?: "savings" | "oki" | "ike" | "ikze" | "broker";
+            currency?: components["schemas"]["Currency"];
+            /** @description PLN minor units paid into IKE or IKZE for the given year, defaulting to this year. */
+            contributions?: number;
+            contributions_year?: number;
+            /** @description IKZE only. */
+            self_employed?: boolean;
+        };
+        InvestmentAccountDetail: {
+            name: string;
+            /** @enum {string} */
+            kind: "savings" | "oki" | "ike" | "ikze" | "broker";
+            currency: components["schemas"]["Currency"];
+            /** @description PLN minor units paid into IKE or IKZE for the given year, defaulting to this year. */
+            contributions: number | null;
+            contributions_year: number | null;
+            self_employed: boolean | null;
+            id: number;
+            /** @description Annual limit in PLN minor units, when published. */
+            limit: number | null;
+            remaining: number | null;
+            holdings: components["schemas"]["Holding"][];
+        };
         Session: {
             email: string;
             admin: boolean;
@@ -639,6 +915,8 @@ export interface components {
             budgets: components["schemas"]["BackupBudget"][];
             subscriptions: components["schemas"]["BackupSubscription"][];
             saved_insights: components["schemas"]["BackupSavedInsight"][];
+            investment_accounts: components["schemas"]["BackupInvestmentAccount"][];
+            holdings: components["schemas"]["BackupHolding"][];
         };
         Restore: {
             counts: {
@@ -648,6 +926,8 @@ export interface components {
                 transactions: number;
                 budgets: number;
                 saved_insights: number;
+                investment_accounts: number;
+                holdings: number;
             };
             warnings: string[];
         };
@@ -1560,6 +1840,178 @@ export interface operations {
             };
         };
     };
+    createHolding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                investment_account_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["HoldingInput"];
+            };
+        };
+        responses: {
+            /** @description created, using today in the user's time zone */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Holding"];
+                    "application/problem+json": components["schemas"]["Holding"];
+                };
+            };
+            /** @description missing field or wrong type */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description another user's account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description invalid fields */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteHolding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description another user's holding */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateHolding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["HoldingUpdate"];
+            };
+        };
+        responses: {
+            /** @description updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Holding"];
+                    "application/problem+json": components["schemas"]["Holding"];
+                };
+            };
+            /** @description empty change or wrong type */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description another user's holding */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description payment requires its date */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     showInsight: {
         parameters: {
             query?: {
@@ -1620,6 +2072,240 @@ export interface operations {
             };
             /** @description a tag group that is another user's or gone */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createInvestmentAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InvestmentAccountInput"];
+            };
+        };
+        responses: {
+            /** @description created empty with pension progress in PLN minor units */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestmentAccountDetail"];
+                    "application/problem+json": components["schemas"]["InvestmentAccountDetail"];
+                };
+            };
+            /** @description missing or wrongly typed field */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description invalid account or holding saves neither */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getInvestmentAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description account with holdings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestmentAccountDetail"];
+                    "application/problem+json": components["schemas"]["InvestmentAccountDetail"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description another user's account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteInvestmentAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description another user's account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateInvestmentAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InvestmentAccountUpdate"];
+            };
+        };
+        responses: {
+            /** @description updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestmentAccountDetail"];
+                    "application/problem+json": components["schemas"]["InvestmentAccountDetail"];
+                };
+            };
+            /** @description no fields or wrong type */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description another user's account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description cannot change currency with holdings */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listInvestments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description valuation, allocation, rates, return and per-account progress */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Investments"];
+                    "application/problem+json": components["schemas"]["Investments"];
+                };
+            };
+            /** @description no session */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

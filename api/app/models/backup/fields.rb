@@ -27,11 +27,11 @@ module Backup::Fields
     value
   end
 
-  def date(row, field, latest = nil)
+  def date(row, field, latest = nil, earliest: Transaction::FIRST_DATE)
     value = row[field]
     invalid(field, "Expected YYYY-MM-DD") unless value.is_a?(String) && value.match?(/\A\d{4}-\d{2}-\d{2}\z/)
     day = Date.iso8601(value)
-    invalid(field, "Cannot be before 2000") if day < Transaction::FIRST_DATE
+    invalid(field, "Cannot be before #{earliest.year}") if day < earliest
     invalid(field, "Cannot be after #{latest}") if latest && day > latest
     day
   rescue Date::Error

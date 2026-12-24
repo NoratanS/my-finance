@@ -29,6 +29,8 @@ User · Transaction (amount, kind, date, description, 0–5 tags, optional subsc
 
 Money is an integer in minor units plus a `kind` (expense / income). [ADR 0006](docs/adr/0006-money.md)
 
+Investment accounts hold dated values in their own currencies. The overview converts them using a shared NBP cache. [ADR 0022](docs/adr/0022-investment-currencies.md)
+
 ## Contract between api/ and web/
 
 rswag request specs → OpenAPI file → `openapi-typescript` → TS types in `web/`. CI fails if the generated types drift from the specs. [ADR 0005](docs/adr/0005-code-is-the-doc.md)

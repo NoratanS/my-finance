@@ -11,6 +11,8 @@ export const collections = {
   budgets: 'budget',
   subscriptions: 'subscription',
   saved_insights: 'saved insight',
+  investment_accounts: 'investment account',
+  holdings: 'holding',
 } satisfies Record<keyof Counts, string>
 
 export const collectionKeys = Object.keys(collections) as (keyof Counts)[]
@@ -19,9 +21,8 @@ export const collectionKeys = Object.keys(collections) as (keyof Counts)[]
 const count = z
   .custom<unknown[]>(Array.isArray)
   .transform((rows) => rows.length)
-const header = z.object({
+const common = z.object({
   format: z.literal('my-finance-backup'),
-  version: z.union([z.literal(1), z.literal(2)]),
   exported_at: z.iso.datetime({ offset: true }),
   account: z.object({
     currency: z.enum(currencies.map(({ code }) => code)),
@@ -34,6 +35,23 @@ const header = z.object({
   subscriptions: count,
   saved_insights: count,
 })
+
+const absent = z
+  .never()
+  .optional()
+  .transform(() => 0)
+const header = z.discriminatedUnion('version', [
+  common.extend({
+    version: z.literal(1),
+    investment_accounts: absent,
+    holdings: absent,
+  }),
+  common.extend({
+    version: z.literal(2),
+    investment_accounts: count,
+    holdings: count,
+  }),
+])
 
 export type Preview = z.infer<typeof header> & { gzip: ArrayBuffer }
 
@@ -98,7 +116,19 @@ export async function readBackup(file: File) {
       ? await transform(bytes, new DecompressionStream('gzip'), jsonLimit)
       : bytes
     const text = new TextDecoder('utf-8', { fatal: true }).decode(json)
-    const preview = header.parse(JSON.parse(text))
+    const result = header.safeParse(JSON.parse(text))
+    if (!result.success) {
+      const missingLists = result.error.issues.every(
+        ({ path }) =>
+          path[0] === 'investment_accounts' || path[0] === 'holdings',
+      )
+      return {
+        failure: missingLists
+          ? 'Version 2 backups must include lists of investment accounts and holdings. Choose a fresh backup.'
+          : unreadable,
+      }
+    }
+    const preview = result.data
     if (preview.transactions > 50_000) return { failure: tooLarge }
     // Keep the original bytes so duplicate keys and precise numbers reach Rails intact.
     const gzip = compressed

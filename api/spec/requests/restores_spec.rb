@@ -17,9 +17,10 @@ RSpec.describe "Restore", type: :request do
 
         run_test! do |response|
           user = User.find_by!(email: "new@example.com")
+          counts = %w[ tag_groups tags subscriptions transactions budgets saved_insights ].index_with(1)
           expect([ response.parsed_body, user.currency, user.subscriptions.sole.charge_day, user.transactions.sole.advanced_next_charge_to,
                    user.saved_insights.sole.query, user.saved_insights.sole.pinned? ]).to match(
-            [ { "counts" => %w[ tag_groups tags subscriptions transactions budgets saved_insights ].index_with(1),
+            [ { "counts" => counts.merge("investment_accounts" => 0, "holdings" => 0),
                 "warnings" => include(/anchor/, /undo/, /order/) }, "EUR", 28, nil, include("v" => 1, "tag_ids" => user.tags.ids), true ]
           )
         end
@@ -93,7 +94,7 @@ RSpec.describe "Restore", type: :request do
     end
   end
 
-  %i[ tag_group subscription transaction saved_insight budget ].each do |resource|
+  %i[ tag_group subscription transaction saved_insight budget investment_account ].each do |resource|
     it "refuses to overwrite a ledger with a #{resource}" do
       user = create(:user)
       record = create(resource, user:)

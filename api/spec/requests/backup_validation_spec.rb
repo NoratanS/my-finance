@@ -64,6 +64,113 @@ RSpec.describe "Backup validation", type: :request do
     end
   end
 
+  {
+    "investment_accounts" => [
+      { "user_id" => 1 }, { "name" => "\u2003Bank" }, { "name" => "x" * 61 }, { "kind" => "bank" }, { "currency" => "JPY" },
+      { "contributions" => 0 }, { "self_employed" => false }, { "kind" => "ike" },
+      { "kind" => "ike", "contributions" => -1, "contributions_year" => 2025 },
+      { "kind" => "ike", "contributions" => 0, "contributions_year" => 10_000 },
+      { "kind" => "ikze", "contributions" => 20, "contributions_year" => 2026, "self_employed" => "true" }
+    ],
+    "holdings" => [
+      { "name" => " " }, { "name" => "Fund\u2003" }, { "investment_account_id" => nil }, { "asset_class" => "equity" },
+      { "isin" => "IE00B4L5Y980" }, { "symbol" => "x" * 33 }, { "value" => -1 }, { "value" => 1.0 },
+      { "value" => 100_000_000_000 }, { "annual_rate_bps" => 10_001 }, { "annual_rate_bps" => "300" },
+      { "paid_in" => 1 }, { "paid_in_since" => "2020-01-01" }, { "paid_in_regularly" => 1 },
+      { "paid_in" => 0, "paid_in_since" => "2020-01-01" }, { "valued_on" => "2026-02-30" }
+    ]
+  }.each do |collection, changes|
+    changes.each do |attributes|
+      it "refuses #{collection} with #{attributes}" do
+        user = signed_in_user
+        file = sample
+        file[collection].first.merge!(attributes)
+
+        upload(Zlib.gzip(file.to_json))
+
+        expect_refusal(user, 422)
+      end
+    end
+  end
+
+  { "investment_accounts" => 51, "holdings" => 201 }.each do |collection, count|
+    it "refuses #{count} #{collection} for one owner" do
+      user = signed_in_user
+      file = sample
+      row = file[collection].first
+      file[collection] = Array.new(count) { |i| row.merge("id" => row["id"] + i) }
+
+      upload(Zlib.gzip(file.to_json))
+
+      expect_refusal(user, 422)
+    end
+  end
+
+  it "accepts the 50th account and counts holdings separately for each account" do
+    user = signed_in_user
+    file = sample
+    account, holding = file["investment_accounts"].first, file["holdings"].first
+    file["investment_accounts"] = Array.new(50) { |i| account.merge("id" => i + 1) }
+    file["holdings"] = Array.new(201) { |i| holding.merge("id" => i + 1, "investment_account_id" => i < 200 ? 1 : 50) }
+
+    upload(Zlib.gzip(file.to_json))
+
+    expect([ response.status, user.investment_accounts.count, user.holdings.group(:investment_account_id).count.values.sort ]).to eq([ 201, 50, [ 1, 200 ] ])
+  end
+
+  it "never attaches a holding to an existing account outside the file" do
+    user = signed_in_user
+    file = sample
+    file["holdings"].first["investment_account_id"] = create(:investment_account).id
+
+    upload(Zlib.gzip(file.to_json))
+
+    expect_refusal(user, 422)
+  end
+
+  it "names the missing collection in a pre-investment version 2 file" do
+    signed_in_user
+    file = sample.except("investment_accounts", "holdings")
+
+    upload(Zlib.gzip(file.to_json))
+
+    expect([ response.status, response.parsed_body["errors"] ]).to eq([ 422, { "investment_accounts" => [ "Expected a list" ] } ])
+  end
+
+  it "does not accept investment data in a version 1 file" do
+    user = signed_in_user
+    file = JSON.parse(file_fixture("backup_v1.json").read).merge(sample.slice("investment_accounts", "holdings"))
+
+    upload(Zlib.gzip(file.to_json))
+
+    expect_refusal(user, 422)
+  end
+
+  %w[ valued_on paid_in_since ].each do |field|
+    it "refuses #{field} when tomorrow in the file is today for the recipient" do
+      travel_to Time.utc(2026, 3, 10, 23, 30)
+      user = signed_in_user
+      file = sample
+      file["holdings"].first.merge!("paid_in" => 1, "paid_in_since" => "2026-03-10", field => "2026-03-11")
+
+      upload(Zlib.gzip(file.to_json))
+
+      expect_refusal(user, 422)
+    end
+  end
+
+  it "allows both holding dates through today in the file even when ahead of the recipient" do
+    travel_to Time.utc(2026, 3, 10, 23, 30)
+    signed_in_user.update!(time_zone: "America/New_York")
+    file = sample
+    file["account"]["time_zone"] = "Europe/Warsaw"
+    file["holdings"].first.merge!("valued_on" => "2026-03-11", "paid_in" => 1, "paid_in_since" => "2026-03-11")
+
+    upload(Zlib.gzip(file.to_json))
+
+    expect([ response.status, response.parsed_body["counts"] ]).to match([ 201, include("investment_accounts" => 1, "holdings" => 1) ])
+  end
+
   it "rejects over 50,000 transactions before validating individual rows" do
     user = signed_in_user
 
@@ -106,6 +213,7 @@ RSpec.describe "Backup validation", type: :request do
     create(:budget, user:, tag:)
     create(:transaction, user:, date: Date.new(2020, 1, 1), tags: [ tag ])
     create(:saved_insight, user:)
+    create(:holding, investment_account: create(:investment_account, user:), valued_on: Date.new(2020, 1, 1))
     Backup.new(user).to_h.as_json
   end
 
@@ -118,7 +226,7 @@ RSpec.describe "Backup validation", type: :request do
   end
 
   def ledger_empty?(user)
-    %i[ transactions subscriptions tags tag_groups saved_insights budgets ].none? { user.public_send(it).exists? }
+    %i[ transactions subscriptions tags tag_groups saved_insights budgets investment_accounts holdings ].none? { user.public_send(it).exists? }
   end
 
   def expect_refusal(user, status)

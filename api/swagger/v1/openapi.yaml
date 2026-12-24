@@ -383,6 +383,154 @@ paths:
                 required:
                 - status
                 additionalProperties: false
+  "/api/investment_accounts/{investment_account_id}/holdings":
+    parameters:
+    - name: investment_account_id
+      in: path
+      schema:
+        type: integer
+      required: true
+    post:
+      summary: Adds a holding in the account currency
+      tags:
+      - Investments
+      operationId: createHolding
+      parameters: []
+      responses:
+        '201':
+          description: created, using today in the user's time zone
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Holding"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Holding"
+        '422':
+          description: invalid fields
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '400':
+          description: missing field or wrong type
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '404':
+          description: another user's account
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: no session
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/HoldingInput"
+  "/api/holdings/{id}":
+    parameters:
+    - name: id
+      in: path
+      schema:
+        type: integer
+      required: true
+    patch:
+      summary: Updates a holding, clearing optional fields with null
+      tags:
+      - Investments
+      operationId: updateHolding
+      parameters: []
+      responses:
+        '200':
+          description: updated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Holding"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Holding"
+        '422':
+          description: payment requires its date
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '400':
+          description: empty change or wrong type
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '404':
+          description: another user's holding
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: no session
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/HoldingUpdate"
+    delete:
+      summary: Removes one holding
+      tags:
+      - Investments
+      operationId: deleteHolding
+      responses:
+        '204':
+          description: deleted
+        '404':
+          description: another user's holding
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: no session
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
   "/api/insight":
     get:
       summary: 'Answers one question over the signed-in user''s transactions: a metric,
@@ -496,6 +644,197 @@ paths:
             application/problem+json:
               schema:
                 "$ref": "#/components/schemas/Problem"
+        '401':
+          description: no session
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+  "/api/investment_accounts":
+    post:
+      summary: Opens an investment account, optionally with its first holding
+      tags:
+      - Investments
+      operationId: createInvestmentAccount
+      parameters: []
+      responses:
+        '201':
+          description: created empty with pension progress in PLN minor units
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/InvestmentAccountDetail"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/InvestmentAccountDetail"
+        '422':
+          description: invalid account or holding saves neither
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '400':
+          description: missing or wrongly typed field
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: no session
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/InvestmentAccountInput"
+  "/api/investment_accounts/{id}":
+    parameters:
+    - name: id
+      in: path
+      schema:
+        type: integer
+      required: true
+    get:
+      summary: Shows the signed-in user's account and all its holdings
+      tags:
+      - Investments
+      operationId: getInvestmentAccount
+      responses:
+        '200':
+          description: account with holdings
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/InvestmentAccountDetail"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/InvestmentAccountDetail"
+        '404':
+          description: another user's account
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: no session
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+    patch:
+      summary: Changes only the supplied fields
+      tags:
+      - Investments
+      operationId: updateInvestmentAccount
+      parameters: []
+      responses:
+        '200':
+          description: updated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/InvestmentAccountDetail"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/InvestmentAccountDetail"
+        '422':
+          description: cannot change currency with holdings
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '400':
+          description: no fields or wrong type
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '404':
+          description: another user's account
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: no session
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/InvestmentAccountUpdate"
+    delete:
+      summary: Deletes an investment account and all its holdings
+      tags:
+      - Investments
+      operationId: deleteInvestmentAccount
+      responses:
+        '204':
+          description: deleted
+        '404':
+          description: another user's account
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: no session
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+  "/api/investments":
+    get:
+      summary: Summarizes the signed-in user's investments in their display currency
+      tags:
+      - Investments
+      operationId: listInvestments
+      responses:
+        '200':
+          description: valuation, allocation, rates, return and per-account progress
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Investments"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Investments"
         '401':
           description: no session
           content:
@@ -2515,6 +2854,619 @@ servers:
 - url: "/"
 components:
   schemas:
+    Investments:
+      type: object
+      properties:
+        total:
+          type: integer
+          description: Sum of converted holdings in display currency minor units.
+        currency:
+          "$ref": "#/components/schemas/Currency"
+        incomplete:
+          type: boolean
+          description: A missing exchange rate excludes at least one account.
+        yearly_return:
+          type: object
+          properties:
+            rate:
+              type: number
+              nullable: true
+              description: Annual fraction, e.g. 0.1 for 10%.
+            reason:
+              type: string
+              nullable: true
+              description: Why the rate is unavailable, or null when known.
+            coverage:
+              type: number
+              minimum: 0
+              maximum: 1
+              description: Fraction of known value with a return.
+          required:
+          - rate
+          - reason
+          - coverage
+          additionalProperties: false
+        accounts:
+          type: array
+          items:
+            "$ref": "#/components/schemas/InvestmentAccountSummary"
+        rates:
+          type: array
+          items:
+            "$ref": "#/components/schemas/ExchangeRate"
+        by_kind:
+          type: array
+          items:
+            type: object
+            properties:
+              value:
+                type: integer
+              share:
+                type: number
+                minimum: 0
+                maximum: 1
+              kind:
+                type: string
+                enum:
+                - savings
+                - oki
+                - ike
+                - ikze
+                - broker
+            required:
+            - value
+            - share
+            - kind
+            additionalProperties: false
+        by_asset_class:
+          type: array
+          items:
+            type: object
+            properties:
+              value:
+                type: integer
+              share:
+                type: number
+                minimum: 0
+                maximum: 1
+              asset_class:
+                type: string
+                enum:
+                - cash
+                - bonds
+                - stocks
+                - funds
+                - crypto
+                - other
+            required:
+            - value
+            - share
+            - asset_class
+            additionalProperties: false
+      required:
+      - total
+      - currency
+      - incomplete
+      - yearly_return
+      - accounts
+      - rates
+      - by_kind
+      - by_asset_class
+      additionalProperties: false
+    ExchangeRate:
+      type: object
+      properties:
+        currency:
+          "$ref": "#/components/schemas/Currency"
+        pln_per_unit:
+          type: number
+        effective_on:
+          type: string
+          format: date
+        stale:
+          type: boolean
+      required:
+      - currency
+      - pln_per_unit
+      - effective_on
+      - stale
+      additionalProperties: false
+    InvestmentAccountSummary:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        kind:
+          type: string
+          enum:
+          - savings
+          - oki
+          - ike
+          - ikze
+          - broker
+        currency:
+          "$ref": "#/components/schemas/Currency"
+        contributions:
+          type: integer
+          minimum: 0
+          maximum: 99999999999
+          description: PLN minor units paid into IKE or IKZE for the given year, defaulting
+            to this year.
+          nullable: true
+        contributions_year:
+          type: integer
+          nullable: true
+        self_employed:
+          type: boolean
+          nullable: true
+        id:
+          type: integer
+        limit:
+          type: integer
+          nullable: true
+          description: Annual limit in PLN minor units, when published.
+        remaining:
+          type: integer
+          nullable: true
+        native_value:
+          type: integer
+        converted_value:
+          type: integer
+          nullable: true
+        holding_count:
+          type: integer
+        oldest_valued_on:
+          type: string
+          format: date
+          nullable: true
+        yearly_return:
+          type: object
+          properties:
+            rate:
+              type: number
+              nullable: true
+              description: Annual fraction, e.g. 0.1 for 10%.
+            reason:
+              type: string
+              nullable: true
+              description: Why the rate is unavailable, or null when known.
+            coverage:
+              type: number
+              minimum: 0
+              maximum: 1
+              description: Fraction of known value with a return.
+          required:
+          - rate
+          - reason
+          - coverage
+          additionalProperties: false
+      required:
+      - name
+      - kind
+      - currency
+      - contributions
+      - contributions_year
+      - self_employed
+      - id
+      - limit
+      - remaining
+      - native_value
+      - converted_value
+      - holding_count
+      - oldest_valued_on
+      - yearly_return
+      additionalProperties: false
+    BackupInvestmentAccount:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        kind:
+          type: string
+          enum:
+          - savings
+          - oki
+          - ike
+          - ikze
+          - broker
+        currency:
+          "$ref": "#/components/schemas/Currency"
+        contributions:
+          type: integer
+          minimum: 0
+          maximum: 99999999999
+          description: PLN minor units paid into IKE or IKZE for the given year, defaulting
+            to this year.
+          nullable: true
+        contributions_year:
+          type: integer
+          nullable: true
+        self_employed:
+          type: boolean
+          nullable: true
+        id:
+          type: integer
+      required:
+      - name
+      - kind
+      - currency
+      - contributions
+      - contributions_year
+      - self_employed
+      - id
+      additionalProperties: false
+    BackupHolding:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        asset_class:
+          type: string
+          enum:
+          - cash
+          - bonds
+          - stocks
+          - funds
+          - crypto
+          - other
+        value:
+          type: integer
+          minimum: 0
+          maximum: 99999999999
+        valued_on:
+          type: string
+          format: date
+        symbol:
+          type: string
+          nullable: true
+          maxLength: 32
+        isin:
+          type: string
+          nullable: true
+        paid_in:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 99999999999
+        paid_in_since:
+          type: string
+          format: date
+          nullable: true
+        paid_in_regularly:
+          type: boolean
+        annual_rate_bps:
+          type: integer
+          nullable: true
+          minimum: 0
+          maximum: 10000
+        id:
+          type: integer
+        investment_account_id:
+          type: integer
+      required:
+      - name
+      - asset_class
+      - value
+      - valued_on
+      - symbol
+      - isin
+      - paid_in
+      - paid_in_since
+      - paid_in_regularly
+      - annual_rate_bps
+      - id
+      - investment_account_id
+      additionalProperties: false
+    HoldingInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        asset_class:
+          type: string
+          enum:
+          - cash
+          - bonds
+          - stocks
+          - funds
+          - crypto
+          - other
+        value:
+          type: integer
+          minimum: 0
+          maximum: 99999999999
+        valued_on:
+          type: string
+          format: date
+        symbol:
+          type: string
+          nullable: true
+          maxLength: 32
+        isin:
+          type: string
+          nullable: true
+        paid_in:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 99999999999
+        paid_in_since:
+          type: string
+          format: date
+          nullable: true
+        paid_in_regularly:
+          type: boolean
+        annual_rate_bps:
+          type: integer
+          nullable: true
+          minimum: 0
+          maximum: 10000
+      required:
+      - name
+      - asset_class
+      - value
+      - valued_on
+      additionalProperties: false
+    HoldingUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        asset_class:
+          type: string
+          enum:
+          - cash
+          - bonds
+          - stocks
+          - funds
+          - crypto
+          - other
+        value:
+          type: integer
+          minimum: 0
+          maximum: 99999999999
+        valued_on:
+          type: string
+          format: date
+        symbol:
+          type: string
+          nullable: true
+          maxLength: 32
+        isin:
+          type: string
+          nullable: true
+        paid_in:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 99999999999
+        paid_in_since:
+          type: string
+          format: date
+          nullable: true
+        paid_in_regularly:
+          type: boolean
+        annual_rate_bps:
+          type: integer
+          nullable: true
+          minimum: 0
+          maximum: 10000
+      additionalProperties: false
+      minProperties: 1
+    Holding:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        asset_class:
+          type: string
+          enum:
+          - cash
+          - bonds
+          - stocks
+          - funds
+          - crypto
+          - other
+        value:
+          type: integer
+          minimum: 0
+          maximum: 99999999999
+        valued_on:
+          type: string
+          format: date
+        symbol:
+          type: string
+          nullable: true
+          maxLength: 32
+        isin:
+          type: string
+          nullable: true
+        paid_in:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 99999999999
+        paid_in_since:
+          type: string
+          format: date
+          nullable: true
+        paid_in_regularly:
+          type: boolean
+        annual_rate_bps:
+          type: integer
+          nullable: true
+          minimum: 0
+          maximum: 10000
+        id:
+          type: integer
+        investment_account_id:
+          type: integer
+        yearly_return:
+          type: object
+          properties:
+            rate:
+              type: number
+              nullable: true
+              description: Annual fraction, e.g. 0.1 for 10%.
+            reason:
+              type: string
+              nullable: true
+              description: Why the rate is unavailable, or null when known.
+          required:
+          - rate
+          - reason
+          additionalProperties: false
+      required:
+      - name
+      - asset_class
+      - value
+      - valued_on
+      - symbol
+      - isin
+      - paid_in
+      - paid_in_since
+      - paid_in_regularly
+      - annual_rate_bps
+      - id
+      - investment_account_id
+      - yearly_return
+      additionalProperties: false
+    InvestmentAccountInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        kind:
+          type: string
+          enum:
+          - savings
+          - oki
+          - ike
+          - ikze
+          - broker
+        currency:
+          "$ref": "#/components/schemas/Currency"
+        contributions:
+          type: integer
+          minimum: 0
+          maximum: 99999999999
+          description: PLN minor units paid into IKE or IKZE for the given year, defaulting
+            to this year.
+        contributions_year:
+          type: integer
+          minimum: 1
+          maximum: 9999
+        self_employed:
+          type: boolean
+          description: IKZE only.
+        holding:
+          "$ref": "#/components/schemas/HoldingInput"
+      required:
+      - name
+      - kind
+      - currency
+      additionalProperties: false
+    InvestmentAccountUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        kind:
+          type: string
+          enum:
+          - savings
+          - oki
+          - ike
+          - ikze
+          - broker
+        currency:
+          "$ref": "#/components/schemas/Currency"
+        contributions:
+          type: integer
+          minimum: 0
+          maximum: 99999999999
+          description: PLN minor units paid into IKE or IKZE for the given year, defaulting
+            to this year.
+        contributions_year:
+          type: integer
+          minimum: 1
+          maximum: 9999
+        self_employed:
+          type: boolean
+          description: IKZE only.
+      additionalProperties: false
+      minProperties: 1
+    InvestmentAccountDetail:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        kind:
+          type: string
+          enum:
+          - savings
+          - oki
+          - ike
+          - ikze
+          - broker
+        currency:
+          "$ref": "#/components/schemas/Currency"
+        contributions:
+          type: integer
+          minimum: 0
+          maximum: 99999999999
+          description: PLN minor units paid into IKE or IKZE for the given year, defaulting
+            to this year.
+          nullable: true
+        contributions_year:
+          type: integer
+          nullable: true
+        self_employed:
+          type: boolean
+          nullable: true
+        id:
+          type: integer
+        limit:
+          type: integer
+          nullable: true
+          description: Annual limit in PLN minor units, when published.
+        remaining:
+          type: integer
+          nullable: true
+        holdings:
+          type: array
+          items:
+            "$ref": "#/components/schemas/Holding"
+      required:
+      - name
+      - kind
+      - currency
+      - contributions
+      - contributions_year
+      - self_employed
+      - id
+      - limit
+      - remaining
+      - holdings
+      additionalProperties: false
     Session:
       type: object
       properties:
@@ -2577,6 +3529,14 @@ components:
           type: array
           items:
             "$ref": "#/components/schemas/BackupSavedInsight"
+        investment_accounts:
+          type: array
+          items:
+            "$ref": "#/components/schemas/BackupInvestmentAccount"
+        holdings:
+          type: array
+          items:
+            "$ref": "#/components/schemas/BackupHolding"
       required:
       - format
       - version
@@ -2585,10 +3545,12 @@ components:
       - account
       - tag_groups
       - tags
+      - subscriptions
       - transactions
       - budgets
-      - subscriptions
       - saved_insights
+      - investment_accounts
+      - holdings
       additionalProperties: false
     Restore:
       type: object
@@ -2608,6 +3570,10 @@ components:
               type: integer
             saved_insights:
               type: integer
+            investment_accounts:
+              type: integer
+            holdings:
+              type: integer
           required:
           - tag_groups
           - tags
@@ -2615,6 +3581,8 @@ components:
           - transactions
           - budgets
           - saved_insights
+          - investment_accounts
+          - holdings
           additionalProperties: false
         warnings:
           type: array

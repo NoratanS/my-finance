@@ -11,13 +11,13 @@ RSpec.describe "Competing ledger writes", type: :request do
     signed_in_user
     settings = []
     observe = lambda do |*, payload|
-      settings << snapshot if payload[:sql].match?(/FROM "(tag_groups|tags|saved_insights|budgets|transactions|subscriptions|users)"/)
+      settings << snapshot if payload[:sql].match?(/FROM "(tag_groups|tags|saved_insights|budgets|transactions|subscriptions|users|investment_accounts|holdings)"/)
     end
 
     ActiveSupport::Notifications.subscribed(observe, "sql.active_record") { get "/api/backup" }
 
-    # The first users query authenticates the session. The snapshot includes the account, six collections and two joins.
-    expect(settings.drop(1)).to eq(Array.new(9, [ "repeatable read", "on" ]))
+    # The first users query authenticates the session. The snapshot includes the account, eight collections and two joins.
+    expect(settings.drop(1)).to eq(Array.new(11, [ "repeatable read", "on" ]))
   end
 
   it "rejects a second restore even if the first restored settings only" do
@@ -72,6 +72,41 @@ RSpec.describe "Competing ledger writes", type: :request do
     expect([ status, user.reload.currency, user.transactions.count ]).to eq([ 409, "GBP", 0 ])
   end
 
+  it "rejects an investment account waiting for a restore with unchanged currency" do
+    user = signed_in_user
+
+    _, status = while_app_write(holds: -> { restore(user) }) { post_investment_account }
+
+    expect([ status, user.investment_accounts.count, user.transactions.count ]).to eq([ 409, 0, 1 ])
+  end
+
+  it "refuses a restore waiting for the first investment account" do
+    user = signed_in_user
+
+    _, status = while_app_write(holds: -> { create(:investment_account, user:) }) { post_backup }
+
+    expect([ status, user.investment_accounts.count, user.transactions.count ]).to eq([ 409, 1, 0 ])
+  end
+
+  it "rejects a stale investment account when a currency change wins" do
+    user = signed_in_user
+
+    _, status = while_app_write(holds: -> { user.update!(currency: "GBP") }) { post_investment_account }
+
+    expect([ status, user.reload.currency, user.investment_accounts.count ]).to eq([ 409, "GBP", 0 ])
+  end
+
+  it "still permits a display currency change after creating an investment account" do
+    user = signed_in_user
+
+    _, status = while_app_write(holds: -> { create(:investment_account, user:) }) do
+      patch "/api/account", params: { currency: "GBP" }, as: :json
+      response.status
+    end
+
+    expect([ status, user.reload.currency, user.investment_accounts.sole.currency ]).to eq([ 200, "GBP", "PLN" ])
+  end
+
   it "cannot restore over account deletion" do
     user = signed_in_user
 
@@ -96,6 +131,11 @@ RSpec.describe "Competing ledger writes", type: :request do
 
   def post_backup
     post "/api/restore", params: backup, headers: { "Content-Type" => "application/gzip" }
+    response.status
+  end
+
+  def post_investment_account
+    post "/api/investment_accounts", params: { name: "Bank", kind: "savings", currency: "EUR" }, as: :json
     response.status
   end
 

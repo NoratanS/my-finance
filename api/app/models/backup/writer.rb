@@ -13,7 +13,8 @@ class Backup::Writer
   private
     def write_collection(table)
       records = @file.fetch(table).sort_by { it["id"] }
-      scope = @user.public_send(table)
+      # Rails cannot bulk insert through an association. Every holding gets its newly reserved account ID below.
+      scope = table == "holdings" ? Holding.all : @user.public_send(table)
       @ids[table] = id_map(scope.klass, records.pluck("id"))
       records.each_slice(1_000) do |batch|
         insert(scope, batch.map { attributes(table, it) })
@@ -34,6 +35,7 @@ class Backup::Writer
       attrs = row.slice(*Backup::COLUMNS.fetch(table))
       attrs["id"] = @ids.fetch(table).fetch(row["id"])
       attrs["normalized_name"] = row["normalized_name"] if row.key?("normalized_name")
+      remap(attrs, "investment_account_id", "investment_accounts")
       remap(attrs, "subscription_id", "subscriptions")
       remap(attrs, "tag_group_id", "tag_groups")
       remap(attrs, "tag_id", "tags")

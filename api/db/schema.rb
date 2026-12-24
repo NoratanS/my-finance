@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_25_010100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -29,6 +29,67 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_150000) do
     t.check_constraint "amount > 0 AND amount <= '99999999999'::bigint", name: "budgets_amount_range"
     t.check_constraint "ends_on >= starts_on", name: "budgets_ends_after_start"
     t.check_constraint "starts_on >= '2000-01-01'::date", name: "budgets_start_floor"
+  end
+
+  create_table "exchange_rate_refreshes", id: :serial, force: :cascade do |t|
+    t.datetime "created_at", default: -> { "CURRENT_TIMESTAMP" }, null: false
+    t.datetime "updated_at", default: -> { "CURRENT_TIMESTAMP" }, null: false
+    t.datetime "retry_at", null: false
+    t.check_constraint "id = 1", name: "exchange_rate_refreshes_singleton"
+  end
+
+  create_table "exchange_rates", force: :cascade do |t|
+    t.string "currency", null: false
+    t.decimal "pln_per_unit", precision: 18, scale: 8, null: false
+    t.date "effective_on", null: false
+    t.datetime "fetched_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["currency"], name: "index_exchange_rates_on_currency", unique: true
+    t.check_constraint "currency::text = ANY (ARRAY['EUR'::character varying, 'USD'::character varying, 'GBP'::character varying, 'CHF'::character varying]::text[])", name: "exchange_rates_currency"
+    t.check_constraint "effective_on <= ((fetched_at AT TIME ZONE 'UTC'::text) AT TIME ZONE 'Europe/Warsaw'::text)::date", name: "exchange_rates_date"
+    t.check_constraint "pln_per_unit > 0::numeric AND pln_per_unit <> 'NaN'::numeric", name: "exchange_rates_positive"
+  end
+
+  create_table "holdings", force: :cascade do |t|
+    t.bigint "investment_account_id", null: false
+    t.string "name", null: false
+    t.string "asset_class", null: false
+    t.bigint "value", null: false
+    t.date "valued_on", null: false
+    t.string "symbol", limit: 32
+    t.string "isin"
+    t.integer "annual_rate_bps"
+    t.bigint "paid_in"
+    t.date "paid_in_since"
+    t.boolean "paid_in_regularly", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["investment_account_id"], name: "index_holdings_on_investment_account_id"
+    t.check_constraint "(paid_in IS NULL) = (paid_in_since IS NULL) AND paid_in >= 1 AND paid_in <= '99999999999'::bigint", name: "holdings_paid_in"
+    t.check_constraint "annual_rate_bps >= 0 AND annual_rate_bps <= 10000", name: "holdings_rate"
+    t.check_constraint "asset_class::text = ANY (ARRAY['cash'::character varying, 'bonds'::character varying, 'stocks'::character varying, 'funds'::character varying, 'crypto'::character varying, 'other'::character varying]::text[])", name: "holdings_asset_class"
+    t.check_constraint "char_length(name::text) >= 1 AND char_length(name::text) <= 120 AND name::text !~ '^[[:space:]]|[[:space:]]$'::text", name: "holdings_name"
+    t.check_constraint "isin::text ~ '^[A-Z]{2}[A-Z0-9]{9}[0-9]$'::text", name: "holdings_isin"
+    t.check_constraint "value >= 0 AND value <= '99999999999'::bigint", name: "holdings_value"
+  end
+
+  create_table "investment_accounts", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "name", null: false
+    t.string "kind", null: false
+    t.string "currency", null: false
+    t.integer "contributions_year"
+    t.bigint "contributions"
+    t.boolean "self_employed"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id"], name: "index_investment_accounts_on_user_id"
+    t.check_constraint "(kind::text = 'ikze'::text) = (self_employed IS NOT NULL)", name: "investment_accounts_employment"
+    t.check_constraint "(kind::text = ANY (ARRAY['ike'::character varying, 'ikze'::character varying]::text[])) = (contributions IS NOT NULL) AND (contributions IS NULL) = (contributions_year IS NULL) AND contributions >= 0 AND contributions <= '99999999999'::bigint AND contributions_year >= 1 AND contributions_year <= 9999", name: "investment_accounts_contributions"
+    t.check_constraint "char_length(name::text) >= 1 AND char_length(name::text) <= 60 AND name::text !~ '^[[:space:]]|[[:space:]]$'::text", name: "investment_accounts_name"
+    t.check_constraint "currency::text = ANY (ARRAY['PLN'::character varying, 'EUR'::character varying, 'USD'::character varying, 'GBP'::character varying, 'CHF'::character varying]::text[])", name: "investment_accounts_currency"
+    t.check_constraint "kind::text = ANY (ARRAY['savings'::character varying, 'oki'::character varying, 'ike'::character varying, 'ikze'::character varying, 'broker'::character varying]::text[])", name: "investment_accounts_kind"
   end
 
   create_table "invites", force: :cascade do |t|
@@ -89,14 +150,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_150000) do
     t.datetime "updated_at", null: false
     t.string "cancelled_from"
     t.index ["user_id", "status", "next_charge_on"], name: "index_subscriptions_on_user_id_and_status_and_next_charge_on"
-    t.check_constraint "cadence::text = ANY (ARRAY['weekly'::character varying, 'monthly'::character varying, 'quarterly'::character varying, 'yearly'::character varying]::text[])", name: "subscriptions_cadence"
-    t.check_constraint "cancelled_from::text = ANY (ARRAY['active'::character varying, 'paused'::character varying]::text[])", name: "subscriptions_cancelled_from"
+    t.check_constraint "cadence::text = ANY (ARRAY['weekly'::character varying::text, 'monthly'::character varying::text, 'quarterly'::character varying::text, 'yearly'::character varying::text])", name: "subscriptions_cadence"
+    t.check_constraint "cancelled_from::text = ANY (ARRAY['active'::character varying::text, 'paused'::character varying::text])", name: "subscriptions_cancelled_from"
     t.check_constraint "char_length(name::text) >= 1 AND char_length(name::text) <= 60", name: "subscriptions_name_length"
     t.check_constraint "char_length(notes::text) <= 200", name: "subscriptions_notes_length"
     t.check_constraint "charge_day >= 1 AND charge_day <= 31", name: "subscriptions_charge_day_range"
     t.check_constraint "next_charge_on >= '2000-01-01'::date", name: "subscriptions_next_charge_floor"
     t.check_constraint "price > 0 AND price <= '99999999999'::bigint", name: "subscriptions_price_range"
-    t.check_constraint "status::text = ANY (ARRAY['active'::character varying, 'paused'::character varying, 'cancelled'::character varying]::text[])", name: "subscriptions_status"
+    t.check_constraint "status::text = ANY (ARRAY['active'::character varying::text, 'paused'::character varying::text, 'cancelled'::character varying::text])", name: "subscriptions_status"
   end
 
   create_table "tag_groups", force: :cascade do |t|
@@ -164,6 +225,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_150000) do
 
   add_foreign_key "budgets", "tags", on_delete: :cascade
   add_foreign_key "budgets", "users"
+  add_foreign_key "holdings", "investment_accounts", on_delete: :cascade
+  add_foreign_key "investment_accounts", "users", on_delete: :cascade
   add_foreign_key "invites", "users", column: "created_by_id"
   add_foreign_key "saved_insights", "users"
   add_foreign_key "sessions", "users"

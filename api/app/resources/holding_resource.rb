@@ -1,0 +1,7 @@
+class HoldingResource
+  include Alba::Resource
+
+  attributes :id, :investment_account_id, :name, :asset_class, :value, :valued_on, :symbol, :isin,
+             :paid_in, :paid_in_since, :paid_in_regularly, :annual_rate_bps
+  attribute(:yearly_return) { YearlyReturn.for(it).to_h }
+end

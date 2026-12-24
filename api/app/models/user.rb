@@ -18,6 +18,8 @@ class User < ApplicationRecord
   has_many :tags, dependent: :delete_all
   has_many :tag_groups, dependent: :delete_all
   has_many :saved_insights, dependent: :delete_all
+  has_many :investment_accounts, dependent: :delete_all
+  has_many :holdings, through: :investment_accounts
 
   normalizes :email, with: ->(email) { email.strip.downcase }
 
@@ -93,6 +95,13 @@ class User < ApplicationRecord
       Invite.where(email:).delete_all
       destroy!
     end
+  end
+
+  # A restore or currency change that won the lock invalidates a waiting create (ADR 0021).
+  def hold_ledger!(lock = "FOR KEY SHARE")
+    seen = [ updated_at, currency ]
+    current = self.class.where(id:).lock(lock).pick(:updated_at, :currency)
+    raise LedgerChanged if current && current != seen
   end
 
   def currency_locked?

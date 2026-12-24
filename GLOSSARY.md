@@ -7,6 +7,11 @@
 - **Admin** — the one user who can create invites and reset links (the owner). Created by a Rails task, never through the app.
 - **Invite** — the only way for a person to get an account; the smoke user is created by a Rails task. A single-use link the admin creates for one email address, expiring after 7 days, sent by hand.
 - **Smoke user** — a dedicated prod user the post-deploy smoke signs in as. Created by a Rails task, never used by hand; it must stay empty.
+- **Investment account** — a savings account, OKI, IKE, IKZE or brokerage account. Its currency can change while it has no holdings. IKE and IKZE track this year's contributions in PLN, including when holdings use another currency.
+- **Holding** — one named investment or cash balance, with its latest value and valuation date in an investment account. Optional details include a symbol, ISIN, stated rate and how much was paid in since a given date.
+- **Asset class** — what a holding consists of, grouped as cash, bonds, stocks, funds, crypto or other.
+- **Yearly return** — the stated annual rate or an estimate from the amount paid in and the current value. Regular payments halve the estimated time invested. The average weights each available return by capital, and coverage shows the share of value with a return.
+- **Exchange rate** — PLN per unit of a currency from NBP table A. Each holding converts through PLN to the user's currency. A stale rate still counts. A missing rate leaves the total incomplete.
 - **Transaction** — one expense or income: amount, kind, date (today or earlier, no time), optional description, 0–5 tags shown A–Z.
 - **Kind** — `expense` or `income`. Amounts are always positive; kind carries the sign.
 - **Period** — what span a list covers: one calendar month (`2026-10`, in the user's time zone) or All time. Defaults to the current month.
@@ -32,7 +37,7 @@
 - **Forecast** — the average of the last three full months before this one, repeated for each of the next three; per split row. Fewer months when the ledger is younger (none before the first transaction's month), none before one full month. Per month only; never part of a total.
 - **Saved insight** — a named insight; can be pinned to the dashboard. Up to 50, up to 4 pinned.
 - **Report** — a PDF of selected saved insights, in their saved ranges or one range chosen for the download. The saved plans stay unchanged.
-- **Backup** — a JSON file of everything a user entered (transactions, tags and groups, budgets, subscriptions and saved insights), including currency and time zone. `GET /api/backup` provides version 2 for both Settings downloads.
-- **Restore backup** — `POST /api/restore` loads a gzipped backup into an empty ledger, keeping the destination login. Version 1 files give warnings about missing payment history, billing anchors and ordering.
+- **Backup** — a JSON file of everything a user entered (transactions, tags and groups, budgets, subscriptions, saved insights, investment accounts and holdings), including currency and time zone. `GET /api/backup` provides version 2 for both Settings downloads.
+- **Restore backup** — `POST /api/restore` loads a gzipped backup into an empty ledger, keeping the destination login. Version 2 requires both investment lists, even when empty. Version 1 files restore without investments and give warnings about missing payment history, billing anchors and ordering.
 - **Transactions CSV** — every transaction, one row each, for a spreadsheet; built in the browser from the backup.
 - **Delete account** — removes the user and the whole ledger (and the invites naming their email) after the current password, from Settings; the admin can't. `DELETE /api/account`. The email can be invited again.

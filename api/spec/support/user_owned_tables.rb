@@ -1,6 +1,6 @@
 # The live FK closure guards both account deletion and the backup (ADR 0017).
 module UserOwnedTables
-  NOT_BACKED_UP = %w[ sessions invites ].freeze
+  NOT_BACKED_UP = %w[ sessions invites exchange_rates exchange_rate_refreshes investment_import_usage ].freeze
 
   # No blanket exclusions. Even a new column on an excluded table needs a decision.
   # user_id comes from the session. updated_at is write bookkeeping, never displayed or sorted.
@@ -8,6 +8,11 @@ module UserOwnedTables
     "users" => %w[ id password_digest admin created_at updated_at ], # The destination keeps its login and account history.
     "sessions" => %w[ id user_id ip_address user_agent created_at updated_at ], # Device sign-ins stay with the login.
     "invites" => %w[ id email token_digest expires_at accepted_at created_by_id created_at updated_at ], # Admin credentials for others.
+    "exchange_rates" => %w[ id currency pln_per_unit effective_on fetched_at created_at updated_at ], # Shared public NBP data.
+    "exchange_rate_refreshes" => %w[ id retry_at created_at updated_at ], # Shared refresh schedule.
+    "investment_import_usage" => %w[ user_id day attempts last_attempt_at ], # Import rate limits stay with the destination login.
+    "investment_accounts" => %w[ user_id created_at updated_at ], # The destination owns the account. IDs keep entry order.
+    "holdings" => %w[ created_at updated_at ], # valued_on records the valuation date.
     "tag_groups" => %w[ user_id normalized_name created_at updated_at ], # Name determines uniqueness and list order.
     "tags" => %w[ user_id normalized_name created_at updated_at ], # Fold the name again. Links determine recent use.
     "transactions" => %w[ user_id created_at updated_at ], # Ordered by date and id, creation time never shown.
@@ -35,10 +40,16 @@ module UserOwnedTables
       held = count(table, owner.singularize.foreign_key => user.public_send(owner).ids)
       carried = links(backup, owner).size
     else
-      held = count(table, "user_id" => user.id)
+      held = count(table, ownership(table, user))
       carried = backup[table]&.size
     end
     carried == held && held.positive? ? [] : [ "#{table}: the backup carries #{carried} of the user's #{held}" ]
+  end
+
+  def self.ownership(table, user)
+    return { "investment_account_id" => user.investment_accounts.ids } if table == "holdings"
+
+    { "user_id" => user.id }
   end
 
   def self.column_gaps(table, backup)

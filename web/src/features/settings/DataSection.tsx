@@ -35,7 +35,7 @@ export function DataSection({ locked }: { locked: boolean }) {
       />
       <DownloadRow
         label="Full backup (JSON)"
-        hint="Everything you’ve entered: transactions, tags and groups, budgets, subscriptions and saved insights."
+        hint="Includes transactions, tags and groups, budgets, subscriptions, saved insights, investment accounts and holdings."
         action="Download backup"
         toFile={(backup, today) => ({
           name: `my-finance-backup-${today}.json`,

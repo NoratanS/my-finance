@@ -65,12 +65,24 @@ class Backup::Reader
       raise Backup::Invalid.new("format", "Expected a my-finance backup") unless file.is_a?(Hash) && file["format"] == Backup::FORMAT
       raise Backup::Invalid.new("version", "Expected version 1 or 2") unless [ 1, 2 ].any? { it.eql?(file["version"]) }
 
+      add_empty_investments(file) if file["version"] == 1
       check_collections(file)
+    end
+
+    def add_empty_investments(file)
+      %w[ investment_accounts holdings ].each do |name|
+        raise Backup::Invalid.new(name, "Unexpected field in version 1") if file.key?(name)
+
+        file[name] = []
+      end
     end
 
     def check_collections(file)
       Backup::COLLECTIONS.each do |name|
         raise Backup::Invalid.new(name, "Expected a list") unless file[name].is_a?(Array)
+      end
+      if file["investment_accounts"].size > InvestmentAccount::MAX_PER_USER
+        raise Backup::Invalid.new("investment_accounts", "Too many investment accounts")
       end
       raise TooLarge.new("transactions", "Maximum 50,000 transactions") if file["transactions"].size > MAX_TRANSACTIONS
     end

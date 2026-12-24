@@ -9,7 +9,9 @@ class Backup
     "subscriptions" => %w[ name price cadence next_charge_on charge_day status cancelled_from notes ],
     "transactions" => %w[ date kind amount description subscription_id charge_due_on advanced_next_charge_to ],
     "budgets" => %w[ tag_id starts_on ends_on amount ],
-    "saved_insights" => %w[ name query broken pinned_at created_at ]
+    "saved_insights" => %w[ name query broken pinned_at created_at ],
+    "investment_accounts" => %w[ name kind currency contributions_year contributions self_employed ],
+    "holdings" => %w[ investment_account_id name asset_class value valued_on symbol isin annual_rate_bps paid_in paid_in_since paid_in_regularly ]
   }.freeze
   COLLECTIONS = COLUMNS.keys.freeze
   LINKS = { "subscriptions" => [ SubscriptionTag, "subscription_id" ], "transactions" => [ TransactionTag, "transaction_id" ] }.freeze

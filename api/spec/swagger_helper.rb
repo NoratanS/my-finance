@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "rails_helper"
+require_relative "investment_schemas"
 
 RSpec.configure do |config|
   config.openapi_root = Rails.root.join("swagger").to_s
@@ -25,6 +26,7 @@ RSpec.configure do |config|
       servers: [ { url: "/" } ],
       components: {
         schemas: {
+          **InvestmentSchemas::SCHEMAS,
           Session: {
             type: :object,
             properties: {
@@ -53,12 +55,14 @@ RSpec.configure do |config|
               tags: { type: :array, items: { "$ref" => "#/components/schemas/BackupTag" } },
               # Oldest first, by date then entry.
               transactions: { type: :array, items: { "$ref" => "#/components/schemas/BackupTransaction" } },
-              # These three oldest first, by entry.
+              # Oldest first, by entry.
               budgets: { type: :array, items: { "$ref" => "#/components/schemas/BackupBudget" } },
               subscriptions: { type: :array, items: { "$ref" => "#/components/schemas/BackupSubscription" } },
-              saved_insights: { type: :array, items: { "$ref" => "#/components/schemas/BackupSavedInsight" } }
+              saved_insights: { type: :array, items: { "$ref" => "#/components/schemas/BackupSavedInsight" } },
+              investment_accounts: { type: :array, items: { "$ref" => "#/components/schemas/BackupInvestmentAccount" } },
+              holdings: { type: :array, items: { "$ref" => "#/components/schemas/BackupHolding" } }
             },
-            required: %w[ format version exported_at amounts account tag_groups tags transactions budgets subscriptions saved_insights ],
+            required: %w[ format version exported_at amounts account ] + Backup::COLLECTIONS,
             additionalProperties: false
           },
           Restore: {

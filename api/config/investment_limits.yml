@@ -1,0 +1,21 @@
+# Contribution ceilings in PLN minor units.
+2026:
+  ike:
+    amount: 2826000
+    source: https://www.gov.pl/web/rodzina/ike-limit-wplat
+  ikze:
+    amount: 1130400
+    source: https://eli.gov.pl/api/acts/MP/2025/1156/text.pdf
+  self_employed:
+    amount: 1695600
+    source: https://eli.gov.pl/api/acts/MP/2025/1156/text.pdf
+2027:
+  ike:
+    amount: 3009900
+    source: https://monitorpolski.gov.pl/M2026000108101.pdf
+  ikze:
+    amount: 1203960
+    source: https://eli.gov.pl/api/acts/MP/2026/1062/text.pdf
+  self_employed:
+    amount: 1805940
+    source: https://eli.gov.pl/api/acts/MP/2026/1062/text.pdf

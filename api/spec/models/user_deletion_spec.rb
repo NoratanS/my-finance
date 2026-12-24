@@ -54,6 +54,7 @@ RSpec.describe User do
     create(:transaction, user:, subscription:, tags: [ tag ])
     create(:budget, user:, tag:)
     create(:saved_insight, user:)
+    create(:holding, investment_account: create(:investment_account, user:))
     2.times { user.sessions.create! }
     user
   end

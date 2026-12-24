@@ -15,6 +15,18 @@ RSpec.describe "Backup round trip", type: :request do
       .to eq([ 201, [], login, before, before ])
   end
 
+  it "refreshes planner statistics for every restored table" do
+    source = full_ledger
+    target = create(:user)
+    statements = []
+    observe = ->(*, payload) { statements << payload[:sql] if payload[:sql].start_with?("ANALYZE ") }
+
+    ActiveSupport::Notifications.subscribed(observe, "sql.active_record") { transfer(source, target) }
+
+    tables = UserOwnedTables.names(left_out: UserOwnedTables::NOT_BACKED_UP)
+    expect(statements.join(" ").scan(/\w+/)).to include(*tables)
+  end
+
   it "steps from February 28 to March 31 and takes back the edited January payment" do
     target = create(:user)
     transfer(full_ledger, target)
@@ -55,7 +67,17 @@ RSpec.describe "Backup round trip", type: :request do
     create(:budget, user:, tag: music)
     payments(user, music, family)
     plans(user, group, music, family)
+    investments(user)
     user
+  end
+
+  def investments(user)
+    pension = create(:investment_account, user:, name: "Emerytura", kind: "ikze", currency: "EUR",
+                     contributions: 88_555, contributions_year: 2025, self_employed: true)
+    bank = create(:investment_account, user:)
+    create(:holding, investment_account: bank, value: 0)
+    create(:holding, investment_account: pension, name: "Fund", asset_class: "funds", symbol: "IWDA", isin: "IE00B4L5Y983",
+           value: 41_225, annual_rate_bps: 345, paid_in: 30_000, paid_in_since: Date.new(1999, 1, 1), paid_in_regularly: true)
   end
 
   def payments(user, music, family)
@@ -83,7 +105,8 @@ RSpec.describe "Backup round trip", type: :request do
 
   # Compare raw database attributes after numbering the ids of each table in source order.
   def database_rows(user)
-    tables = %w[ transactions subscriptions tags tag_groups budgets saved_insights ].index_with { user.public_send(it).order(:id).to_a }
+    collections = %w[ transactions subscriptions tags tag_groups budgets saved_insights investment_accounts holdings ]
+    tables = collections.index_with { user.public_send(it).order(:id).to_a }
     ids = number_ids(tables)
     add_links(tables, ids)
     tables.transform_values { |rows| rows.map { attributes(it, ids) } }.merge("settings" => user.attributes.slice("currency", "time_zone"))
