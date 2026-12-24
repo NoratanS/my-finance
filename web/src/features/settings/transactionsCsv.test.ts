@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import type { components } from '@/api/schema'
 import { transactionsCsv } from '@/features/settings/transactionsCsv'
+import { emptyBackup } from '@/test/emptyBackup'
 
 type Backup = components['schemas']['Backup']
 type BackupTransaction = Backup['transactions'][number]
@@ -9,17 +10,7 @@ const ledger = (
   transactions: Partial<BackupTransaction>[],
   tags: Backup['tags'] = [],
 ): Backup => ({
-  format: 'my-finance-backup',
-  version: 1,
-  exported_at: '2026-12-06T00:30:00+01:00',
-  amounts:
-    'integer minor units (1/100 of the currency); a transaction’s kind gives its sign',
-  account: {
-    email: 'marta@example.com',
-    currency: 'PLN',
-    time_zone: 'Europe/Warsaw',
-  },
-  tag_groups: [],
+  ...emptyBackup,
   tags,
   transactions: transactions.map((transaction, index) => ({
     id: index + 1,
@@ -27,13 +18,17 @@ const ledger = (
     kind: 'expense',
     amount: 2399,
     description: 'Spotify Premium',
-    tag_ids: [],
+    tag_links: [],
+    charge_due_on: null,
+    advanced_next_charge_to: null,
     subscription_id: null,
     ...transaction,
   })),
-  budgets: [],
-  subscriptions: [],
-  saved_insights: [],
+})
+
+const link = (tag_id: number) => ({
+  tag_id,
+  created_at: '2026-10-08T11:30:00Z',
 })
 
 const tag = (id: number, name: string) => ({
@@ -77,7 +72,7 @@ test('a cell that a spreadsheet would read as a formula starts with an apostroph
   const csv = transactionsCsv(
     ledger(
       [
-        { description: '=SUM(A1)', tag_ids: [1] },
+        { description: '=SUM(A1)', tag_links: [link(1)] },
         { description: '=SUM(A1,B1)' },
         { description: '+48 600' },
         { description: '-5' },
@@ -125,7 +120,7 @@ test('a formula behind leading spaces of any kind, or written in full-width sign
 test('tags come out A–Z the Polish way, joined with a semicolon', () => {
   const csv = transactionsCsv(
     ledger(
-      [{ tag_ids: [1, 2, 3] }],
+      [{ tag_links: [link(1), link(2), link(3)] }],
       [tag(1, 'Zakupy'), tag(2, 'Łódź'), tag(3, 'Lidl')],
     ),
   )
@@ -142,7 +137,12 @@ test('a blank description is an empty cell', () => {
 test('a formula after a semicolon is guarded too, as a spreadsheet splitting on ; would start a cell there', () => {
   const csv = transactionsCsv(
     ledger(
-      [{ description: 'lunch;=1+1; @SUM(A1);plain', tag_ids: [1, 2] }],
+      [
+        {
+          description: 'lunch;=1+1; @SUM(A1);plain',
+          tag_links: [link(1), link(2)],
+        },
+      ],
       [tag(1, '-B'), tag(2, '+A')],
     ),
   )

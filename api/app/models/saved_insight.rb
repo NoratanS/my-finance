@@ -32,7 +32,7 @@ class SavedInsight < ApplicationRecord
 
   def pinned? = pinned_at.present?
 
-  # The stored plan as the API and a backup show it: the version is how the row is kept, not part of the plan.
+  # The stored plan as the API shows it: the version is how the row is kept, not part of the plan.
   def self.shown(query) = query.except("v")
 
   def plan = Insight.stored(query)

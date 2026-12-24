@@ -1,24 +1,25 @@
-# Where a user's rows live, read afresh from the schema, so a table added later can't be left out of the backup or
-# outlive an account deletion.
+# The live FK closure guards both account deletion and the backup (ADR 0017).
 module UserOwnedTables
-  # Not entered by the user: a sign-in, and the admin's invites naming other people's emails (grilling 25).
   NOT_BACKED_UP = %w[ sessions invites ].freeze
 
-  # Columns a backup row leaves out, as they aren't entered by the user: a new column fails the spec until the
-  # backup carries it or it is listed here.
-  DERIVED_COLUMNS = {
-    "tags" => %w[ normalized_name ], # the name, folded for uniqueness
-    "tag_groups" => %w[ normalized_name ],
-    "subscriptions" => %w[ charge_day ], # where a step lands, read from the first next charge
-    "transactions" => %w[ advanced_next_charge_to charge_due_on ], # what Mark as paid moved, to undo it
-    "saved_insights" => %w[ pinned_at ], # carried as pinned
-    "transaction_tags" => %w[ id ], # a join row is its pair of ids
-    "subscription_tags" => %w[ id ]
+  # No blanket exclusions. Even a new column on an excluded table needs a decision.
+  # user_id comes from the session. updated_at is write bookkeeping, never displayed or sorted.
+  EXEMPT = {
+    "users" => %w[ id password_digest admin created_at updated_at ], # The destination keeps its login and account history.
+    "sessions" => %w[ id user_id ip_address user_agent created_at updated_at ], # Device sign-ins stay with the login.
+    "invites" => %w[ id email token_digest expires_at accepted_at created_by_id created_at updated_at ], # Admin credentials for others.
+    "tag_groups" => %w[ user_id normalized_name created_at updated_at ], # Name determines uniqueness and list order.
+    "tags" => %w[ user_id normalized_name created_at updated_at ], # Fold the name again. Links determine recent use.
+    "transactions" => %w[ user_id created_at updated_at ], # Ordered by date and id, creation time never shown.
+    "subscriptions" => %w[ user_id created_at updated_at ], # Listed by status, due date and id.
+    "budgets" => %w[ user_id created_at updated_at ], # Only the budget period is shown.
+    "saved_insights" => %w[ user_id updated_at ],
+    "transaction_tags" => %w[ id ], # The transaction and tag identify the link.
+    "subscription_tags" => %w[ id ] # The subscription and tag identify the link.
   }.freeze
-  # Left out of every row: the user's key (the backup is theirs) and timestamps (grilling 25).
-  DERIVED_EVERYWHERE = %w[ user_id created_at updated_at ].freeze
 
-  # Tables with an FK to users, then tables with an FK to one of those, and so on, so join tables count too.
+  LINKS = { "transaction_tags" => "transactions", "subscription_tags" => "subscriptions" }.freeze
+
   def self.names(left_out: [])
     owned = [ "users" ]
     loop do
@@ -29,45 +30,30 @@ module UserOwnedTables
     end
   end
 
-  # What the backup misses for the table: a list of its own holding exactly the user's rows, or, for a table hanging off
-  # another one (a join table), `<other>_ids` on the owner's rows adding up to its rows.
   def self.gaps(table, user, backup)
-    user_key = connection.foreign_keys(table).find { it.to_table == "users" }
-    user_key ? own_list_gaps(table, user_key.column, user, backup) : nested_gaps(table, backup)
-  end
-
-  # Columns of the table neither carried by the backup nor derived: a list's row keys, or a join table's pair of ids.
-  def self.column_gaps(table, backup)
-    carried = backup.key?(table) ? backup[table].first.to_h.keys : placement(table, backup).to_a.map(&:column)
-    left_out = connection.columns(table).map(&:name) - carried - DERIVED_EVERYWHERE - DERIVED_COLUMNS.fetch(table, [])
-    left_out.map { "#{table}.#{it}: not in the backup, nor on the derived list" }
-  end
-
-  def self.own_list_gaps(table, column, user, backup)
-    return [ "#{table}: the backup has no #{table} list" ] unless backup.key?(table)
-
-    held = count(table, column => user.id)
-    return [ "#{table}: seed a row for this check" ] if held.zero?
-
-    backup[table].size == held ? [] : [ "#{table}: the backup lists #{backup[table].size} of the user's #{held}" ]
-  end
-
-  def self.nested_gaps(table, backup)
-    owner, other = placement(table, backup)
-    return [ "#{table}: no backup list carries its ids (#{targets(table).join(', ')})" ] unless owner
-
-    held = count(table, owner.column => backup[owner.to_table].pluck("id"))
-    carried = backup[owner.to_table].sum { it[ids_key(other)].size }
+    if (owner = LINKS[table])
+      held = count(table, owner.singularize.foreign_key => user.public_send(owner).ids)
+      carried = links(backup, owner).size
+    else
+      held = count(table, "user_id" => user.id)
+      carried = backup[table]&.size
+    end
     carried == held && held.positive? ? [] : [ "#{table}: the backup carries #{carried} of the user's #{held}" ]
   end
 
-  # The FK to the list whose rows carry the table's ids, and the FK those ids follow: transaction_tags → transactions, tags.
-  def self.placement(table, backup)
-    keys = connection.foreign_keys(table).select { names.include?(it.to_table) }
-    keys.permutation(2).find { |owner, other| backup[owner.to_table]&.first&.key?(ids_key(other)) }
+  def self.column_gaps(table, backup)
+    missing = connection.columns(table).map(&:name) - carried_columns(table, backup) - EXEMPT.fetch(table, [])
+    missing.map { "#{table}.#{it}: not exported or explicitly exempted" }
   end
 
-  def self.ids_key(foreign_key) = "#{foreign_key.to_table.singularize}_ids"
+  def self.carried_columns(table, backup)
+    return backup.fetch("account").keys if table == "users"
+    return backup[table]&.first.to_h.keys unless (owner = LINKS[table])
+
+    [ owner.singularize.foreign_key, *links(backup, owner).first.to_h.keys ]
+  end
+
+  def self.links(backup, owner) = backup.fetch(owner, []).flat_map { it.fetch("tag_links", []) }
 
   def self.targets(table) = connection.foreign_keys(table).map(&:to_table)
 

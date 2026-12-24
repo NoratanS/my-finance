@@ -1,0 +1,54 @@
+class Restore
+  class NotEmpty < ApplicationError
+    problem :conflict, "Restore requires an empty ledger", type: "ledger-not-empty"
+  end
+
+  def initialize(user)
+    @user = user
+  end
+
+  def call(body)
+    reader = Backup::Reader.new(body)
+    file = reader.read
+    write(file)
+    tell_planner
+    { counts: Backup::COLLECTIONS.index_with { file[it].size }, warnings: reader.warnings }
+  end
+
+  private
+    def write(file)
+      seen = @user.updated_at
+      @user.with_lock do
+        raise NotEmpty unless empty?
+        raise User::LedgerChanged if @user.updated_at != seen
+
+        adopt_settings(file["account"])
+        Backup::Writer.new(@user, file).write!
+      end
+    rescue ActiveRecord::RecordNotUnique => error
+      # PostgreSQL lower(name) can fold two names differently from Ruby. The entire transaction has rolled back.
+      raise unless duplicate_insight?(error)
+
+      raise Backup::Invalid.new("saved_insights", "Duplicate name")
+    end
+
+    # Until autovacuum looks, Postgres plans for the few rows it knew before, and reads of a large restored ledger
+    # run into the statement timeout.
+    def tell_planner
+      User.connection.execute("ANALYZE tag_groups, tags, subscriptions, transactions, budgets, saved_insights, subscription_tags, transaction_tags")
+    end
+
+    def duplicate_insight?(error)
+      error.cause.result.error_field(PG::Result::PG_DIAG_CONSTRAINT_NAME) == "index_saved_insights_on_user_id_and_lower_name"
+    end
+
+    def empty?
+      Backup::COLLECTIONS.none? { @user.public_send(it).exists? }
+    end
+
+    # Change the revision even for matching settings, so a first transaction waiting on our lock retries.
+    def adopt_settings(account)
+      revision = [ Time.current, @user.updated_at + Rational(1, 1_000_000) ].max
+      @user.update!(currency: account["currency"], time_zone: account["time_zone"], updated_at: revision)
+    end
+end

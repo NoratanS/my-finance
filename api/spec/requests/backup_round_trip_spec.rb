@@ -1,0 +1,116 @@
+require "rails_helper"
+
+RSpec.describe "Backup round trip", type: :request do
+  before { travel_to Time.utc(2026, 3, 10, 12) }
+
+  it "recreates ledger columns independently of the exporter, preserving the destination login and the source" do
+    source = full_ledger
+    target = create(:user)
+    before = database_rows(source)
+    login = target.attributes.slice("id", "email", "password_digest", "admin", "created_at")
+
+    transfer(source, target)
+
+    expect([ response.status, response.parsed_body["warnings"], target.reload.attributes.slice(*login.keys), database_rows(target), database_rows(source) ])
+      .to eq([ 201, [], login, before, before ])
+  end
+
+  it "steps from February 28 to March 31 and takes back the edited January payment" do
+    target = create(:user)
+    transfer(full_ledger, target)
+    subscription = target.subscriptions.active.sole
+    step = ChargeSchedule.new(subscription.cadence, subscription.charge_day).step(subscription.next_charge_on)
+
+    undone = subscription.charges.sole.remove!
+
+    expect([ step, undone, subscription.reload.next_charge_on ]).to eq([ Date.new(2026, 3, 31), true, Date.new(2026, 1, 31) ])
+  end
+
+  it "preserves pin order, recent tags, broken names and each plan's own local ids" do
+    target = create(:user)
+    transfer(full_ledger, target)
+
+    insights = target.saved_insights.in_list_order
+    recent = TagTotals.new(target, period: nil).tags.sort_by(&:last_used_at).reverse.map(&:name)
+    music, family = %w[ Music Family ].map { target.tags.find_by!(name: it).id }
+
+    expect([ insights.map(&:name), recent, insights.first.broken, insights.second.plan.split_tag_ids, insights.second.plan.tag_ids, insights.last.plan.group_id ])
+      .to eq([ %w[ Broken Split Group ], %w[ Music Family ], { "tags" => [ "Lost" ], "group" => { "name" => "Former", "tag_ids" => [ family ] } },
+               [ family, music ], [ music ], target.tag_groups.sole.id ])
+  end
+
+  def transfer(source, target)
+    sign_in_as source, password: "correct horse battery"
+    get "/api/backup"
+    file = response.body
+    sign_in_as target, password: "correct horse battery"
+    post "/api/restore", params: Zlib.gzip(file), headers: { "Content-Type" => "application/gzip" }
+  end
+
+  def full_ledger
+    user = create(:user, :admin, currency: "USD", time_zone: "America/New_York")
+    group = create(:tag_group, user:, name: "Bills")
+    music = create(:tag, user:, name: "Music", colour: "sky", tag_group: group)
+    family = create(:tag, user:, name: "Family")
+    create(:budget, user:, tag: music)
+    payments(user, music, family)
+    plans(user, group, music, family)
+    user
+  end
+
+  def payments(user, music, family)
+    due = Date.new(2026, 1, 31)
+    sub = create(:subscription, user:, next_charge_on: due, notes: "Trial", tags: [ family ])
+    create(:subscription, user:, status: "cancelled", cancelled_from: "paused")
+    sub.pay!(due)
+    sub.charges.sole.update!(date: due - 1)
+    travel 1.minute
+    create(:transaction, user:, kind: "income", tags: [ music ], date: due - 2)
+  end
+
+  def plans(user, group, music, family)
+    split = Insight.new(tag_ids: [ music.id ], split: "tags", split_tag_ids: [ family.id, music.id ])
+    create(:saved_insight, user:, name: "Split", query: split.to_stored, pinned_at: 1.minute.ago)
+    broken_plan(user, family)
+    create(:saved_insight, user:, name: "Group", query: Insight.new(split: "group", group_id: group.id).to_stored)
+  end
+
+  def broken_plan(user, family)
+    broken = { tags: [ "Lost" ], group: { name: "Former", tag_ids: [ family.id ] } }
+    create(:saved_insight, user:, name: "Broken", query: Insight.new(split: "group", runnable: false).to_stored,
+           broken:, pinned_at: 2.minutes.ago + Rational(3, 1_000_000), created_at: 1.week.ago)
+  end
+
+  # Compare raw database attributes after numbering the ids of each table in source order.
+  def database_rows(user)
+    tables = %w[ transactions subscriptions tags tag_groups budgets saved_insights ].index_with { user.public_send(it).order(:id).to_a }
+    ids = number_ids(tables)
+    add_links(tables, ids)
+    tables.transform_values { |rows| rows.map { attributes(it, ids) } }.merge("settings" => user.attributes.slice("currency", "time_zone"))
+  end
+
+  def number_ids(tables)
+    tables.to_h { |table, rows| [ table.singularize.foreign_key, rows.map(&:id).each_with_index.to_h ] }
+  end
+
+  def add_links(tables, ids)
+    tables["transaction_tags"] = TransactionTag.where(transaction_id: ids["transaction_id"].keys).order(:transaction_id, :tag_id)
+    tables["subscription_tags"] = SubscriptionTag.where(subscription_id: ids["subscription_id"].keys).order(:subscription_id, :tag_id)
+  end
+
+  def attributes(record, ids)
+    row = record.attributes.except("user_id", "id", "updated_at")
+    row.delete("created_at") if UserOwnedTables::EXEMPT.fetch(record.class.table_name).include?("created_at")
+    ids.each { |key, mapping| row[key] = mapping.fetch(row[key]) if row[key] }
+    map_plan(row, ids) if row["query"]
+    row
+  end
+
+  def map_plan(row, ids)
+    plan = row["query"]
+    plan["group_id"] = ids["tag_group_id"].fetch(plan["group_id"]) if plan["group_id"]
+    [ plan["tag_ids"], plan["split_tag_ids"], row.dig("broken", "group", "tag_ids") ].compact.each do |list|
+      list.map! { ids["tag_id"].fetch(it) }
+    end
+  end
+end

@@ -1,10 +1,11 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { useRef } from 'react'
-import { useOutletContext } from 'react-router'
+import { useLocation, useNavigate, useOutletContext } from 'react-router'
 import { primaryButtonClass } from '@/components/ui/buttonStyles'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { PlusIcon } from '@/components/ui/PlusIcon'
 import { RetryAlert } from '@/components/ui/RetryAlert'
+import { Toast } from '@/components/ui/Toast'
 import { isShown } from '@/components/ui/useSheetDrag'
 import { useModal } from '@/components/ui/useModal'
 import { pageHeaderLineClass } from '@/components/ui/textStyles'
@@ -20,10 +21,15 @@ import { MonthSummaryCard } from '@/features/dashboard/MonthSummaryCard'
 import { RecentTransactions } from '@/features/dashboard/RecentTransactions'
 import { UntaggedNudge } from '@/features/dashboard/UntaggedNudge'
 import { PinnedInsights } from '@/features/insights/PinnedInsights'
+import { backupRestoredState } from '@/features/settings/RestoreDialog'
 import { TransactionDialog } from '@/features/transactions/TransactionDialog'
 import { formatCalendarMonth } from '@/lib/dates'
 
 export function DashboardPage() {
+  const navigate = useNavigate()
+  const restored =
+    (useLocation().state as Partial<typeof backupRestoredState> | null)
+      ?.backupRestored === true
   const {
     data: session,
     isRefetchError,
@@ -121,6 +127,14 @@ export function DashboardPage() {
           {formatCalendarMonth(month)}
         </div>
       </PageHeader>
+      {restored && (
+        <div className="pointer-events-none fixed inset-x-4 bottom-24 z-20 flex justify-center md:bottom-8">
+          <Toast
+            title="Backup restored."
+            onDismiss={() => void navigate('/', { replace: true })}
+          />
+        </div>
+      )}
       {isRefetchError && (
         <RetryAlert onRetry={() => void refetch()}>
           Couldn’t refresh your session.

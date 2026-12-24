@@ -27,11 +27,11 @@ RSpec.describe "Backup", type: :request do
         run_test! do |response|
           group_id, tag_id = response.parsed_body.values_at("tag_groups", "tags").map { it.sole["id"] }
           expect(response.parsed_body).to include(
-            "format" => "my-finance-backup", "version" => 1, "exported_at" => "2026-12-06T00:30:00+01:00",
+            "format" => "my-finance-backup", "version" => 2, "exported_at" => "2026-12-05T23:30:00.000000Z",
             "account" => { "email" => "marta@example.com", "currency" => "PLN", "time_zone" => "Europe/Warsaw" },
             "tag_groups" => [ { "id" => group_id, "name" => "Bills" } ],
             "tags" => [ { "id" => tag_id, "name" => "Spotify", "colour" => "mint", "tag_group_id" => group_id } ],
-            "transactions" => [ include("date" => "2026-10-08", "kind" => "expense", "amount" => 2_399, "description" => "Spotify Premium", "tag_ids" => [ tag_id ]) ]
+            "transactions" => [ include("date" => "2026-10-08", "kind" => "expense", "amount" => 2_399, "description" => "Spotify Premium", "tag_links" => [ { "tag_id" => tag_id, "created_at" => "2026-12-05T23:30:00.000000Z" } ]) ]
           )
         end
       end
@@ -79,7 +79,7 @@ RSpec.describe "Backup", type: :request do
 
       expect(response.parsed_body).to include(
         "budgets" => [ { "id" => budget.id, "tag_id" => music.id, "starts_on" => "2026-12-01", "ends_on" => "2026-12-31", "amount" => 5_000 } ],
-        "saved_insights" => [ { "id" => insight.id, "name" => "Music by month", "query" => insight.query, "broken" => nil, "pinned" => true } ]
+        "saved_insights" => [ { "id" => insight.id, "name" => "Music by month", "query" => insight.query, "broken" => nil, "pinned_at" => insight.pinned_at.utc.iso8601(6), "created_at" => insight.created_at.utc.iso8601(6) } ]
       )
     end
 
@@ -94,7 +94,7 @@ RSpec.describe "Backup", type: :request do
       get "/api/backup"
 
       expect(response.parsed_body).to include("transactions" => [ include("description" => "Spotify", "amount" => 2_399, "subscription_id" => spotify.id) ],
-                                              "subscriptions" => [ { "id" => spotify.id, "name" => "Spotify", "price" => 2_399, "cadence" => "monthly", "next_charge_on" => "2027-01-03", "status" => "active", "cancelled_from" => nil, "notes" => "Family plan", "tag_ids" => [ music.id, family.id ] } ])
+                                              "subscriptions" => [ { "id" => spotify.id, "name" => "Spotify", "price" => 2_399, "cadence" => "monthly", "next_charge_on" => "2027-01-03", "status" => "active", "cancelled_from" => nil, "notes" => "Family plan", "charge_day" => 3, "tag_links" => [ music.id, family.id ].map { |id| { "tag_id" => id, "created_at" => "2026-12-05T12:00:00.000000Z" } } } ])
     end
 
     it "leaves subscription_id empty on a transaction entered by hand" do
@@ -128,21 +128,25 @@ RSpec.describe "Backup", type: :request do
 
       get "/api/backup"
 
-      expect(response.parsed_body["transactions"].pluck("tag_ids")).to eq([ [ home.id, food.id ], [] ])
+      expect(response.parsed_body["transactions"].pluck("tag_links").map { it.pluck("tag_id") }).to eq([ [ home.id, food.id ], [] ])
     end
 
-    # ~158 bytes a row with subscription_id; Vercel refuses a non-streamed body over 4.5 MB (grilling 10–12).
-    it "keeps 20 000 transactions under 3.5 MB, in as many queries as 2" do
+    it "keeps 20 000 two-tag transactions below 4 MB gzipped, in as many queries as 2" do
       marta = create(:user)
       sign_in_as marta, password: "correct horse battery"
       charges = create(:subscription, user: marta)
       seed_ledger(charges, 2)
-      few = count_queries { get "/api/backup" }
+      few = compressed_download
       seed_ledger(charges, 19_998)
 
-      many = count_queries { get "/api/backup" }
+      many = compressed_download
 
-      expect([ response.parsed_body["transactions"].size, response.body.bytesize, many ]).to match([ 20_000, be < 3_500_000, few ])
+      expect([ response.headers["Content-Encoding"], response.body.bytesize, many, JSON.parse(Zlib.gunzip(response.body))["transactions"].size ])
+        .to match([ "gzip", be < 4_000_000, few, 20_000 ])
+    end
+
+    def compressed_download
+      count_queries { get "/api/backup", headers: { "Accept-Encoding" => "gzip" } }
     end
   end
 
@@ -159,9 +163,16 @@ RSpec.describe "Backup", type: :request do
   # Straight to the tables: 20 000 records through the models would take minutes. Every row is a charge of the
   # subscription, as a set subscription_id is the larger row.
   def seed_ledger(subscription, count)
-    rows = Array.new(count) { { user_id: subscription.user_id, amount: 123_456, kind: "expense", date: Date.new(2026, 10, 8), description: "x" * 30, subscription_id: subscription.id } }
+    rows = Array.new(count) { { user_id: subscription.user_id, amount: 123_456, kind: "expense", date: Date.new(2026, 10, 8), description: payment_description, subscription_id: subscription.id } }
     ids = Transaction.insert_all(rows, returning: :id).pluck("id") # rubocop:disable Rails/SkipsModelValidations
     TransactionTag.insert_all(ids.product(seed_tags(subscription.user_id)).map { |transaction_id, tag_id| { transaction_id:, tag_id: } }) # rubocop:disable Rails/SkipsModelValidations
+    # As Restore does after a bulk load; stale statistics make the read time out.
+    Transaction.connection.execute("ANALYZE transactions, transaction_tags")
+  end
+
+  def payment_description
+    words = %w[ Warsaw card purchase refund Kraków terminal groceries services online instalment train ticket payment shop invoice monthly café ]
+    Array.new(10) { "#{words.sample} #{SecureRandom.hex(9)}" }.join(" ").first(200)
   end
 
   def seed_tags(user_id)

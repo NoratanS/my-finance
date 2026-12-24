@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { components } from '@/api/schema'
 import { dropAfter, staleAfter } from '@/api/refresh'
+import { sessionQueries } from '@/features/auth/sessionQueries'
 import { budgetQueries } from '@/features/budgets/budgetQueries'
 import { dashboardQueries } from '@/features/dashboard/dashboardQueries'
 import { insightQueries } from '@/features/insights/insightQueries'
@@ -60,6 +61,21 @@ test('every change that refreshes transactions refreshes the dashboard and insig
     if (roots.includes(rootOf(transactionQueries.all())))
       expect(roots, kind).toEqual(expect.arrayContaining(derived))
   }
+})
+
+test('a restore refreshes the session and every ledger query', () => {
+  expect(staleAfter.restore).toEqual(
+    expect.arrayContaining([
+      sessionQueries.current().queryKey,
+      transactionQueries.all(),
+      tagQueries.all(),
+      budgetQueries.all(),
+      subscriptionQueries.all(),
+      dashboardQueries.all(),
+      savedInsightQueries.all(),
+      insightQueries.all(),
+    ]),
+  )
 })
 
 // A tag's details count the saved insights naming it, for its delete and merge dialogs.

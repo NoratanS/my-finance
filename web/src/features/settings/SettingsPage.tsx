@@ -25,7 +25,7 @@ export function SettingsPage() {
           timeZone={session.time_zone}
         />
         <PasswordSection email={session.email} />
-        <DataSection />
+        <DataSection locked={session.currency_locked} />
         {session.admin ? <AdminSection /> : <DeleteAccountSection />}
       </div>
     </>

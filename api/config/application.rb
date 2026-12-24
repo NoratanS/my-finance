@@ -31,5 +31,6 @@ module Api
 
     # The session lives in a signed cookie (ADR 0003); API mode leaves cookies out.
     config.middleware.use ActionDispatch::Cookies
+    config.middleware.use Rack::Deflater, if: ->(env, *) { env["PATH_INFO"] == "/api/backup" }
   end
 end

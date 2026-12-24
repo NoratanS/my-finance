@@ -31,6 +31,15 @@ RSpec.describe ApplicationController, type: :controller do
   def self.domain_errors # rubocop:disable Metrics/AbcSize, Metrics/MethodLength -- a table, one row per error
     filter = [ "Pick a filter the list offers", { "period" => [ "isn’t one the list offers" ] } ]
     {
+      "User::LedgerChanged" => -> { [ User::LedgerChanged.new, 409, "ledger-changed", "The ledger changed. Reload before saving." ] },
+      "Restore::NotEmpty" => -> { [ Restore::NotEmpty.new, 409, "ledger-not-empty", "Restore requires an empty ledger" ] },
+      "Backup::Invalid" => -> { [ Backup::Invalid.new("file", "Invalid"), 422, "invalid-backup", "Check the backup file", { "file" => [ "Invalid" ] } ] },
+      "Backup::Reader::Malformed" => lambda {
+        [ Backup::Reader::Malformed.new("file", "Invalid"), 400, "malformed-backup", "Send a gzip-compressed JSON backup", { "file" => [ "Invalid" ] } ]
+      },
+      "Backup::Reader::TooLarge" => lambda {
+        [ Backup::Reader::TooLarge.new("file", "Limit"), 413, "backup-too-large", "The backup is too large", { "file" => [ "Limit" ] } ]
+      },
       "TransactionFilter::Unknown" => -> { [ TransactionFilter::Unknown.new(:period), 400, "about:blank", *filter ] },
       "TagTotals::Unknown" => -> { [ TagTotals::Unknown.new(:period), 400, "about:blank", *filter ] },
       "BudgetList::Unknown" => -> { [ BudgetList::Unknown.new(:period), 400, "about:blank", *filter ] },

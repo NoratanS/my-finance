@@ -1,4 +1,8 @@
 class User < ApplicationRecord
+  class LedgerChanged < ApplicationError
+    problem :conflict, "The ledger changed. Reload before saving.", type: "ledger-changed"
+  end
+
   CURRENCIES = %w[ PLN EUR USD GBP CHF ].freeze
   # tzinfo-data's names, a superset of what browsers offer, legacy ones (Europe/Kiev) included.
   TIME_ZONES = TZInfo::Timezone.all_identifiers.to_set.freeze
@@ -27,9 +31,12 @@ class User < ApplicationRecord
   # No check constraint: the list changes between tzinfo-data versions, and a migration would pin one.
   validates :time_zone, inclusion: { in: TIME_ZONES }
   # Amounts carry no currency of their own, so a change would relabel them all.
-  # A first transaction created while this saves can slip past; no cross-table constraint guards it.
+  # The exclusive lock waits for in-flight first transactions before checking, and holds new ones until commit.
   validate(if: :will_save_change_to_currency?) do
-    errors.add(:currency, "can’t change after your first transaction") if persisted? && currency_locked?
+    if persisted?
+      self.class.where(id:).lock.exists?
+      errors.add(:currency, "can’t change after your first transaction") if currency_locked?
+    end
   end
   validate { errors.add(:password, "can’t contain a NUL character") if @password_has_nul }
   # The admin is the only inviter (ADR 0012); without them nobody could invite or reset.

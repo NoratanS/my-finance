@@ -11,7 +11,9 @@ RSpec.describe Backup do
 
       expect(UserOwnedTables.gaps(table, marta, backup)).to eq([])
     end
+  end
 
+  [ "users", *UserOwnedTables.names ].each do |table|
     it "carries every #{table} column the user entered" do
       user = create(:user)
       seed_everything(user)

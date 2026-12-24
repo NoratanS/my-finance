@@ -841,6 +841,99 @@ paths:
             application/problem+json:
               schema:
                 "$ref": "#/components/schemas/Problem"
+  "/api/restore":
+    post:
+      summary: Restores a gzipped v1 or v2 backup into the signed-in user's empty
+        ledger
+      tags:
+      - Backup
+      operationId: restoreBackup
+      parameters: []
+      responses:
+        '201':
+          description: the ledger, currency and time zone were restored
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Restore"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Restore"
+        '400':
+          description: invalid gzip or JSON
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: no session
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '409':
+          description: ledger-not-empty or concurrent change
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '413':
+          description: over 4 MB compressed, 32 MiB inflated or 50,000 transactions
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '415':
+          description: only application/gzip accepted
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '422':
+          description: invalid backup
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '429':
+          description: too many attempts
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Seconds to wait before trying again
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+      requestBody:
+        content:
+          application/gzip:
+            schema:
+              type: string
+              format: binary
+        required: true
   "/api/saved_insights":
     get:
       summary: 'Lists the signed-in user''s saved insights: pinned first in pin order,
@@ -2453,7 +2546,7 @@ components:
         version:
           type: integer
           enum:
-          - 1
+          - 2
         exported_at:
           type: string
           format: date-time
@@ -2497,6 +2590,40 @@ components:
       - budgets
       - subscriptions
       - saved_insights
+      additionalProperties: false
+    Restore:
+      type: object
+      properties:
+        counts:
+          type: object
+          properties:
+            tag_groups:
+              type: integer
+            tags:
+              type: integer
+            subscriptions:
+              type: integer
+            transactions:
+              type: integer
+            budgets:
+              type: integer
+            saved_insights:
+              type: integer
+          required:
+          - tag_groups
+          - tags
+          - subscriptions
+          - transactions
+          - budgets
+          - saved_insights
+          additionalProperties: false
+        warnings:
+          type: array
+          items:
+            type: string
+      required:
+      - counts
+      - warnings
       additionalProperties: false
     BackupAccount:
       type: object
@@ -2557,10 +2684,18 @@ components:
           type: integer
         description:
           type: string
-        tag_ids:
+        tag_links:
           type: array
           items:
-            type: integer
+            "$ref": "#/components/schemas/BackupTagLink"
+        charge_due_on:
+          type: string
+          format: date
+          nullable: true
+        advanced_next_charge_to:
+          type: string
+          format: date
+          nullable: true
         subscription_id:
           type: integer
           nullable: true
@@ -2570,8 +2705,10 @@ components:
       - kind
       - amount
       - description
-      - tag_ids
+      - tag_links
       - subscription_id
+      - charge_due_on
+      - advanced_next_charge_to
       additionalProperties: false
     BackupBudget:
       type: object
@@ -2606,6 +2743,10 @@ components:
           type: integer
         cadence:
           "$ref": "#/components/schemas/Cadence"
+        charge_day:
+          type: integer
+          minimum: 1
+          maximum: 31
         next_charge_on:
           type: string
           format: date
@@ -2620,10 +2761,10 @@ components:
           nullable: true
         notes:
           type: string
-        tag_ids:
+        tag_links:
           type: array
           items:
-            type: integer
+            "$ref": "#/components/schemas/BackupTagLink"
       required:
       - id
       - name
@@ -2633,7 +2774,8 @@ components:
       - status
       - cancelled_from
       - notes
-      - tag_ids
+      - tag_links
+      - charge_day
       additionalProperties: false
     BackupSavedInsight:
       type: object
@@ -2643,19 +2785,79 @@ components:
         name:
           type: string
         query:
-          "$ref": "#/components/schemas/InsightPlan"
+          "$ref": "#/components/schemas/BackupPlan"
         broken:
-          type: object
-          additionalProperties: true
+          allOf:
+          - "$ref": "#/components/schemas/BrokenPlan"
           nullable: true
-        pinned:
-          type: boolean
+        pinned_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
       required:
       - id
       - name
       - query
       - broken
-      - pinned
+      - pinned_at
+      - created_at
+      additionalProperties: false
+    BackupTagLink:
+      type: object
+      properties:
+        tag_id:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - tag_id
+      - created_at
+      additionalProperties: false
+    BackupPlan:
+      type: object
+      properties:
+        v:
+          type: integer
+          enum:
+          - 1
+        metric:
+          "$ref": "#/components/schemas/InsightMetric"
+        tag_ids:
+          type: array
+          items:
+            type: integer
+        untagged:
+          type: boolean
+        split:
+          "$ref": "#/components/schemas/InsightSplit"
+        group_id:
+          type: integer
+          nullable: true
+        split_tag_ids:
+          type: array
+          items:
+            type: integer
+        range:
+          "$ref": "#/components/schemas/InsightRange"
+        interval:
+          "$ref": "#/components/schemas/InsightInterval"
+        forecast:
+          type: boolean
+      required:
+      - v
+      - metric
+      - tag_ids
+      - untagged
+      - split
+      - group_id
+      - split_tag_ids
+      - range
+      - interval
+      - forecast
       additionalProperties: false
     Currency:
       type: string

@@ -3,11 +3,11 @@ import { tintedButtonClass } from '@/components/ui/buttonStyles'
 import { hintClass, labelClass } from '@/components/ui/fieldStyles'
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import { sectionTitleClass } from '@/components/ui/textStyles'
+import { RestoreButton } from '@/features/settings/RestoreDialog'
 import { transactionsCsv } from '@/features/settings/transactionsCsv'
 import { useDownload } from '@/features/settings/useDownload'
 
-// Copies of the ledger to keep; there is no import (ADR 0003).
-export function DataSection() {
+export function DataSection({ locked }: { locked: boolean }) {
   const titleId = useId()
   return (
     <section
@@ -19,7 +19,8 @@ export function DataSection() {
           Your data
         </h2>
         <p className="m-0 text-[13px] text-text-muted">
-          Download a copy of your ledger. The app can’t import these files back.
+          Download a copy of your ledger or restore a backup into an empty
+          account.
         </p>
       </div>
       <DownloadRow
@@ -42,6 +43,9 @@ export function DataSection() {
           content: JSON.stringify(backup, null, 2),
         })}
       />
+      <div className="flex border-t border-divider pt-4 max-md:flex-col">
+        <RestoreButton locked={locked} />
+      </div>
     </section>
   )
 }

@@ -50,6 +50,14 @@ class Transaction < ApplicationRecord
   # Postgres text can't hold NUL; refuse it as a field error instead of a 500, as User does for passwords.
   validate { errors.add(:description, "can’t contain a NUL character") if description&.include?("\u0000") }
 
+  # Take the foreign key's own lock early. A restore or currency change that won the lock invalidates this write.
+  # A missing row still reaches the FK, so account deletion gets the usual 401.
+  before_create do
+    seen = [ user.updated_at, user.currency ]
+    current = User.where(id: user_id).lock("FOR KEY SHARE").pick(:updated_at, :currency)
+    raise User::LedgerChanged if current && current != seen
+  end
+
   # A charge from Mark as paid may take its payment back (SubscriptionPayment.take_back!). Returns whether it did.
   def remove!
     return SubscriptionPayment.take_back!(self) if subscription_id

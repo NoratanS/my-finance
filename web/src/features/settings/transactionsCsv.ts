@@ -30,7 +30,7 @@ export function transactionsCsv(backup: Backup) {
   const tagsById = new Map(backup.tags.map((tag) => [tag.id, tag]))
   const rows = backup.transactions.map((transaction) => {
     const tags = aToZ(
-      transaction.tag_ids.flatMap((id) => tagsById.get(id) ?? []),
+      transaction.tag_links.flatMap(({ tag_id }) => tagsById.get(tag_id) ?? []),
     )
     return [
       transaction.date,

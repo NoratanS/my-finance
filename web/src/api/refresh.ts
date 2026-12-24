@@ -29,6 +29,7 @@ const transaction = [
 
 // What each kind of change makes stale, done here or found done elsewhere (a 404, a refusal).
 export const staleAfter = {
+  restore: [...transaction, savedInsightQueries.all()],
   transaction,
   // Mark as paid records a transaction and moves the next charge.
   payment: transaction,
@@ -72,6 +73,7 @@ const transactionRows: Rows[] = [
 
 // Where each kind of change drops a removed record at once, removed here or found gone elsewhere (a 404).
 export const dropAfter: Record<Change, Rows[]> = {
+  restore: [],
   transaction: transactionRows,
   // Undo on Mark as paid deletes the charge.
   payment: transactionRows,

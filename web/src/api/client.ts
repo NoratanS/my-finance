@@ -1,9 +1,22 @@
 import createClient from 'openapi-fetch'
 import type { components, operations, paths } from '@/api/schema'
 
+// OpenAPI describes binary bodies as strings. Fetch sends the bytes unchanged.
+type BinaryRequests<T> = {
+  [K in keyof T]: K extends 'application/gzip'
+    ? ArrayBuffer
+    : BinaryRequests<T[K]>
+}
+
+export const gzipBody = (body: ArrayBuffer) => ({
+  body,
+  headers: { 'Content-Type': 'application/gzip' },
+  bodySerializer: (bytes: ArrayBuffer) => bytes,
+})
+
 // Same origin everywhere (Vite proxy in dev, Vercel rewrite in prod); absolute so Node's fetch parses it in tests.
-// Always JSON, even with no body: the API only takes JSON (its login-CSRF guard).
-export const api = createClient<paths>({
+// Default to JSON even without a body (the login-CSRF guard).
+export const api = createClient<BinaryRequests<paths>>({
   baseUrl: window.location.origin,
   headers: { 'Content-Type': 'application/json' },
 })
@@ -13,7 +26,9 @@ type Problem = components['schemas']['Problem']
 // The JSON body an operation takes, by its operationId.
 export type RequestBody<Op extends keyof operations> = NonNullable<
   operations[Op]['requestBody']
->['content']['application/json']
+>['content'] extends { 'application/json': infer Body }
+  ? Body
+  : never
 
 // A failed API call, so callers can branch on the status (401 → sign in, 429 → wait) and map field errors.
 export class ApiError extends Error {
@@ -32,9 +47,12 @@ export class ApiError extends Error {
 
 // The refusals callers name; status numbers stay in this file.
 export const status = {
+  badRequest: 400,
   unauthorized: 401,
   notFound: 404,
   conflict: 409,
+  tooLarge: 413,
+  unsupportedMediaType: 415,
   unprocessable: 422,
   tooManyRequests: 429,
 } as const

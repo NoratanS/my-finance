@@ -9,6 +9,7 @@ Rails.application.routes.draw do
     resource :password, only: :update
     resource :account, only: %i[ update destroy ]
     resource :backup, only: :show
+    resource :restore, only: :create
     resources :transactions, only: %i[ index create update destroy ]
     resources :transaction_months, only: :index
     resource :dashboard, only: :show

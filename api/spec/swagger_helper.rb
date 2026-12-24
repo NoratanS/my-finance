@@ -43,8 +43,8 @@ RSpec.configure do |config|
             type: :object,
             properties: {
               format: { type: :string, enum: [ "my-finance-backup" ] },
-              version: { type: :integer, enum: [ 1 ] },
-              # ISO 8601 with the user's offset.
+              version: { type: :integer, enum: [ 2 ] },
+              # UTC, microsecond precision.
               exported_at: { type: :string, format: "date-time" },
               # A note for a human reading the file.
               amounts: { type: :string },
@@ -60,6 +60,18 @@ RSpec.configure do |config|
             },
             required: %w[ format version exported_at amounts account tag_groups tags transactions budgets subscriptions saved_insights ],
             additionalProperties: false
+          },
+          Restore: {
+            type: :object,
+            properties: {
+              counts: {
+                type: :object,
+                properties: Backup::COLLECTIONS.index_with { { type: :integer } },
+                required: Backup::COLLECTIONS, additionalProperties: false
+              },
+              warnings: { type: :array, items: { type: :string } }
+            },
+            required: %w[ counts warnings ], additionalProperties: false
           },
           BackupAccount: {
             type: :object,
@@ -93,11 +105,13 @@ RSpec.configure do |config|
               kind: { "$ref" => "#/components/schemas/Kind" },
               amount: { type: :integer },
               description: { type: :string },
-              tag_ids: { type: :array, items: { type: :integer } },
+              tag_links: { type: :array, items: { "$ref" => "#/components/schemas/BackupTagLink" } },
               # The subscription a Mark as paid recorded it from; null when entered by hand.
+              charge_due_on: { type: :string, format: :date, nullable: true },
+              advanced_next_charge_to: { type: :string, format: :date, nullable: true },
               subscription_id: { type: :integer, nullable: true }
             },
-            required: %w[ id date kind amount description tag_ids subscription_id ],
+            required: %w[ id date kind amount description tag_links subscription_id charge_due_on advanced_next_charge_to ],
             additionalProperties: false
           },
           # The limit (amount) in minor units; what was spent isn't kept, the transactions give it.
@@ -121,14 +135,15 @@ RSpec.configure do |config|
               name: { type: :string },
               price: { type: :integer },
               cadence: { "$ref" => "#/components/schemas/Cadence" },
+              charge_day: { type: :integer, minimum: 1, maximum: 31 },
               next_charge_on: { type: :string, format: :date },
               status: { "$ref" => "#/components/schemas/SubscriptionStatus" },
               # The status a cancelled one was cancelled from, for Restore; null otherwise, or when cancelled before it was kept.
               cancelled_from: { type: :string, enum: [ "active", "paused", nil ], nullable: true },
               notes: { type: :string },
-              tag_ids: { type: :array, items: { type: :integer } }
+              tag_links: { type: :array, items: { "$ref" => "#/components/schemas/BackupTagLink" } }
             },
-            required: %w[ id name price cadence next_charge_on status cancelled_from notes tag_ids ],
+            required: %w[ id name price cadence next_charge_on status cancelled_from notes tag_links charge_day ],
             additionalProperties: false
           },
           # The plan, not its results; broken is null unless a tag or group the plan named was deleted.
@@ -137,11 +152,38 @@ RSpec.configure do |config|
             properties: {
               id: { type: :integer },
               name: { type: :string },
-              query: { "$ref" => "#/components/schemas/InsightPlan" },
-              broken: { type: :object, additionalProperties: true, nullable: true },
-              pinned: { type: :boolean }
+              query: { "$ref" => "#/components/schemas/BackupPlan" },
+              broken: { allOf: [ { "$ref" => "#/components/schemas/BrokenPlan" } ], nullable: true },
+              pinned_at: { type: :string, format: "date-time", nullable: true },
+              created_at: { type: :string, format: "date-time" }
             },
-            required: %w[ id name query broken pinned ],
+            required: %w[ id name query broken pinned_at created_at ],
+            additionalProperties: false
+          },
+          BackupTagLink: {
+            type: :object,
+            properties: { tag_id: { type: :integer }, created_at: { type: :string, format: "date-time" } },
+            required: %w[ tag_id created_at ],
+            additionalProperties: false
+          },
+          BackupPlan: {
+            type: :object,
+            properties: {
+              v: { type: :integer, enum: [ Insight::Stored::VERSION ] },
+              metric: { "$ref" => "#/components/schemas/InsightMetric" },
+              tag_ids: { type: :array, items: { type: :integer } },
+              untagged: { type: :boolean },
+              split: { "$ref" => "#/components/schemas/InsightSplit" },
+              # The group split by; null unless split is group.
+              group_id: { type: :integer, nullable: true },
+              # The tags split by, in the order picked; empty unless split is tags.
+              split_tag_ids: { type: :array, items: { type: :integer } },
+              range: { "$ref" => "#/components/schemas/InsightRange" },
+              interval: { "$ref" => "#/components/schemas/InsightInterval" },
+              # GLOSSARY: Forecast. Only with interval month.
+              forecast: { type: :boolean }
+            },
+            required: %w[ v metric tag_ids untagged split group_id split_tag_ids range interval forecast ],
             additionalProperties: false
           },
           Currency: { type: :string, enum: User::CURRENCIES },

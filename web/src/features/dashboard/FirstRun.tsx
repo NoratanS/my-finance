@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { Link } from 'react-router'
 import { primaryButtonClass } from '@/components/ui/buttonStyles'
+import { RestoreButton } from '@/features/settings/RestoreDialog'
 
 export function FirstRun({
   currency,
@@ -43,25 +44,28 @@ export function FirstRun({
         Add something you spent or earned. Your monthly net, budgets and
         insights all build from your transactions.
       </p>
-      <button
-        type="button"
-        onClick={onAdd}
-        className={`${primaryButtonClass} mt-3 inline-flex min-h-12 items-center gap-2 px-6`}
-      >
-        <svg
-          aria-hidden="true"
-          width="14"
-          height="14"
-          viewBox="0 0 14 14"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
+      <div className="mt-3 flex flex-wrap justify-center gap-3 max-md:flex-col">
+        <button
+          type="button"
+          onClick={onAdd}
+          className={`${primaryButtonClass} inline-flex min-h-12 items-center justify-center gap-2 px-6`}
         >
-          <path d="M7 2v10M2 7h10" />
-        </svg>
-        Add transaction
-      </button>
+          <svg
+            aria-hidden="true"
+            width="14"
+            height="14"
+            viewBox="0 0 14 14"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+          >
+            <path d="M7 2v10M2 7h10" />
+          </svg>
+          Add transaction
+        </button>
+        <RestoreButton locked={false} />
+      </div>
       <p className="mt-2 mb-0 text-[13px] text-text-muted">
         Amounts are in {currency}. You can change that in{' '}
         <Link to="/settings" className="font-semibold text-accent no-underline">

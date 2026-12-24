@@ -219,6 +219,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restores a gzipped v1 or v2 backup into the signed-in user's empty ledger */
+        post: operations["restoreBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/saved_insights": {
         parameters: {
             query?: never;
@@ -611,7 +628,7 @@ export interface components {
             /** @enum {string} */
             format: "my-finance-backup";
             /** @enum {integer} */
-            version: 1;
+            version: 2;
             /** Format: date-time */
             exported_at: string;
             amounts: string;
@@ -622,6 +639,17 @@ export interface components {
             budgets: components["schemas"]["BackupBudget"][];
             subscriptions: components["schemas"]["BackupSubscription"][];
             saved_insights: components["schemas"]["BackupSavedInsight"][];
+        };
+        Restore: {
+            counts: {
+                tag_groups: number;
+                tags: number;
+                subscriptions: number;
+                transactions: number;
+                budgets: number;
+                saved_insights: number;
+            };
+            warnings: string[];
         };
         BackupAccount: {
             email: string;
@@ -645,7 +673,11 @@ export interface components {
             kind: components["schemas"]["Kind"];
             amount: number;
             description: string;
-            tag_ids: number[];
+            tag_links: components["schemas"]["BackupTagLink"][];
+            /** Format: date */
+            charge_due_on: string | null;
+            /** Format: date */
+            advanced_next_charge_to: string | null;
             subscription_id: number | null;
         };
         BackupBudget: {
@@ -662,22 +694,42 @@ export interface components {
             name: string;
             price: number;
             cadence: components["schemas"]["Cadence"];
+            charge_day: number;
             /** Format: date */
             next_charge_on: string;
             status: components["schemas"]["SubscriptionStatus"];
             /** @enum {string|null} */
             cancelled_from: "active" | "paused" | null;
             notes: string;
-            tag_ids: number[];
+            tag_links: components["schemas"]["BackupTagLink"][];
         };
         BackupSavedInsight: {
             id: number;
             name: string;
-            query: components["schemas"]["InsightPlan"];
-            broken: {
-                [key: string]: unknown;
-            } | null;
-            pinned: boolean;
+            query: components["schemas"]["BackupPlan"];
+            broken: components["schemas"]["BrokenPlan"] | null;
+            /** Format: date-time */
+            pinned_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        BackupTagLink: {
+            tag_id: number;
+            /** Format: date-time */
+            created_at: string;
+        };
+        BackupPlan: {
+            /** @enum {integer} */
+            v: 1;
+            metric: components["schemas"]["InsightMetric"];
+            tag_ids: number[];
+            untagged: boolean;
+            split: components["schemas"]["InsightSplit"];
+            group_id: number | null;
+            split_tag_ids: number[];
+            range: components["schemas"]["InsightRange"];
+            interval: components["schemas"]["InsightInterval"];
+            forecast: boolean;
         };
         /** @enum {string} */
         Currency: "PLN" | "EUR" | "USD" | "GBP" | "CHF";
@@ -1917,6 +1969,103 @@ export interface operations {
             /** @description no such user, or not the admin */
             404: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    restoreBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/gzip": string;
+            };
+        };
+        responses: {
+            /** @description the ledger, currency and time zone were restored */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Restore"];
+                    "application/problem+json": components["schemas"]["Restore"];
+                };
+            };
+            /** @description invalid gzip or JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description ledger-not-empty or concurrent change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description over 4 MB compressed, 32 MiB inflated or 50,000 transactions */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description only application/gzip accepted */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description invalid backup */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description too many attempts */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {

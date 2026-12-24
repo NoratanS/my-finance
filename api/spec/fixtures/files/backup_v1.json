@@ -1,0 +1,83 @@
+{
+  "format": "my-finance-backup",
+  "version": 1,
+  "exported_at": "2026-12-25T00:16:59+01:00",
+  "amounts": "integer minor units (1/100 of the currency); a transaction’s kind gives its sign",
+  "account": {
+    "email": "legacy@example.org",
+    "currency": "EUR",
+    "time_zone": "Europe/Warsaw"
+  },
+  "tag_groups": [
+    {
+      "id": 100077,
+      "name": "Bills"
+    }
+  ],
+  "tags": [
+    {
+      "id": 100411,
+      "name": "Music",
+      "colour": "mint",
+      "tag_group_id": 100077
+    }
+  ],
+  "transactions": [
+    {
+      "id": 120478,
+      "date": "2025-01-31",
+      "kind": "expense",
+      "amount": 2500,
+      "description": "Monthly music",
+      "subscription_id": 100180,
+      "tag_ids": [
+        100411
+      ]
+    }
+  ],
+  "budgets": [
+    {
+      "id": 100085,
+      "tag_id": 100411,
+      "starts_on": "2025-01-01",
+      "ends_on": "2025-01-31",
+      "amount": 10000
+    }
+  ],
+  "subscriptions": [
+    {
+      "id": 100180,
+      "name": "Monthly music",
+      "price": 2500,
+      "cadence": "monthly",
+      "next_charge_on": "2025-02-28",
+      "status": "active",
+      "cancelled_from": null,
+      "notes": "",
+      "tag_ids": [
+        100411
+      ]
+    }
+  ],
+  "saved_insights": [
+    {
+      "id": 100136,
+      "name": "Music",
+      "query": {
+        "range": "last_3_months",
+        "split": "none",
+        "metric": "spend",
+        "tag_ids": [
+          100411
+        ],
+        "forecast": false,
+        "group_id": null,
+        "interval": "total",
+        "untagged": false,
+        "split_tag_ids": []
+      },
+      "broken": null,
+      "pinned": true
+    }
+  ]
+}

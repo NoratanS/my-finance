@@ -32,6 +32,7 @@
 - **Forecast** — the average of the last three full months before this one, repeated for each of the next three; per split row. Fewer months when the ledger is younger (none before the first transaction's month), none before one full month. Per month only; never part of a total.
 - **Saved insight** — a named insight; can be pinned to the dashboard. Up to 50, up to 4 pinned.
 - **Report** — a PDF of selected saved insights, in their saved ranges or one range chosen for the download. The saved plans stay unchanged.
-- **Backup** — a JSON file of everything a user entered (transactions, tags and groups, budgets, subscriptions and saved insights), downloaded from Settings; the app can't import it. `GET /api/backup` is the one read both downloads are built from.
+- **Backup** — a JSON file of everything a user entered (transactions, tags and groups, budgets, subscriptions and saved insights), including currency and time zone. `GET /api/backup` provides version 2 for both Settings downloads.
+- **Restore backup** — `POST /api/restore` loads a gzipped backup into an empty ledger, keeping the destination login. Version 1 files give warnings about missing payment history, billing anchors and ordering.
 - **Transactions CSV** — every transaction, one row each, for a spreadsheet; built in the browser from the backup.
 - **Delete account** — removes the user and the whole ledger (and the invites naming their email) after the current password, from Settings; the admin can't. `DELETE /api/account`. The email can be invited again.

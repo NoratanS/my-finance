@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import type { components } from '@/api/schema'
+import { emptyBackup } from '@/test/emptyBackup'
 import { server } from '@/test/server'
 import { renderApp } from '@/test/renderApp'
 import { type Problem, type Session, signedInAs } from '@/test/sessionHandlers'
@@ -881,25 +882,6 @@ test('a second reset link for the same user replaces the first', async () => {
   })
 })
 
-const emptyBackup: Backup = {
-  format: 'my-finance-backup',
-  version: 1,
-  exported_at: '2026-12-06T00:30:00+01:00',
-  amounts:
-    'integer minor units (1/100 of the currency); a transaction’s kind gives its sign',
-  account: {
-    email: 'marta@example.com',
-    currency: 'PLN',
-    time_zone: 'Europe/Warsaw',
-  },
-  tag_groups: [],
-  tags: [],
-  transactions: [],
-  budgets: [],
-  subscriptions: [],
-  saved_insights: [],
-}
-
 const backup = () =>
   http.get('/api/backup', () => HttpResponse.json<Backup>(emptyBackup))
 
@@ -915,7 +897,7 @@ test('downloading the CSV says it is being prepared, busy, until the backup arri
 
   const data = await screen.findByRole('region', { name: 'Your data' })
   expect(data).toHaveTextContent(
-    'Download a copy of your ledger. The app can’t import these files back.',
+    'Download a copy of your ledger or restore a backup into an empty account.',
   )
   await user.click(within(data).getByRole('button', { name: 'Download CSV' }))
 
