@@ -11,3 +11,9 @@ Owner's ask and rules: `BRIEF.md`. Owner is asleep: decide, log in `experiment/D
 ## Next
 - Decide on the plans → slices in `slices/` → build lanes → review → merge → walkthrough → morning report.
 ## Merged
+
+## Plan (00:25)
+Running: a N-01 backup v2 + restore API · b N-02 write integrity · c N-03 report PDF · d N-04 safety rails · e N-05 investments API.
+Queue, start when its blocker is merged and a lane is free: N-06 session/nav · N-07 transactions · N-10 tags · N-09 subscriptions (after N-02) · N-08 insights (after N-03) · N-11 restore UI (after N-01) · N-12 investments UI (after N-05, N-06) · N-13 AI import API (after N-05) · N-14 import UI (after N-12, N-13).
+Prompts for N-06 on hold the placeholder LANE: `sed 's/lane-env LANE/lane-env <x>/'` when starting. After N-01 and N-05 meet: investment tables join backup, restore and the coverage registry (own slice, N-15).
+Each lane result: Claude reads the diff, a fresh Codex reviews it, fixes, commit, merge-slice.
