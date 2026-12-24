@@ -519,7 +519,7 @@ RSpec.configure do |config|
           # Whole calendar months ending with this one in the user's time zone; all_time starts at the first transaction's month.
           InsightRange: { type: :string, enum: Insight::RANGES },
           InsightInterval: { type: :string, enum: Insight::INTERVALS },
-          # Nothing, a row per tag of one tag group, or a row per tag picked; each plus the rest.
+          # Nothing, a row per tag of one tag group, a row per tag picked, or a row per tag the user has; each plus the rest.
           InsightSplit: { type: :string, enum: Insight::SPLITS },
           # The plan answered, every key filled in, defaults included.
           InsightPlan: {

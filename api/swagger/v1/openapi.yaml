@@ -437,7 +437,8 @@ paths:
         schema:
           "$ref": "#/components/schemas/InsightSplit"
         description: none when absent; group gives a series per tag of group_id with
-          anything in range, then the rest; with untagged it is a 400
+          anything in range, all_tags one per tag of the user's, then the rest; with
+          untagged it is a 400
       - name: group_id
         in: query
         required: false
@@ -3274,6 +3275,7 @@ components:
       - none
       - group
       - tags
+      - all_tags
     InsightPlan:
       type: object
       properties:

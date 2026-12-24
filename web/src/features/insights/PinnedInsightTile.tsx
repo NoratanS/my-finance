@@ -193,7 +193,7 @@ function TileAnswer({
           series={series}
           total={total}
           names={names}
-          colours={plan.split === 'tags' ? seriesColours(series) : undefined}
+          colours={plan.split === 'group' ? undefined : seriesColours(series)}
           shares={false}
           format={format}
           compact

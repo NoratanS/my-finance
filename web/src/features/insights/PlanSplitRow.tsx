@@ -12,8 +12,8 @@ type Tag = components['schemas']['Tag']
 type Group = { id: number; name: string }
 type Split = Pick<InsightPlan, 'split' | 'group_id' | 'split_tag_ids'>
 
-// The Plan's Split by controls: Nothing, Tag group (its select, its tags as chips and a way to edit it) or Tags I pick
-// (a picker of up to 8, counted). Untagged transactions carry no tag to split by, so Untagged only holds it at Nothing
+// The Plan's Split by controls: Nothing, Tag group (its select, its tags as chips and a way to edit it), Tags I pick
+// (a picker of up to 8, counted) or All tags (however many, new ones included). Untagged transactions carry no tag to split by, so Untagged only holds it at Nothing
 // (grilling 18); with no group or no tag there is nothing to pick (grilling 72, 73). Picks are kept while another
 // split is tried, and sent only with Tags I pick.
 export function PlanSplitRow({
@@ -41,13 +41,18 @@ export function PlanSplitRow({
       off: untagged || groups.length === 0,
     },
     { label: 'Tags I pick', split: 'tags', off: untagged || tags.length === 0 },
+    {
+      label: 'All tags',
+      split: 'all_tags',
+      off: untagged || tags.length === 0,
+    },
   ] as const
   return (
     <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-2.5">
       <div
         role="group"
         aria-label="Split by"
-        className="inline-flex flex-wrap self-start rounded-xl bg-surface-2 p-[3px] max-md:grid max-md:w-full max-md:grid-cols-3"
+        className="inline-flex flex-wrap self-start rounded-xl bg-surface-2 p-[3px] max-md:grid max-md:w-full max-md:grid-cols-2"
       >
         {options.map(({ label, split, off }) => (
           <button
@@ -118,6 +123,12 @@ export function PlanSplitRow({
             Edit group
           </Link>
         </div>
+      )}
+      {value.split === 'all_tags' && (
+        <span className="text-[13px] text-text-muted">
+          Each tag used in this range gets its own row. Tags you add later join
+          in.
+        </span>
       )}
       {value.split === 'tags' && (
         <div className="relative flex flex-wrap items-center gap-2">

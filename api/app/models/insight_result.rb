@@ -39,7 +39,7 @@ class InsightResult
   # from any history, the three months after this one.
   def periods = buckets.map { it.merge(forecast: false) } + forecast_periods
 
-  # Unsplit: one series holding everything that matched. Split: a series per split tag (a group's only when anything in range carries it,
+  # Unsplit: one series holding everything that matched. Split: a series per split tag (a picked one always, another only when anything in range carries it,
   # or it has a forecast), by total, largest first, then A–Z, and last the rest, carrying none of them; a transaction counts in full
   # in every series whose tag it carries.
   def series
@@ -98,7 +98,7 @@ class InsightResult
         .map { |tag, _| split_series("tag", tag, tag[:id]) }
     end
 
-    # A group tag with nothing in range and no forecast is left out; a picked one stays, at 0, as it was asked for (grilling 13).
+    # A tag not picked by hand with nothing in range and no forecast is left out; a picked one stays, at 0, as it was asked for (grilling 13).
     def kept?(tag_id) = @insight.split == "tags" || split_sums.key?([ tag_id, nil ]) || forecast?(tag_id)
 
     # The rest row shows unless it is 0 (grilling 13) in every period, with no forecast (grilling 32). Net that cancels out

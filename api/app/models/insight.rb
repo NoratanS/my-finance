@@ -16,8 +16,8 @@ class Insight
   METRICS = %w[ spend income net ].freeze
   RANGES = %w[ this_month last_3_months last_6_months last_12_months year_to_date all_time ].freeze
   INTERVALS = %w[ total day week month quarter year ].freeze
-  # Nothing, a row per tag of one tag group, or a row per tag picked.
-  SPLITS = %w[ none group tags ].freeze
+  # Nothing, a row per tag of one tag group, a row per tag picked, or a row per tag the user has.
+  SPLITS = %w[ none group tags all_tags ].freeze
   # As many as there are tag colours, so picked series can always differ.
   MAX_SPLIT_TAGS = Tag::COLOURS.size
   DEFAULTS = { metric: "spend", tag_ids: [], untagged: false, split: "none", group_id: nil, split_tag_ids: [], range: "last_3_months", interval: "total", forecast: false }.freeze

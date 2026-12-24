@@ -101,7 +101,7 @@ test('the Split by row picks a group, shows its tags, and links to edit it', asy
     within(split)
       .getAllByRole('button')
       .map((button) => button.textContent),
-  ).toEqual(['Nothing', 'Tag group', 'Tags I pick'])
+  ).toEqual(['Nothing', 'Tag group', 'Tags I pick', 'All tags'])
   expect(
     within(plan()).queryByRole('combobox', { name: 'Tag group' }),
   ).not.toBeInTheDocument()
@@ -390,4 +390,51 @@ test('a grouped chart shows a column’s value on focus, stepping with the arrow
   // Each column's own label, hidden in CSS while its slot is narrow.
   await user.hover(within(chart).getByText('0'))
   expect(tip()).toHaveTextContent('Sep 2026 · Żabka: 0')
+})
+
+test('All tags splits by every tag with nothing to pick, the untagged last, and the address keeps it', async () => {
+  const insight = insightAnswered(({ split }) =>
+    split === 'all_tags'
+      ? {
+          total: 10_000,
+          transaction_count: 3,
+          overlap_count: 1,
+          series: [
+            seriesOf({ id: 21, name: 'Lidl', colour: 'sky' }, 7_000),
+            seriesOf({ id: 7, name: 'Food', colour: null }, 4_000),
+            seriesOf(null, 1_000),
+          ],
+        }
+      : {},
+  )
+  server.use(
+    signedInAs(),
+    tagsListed([tag(7, 'Food'), tag(21, 'Lidl', { colour: 'sky' })]),
+    insight.handler,
+  )
+  const { user, router } = renderApp('/insights')
+  await user.click(await screen.findByRole('button', { name: 'All tags' }))
+  const plan = screen.getByRole('region', { name: 'Plan' })
+  expect(
+    within(plan).getByText('Spend · split by all tags · last 3 months'),
+  ).toBeInTheDocument()
+  await user.click(within(plan).getByRole('button', { name: 'Run' }))
+
+  const result = screen.getByRole('region', { name: 'Result' })
+  expect(
+    await within(result).findByRole('heading', { name: 'Spend by tag' }),
+  ).toBeInTheDocument()
+  expect(router.state.location.search).toBe('?split=all_tags')
+  expect(
+    within(result)
+      .getAllByRole('listitem')
+      .map((row) => row.textContent),
+  ).toEqual([
+    'Lidl70,00 PLN · 70%',
+    'Food40,00 PLN · 40%',
+    'Untagged10,00 PLN · 10%',
+  ])
+  expect(result).toHaveTextContent(
+    '1 transaction here carries two or more tags, so it counts in each of those rows and the rows add up to more than the total.',
+  )
 })

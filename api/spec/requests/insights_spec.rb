@@ -19,7 +19,7 @@ RSpec.describe "Insights", type: :request do
                 description: "total when absent; otherwise one period per day, ISO week, month, calendar quarter or year, zero-filled and clipped to the range; " \
                              "day and week with all_time are a 400"
       parameter name: :split, in: :query, required: false, schema: { "$ref" => "#/components/schemas/InsightSplit" },
-                description: "none when absent; group gives a series per tag of group_id with anything in range, then the rest; with untagged it is a 400"
+                description: "none when absent; group gives a series per tag of group_id with anything in range, all_tags one per tag of the user's, then the rest; with untagged it is a 400"
       parameter name: :group_id, in: :query, required: false, schema: { type: :integer },
                 description: "The tag group to split by, only with split=group; another user's or a gone group is a 404 tag-group-not-found"
       parameter name: "split_tag_ids[]", in: :query, required: false, schema: { type: :array, items: { type: :integer }, minItems: 1, maxItems: Insight::MAX_SPLIT_TAGS },
@@ -470,6 +470,59 @@ RSpec.describe "Insights", type: :request do
       get "/api/insight", params: { split: "group", group_id: shops.id }
 
       expect(response.parsed_body["series"].map { it.values_at("kind", "total") }).to eq([ [ "tag", 100 ] ])
+    end
+  end
+
+  describe "GET /api/insight split by all tags" do
+    it "gives every tag in range a row, past the 8 a pick may hold" do
+      travel_to Time.utc(2026, 10, 20, 12)
+      marta = create(:user, password: "correct horse battery")
+      tags = (1..10).map { create(:tag, user: marta, name: "Tag #{it}") }
+      tags.each.with_index(1) { |tag, index| create(:transaction, user: marta, amount: index * 100, tags: [ tag ]) }
+      sign_in_as marta, password: "correct horse battery"
+
+      get "/api/insight", params: { split: "all_tags" }
+
+      expect(response.parsed_body["series"].map { [ it.dig("tag", "name"), it["total"] ] }).to eq((1..10).map { [ "Tag #{it}", it * 100 ] }.reverse)
+    end
+
+    it "leaves out a tag with nothing in range, puts the untagged last, and counts what carries two once in the total" do
+      marta = create(:user, password: "correct horse battery")
+      food, party, _unused = %w[ Food Party Unused ].map { create(:tag, user: marta, name: it) }
+      [ [ 50, [ food, party ] ], [ 100, [ food ] ], [ 30, [] ] ].each { |amount, tags| create(:transaction, user: marta, amount:, tags:) }
+      create(:transaction, amount: 9_900, tags: [ create(:tag, name: "Food") ])
+      sign_in_as marta, password: "correct horse battery"
+
+      get "/api/insight", params: { split: "all_tags" }
+
+      body = response.parsed_body
+      expect([ body.values_at("total", "overlap_count"), body["series"].map { [ it.dig("tag", "name"), it["total"] ] } ])
+        .to eq([ [ 180, 1 ], [ [ "Food", 150 ], [ "Party", 50 ], [ nil, 30 ] ] ])
+    end
+
+    it "holds a tag created after it was asked first" do
+      marta = create(:user, password: "correct horse battery")
+      create(:transaction, user: marta, amount: 450)
+      sign_in_as marta, password: "correct horse battery"
+      before = get("/api/insight", params: { split: "all_tags" }) && response.parsed_body["series"].pluck("kind")
+
+      create(:transaction, user: marta, amount: 100, tags: [ create(:tag, user: marta) ])
+      get "/api/insight", params: { split: "all_tags" }
+
+      expect([ before, response.parsed_body["series"].pluck("kind") ]).to eq([ [ "rest" ], %w[ tag rest ] ])
+    end
+
+    it "refuses another split's fields and untagged, and another user's filter tag, with or without tags of the user's own" do
+      marta = create(:user, password: "correct horse battery")
+      foreign = create(:tag)
+      sign_in_as marta, password: "correct horse battery"
+      ask = ->(query) { get("/api/insight?split=all_tags&#{query}") && response.status }
+
+      without_tags = ask.call("tag_ids[]=#{foreign.id}")
+      mine = create(:tag, user: marta)
+
+      expect([ without_tags, *[ "tag_ids[]=#{foreign.id}", "group_id=1", "split_tag_ids[]=#{mine.id}", "untagged=true", "tag_ids[]=#{mine.id}" ].map(&ask) ])
+        .to eq([ 404, 404, 400, 400, 400, 200 ])
     end
   end
 

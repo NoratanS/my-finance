@@ -145,7 +145,9 @@ export function BrokenPlanAlert({
           : group
             ? [<DeadChip key="group">Group {group.name} · deleted</DeadChip>]
             : []
-        : []
+        : plan.split === 'all_tags'
+          ? [<LiveChip key="all" name="All tags" />]
+          : []
 
   return (
     <section aria-labelledby={titleId} className={`${insightCardClass} gap-4`}>

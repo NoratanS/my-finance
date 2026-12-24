@@ -112,7 +112,10 @@ export function ColumnChart({
           className="m-0 mb-6 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-[13px] text-text-muted"
         >
           {names.map((name, index) => (
-            <li key={name} className="inline-flex items-center gap-2">
+            <li
+              key={series[index]?.tag?.id ?? 'rest'}
+              className="inline-flex items-center gap-2"
+            >
               <span
                 className="size-2 flex-none rounded-full"
                 style={{ backgroundColor: colours[index] }}

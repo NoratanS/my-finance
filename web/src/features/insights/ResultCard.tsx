@@ -174,8 +174,8 @@ function Answer({
           series={series}
           total={total}
           names={names}
-          // Picked tags are told apart by colour (grilling 17); a group's rows share the accent.
-          colours={plan.split === 'tags' ? seriesColours(series) : undefined}
+          // Picked tags, and all of them, are told apart by colour (grilling 17); a group's rows share the accent.
+          colours={plan.split === 'group' ? undefined : seriesColours(series)}
           shares={plan.metric !== 'net'}
           format={format}
         />

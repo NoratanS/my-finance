@@ -83,6 +83,8 @@ export function readPlan(
     !untagged && params.get('split') === 'tags'
       ? knownIds(params, 'split_tag_ids', tagIds, splitTagLimit)
       : []
+  const allTags =
+    !untagged && tagIds.length > 0 && params.get('split') === 'all_tags'
   const interval = fitInterval(
     range,
     pick(
@@ -100,7 +102,13 @@ export function readPlan(
     tag_ids,
     untagged,
     split:
-      group_id !== null ? 'group' : split_tag_ids.length > 0 ? 'tags' : 'none',
+      group_id !== null
+        ? 'group'
+        : split_tag_ids.length > 0
+          ? 'tags'
+          : allTags
+            ? 'all_tags'
+            : 'none',
     group_id,
     split_tag_ids,
     range,
@@ -129,6 +137,7 @@ function planEntries({
       group_id !== null && { split, group_id: String(group_id) }),
     ...(split === 'tags' &&
       split_tag_ids.length > 0 && { split, split_tag_ids }),
+    ...(split === 'all_tags' && { split }),
     ...(range !== defaultPlan.range && { range }),
     ...(interval !== defaultPlan.interval && { interval }),
     ...(forecast && { forecast: 'true' as const }),
@@ -136,7 +145,7 @@ function planEntries({
 }
 
 // The address: ?metric=income&range=last_12_months, ?tag_ids=3&tag_ids=7&split=group&group_id=2,
-// ?split=tags&split_tag_ids=4&split_tag_ids=2; the default plan is bare.
+// ?split=tags&split_tag_ids=4&split_tag_ids=2, ?split=all_tags; the default plan is bare.
 export function planSearch(plan: InsightPlan) {
   const { tag_ids, split_tag_ids, ...rest } = planEntries(plan)
   const search = new URLSearchParams(rest)

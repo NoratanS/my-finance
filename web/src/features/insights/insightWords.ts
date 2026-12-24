@@ -89,7 +89,7 @@ const pickedNames = (plan: Plan, tags: readonly NamedTag[]) =>
       )
     : []
 
-// What the split adds to a title: " by Shops", ": Lidl vs Biedronka", or nothing.
+// What the split adds to a title: " by Shops", " by tag", ": Lidl vs Biedronka", or nothing.
 function splitTitle(
   plan: Plan,
   tags: readonly NamedTag[],
@@ -97,6 +97,7 @@ function splitTitle(
 ) {
   const group = splitGroupName(plan, groups)
   if (group) return ` by ${group}`
+  if (plan.split === 'all_tags') return ' by tag'
   const picked = pickedNames(plan, tags)
   return picked.length > 0 ? `: ${picked.join(' vs ')}` : ''
 }
@@ -151,7 +152,9 @@ export function formerTitle(
 export const restName = (plan: Plan, groups: readonly NamedTag[]) =>
   plan.split === 'tags'
     ? 'None of these'
-    : `No ${splitGroupName(plan, groups) ?? 'group'} tag`
+    : plan.split === 'all_tags'
+      ? 'Untagged'
+      : `No ${splitGroupName(plan, groups) ?? 'group'} tag`
 
 // A split row's name: its tag's, or the rest's.
 export const seriesName = (series: Series, rest: string) =>
@@ -224,6 +227,8 @@ export function splitNote(
 ) {
   const group = splitGroupName(plan, groups)
   if (group) return overlapNote(plan, tags, `${group} tags`, overlaps)
+  if (plan.split === 'all_tags')
+    return overlapNote(plan, tags, 'tags', overlaps)
   if (plan.split !== 'tags') return undefined
   const picked = plan.split_tag_ids.length
   const sentences = [
@@ -253,7 +258,9 @@ export function insightSummary(
     ? ` · split by ${group}`
     : plan.split === 'tags'
       ? ' · split by tags I pick'
-      : ''
+      : plan.split === 'all_tags'
+        ? ' · split by all tags'
+        : ''
   const per =
     plan.interval === 'total'
       ? ''
@@ -365,10 +372,10 @@ export function chartLabel(
   groups: readonly NamedTag[] = [],
 ) {
   const adverb = intervalOf(plan.interval)?.adverb ?? ''
-  // Picked tags are named with their values, so only a group joins the subject.
-  const group = splitGroupName(plan, groups)
+  // Picked tags are named with their values, so only a group, or all tags, joins the subject.
+  const by = plan.split === 'all_tags' ? 'tag' : splitGroupName(plan, groups)
   const rest = restName(plan, groups)
-  const subject = `${adverb.charAt(0).toUpperCase()}${adverb.slice(1)} ${metricLabel(plan.metric).toLowerCase()}${taggedWords(plan, tags)}${group ? ` by ${group}` : ''}`
+  const subject = `${adverb.charAt(0).toUpperCase()}${adverb.slice(1)} ${metricLabel(plan.metric).toLowerCase()}${taggedWords(plan, tags)}${by ? ` by ${by}` : ''}`
   const values = series.map((each) => {
     const named = each.kind === 'all' ? '' : `${seriesName(each, rest)}: `
     const spoken = periods.flatMap((period, at) =>

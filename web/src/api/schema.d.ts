@@ -886,7 +886,7 @@ export interface components {
         /** @enum {string} */
         InsightInterval: "total" | "day" | "week" | "month" | "quarter" | "year";
         /** @enum {string} */
-        InsightSplit: "none" | "group" | "tags";
+        InsightSplit: "none" | "group" | "tags" | "all_tags";
         InsightPlan: {
             metric: components["schemas"]["InsightMetric"];
             tag_ids: number[];
@@ -1502,7 +1502,7 @@ export interface operations {
                 range?: components["schemas"]["InsightRange"];
                 /** @description total when absent; otherwise one period per day, ISO week, month, calendar quarter or year, zero-filled and clipped to the range; day and week with all_time are a 400 */
                 interval?: components["schemas"]["InsightInterval"];
-                /** @description none when absent; group gives a series per tag of group_id with anything in range, then the rest; with untagged it is a 400 */
+                /** @description none when absent; group gives a series per tag of group_id with anything in range, all_tags one per tag of the user's, then the rest; with untagged it is a 400 */
                 split?: components["schemas"]["InsightSplit"];
                 /** @description The tag group to split by, only with split=group; another user's or a gone group is a 404 tag-group-not-found */
                 group_id?: number;

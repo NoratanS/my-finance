@@ -14,6 +14,7 @@ class InsightSplitTags
       []
     in "group" then group_tags
     in "tags" then picked_tags
+    in "all_tags" then all_tags
     end
   end
 
@@ -34,6 +35,14 @@ class InsightSplitTags
       raise Tag::NotFound if rows.size < @insight.split_tag_ids.size
 
       refuse_foreign_tags(rows.first.first)
+      rows.map { |_, id, name, colour| { id:, name:, colour: } }
+    end
+
+    # Every tag the user has, read at each run so a new tag counts from the next one. No row carries no count, but a user
+    # with no tags owns none of the filter's either.
+    def all_tags
+      rows = in_polish_order(@user.tags).pluck(owned_tag_count, :id, :name, :colour)
+      refuse_foreign_tags(rows.first&.first || 0)
       rows.map { |_, id, name, colour| { id:, name:, colour: } }
     end
 
