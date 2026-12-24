@@ -138,3 +138,15 @@ test('a blank description is an empty cell', () => {
 
   expect(csv).toContain('2026-10-08,Expense,-23.99,PLN,,\r\n')
 })
+
+test('a formula after a semicolon is guarded too, as a spreadsheet splitting on ; would start a cell there', () => {
+  const csv = transactionsCsv(
+    ledger(
+      [{ description: 'lunch;=1+1; @SUM(A1);plain', tag_ids: [1, 2] }],
+      [tag(1, '-B'), tag(2, '+A')],
+    ),
+  )
+
+  expect(csv).toContain("lunch;'=1+1;' @SUM(A1);plain")
+  expect(csv).toContain("'-B;' +A")
+})

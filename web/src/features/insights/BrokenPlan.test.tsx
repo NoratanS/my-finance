@@ -457,3 +457,43 @@ test('a starter picked while a broken insight is open leaves it and fills the pl
   )
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
+
+test('a held tag fix whose tag is then deleted elsewhere starts over from the tags', async () => {
+  const { user } = openBroken(
+    savedInsight(7, 'Party by shop', {
+      query: planOf({ split: 'group' }),
+      broken: { tags: ['Party'], group: { name: 'Shops', tag_ids: [11] } },
+    }),
+  )
+  await brokenCard('Party by shop')
+  await user.click(
+    within(fixAlert()).getByRole('button', { name: 'Choose another tag' }),
+  )
+  await user.click(screen.getByRole('option', { name: 'Alcohol' }))
+  await waitFor(() => {
+    expect(fixAlert()).toHaveTextContent('The group “Shops” no longer exists')
+  })
+  server.use(
+    http.patch('/api/saved_insights/:id', () =>
+      HttpResponse.json(
+        {
+          type: 'tag-not-found',
+          title: 'A tag was deleted elsewhere',
+          status: 404,
+        },
+        {
+          status: 404,
+          headers: { 'Content-Type': 'application/problem+json' },
+        },
+      ),
+    ),
+  )
+
+  await user.click(
+    within(fixAlert()).getByRole('button', { name: 'Split by this tag' }),
+  )
+
+  expect(
+    await screen.findByRole('button', { name: 'Choose another tag' }),
+  ).toBeInTheDocument()
+})

@@ -9,6 +9,7 @@ import { tintedButtonClass } from '@/components/ui/buttonStyles'
 import { errorClass, fieldClass } from '@/components/ui/fieldStyles'
 import { sectionTitleClass } from '@/components/ui/textStyles'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
+import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { useSaveInsight } from '@/features/insights/useSaveInsight'
 
 type InsightPlan = components['schemas']['InsightPlan']
@@ -72,9 +73,9 @@ export function SaveInsightForm({
   const errorId = `${nameId}-error`
 
   const saving = saveInsight.isPending
+  const saveOnce = useOneAtATime(saveInsight.mutateAsync)
   const onSubmit = ({ name }: z.output<typeof saveSchema>) => {
-    if (saving) return
-    saveInsight.mutate(
+    saveOnce(
       { name, query: plan },
       {
         onSuccess: (saved) => {

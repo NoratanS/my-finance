@@ -1,10 +1,12 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { isTagNotFound } from '@/api/client'
 import type { components } from '@/api/schema'
 import {
   ghostButtonClass,
   tintedButtonClass,
 } from '@/components/ui/buttonStyles'
 import { RetryAlert } from '@/components/ui/RetryAlert'
+import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { sectionTitleClass } from '@/components/ui/textStyles'
 import { splitTagLimit } from '@/features/insights/insightAddress'
 import { formerTitle, insightTitle } from '@/features/insights/insightWords'
@@ -61,6 +63,7 @@ export function BrokenPlanAlert({
   onFixed: () => void
 }) {
   const fix = useFixSavedInsight(onFixed)
+  const fixOnce = useOneAtATime(fix.mutateAsync)
   // The tags part, fixed and held while the group part is still to fix.
   const [held, setHeld] = useState<InsightPlan>()
   const [choosing, setChoosing] = useState<'tag' | 'group'>()
@@ -95,13 +98,21 @@ export function BrokenPlanAlert({
     if (part === 'tags' && group) setHeld(next)
     // A name the page gave it follows the fixed plan; a name of the user's own stays.
     else
-      fix.mutate({
-        id: saved.id,
-        query: next,
-        ...(saved.name === formerTitle(saved.query, broken, tags, groups) && {
-          name: insightTitle(next, tags, groups),
-        }),
-      })
+      fixOnce(
+        {
+          id: saved.id,
+          query: next,
+          ...(saved.name === formerTitle(saved.query, broken, tags, groups) && {
+            name: insightTitle(next, tags, groups),
+          }),
+        },
+        {
+          // A tag of the held part is gone too, and every fix would name it: start over from the tags.
+          onError: (error) => {
+            if (isTagNotFound(error)) setHeld(undefined)
+          },
+        },
+      )
   }
   const named = (ids: readonly number[]) =>
     ids.flatMap((id) => tags.filter((tag) => tag.id === id))
@@ -274,7 +285,7 @@ export function BrokenPlanAlert({
       {fix.isError && (
         <RetryAlert
           onRetry={() => {
-            fix.mutate(fix.variables)
+            fixOnce(fix.variables)
           }}
         >
           Couldn’t save the fix.

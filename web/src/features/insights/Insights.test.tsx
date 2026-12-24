@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import {
   dayPeriods,
@@ -581,4 +581,48 @@ test('a figure of 12 digits or more steps down a size on a phone', async () => {
   expect(
     within(result()).getByText('999 999 999,99').parentElement,
   ).toHaveClass('max-md:text-3xl')
+})
+
+test('Back after running a starter leaves the starter behind: the Plan is the address’s again', async () => {
+  server.use(signedInAs(), tagsListed([food]), insightAnswered().handler)
+  const { user, router } = renderApp('/insights')
+  const metric = (name: string) =>
+    within(screen.getByRole('region', { name: 'Plan' })).getByRole('button', {
+      name,
+    })
+  await user.click(
+    await screen.findByRole('button', { name: /Income vs spending/ }),
+  )
+  expect(metric('Net')).toHaveAttribute('aria-pressed', 'true')
+  await user.click(
+    within(screen.getByRole('region', { name: 'Plan' })).getByRole('button', {
+      name: 'Run',
+    }),
+  )
+  await waitFor(() => {
+    expect(router.state.location.search).toContain('metric=net')
+  })
+
+  await act(() => router.navigate(-1))
+
+  await waitFor(() => {
+    expect(metric('Spend')).toHaveAttribute('aria-pressed', 'true')
+  })
+})
+
+test('the line about a deleted tag goes once another address opens', async () => {
+  server.use(signedInAs(), tagsListed([food]), insightAnswered().handler)
+  const { router } = renderApp('/insights?tag_ids=999')
+  const line = 'A tag in this link no longer exists, so it was left out.'
+  expect(await screen.findByText(line)).toBeInTheDocument()
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('')
+  })
+  expect(screen.getByText(line)).toBeInTheDocument()
+
+  await act(() => router.navigate('/insights?tag_ids=7'))
+
+  await waitFor(() => {
+    expect(screen.queryByText(line)).not.toBeInTheDocument()
+  })
 })

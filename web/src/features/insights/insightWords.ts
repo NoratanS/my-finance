@@ -157,7 +157,8 @@ export const restName = (plan: Plan, groups: readonly NamedTag[]) =>
 export const seriesName = (series: Series, rest: string) =>
   series.tag?.name ?? rest
 
-// Why the rows may add up to more than the total (grilling 9), of "Shops tags" or "of the picked tags":
+// Why the rows may not add up to the total (grilling 9): to more of it, or for Net either way, as a doubled expense
+// lowers them. Of "Shops tags" or "of the picked tags":
 // "Food transaction" with one filter tag, else "transaction".
 export function overlapNote(
   plan: Plan,
@@ -170,9 +171,13 @@ export function overlapNote(
     names.length === 1 ? `${names[0] ?? ''} transaction` : 'transaction'
   if (overlaps === 0)
     return `The rows add up to the total: no ${noun} here carries two ${splitTags}.`
+  const miss =
+    plan.metric === 'net'
+      ? 'the rows don’t add up to the total'
+      : 'the rows add up to more than the total'
   return overlaps === 1
-    ? `1 ${noun} here carries two or more ${splitTags}, so it counts in each of those rows and the rows add up to more than the total.`
-    : `${String(overlaps)} ${noun}s here carry two or more ${splitTags}, so they count in each of those rows and the rows add up to more than the total.`
+    ? `1 ${noun} here carries two or more ${splitTags}, so it counts in each of those rows and ${miss}.`
+    : `${String(overlaps)} ${noun}s here carry two or more ${splitTags}, so they count in each of those rows and ${miss}.`
 }
 
 const metricNouns: Record<Plan['metric'], string> = {

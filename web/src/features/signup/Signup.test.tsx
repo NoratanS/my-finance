@@ -378,3 +378,25 @@ test('too many attempts with no wait to go by says so and leaves the button on',
   )
   expect(screen.getByRole('button', { name: 'Create account' })).toBeEnabled()
 })
+
+test('a failed background check of the invite keeps the form and what was typed', async () => {
+  server.use(signedOut(), invite())
+  const { user, queryClient } = renderApp('/signup/piotrs-token')
+  await user.type(
+    await screen.findByLabelText('Password'),
+    'a long and quiet evening',
+  )
+
+  server.use(
+    http.get('/api/signup', () => new HttpResponse(null, { status: 503 })),
+  )
+  // The cache tells its screens a tick after the answer.
+  await act(async () => {
+    await queryClient.refetchQueries()
+    await delay(20)
+  })
+
+  expect(screen.getByLabelText('Password')).toHaveValue(
+    'a long and quiet evening',
+  )
+})

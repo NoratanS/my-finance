@@ -26,6 +26,8 @@ export function useSessionMutation<Variables>(
   return useMutation({
     mutationFn: send,
     onSuccess: (session) => {
+      // Another user's ledger may be cached from before. Only what no screen shows: the page signing in still reads its own.
+      if (signsIn) queryClient.removeQueries({ type: 'inactive' })
       queryClient.setQueryData(sessionQueries.current().queryKey, session)
     },
     onError,

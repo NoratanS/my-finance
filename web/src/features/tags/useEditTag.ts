@@ -9,6 +9,8 @@ type TagUpdate = components['schemas']['TagUpdate']
 export function useEditTag(id: number) {
   const refresh = useRefresh('tag')
   return useMutation({
+    // One at a time, in the order made, so the last pick of a group is the one that stays.
+    scope: { id: `tag-${String(id)}` },
     mutationFn: (changes: TagUpdate) =>
       call(
         api.PATCH('/api/tags/{id}', {

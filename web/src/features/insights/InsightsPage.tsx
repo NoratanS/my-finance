@@ -27,10 +27,11 @@ export function InsightsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const tagList = useQuery(insightQueries.tags())
   const savedList = useQuery(savedInsightQueries.list())
-  // A starter's plan for the address it was picked on: Run or Back moves the address on and leaves it behind.
+  // A starter's plan for the address it was picked on; once the address moves on (Run, Back) it has none, so coming back
+  // doesn't bring it back. The count stays, as the Plan is keyed on it.
   const [starter, setStarter] = useState<{
     plan: InsightPlan
-    search: string
+    search: string | undefined
     count: number
   }>()
   const planArea = useRef<HTMLDivElement>(null)
@@ -39,17 +40,14 @@ export function InsightsPage() {
   // The saved insight whose plan was just fixed: its result takes focus as it shows.
   const [fixedId, setFixedId] = useState<number>()
   const search = searchParams.toString()
-  // The Plan is keyed on the address's generation: Back or a saved insight starts it afresh, but the address its own Run
-  // wrote doesn't, so Run keeps its node and focus.
+  // The Plan is keyed on the address's generation: Back, a saved insight, or a saved plan that changed since it was cached
+  // (a merge) starts it afresh, but the address its own Run wrote doesn't, so Run keeps its node and focus.
   const [ranSearch, setRanSearch] = useState<string>()
-  const [address, setAddress] = useState({ search, generation: 0 })
-  if (address.search !== search) {
-    setAddress({
-      search,
-      generation: address.generation + (search === ranSearch ? 0 : 1),
-    })
-    setRanSearch(undefined)
-  }
+  const [address, setAddress] = useState<{
+    search: string
+    savedPlan: string | undefined
+    generation: number
+  }>({ search, savedPlan: undefined, generation: 0 })
   const started = starter?.search === search ? starter : undefined
   const tags = tagList.data?.data
   const groups = tagList.data?.groups
@@ -69,6 +67,28 @@ export function InsightsPage() {
   const opened =
     found ??
     (lastOpened && String(lastOpened.id) === savedId ? lastOpened : undefined)
+  const savedPlan = opened && planSearch(opened.query)
+  // A link naming a tag deleted since: the plan already runs without it; the address drops it too, and a line says so
+  // while that address stays.
+  const [droppedFor, setDroppedFor] = useState<string>()
+  if (address.search !== search) {
+    setAddress({
+      search,
+      savedPlan,
+      generation: address.generation + (search === ranSearch ? 0 : 1),
+    })
+    setRanSearch(undefined)
+    if (starter && starter.search !== search)
+      setStarter({ ...starter, search: undefined })
+    if (droppedFor !== search) setDroppedFor(undefined)
+  } else if (address.savedPlan !== savedPlan) {
+    const changed = address.savedPlan !== undefined && savedPlan !== undefined
+    setAddress({
+      search,
+      savedPlan,
+      generation: address.generation + (changed ? 1 : 0),
+    })
+  }
   const waitingForSaved = savedId !== null && savedList.isPending
   // A tag or group it named was deleted: it isn't run until its plan is fixed (grilling 64).
   const broken = opened?.broken != null
@@ -81,8 +101,6 @@ export function InsightsPage() {
           groups.map((group) => group.id),
         )
       : undefined
-  // A link naming a tag deleted since: the plan already runs without it; the address drops it too, and a line says so.
-  const [droppedTag, setDroppedTag] = useState(false)
   const unknownTag =
     tags !== undefined &&
     !opened &&
@@ -91,7 +109,8 @@ export function InsightsPage() {
       ...searchParams.getAll('split_tag_ids'),
     ].some((id) => !tags.some((tag) => String(tag.id) === id))
   const knownSearch = plan && planSearch(plan)
-  if (unknownTag && !droppedTag) setDroppedTag(true)
+  if (unknownTag && knownSearch !== undefined && droppedFor !== knownSearch)
+    setDroppedFor(knownSearch)
   useEffect(() => {
     if (unknownTag && knownSearch !== undefined)
       setSearchParams(knownSearch, { replace: true })
@@ -128,7 +147,7 @@ export function InsightsPage() {
           ref={planArea}
           className="flex min-w-0 flex-[999_1_600px] flex-col gap-6"
         >
-          {droppedTag && (
+          {droppedFor !== undefined && (
             <p role="status" className="m-0 text-sm text-text-muted">
               A tag in this link no longer exists, so it was left out.
             </p>
@@ -154,7 +173,7 @@ export function InsightsPage() {
               focusFirst={started !== undefined}
               onRun={(next) => {
                 setGoneNotice(undefined)
-                setDroppedTag(false)
+                setDroppedFor(undefined)
                 setSaid(undefined)
                 setRan(true)
                 const nextSearch = planSearch(next)

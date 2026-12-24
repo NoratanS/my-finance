@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import type { components } from '@/api/schema'
@@ -267,4 +267,75 @@ test('a refusal no field can show still says something went wrong', async () => 
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Something went wrong. Try again.',
   )
+})
+
+test('a failed background check of the link keeps the form and what was typed', async () => {
+  server.use(signedOut(), resetLink())
+  const { user, queryClient } = renderApp('/reset/martas-token')
+  const password = await screen.findByLabelText('New password')
+  await user.type(password, 'a long and quiet evening')
+
+  server.use(
+    http.get(
+      '/api/password_reset',
+      () => new HttpResponse(null, { status: 503 }),
+    ),
+  )
+  // The cache tells its screens a tick after the answer.
+  await act(async () => {
+    await queryClient.refetchQueries()
+    await delay(20)
+  })
+
+  expect(screen.getByLabelText('New password')).toHaveValue(
+    'a long and quiet evening',
+  )
+})
+
+test('a link that couldn’t load offers Try again', async () => {
+  server.use(
+    signedOut(),
+    http.get(
+      '/api/password_reset',
+      () => new HttpResponse(null, { status: 503 }),
+    ),
+  )
+  const { user } = renderApp('/reset/martas-token')
+  const retry = await screen.findByRole('button', { name: 'Try again' })
+
+  server.use(resetLink())
+  await user.click(retry)
+
+  expect(await screen.findByLabelText('New password')).toBeInTheDocument()
+})
+
+test('a reset in a tab that showed another user’s ledger drops their cached data', async () => {
+  server.use(
+    signedOut(),
+    resetLink(),
+    http.patch('/api/password_reset', () =>
+      HttpResponse.json<Session>({
+        email: 'marta@example.com',
+        admin: false,
+        currency: 'PLN',
+        currency_locked: false,
+        time_zone: 'Europe/Warsaw',
+      }),
+    ),
+  )
+  const { user, queryClient, router } = renderApp('/reset/martas-token')
+  queryClient.setQueryData(['transactions', 'someone else’s'], ['Rent'])
+
+  await user.type(
+    await screen.findByLabelText('New password'),
+    'a long and quiet evening',
+  )
+  await user.click(screen.getByRole('button', { name: 'Save password' }))
+
+  await waitFor(() => {
+    expect(router.state.location.pathname).toBe('/')
+  })
+  expect(
+    queryClient.getQueryData(['transactions', 'someone else’s']),
+  ).toBeUndefined()
 })

@@ -5,10 +5,10 @@ import { useForm } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router'
 import { z } from 'zod'
 import { isNotFound } from '@/api/client'
-import { Alert } from '@/components/ui/Alert'
 import { Brand } from '@/components/ui/Brand'
 import { PageTitle } from '@/components/ui/PageTitle'
 import { PasswordField } from '@/components/ui/PasswordField'
+import { RetryAlert } from '@/components/ui/RetryAlert'
 import { StateCard } from '@/components/ui/StateCard'
 import { SubmitButton } from '@/components/ui/SubmitButton'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
@@ -34,12 +34,13 @@ export function ResetPasswordPage() {
     <main className="mx-auto box-border flex max-w-[440px] flex-col gap-8 px-6 pt-28 pb-12">
       {link.isPending ? (
         <AppLoading />
-      ) : link.isError ? (
-        isNotFound(link.error) ? (
-          <DeadLink />
-        ) : (
-          <Alert>Couldn’t reach my-finance. Try again.</Alert>
-        )
+      ) : link.isError && isNotFound(link.error) ? (
+        <DeadLink />
+      ) : link.isLoadingError ? (
+        // Only a first load: a background check that fails keeps the form and what was typed.
+        <RetryAlert onRetry={() => void link.refetch()}>
+          Couldn’t reach my-finance.
+        </RetryAlert>
       ) : (
         <ResetForm token={token} email={link.data.email} />
       )}

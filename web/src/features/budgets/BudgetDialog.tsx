@@ -324,6 +324,8 @@ export function BudgetDialog({
                   id={ids[name]}
                   type="date"
                   min={firstDate}
+                  // Four digits for the year; the fields allow six otherwise.
+                  max="9999-12-31"
                   readOnly={saving}
                   aria-invalid={errors[name] ? true : undefined}
                   aria-describedby={describedBy(name)}

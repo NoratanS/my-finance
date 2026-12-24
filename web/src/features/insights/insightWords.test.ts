@@ -290,3 +290,14 @@ test('the subline names the metric whenever it isn’t spend', () => {
     insightSubline({ ...defaultPlan, metric: 'income', untagged: true }, tags),
   ).toBe('Income from every untagged transaction in this range')
 })
+
+test('for Net the overlap note doesn’t say which way the rows miss the total: a doubled expense lowers them', () => {
+  const plan = { ...byShops, metric: 'net' as const, tag_ids: [7] }
+
+  expect(overlapNote(plan, tags, 'Shops tags', 1)).toBe(
+    '1 Food transaction here carries two or more Shops tags, so it counts in each of those rows and the rows don’t add up to the total.',
+  )
+  expect(overlapNote(plan, tags, 'Shops tags', 3)).toBe(
+    '3 Food transactions here carry two or more Shops tags, so they count in each of those rows and the rows don’t add up to the total.',
+  )
+})

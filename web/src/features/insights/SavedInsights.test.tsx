@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { expect, test } from 'vitest'
 import type { components } from '@/api/schema'
@@ -584,4 +584,56 @@ test('a name of 60 emoji is not too long, and 61 is', async () => {
 
   expect(name).toHaveAccessibleDescription('Up to 60 characters.')
   expect(savedList.requests).toHaveLength(1)
+})
+
+test('Save pressed twice at once saves once', async () => {
+  const savedList = savedInsightsServer()
+  server.use(
+    signedInAs(),
+    tagsListed([food], {}, [shops]),
+    insightAnswered().handler,
+    ...savedList.handlers,
+  )
+  const { router } = renderApp('/insights')
+  const save = within(await saveForm()).getByRole('button', { name: 'Save' })
+
+  act(() => {
+    save.click()
+    save.click()
+  })
+
+  await waitFor(() => {
+    expect(router.state.location.search).toMatch(/^\?saved=/)
+  })
+  expect(savedList.requests.map(({ method }) => method)).toEqual(['POST'])
+})
+
+test('a saved plan that changed since it was cached, as after a merge, shows in the Plan too', async () => {
+  const lidl = tag(8, 'Lidl')
+  server.use(
+    signedInAs(),
+    tagsListed([lidl, food]),
+    insightAnswered().handler,
+    ...savedInsightsServer([
+      savedInsight(1, 'Shopping', { query: planOf({ tag_ids: [8] }) }),
+    ]).handlers,
+  )
+  const { user, router, queryClient } = renderApp('/insights?saved=1')
+  await screen.findByRole('button', { name: 'Remove tag Lidl' })
+
+  server.use(
+    tagsListed([food]),
+    ...savedInsightsServer([
+      savedInsight(1, 'Shopping', { query: planOf({ tag_ids: [7] }) }),
+    ]).handlers,
+  )
+  await act(() => queryClient.refetchQueries())
+  expect(
+    await screen.findByRole('button', { name: 'Remove tag Food' }),
+  ).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Run' }))
+
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('?tag_ids=7')
+  })
 })
