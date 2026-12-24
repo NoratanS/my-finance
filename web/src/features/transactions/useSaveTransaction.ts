@@ -1,12 +1,14 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, call, isNotFound } from '@/api/client'
 import { useRefresh } from '@/api/refresh'
 import type { components } from '@/api/schema'
+import { sessionQueries } from '@/features/auth/sessionQueries'
 
 type TransactionInput = components['schemas']['TransactionInput']
 
 // Adds a transaction, or with an id replaces that one's fields.
 export function useSaveTransaction(id?: number) {
+  const queryClient = useQueryClient()
   const refresh = useRefresh('transaction')
   return useMutation({
     mutationFn: (transaction: TransactionInput) =>
@@ -18,7 +20,19 @@ export function useSaveTransaction(id?: number) {
               body: transaction,
             }),
       ),
-    onSuccess: refresh,
+    onSuccess: () => {
+      // A successful creation proves the ledger is no longer empty even if the session reload fails.
+      if (id === undefined) {
+        queryClient.setQueryData(
+          sessionQueries.current().queryKey,
+          (session) =>
+            session && !session.currency_locked
+              ? { ...session, currency_locked: true }
+              : undefined,
+        )
+      }
+      return refresh()
+    },
     // A transaction or tag deleted elsewhere: what it touched reloads without it; the dialog drops a gone tag.
     onError: (error) => {
       if (isNotFound(error)) void refresh()

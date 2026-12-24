@@ -96,6 +96,8 @@ export const hasFilters = (
   Boolean(kind ?? tags ?? q.trim()) ||
   (period !== undefined && period !== thisMonth)
 
+export const unnamedTag = (id: number) => `Tag #${String(id)}`
+
 export const formatPeriod = (period: Period) =>
   period === 'all' ? 'All time' : formatCalendarMonth(period)
 

@@ -3,7 +3,7 @@ import type { components } from '@/api/schema'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Amount } from '@/features/transactions/Amount'
 import { useDeleteTransaction } from '@/features/transactions/useDeleteTransaction'
-import { formatCalendarDay } from '@/lib/dates'
+import { formatCalendarDate } from '@/lib/dates'
 import { formatAmount } from '@/lib/money'
 
 type Currency = components['schemas']['Currency']
@@ -27,7 +27,7 @@ export function DeleteTransactionDialog({
   // The charge that made its subscription's next charge: the delete takes that payment back.
   const goesBack =
     transaction?.subscription?.next_charge_goes_back_to &&
-    ` ${transaction.subscription.name}’s next charge goes back to ${formatCalendarDay(transaction.subscription.next_charge_goes_back_to)}.`
+    ` ${transaction.subscription.name}’s next charge goes back to ${formatCalendarDate(transaction.subscription.next_charge_goes_back_to)}.`
   return (
     <ConfirmDialog
       ref={ref}
@@ -53,7 +53,7 @@ export function DeleteTransactionDialog({
           {transaction && (
             <span className="md:hidden">
               {formatAmount(transaction.amount, currency, transaction.kind)} ·{' '}
-              {formatCalendarDay(transaction.date)}.{goesBack} This can’t be
+              {formatCalendarDate(transaction.date)}.{goesBack} This can’t be
               undone.
             </span>
           )}
@@ -71,7 +71,7 @@ export function DeleteTransactionDialog({
       {transaction && (
         <div className="flex items-center justify-between gap-4 rounded-xl bg-surface-2 px-4 py-3 max-md:hidden">
           <span className="min-w-0 wrap-anywhere">
-            {[transaction.description, formatCalendarDay(transaction.date)]
+            {[transaction.description, formatCalendarDate(transaction.date)]
               .filter(Boolean)
               .join(' · ')}
           </span>

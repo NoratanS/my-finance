@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import { server } from '@/test/server'
 import { renderApp } from '@/test/renderApp'
 import { signedInAs } from '@/test/sessionHandlers'
@@ -43,6 +43,13 @@ const openAt = async (path: string) => {
   }
 }
 
+function controlSearchDelay() {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+}
+
 test('a letter typed while Back lands leaves the address at the Back target', async () => {
   const { user, router, box } = await openAt('/transactions')
   await user.click(screen.getByRole('button', { name: 'Income' }))
@@ -54,11 +61,13 @@ test('a letter typed while Back lands leaves the address at the Back target', as
     )
   })
 
+  controlSearchDelay()
   // Back has started (the router is loading it), and a letter arrives before it lands.
-  void router.navigate(-1)
+  const back = router.navigate(-1)
   expect(router.state.navigation.state).toBe('loading')
   fireEvent.change(box(), { target: { value: 'z' } })
-  await act(() => new Promise((resolve) => setTimeout(resolve, 400)))
+  await act(() => back)
+  await act(() => vi.advanceTimersByTimeAsync(250))
 
   expect(router.state.location.search).toBe('')
   expect(box()).toHaveValue('')
@@ -74,12 +83,14 @@ test('Enter pressed while Back lands doesn’t write the search over the Back ta
       'true',
     )
   })
+  controlSearchDelay()
   fireEvent.change(box(), { target: { value: 'z' } })
 
-  void router.navigate(-1)
+  const back = router.navigate(-1)
   expect(router.state.navigation.state).toBe('loading')
   fireEvent.keyDown(box(), { key: 'Enter' })
-  await act(() => new Promise((resolve) => setTimeout(resolve, 400)))
+  await act(() => back)
+  await act(() => vi.advanceTimersByTimeAsync(250))
 
   expect(router.state.location.search).toBe('')
   expect(box()).toHaveValue('')
@@ -129,9 +140,10 @@ test('leaving the box writes the search at once', async () => {
 test('Clear right after typing keeps the search cleared', async () => {
   const { router, box } = await openAt('/transactions?kind=income')
 
+  controlSearchDelay()
   fireEvent.change(box(), { target: { value: 'z' } })
   await act(() => router.navigate('/transactions'))
-  await act(() => new Promise((resolve) => setTimeout(resolve, 400)))
+  await act(() => vi.advanceTimersByTimeAsync(250))
 
   expect(router.state.location.search).toBe('')
   expect(box()).toHaveValue('')

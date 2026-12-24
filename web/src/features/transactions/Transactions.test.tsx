@@ -1088,7 +1088,7 @@ test('deleting asks first, shows the row, and confirming removes it', async () =
   expect(confirm).toHaveAccessibleDescription(
     /It leaves your totals and tag amounts\. This can’t be undone\./,
   )
-  expect(confirm).toHaveTextContent('Rent · 3 Oct−2 100,00 PLN')
+  expect(confirm).toHaveTextContent('Rent · 3 Oct 2026−2 100,00 PLN')
   await user.click(
     within(confirm).getByRole('button', { name: 'Delete transaction' }),
   )
@@ -1126,7 +1126,7 @@ test('deleting the charge that made a subscription’s next charge says the next
 
   const latestConfirm = await confirmFor('Netflix')
   expect(latestConfirm).toHaveAccessibleDescription(
-    /It leaves your totals and tag amounts\. Netflix’s next charge goes back to 5 Oct\. This can’t be undone\./,
+    /It leaves your totals and tag amounts\. Netflix’s next charge goes back to 5 Oct 2026\. This can’t be undone\./,
   )
   await user.keyboard('{Escape}')
   const olderConfirm = await confirmFor('Netflix (Sept)')
@@ -1519,7 +1519,7 @@ test('on a phone the confirmation names the transaction, its amount and day', as
 
   const confirm = screen.getByRole('alertdialog', { name: /Delete “Rent”\?/ })
   expect(confirm).toHaveAccessibleDescription(
-    /−2 100,00 PLN · 3 Oct\. This can’t be undone\./,
+    /−2 100,00 PLN · 3 Oct 2026\. This can’t be undone\./,
   )
 })
 
@@ -2442,4 +2442,37 @@ test('while Try again reloads the tags, the tag field keeps the alert; once they
     await within(dialog).findByRole('listbox', { name: 'Recently used' }),
   ).toHaveTextContent('Party')
   expect(within(dialog).getByRole('combobox', { name: 'Tags' })).toHaveFocus()
+})
+
+test('All time distinguishes annual payments in both lists, their actions and the delete confirmation', async () => {
+  server.use(
+    signedInAs({ currency_locked: true }),
+    listed([rent, { ...rent, id: 2, date: '2025-10-03' }], { period: 'all' }),
+  )
+  const { user } = renderApp('/transactions?period=all')
+  const table = within(await screen.findByRole('table'))
+  const phone = within(screen.getByRole('list', { name: 'Transactions' }))
+  for (const date of ['3 Oct 2026', '3 Oct 2025']) {
+    expect(table.getByRole('cell', { name: date })).toBeInTheDocument()
+    expect(phone.getByText('· ' + date)).toBeInTheDocument()
+    const label = 'Rent · ' + date
+    expect(
+      table.getByRole('checkbox', { name: 'Select ' + label }),
+    ).toBeInTheDocument()
+    expect(
+      table.getByRole('button', { name: 'Edit transaction ' + label }),
+    ).toBeInTheDocument()
+    expect(
+      table.getAllByRole('button', { name: 'Add tags to ' + label }),
+    ).toHaveLength(2)
+    expect(
+      phone.getByRole('button', { name: 'Actions for ' + label }),
+    ).toBeInTheDocument()
+  }
+  await user.click(
+    table.getByRole('button', { name: 'Delete transaction Rent · 3 Oct 2025' }),
+  )
+  const confirm = screen.getByRole('alertdialog')
+  expect(confirm).toHaveTextContent('Rent · 3 Oct 2025')
+  expect(confirm).toHaveAccessibleDescription(/PLN · 3 Oct 2025\./)
 })

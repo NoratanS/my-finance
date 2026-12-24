@@ -24,7 +24,11 @@ import { formatCalendarMonth } from '@/lib/dates'
 import { useToday } from '@/lib/useToday'
 
 export function DashboardPage() {
-  const { data: session } = useSuspenseQuery(sessionQueries.current())
+  const {
+    data: session,
+    isRefetchError,
+    refetch,
+  } = useSuspenseQuery(sessionQueries.current())
   // The header's month is the one asked for, so the two always agree, in the user's zone rather than the device's,
   // and it turns with the month on a page left open.
   const month = useToday(session.time_zone).slice(0, 7)
@@ -117,6 +121,11 @@ export function DashboardPage() {
           {formatCalendarMonth(month)}
         </div>
       </PageHeader>
+      {isRefetchError && (
+        <RetryAlert onRetry={() => void refetch()}>
+          Couldn’t refresh your session.
+        </RetryAlert>
+      )}
       {!session.currency_locked ? (
         <FirstRun currency={session.currency} onAdd={openAdd} />
       ) : (

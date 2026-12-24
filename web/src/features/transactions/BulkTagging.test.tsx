@@ -475,12 +475,18 @@ test('a picker left open is gone after the page changes and a row is picked ther
 })
 
 test('an Undo that only partly fails still reloads the list, and offers to try again', async () => {
-  let listLoads = 0
+  let finish!: () => void
+  const held = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  let settled = false
+  const loads: boolean[] = []
+  const attempts: BulkTaggingInput[] = []
   server.use(twoPages())
   // Registered last, so it sees each load first, then passes it on.
   server.use(
     http.get('/api/transactions', () => {
-      listLoads += 1
+      loads.push(settled)
       return undefined
     }),
   )
@@ -494,26 +500,49 @@ test('an Undo that only partly fails still reloads the list, and offers to try a
   server.use(
     http.post('/api/transaction_tag_removals', async ({ request }) => {
       const body = (await request.json()) as BulkTaggingInput
-      return body.tag_ids.length === 1
-        ? HttpResponse.json(null, { status: 500 })
-        : HttpResponse.json<BulkTagging>(
-            { changed: [{ id: 1, tag_ids: [3, 7] }], skipped_ids: [] },
-            { status: 201 },
-          )
+      attempts.push(body)
+      if (body.tag_ids.length === 1 && !settled)
+        return HttpResponse.json(null, { status: 500 })
+      await held
+      settled = true
+      return HttpResponse.json<BulkTagging>(
+        {
+          changed: body.transaction_ids.map((id) => ({
+            id,
+            tag_ids: body.tag_ids,
+          })),
+          skipped_ids: [],
+        },
+        { status: 201 },
+      )
     }),
   )
   const { user } = renderApp('/transactions')
   await addTwoTagsToTwoRows(user)
   const undo = await screen.findByRole('button', { name: 'Undo' })
-  const loadsBefore = listLoads
+  loads.length = 0
   await user.click(undo)
+  await waitFor(() => {
+    expect(attempts).toHaveLength(2)
+  })
+  expect(undo).toHaveAttribute('aria-disabled', 'true')
+  expect(loads).toEqual([])
+  finish()
 
   expect(
-    await screen.findByText('Couldn’t undo. Try again.'),
+    await screen.findByText(
+      'Couldn’t remove tags from 1 transaction. Try again.',
+    ),
   ).toBeInTheDocument()
-  await waitFor(() => {
-    expect(listLoads).toBeGreaterThan(loadsBefore)
-  })
+  expect(
+    screen.getByText('Undid changes to 1 of 2 transactions'),
+  ).toBeInTheDocument()
+  expect(loads).toEqual([true])
+  await user.click(undo)
+  expect(
+    await screen.findByText('Undone: the tags are off again'),
+  ).toBeInTheDocument()
+  expect(attempts.slice(2)).toEqual([{ transaction_ids: [2], tag_ids: [7] }])
 })
 
 const chipsOf = (...tags: Tag[]) =>
@@ -727,11 +756,16 @@ test('an Undo of a removal that only partly fails still reloads the list, and of
   await user.click(undo)
 
   expect(
-    await screen.findByText('Couldn’t undo. Try again.'),
+    await screen.findByText(
+      'Couldn’t restore tags to 1 transaction. Try again.',
+    ),
+  ).toBeInTheDocument()
+  expect(
+    screen.getByText('Undid changes to 1 of 2 transactions'),
   ).toBeInTheDocument()
   expect(undo).toBeInTheDocument()
   await waitFor(() => {
-    expect(listLoads).toBeGreaterThan(loadsBefore)
+    expect(listLoads).toBe(loadsBefore + 1)
   })
 })
 
@@ -1059,4 +1093,46 @@ test('a tag that fails to create in the Add tags picker says so and keeps the na
   expect(
     within(picker).getByRole('textbox', { name: 'Find a tag' }),
   ).toHaveValue('Cinema')
+})
+
+test('Undo reports a skipped transaction alongside a failed request and keeps it in the retry summary', async () => {
+  server.use(taggedRows())
+  bulkAsked('transaction_tag_removals', {
+    changed: [
+      { id: 1, tag_ids: [3, 12] },
+      { id: 2, tag_ids: [12] },
+    ],
+    skipped_ids: [],
+  })
+  server.use(
+    http.post('/api/transaction_tag_additions', async ({ request }) => {
+      const body = (await request.json()) as BulkTaggingInput
+      return body.tag_ids.length === 1
+        ? HttpResponse.error()
+        : HttpResponse.json<BulkTagging>(
+            { changed: [], skipped_ids: [1] },
+            { status: 201 },
+          )
+    }),
+  )
+  const { user } = renderApp('/transactions')
+  await removeTwoTagsFromTwoRows(user)
+  const undo = await screen.findByRole('button', { name: 'Undo' })
+  await user.click(undo)
+
+  expect(
+    await screen.findByText(/Couldn’t restore tags to 1 transaction/),
+  ).toHaveTextContent('Skipped 1 transaction that would pass 5 tags.')
+  const retried = bulkAsked('transaction_tag_additions', {
+    changed: [{ id: 2, tag_ids: [12] }],
+    skipped_ids: [],
+  })
+  await user.click(undo)
+  expect(
+    await screen.findByText('Undone: the tags are back'),
+  ).toBeInTheDocument()
+  expect(
+    screen.getByText('Skipped 1 transaction that would pass 5 tags.'),
+  ).toBeInTheDocument()
+  expect(retried).toEqual([{ transaction_ids: [2], tag_ids: [12] }])
 })

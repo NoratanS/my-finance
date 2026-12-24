@@ -5,7 +5,7 @@ import { beforeEach, expect, test } from 'vitest'
 import { server } from '@/test/server'
 import { renderApp } from '@/test/renderApp'
 import { signedInAs } from '@/test/sessionHandlers'
-import { tag, tagsListed } from '@/test/tagHandlers'
+import { tag, tagsFailing, tagsListed } from '@/test/tagHandlers'
 import {
   row,
   type TransactionPage,
@@ -274,4 +274,58 @@ test('a click inside the picker on something that takes no focus keeps it open',
     screen.getByRole('dialog', { name: 'Filter by tag' }),
   ).toBeInTheDocument()
   expect(router.state.location.search).toBe('?tag=1&tag=2&tag=3&tag=4&tag=5')
+})
+
+test('unavailable tag names stay visible in totals and removable until an inline retry recovers them', async () => {
+  server.use(tagsFailing())
+  const asked = listAsked()
+  const { user, router } = renderApp('/transactions?tag=3&tag=7')
+  await screen.findByRole('region', { name: 'Totals for these filters' })
+  expect(totals()).toHaveTextContent(
+    'October 2026 · all types · Tag #3 + Tag #7',
+  )
+  const remove = screen.getByRole('button', { name: 'Remove filter Tag #7' })
+  expect(remove).toHaveTextContent('Tag #7')
+  await user.click(remove)
+  await waitFor(() => {
+    expect(asked.at(-1)).toBe('?tag_ids[]=3')
+  })
+  expect(router.state.location.search).toBe('?tag=3')
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent('Couldn’t load your tags.')
+  server.use(tagsListed([groceries, biedronka]))
+  await user.click(within(alert).getByRole('button', { name: 'Try again' }))
+  expect(
+    await screen.findByRole('button', { name: 'Remove filter Groceries' }),
+  ).toBeInTheDocument()
+  expect(totals()).toHaveTextContent('October 2026 · all types · Groceries')
+  expect(alert).not.toBeInTheDocument()
+})
+
+test('when months fail, a past month can still be cleared and the other months retried inline', async () => {
+  server.use(http.get('/api/transaction_months', () => HttpResponse.error()))
+  const asked = listAsked()
+  const { user } = renderApp('/transactions?period=2025-10&kind=expense')
+  const period = await screen.findByRole('combobox', { name: 'Time period' })
+  expect(period).toHaveDisplayValue('October 2025')
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent('Couldn’t load transaction months.')
+  await user.selectOptions(period, 'All time')
+  await waitFor(() => {
+    expect(asked.at(-1)).toBe('?period=all&kind=expense')
+  })
+  await user.selectOptions(period, 'This month')
+  await waitFor(() => {
+    expect(asked.at(-1)).toBe('?kind=expense')
+  })
+  server.use(
+    http.get('/api/transaction_months', () =>
+      HttpResponse.json<string[]>(['2026-10', '2026-09']),
+    ),
+  )
+  await user.click(within(alert).getByRole('button', { name: 'Try again' }))
+  expect(
+    await screen.findByRole('option', { name: 'September 2026' }),
+  ).toBeInTheDocument()
+  expect(alert).not.toBeInTheDocument()
 })

@@ -3,7 +3,7 @@ import { Menu, menuItemClass, menuItemProps } from '@/components/ui/Menu'
 import { floatingClass } from '@/components/ui/floatingStyles'
 import { TagChips, TagChipsPreview } from '@/features/tags/TagChips'
 import { Amount } from '@/features/transactions/Amount'
-import { formatCalendarDay } from '@/lib/dates'
+import { formatCalendarDate, formatCalendarDay } from '@/lib/dates'
 import { formatAmount } from '@/lib/money'
 import { countOf } from '@/lib/countOf'
 
@@ -53,9 +53,19 @@ export function TransactionList({
   selected: number[]
   onSelect: (ids: number[]) => void
 }) {
-  const rowLabel = (transaction: Transaction) =>
-    transaction.description ||
-    `${formatCalendarDay(transaction.date)} ${formatAmount(transaction.amount, currency, transaction.kind)}`
+  const date = meta.period === 'all' ? formatCalendarDate : formatCalendarDay
+  const rowLabel = (transaction: Transaction) => {
+    const { description, amount, kind } = transaction
+    if (!description)
+      return `${date(transaction.date)} ${formatAmount(amount, currency, kind)}`
+    return meta.period === 'all' ||
+      data.some(
+        (other) =>
+          other.id !== transaction.id && other.description === description,
+      )
+      ? `${description} · ${date(transaction.date)}`
+      : description
+  }
   const tags = (transaction: Transaction) =>
     transaction.tags.length > 0 ? (
       <TagChips tags={transaction.tags} />
@@ -155,7 +165,7 @@ export function TransactionList({
                 />
               </td>
               <td className={`${cellClass} whitespace-nowrap text-text-muted`}>
-                {formatCalendarDay(transaction.date)}
+                {date(transaction.date)}
               </td>
               <td className={`${cellClass} wrap-anywhere`}>
                 {/* Tablet stacks the tags under the description; desktop gives them a column. */}
@@ -236,7 +246,7 @@ export function TransactionList({
                       )}
                     </span>{' '}
                     <span className="flex-none font-normal whitespace-nowrap text-text-muted">
-                      · {formatCalendarDay(transaction.date)}
+                      · {date(transaction.date)}
                     </span>
                   </span>
                   <span className="ml-auto">

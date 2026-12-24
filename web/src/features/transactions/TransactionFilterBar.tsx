@@ -1,10 +1,12 @@
 import { useId } from 'react'
+import { CloseIcon } from '@/components/ui/CloseIcon'
 import { segmentButtonClass } from '@/components/ui/buttonStyles'
 import type { components } from '@/api/schema'
 import { TagFilterPicker } from '@/features/tags/TagFilterPicker'
 import {
   formatPeriod,
   kindFilters,
+  unnamedTag,
   type Period,
   type TransactionFilters,
 } from '@/features/transactions/transactionFilters'
@@ -37,7 +39,7 @@ export function TransactionFilterBar({
   filters: TransactionFilters
   period: Period | undefined
   months: string[]
-  tags: Tag[]
+  tags: Tag[] | undefined
   // Over the whole ledger; unknown until the list answers.
   untaggedCount: number | undefined
   searchKey: string
@@ -47,6 +49,13 @@ export function TransactionFilterBar({
 }) {
   const untaggedHintId = useId()
   const untagged = filters.tags === 'untagged'
+  const chosen = Array.isArray(filters.tags) ? filters.tags : []
+  const changeTags = (update: (ids: number[]) => number[]) => {
+    onChange((latest) => {
+      const tagIds = update(Array.isArray(latest.tags) ? latest.tags : [])
+      return { tags: tagIds.length > 0 ? tagIds : undefined }
+    })
+  }
   // The chosen month stays offered even if the list of months hasn't loaded or lacks it.
   const periods = [
     ...new Set([...months, ...(period && period !== 'all' ? [period] : [])]),
@@ -113,10 +122,13 @@ export function TransactionFilterBar({
           disabled={period === undefined}
           onChange={(event) => {
             const chosen = event.target.value
-            onChange(() => ({ period: chosen }))
+            onChange(() => ({ period: chosen || undefined }))
           }}
           className="min-h-11 cursor-pointer rounded-xl border border-transparent bg-surface px-3 text-text field disabled:cursor-wait max-md:appearance-none max-md:rounded-full max-md:pr-8 max-md:pl-3.5 max-md:text-[15px]"
         >
+          {months.length === 0 && (filters.period || !period) && (
+            <option value="">This month</option>
+          )}
           {periods.map((month) => (
             <option key={month} value={month}>
               {formatPeriod(month)}
@@ -148,18 +160,27 @@ export function TransactionFilterBar({
         <span className="mr-1 text-[13px] font-semibold text-text-muted max-md:hidden">
           Tags
         </span>
+        {chosen
+          .filter((id) => !tags?.some((tag) => tag.id === id))
+          .map((id) => (
+            <button
+              key={id}
+              type="button"
+              aria-label={`Remove filter ${unnamedTag(id)}`}
+              onClick={() => {
+                changeTags((ids) => ids.filter((kept) => kept !== id))
+              }}
+              className="inline-flex min-h-11 press cursor-pointer items-center gap-2 rounded-full border-0 bg-accent-tint pr-2 pl-3.5 text-sm font-semibold text-text"
+            >
+              {unnamedTag(id)}
+              <CloseIcon className="text-text-muted" />
+            </button>
+          ))}
         <TagFilterPicker
-          tags={tags}
-          value={Array.isArray(filters.tags) ? filters.tags : []}
-          onChange={(update) => {
-            onChange((latest) => {
-              const tagIds = update(
-                Array.isArray(latest.tags) ? latest.tags : [],
-              )
-              return { tags: tagIds.length > 0 ? tagIds : undefined }
-            })
-          }}
-          disabled={untagged}
+          tags={tags ?? []}
+          value={chosen}
+          onChange={changeTags}
+          disabled={untagged || !tags}
           describedBy={untagged ? untaggedHintId : undefined}
         />
         <button

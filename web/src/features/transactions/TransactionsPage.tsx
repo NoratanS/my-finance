@@ -27,6 +27,7 @@ import {
   hasFilters,
   filtersCaption,
   formatPeriod,
+  unnamedTag,
   type TransactionFilters,
 } from '@/features/transactions/transactionFilters'
 import { transactionQueries } from '@/features/transactions/transactionQueries'
@@ -46,7 +47,11 @@ import { aToZ } from '@/lib/tagOrder'
 type Transaction = components['schemas']['Transaction']
 
 export function TransactionsPage() {
-  const { data: session } = useSuspenseQuery(sessionQueries.current())
+  const {
+    data: session,
+    isRefetchError,
+    refetch,
+  } = useSuspenseQuery(sessionQueries.current())
   const { filters, showFilters } = useFilterAddress()
   const tags = useQuery(tagQueries.list())
   const list = useQuery(transactionQueries.list(filters))
@@ -144,12 +149,15 @@ export function TransactionsPage() {
   const clearFilters = () => {
     showFilters(() => ({ q: '', page: 1 }))
   }
-  // The caption names the tags the shown results were filtered by, A–Z, once the tags are known.
+  // The caption names the tags the shown results were filtered by, including ids while their names are unavailable.
   const tagNames = ({ tags: chosen }: TransactionFilters) =>
     Array.isArray(chosen)
-      ? aToZ((tagList ?? []).filter((tag) => chosen.includes(tag.id))).map(
-          (tag) => tag.name,
-        )
+      ? aToZ(
+          chosen.map(
+            (id) =>
+              tagList?.find((tag) => tag.id === id) ?? { name: unnamedTag(id) },
+          ),
+        ).map((tag) => tag.name)
       : []
   // After a save or delete has refetched the list: the API shows the nearest page when this one emptied.
   const keepPageValid = () => {
@@ -185,6 +193,11 @@ export function TransactionsPage() {
           {period && formatPeriod(period)}
         </div>
       </PageHeader>
+      {isRefetchError && (
+        <RetryAlert onRetry={() => void refetch()}>
+          Couldn’t refresh your session.
+        </RetryAlert>
+      )}
       {!session.currency_locked ? (
         <section
           aria-labelledby={emptyTitleId}
@@ -211,12 +224,22 @@ export function TransactionsPage() {
             filters={filters}
             period={period}
             months={months.data ?? []}
-            tags={tagList ?? []}
+            tags={tags.isLoadingError ? undefined : (tagList ?? [])}
             untaggedCount={list.data?.meta.untagged_count}
             searchKey={searchKey}
             search={search}
             onChange={changeFilters}
           />
+          {tags.isLoadingError && (
+            <RetryAlert onRetry={() => void tags.refetch()}>
+              Couldn’t load your tags.
+            </RetryAlert>
+          )}
+          {months.isLoadingError && (
+            <RetryAlert onRetry={() => void months.refetch()}>
+              Couldn’t load transaction months.
+            </RetryAlert>
+          )}
           {list.isPending ? (
             <ListLoading />
           ) : list.isLoadingError ? (

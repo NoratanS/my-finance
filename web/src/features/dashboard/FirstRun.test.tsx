@@ -96,3 +96,55 @@ test('first run’s Add transaction opens the add dialog, and saving the first o
   expect(document.activeElement).toHaveAccessibleName('Add transaction')
   expect(document.activeElement?.closest('header')).not.toBeNull()
 })
+
+test('a saved first expense leaves first run even if every session refresh fails, and retry only reads', async () => {
+  const first = row(1, 'Coffee')
+  let saves = 0
+  let failedReads = 0
+  server.use(
+    signedInAs(),
+    tagsListed([]),
+    budgetsListed({}),
+    http.post('/api/transactions', () => {
+      saves += 1
+      server.use(
+        http.get('/api/session', () => {
+          failedReads += 1
+          return HttpResponse.error()
+        }),
+      )
+      return HttpResponse.json(first, { status: 201 })
+    }),
+    http.get('/api/dashboard', () =>
+      HttpResponse.json<Dashboard>({
+        totals: { expense: 1000, income: 0, net: -1000 },
+        transaction_count: 1,
+        untagged: { count: 1, amount: 1000 },
+        recent: [first],
+      }),
+    ),
+  )
+  const { user } = renderApp('/', { retries: true })
+  await user.click(
+    await screen.findByRole('button', { name: 'Add transaction' }),
+  )
+  const dialog = within(screen.getByRole('dialog'))
+  await user.type(dialog.getByLabelText('Amount'), '10')
+  await user.type(dialog.getByLabelText(/^Description/), 'Coffee')
+  await user.click(dialog.getByRole('button', { name: 'Save transaction' }))
+
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  )
+  expect(failedReads).toBe(4)
+  expect(
+    screen.queryByText('Start with your first transaction'),
+  ).not.toBeInTheDocument()
+  expect(await screen.findByText('Coffee')).toBeInTheDocument()
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent('Couldn’t refresh your session.')
+  server.use(signedInAs({ currency_locked: true }))
+  await user.click(within(alert).getByRole('button', { name: 'Try again' }))
+  await waitFor(() => expect(alert).not.toBeInTheDocument())
+  expect(saves).toBe(1)
+})
