@@ -17,3 +17,5 @@ Running: a N-01 backup v2 + restore API · b N-02 write integrity · c N-03 repo
 Queue, start when its blocker is merged and a lane is free: N-06 session/nav · N-07 transactions · N-10 tags · N-09 subscriptions (after N-02) · N-08 insights (after N-03) · N-11 restore UI (after N-01) · N-12 investments UI (after N-05, N-06) · N-13 AI import API (after N-05) · N-14 import UI (after N-12, N-13).
 Prompts for N-06 on hold the placeholder LANE: `sed 's/lane-env LANE/lane-env <x>/'` when starting. After N-01 and N-05 meet: investment tables join backup, restore and the coverage registry (own slice, N-15).
 Each lane result: Claude reads the diff, a fresh Codex reviews it, fixes, commit, merge-slice.
+- 00:23 N-02 merged (deb9e19c) · 00:25 N-04 merged (4938e32f). Running: a N-01, b N-06, c N-03, d N-07, e N-05, f N-10. Start slices with `experiment/bin/start-slice <lane> <N-xx> <suffix>`.
+- N-13 must add value, paid_in, symbol, isin and file fields to the log filter (N-04 covers only today's ledger fields); check N-05 did for its own.
