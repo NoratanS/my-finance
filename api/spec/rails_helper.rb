@@ -1,7 +1,10 @@
 require "spec_helper"
 ENV["RAILS_ENV"] ||= "test"
 require_relative "../config/environment"
-abort("The Rails environment is running in production mode!") if Rails.env.production?
+abort "Refusing to run specs outside Rails test environment" unless Rails.env.test?
+database = ActiveRecord::Base.with_connection(&:current_database)
+abort "Refusing to run specs against #{database} (expected api_test*)" unless database.start_with?("api_test")
+
 require "rspec/rails"
 Rails.root.glob("spec/support/**/*.rb").each { require it }
 
