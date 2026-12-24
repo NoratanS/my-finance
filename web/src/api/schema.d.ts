@@ -1012,6 +1012,8 @@ export interface components {
         SubscriptionPaymentInput: {
             /** Format: date */
             charge_on: string;
+            /** @description Minor units (grosze, cents), above 0 */
+            seen_price: number;
         };
         SubscriptionPayment: {
             transaction_id: number;
@@ -2363,7 +2365,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description recorded: the charge's transaction id, for Undo, and the subscription with its next charge one step on */
+            /** @description recorded: the transaction id for Undo and the subscription at payment time, including the recorded name and price */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -2373,7 +2375,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["SubscriptionPayment"];
                 };
             };
-            /** @description charge_on is missing or not a calendar date */
+            /** @description missing field, invalid charge_on date or non-integer seen_price */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2403,7 +2405,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description the subscription’s tags changed during payment (type subscription-changed) */
+            /** @description the displayed price is stale or the tags changed during payment (type subscription-changed) */
             409: {
                 headers: {
                     [name: string]: unknown;

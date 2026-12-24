@@ -1,4 +1,8 @@
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
+import {
+  useQuery,
+  useQueryClient,
+  useSuspenseQuery,
+} from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
 import { useOutletContext, useSearchParams } from 'react-router'
 import type { components } from '@/api/schema'
@@ -40,6 +44,7 @@ import {
   useMarkPaid,
   usePayingIds,
 } from '@/features/subscriptions/useMarkPaid'
+import { isSubscriptionChanged } from '@/features/subscriptions/useSaveSubscription'
 import { formatCalendarDate, formatCalendarDay } from '@/lib/dates'
 import { formatAmount } from '@/lib/money'
 import { aToZ } from '@/lib/tagOrder'
@@ -57,6 +62,7 @@ type Notice = {
 
 export function SubscriptionsPage() {
   const { data: session } = useSuspenseQuery(sessionQueries.current())
+  const queryClient = useQueryClient()
   const list = useQuery(subscriptionQueries.list())
   const [searchParams, setSearchParams] = useSearchParams()
   const shownList = readShownList(searchParams)
@@ -81,18 +87,33 @@ export function SubscriptionsPage() {
   }
   // Here, not in the row: the toast outlives the menu. Settles once the list is fresh, so the menu closes onto ⋯.
   const markPaid = async (subscription: Subscription) => {
-    const price = formatAmount(subscription.price, session.currency)
     try {
       const paid = await pay.mutateAsync(subscription)
+      const price = formatAmount(paid.subscription.price, session.currency)
       notify({
-        title: `Recorded ${price} for ${subscription.name} on ${bookedOn(subscription.next_charge_on, today)}.`,
+        title: `Recorded ${price} for ${paid.subscription.name} on ${bookedOn(subscription.next_charge_on, today)}.`,
         detail: `Next charge ${formatCalendarDate(paid.subscription.next_charge_on)}.`,
         undo: {
           transactionId: paid.transaction_id,
-          title: `Undone: deleted the ${price} charge for ${subscription.name}.`,
+          title: `Undone: deleted the ${price} charge for ${paid.subscription.name}.`,
         },
       })
     } catch (error) {
+      if (isSubscriptionChanged(error)) {
+        const latest = queryClient
+          .getQueryData(subscriptionQueries.list().queryKey)
+          ?.data.find(({ id }) => id === subscription.id)
+        notify({
+          title:
+            latest && latest.price !== subscription.price
+              ? `${latest.name} now costs ${formatAmount(latest.price, session.currency)}.`
+              : 'This subscription changed.',
+          detail:
+            'Nothing recorded. Check the details before marking it paid again.',
+          failed: true,
+        })
+        return
+      }
       notify({
         title: isAlreadyPaid(error)
           ? 'Already marked paid.'
@@ -165,6 +186,10 @@ export function SubscriptionsPage() {
   const finishDelete = () => {
     titleRef.current?.focus()
     setAnnouncement('Subscription deleted.')
+  }
+  const finishAdd = (saved: Subscription) => {
+    if (shownList === 'cancelled') setSearchParams(shownListSearch('current'))
+    notify({ title: `Added ${saved.name}.` })
   }
   // The card shows from a tablet up; a phone has the sheet.
   const startAdding = () => {
@@ -263,6 +288,7 @@ export function SubscriptionsPage() {
             currency={session.currency}
             timeZone={session.time_zone}
             serviceRef={serviceRef}
+            onSaved={finishAdd}
           />
         </div>
       </div>
@@ -301,8 +327,8 @@ export function SubscriptionsPage() {
         currency={session.currency}
         timeZone={session.time_zone}
         onSaved={(saved) => {
-          // An edit says so, as the other row changes do; an added row shows itself in the list.
           if (editing) notify({ title: `Saved ${saved.name}.` })
+          else finishAdd(saved)
         }}
       />
       {deleting && (

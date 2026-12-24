@@ -380,7 +380,7 @@ RSpec.describe "Subscriptions", type: :request do
     end
 
     def pay(subscription)
-      post "/api/subscriptions/#{subscription.id}/payments", params: { charge_on: subscription.reload.next_charge_on.iso8601 }, as: :json
+      post "/api/subscriptions/#{subscription.id}/payments", params: { charge_on: subscription.reload.next_charge_on.iso8601, seen_price: subscription.price }, as: :json
       response.parsed_body.dig("subscription", "next_charge_on")
     end
 
@@ -478,7 +478,7 @@ RSpec.describe "Subscriptions", type: :request do
 
       edit(gym, seen_next_charge_on: "2026-12-05", price: 1_200, next_charge_on: "2026-12-05")
       refused = [ response.status, response.parsed_body["type"] ]
-      post "/api/subscriptions/#{gym.id}/payments", params: { charge_on: "2026-12-05" }, as: :json
+      post "/api/subscriptions/#{gym.id}/payments", params: { charge_on: "2026-12-05", seen_price: gym.price }, as: :json
 
       expect([ refused, gym.reload.slice(:price, :next_charge_on), Transaction.count ])
         .to eq([ [ 409, "subscription-changed" ], { "price" => 1_000, "next_charge_on" => Date.new(2027, 1, 5) }, 1 ])

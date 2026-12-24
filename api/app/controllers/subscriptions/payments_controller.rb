@@ -3,7 +3,8 @@ module Subscriptions
   class PaymentsController < ApplicationController
     def create
       subscription = Current.user.subscriptions.find(params.expect(:subscription_id))
-      render json: SubscriptionPaymentResource.new(subscription.pay!(charge_on)).serialize, status: :created
+      payment = subscription.pay!(charge_on, seen_price: expect_integer(:seen_price))
+      render json: SubscriptionPaymentResource.new(payment).serialize, status: :created
     end
 
     # Undo: the charge goes, and the next charge goes back when this payment made it.

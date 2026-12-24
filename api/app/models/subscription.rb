@@ -1,6 +1,6 @@
 # GLOSSARY: Subscription. Price in minor units (ADR 0006); charge_day is the anchor a step clamps to, never sent to the API.
 class Subscription < ApplicationRecord
-  # The form was opened on another next charge: a payment or another tab moved it since.
+  # A payment or edit would use stale subscription details.
   class Changed < ApplicationError
     problem :conflict, "This subscription changed meanwhile", type: "subscription-changed"
   end
@@ -111,8 +111,8 @@ class Subscription < ApplicationRecord
   end
 
   # Mark as paid; returns the payment: the charge recorded and the subscription stepped on.
-  def pay!(charge_on)
-    SubscriptionPayment.new(self, charge_on).save!
+  def pay!(charge_on, seen_price: price)
+    SubscriptionPayment.new(self, charge_on, seen_price:).save!
   end
 
   private

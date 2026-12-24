@@ -88,7 +88,7 @@ RSpec.describe "Backup", type: :request do
       marta = create(:user)
       music, family = create(:tag, user: marta), create(:tag, user: marta)
       spotify = create(:subscription, user: marta, name: "Spotify", price: 2_399, next_charge_on: Date.new(2026, 12, 3), notes: "Family plan", tags: [ music, family ])
-      SubscriptionPayment.new(spotify, Date.new(2026, 12, 3)).save!
+      spotify.pay!(Date.new(2026, 12, 3))
       sign_in_as marta, password: "correct horse battery"
 
       get "/api/backup"

@@ -1,6 +1,16 @@
 require "rails_helper"
 
 RSpec.describe Subscription, type: :model do
+  it "keeps the recorded name and price when another edit lands before the payment is rendered" do
+    travel_to Time.utc(2026, 12, 5, 12)
+    gym = create(:subscription, name: "Gym", price: 4_500)
+    paid = gym.pay!(Date.current)
+
+    gym.edit!({ name: "Fitness", price: 6_500 }, tag_ids: nil)
+
+    expect([ paid.subscription.name, paid.subscription.price ]).to eq([ "Gym", 4_500 ])
+  end
+
   it "anchors the charge day on the first next charge; an edit to another date moves it, the same date sent back keeps it" do
     travel_to Time.utc(2026, 1, 10, 12)
     moved, kept = create_list(:subscription, 2, next_charge_on: "2026-01-31")

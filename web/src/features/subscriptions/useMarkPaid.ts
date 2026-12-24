@@ -3,6 +3,7 @@ import { ApiError, api, call } from '@/api/client'
 import { useRefresh } from '@/api/refresh'
 import type { components } from '@/api/schema'
 import { subscriptionQueries } from '@/features/subscriptions/subscriptionQueries'
+import { isSubscriptionChanged } from '@/features/subscriptions/useSaveSubscription'
 
 type Subscription = components['schemas']['Subscription']
 
@@ -34,7 +35,10 @@ export function useMarkPaid() {
       call(
         api.POST('/api/subscriptions/{subscription_id}/payments', {
           params: { path: { subscription_id: subscription.id } },
-          body: { charge_on: subscription.next_charge_on },
+          body: {
+            charge_on: subscription.next_charge_on,
+            seen_price: subscription.price,
+          },
         }),
       ),
     // Settles once the lists are fresh.
@@ -42,7 +46,7 @@ export function useMarkPaid() {
     onError: (error) =>
       isAlreadyPaid(error)
         ? refreshPayment()
-        : isNotActive(error)
+        : isNotActive(error) || isSubscriptionChanged(error)
           ? reloadSubscriptions()
           : undefined,
   })

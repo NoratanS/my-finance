@@ -365,6 +365,41 @@ test('adding on the card sends the subscription, empties the form and lists the 
   expect(within(form).queryByText('Bills')).not.toBeInTheDocument()
 })
 
+test.each(['card', 'sheet'])(
+  'adding from Cancelled on the %s shows Current and announces the new subscription',
+  async (place) => {
+    server.use(
+      signedInAs(),
+      subscriptionsListed(board),
+      added(vi.fn(), disney, [...board, disney]),
+    )
+    const { user, router } = renderApp('/subscriptions?list=cancelled')
+    await screen.findByText('Nothing cancelled.')
+    if (place === 'sheet')
+      await user.click(
+        within(headerBar()).getByRole('button', { name: 'Add subscription' }),
+      )
+    const form = within(place === 'sheet' ? screen.getByRole('dialog') : card())
+    await user.type(form.getByLabelText('Service'), 'Disney+')
+    await user.type(form.getByLabelText('Price'), '37.99')
+    await user.clear(form.getByLabelText('Next charge'))
+    await user.type(form.getByLabelText('Next charge'), '2026-12-08')
+    await user.click(form.getByRole('button', { name: 'Add subscription' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Added Disney+.',
+    )
+    expect(await screen.findByRole('row', { name: /^Disney\+/ })).toBeVisible()
+    expect(
+      within(listSwitch()).getByRole('button', {
+        name: 'Current',
+        pressed: true,
+      }),
+    ).toBeVisible()
+    expect(router.state.location.search).toBe('')
+  },
+)
+
 test('the price reads a comma, a dot or spaced thousands, and names what is wrong otherwise', async () => {
   server.use(signedInAs(), subscriptionsListed(board, totals))
   const { user } = renderApp('/subscriptions')
@@ -679,7 +714,7 @@ test('a due row’s ⋯ marks it paid: the charge it showed is sent, a toast say
   expect(await screen.findByRole('status')).toHaveTextContent(
     'Recorded 59,88 PLN for OVH domain on 27 Nov.Next charge 27 Nov 2027.',
   )
-  expect(paying.sent).toEqual([{ charge_on: '2026-11-27' }])
+  expect(paying.sent).toEqual([{ charge_on: '2026-11-27', seen_price: 5_988 }])
   expect(rowOf('OVH domain')).toHaveTextContent(
     'OVH domainBills · renews automaticallyActive27 Nov 2027in 357 days59,88 PLN / yr4,99 PLN',
   )
@@ -959,7 +994,71 @@ test('on a phone the row’s ⋯ marks it paid the same way', async () => {
   expect(await screen.findByRole('status')).toHaveTextContent(
     'Recorded 59,88 PLN for OVH domain on 27 Nov.',
   )
-  expect(paying.sent).toEqual([{ charge_on: '2026-11-27' }])
+  expect(paying.sent).toEqual([{ charge_on: '2026-11-27', seen_price: 5_988 }])
+})
+
+test('a stale price reloads for confirmation and only a second press submits the new price', async () => {
+  const gym = subscription(1, 'Gym', { price: 4_500 })
+  const changed = subscription(1, 'Gym', { price: 6_500 })
+  const refused = subscriptionsPaying([gym], () => changed, {
+    refusal: {
+      type: 'subscription-changed',
+      title: 'This subscription changed meanwhile',
+      status: 409,
+    },
+  })
+  server.use(signedInAs(), ...refused.handlers)
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+  expect(rowOf('Gym')).toHaveTextContent('45,00 PLN')
+
+  await openActions(user, 'Gym', 'Mark as paid')
+
+  expect(await screen.findByRole('status')).toHaveTextContent('65,00 PLN')
+  expect(rowOf('Gym')).toHaveTextContent('65,00 PLN')
+  expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+  expect(refused.sent).toEqual([{ charge_on: '2026-12-05', seen_price: 4_500 }])
+
+  const accepted = subscriptionsPaying([changed], (row) => ({
+    ...row,
+    next_charge_on: '2027-01-05',
+  }))
+  server.use(...accepted.handlers)
+  await openActions(user, 'Gym', 'Mark as paid')
+  expect(await screen.findByRole('button', { name: 'Undo' })).toBeVisible()
+  expect(accepted.sent).toEqual([
+    { charge_on: '2026-12-05', seen_price: 6_500 },
+  ])
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Recorded 65,00 PLN for Gym',
+  )
+})
+
+test('confirmation and Undo describe the recorded payment even when the row showed another name and price', async () => {
+  const paying = subscriptionsPaying(
+    [subscription(1, 'Gym', { price: 4_500 })],
+    () =>
+      subscription(1, 'Fitness', {
+        price: 6_500,
+        next_charge_on: '2027-01-05',
+      }),
+  )
+  server.use(signedInAs(), ...paying.handlers)
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+
+  await openActions(user, 'Gym', 'Mark as paid')
+
+  expect(await screen.findByRole('status')).toHaveTextContent(
+    'Recorded 65,00 PLN for Fitness on 5 Dec.',
+  )
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(
+    await screen.findByText(
+      'Undone: deleted the 65,00 PLN charge for Fitness.',
+    ),
+  ).toBeVisible()
+  expect(paying.undone).toEqual([900])
 })
 
 test('a charge already paid elsewhere reloads the list and says so', async () => {
@@ -1075,7 +1174,7 @@ const saveEdit = (
 const openActions = async (
   user: ReturnType<typeof renderApp>['user'],
   name: string,
-  item: 'Edit' | 'Delete',
+  item: 'Edit' | 'Delete' | 'Mark as paid',
 ) => {
   await user.click(
     within(table()).getByRole('button', { name: `More actions for ${name}` }),

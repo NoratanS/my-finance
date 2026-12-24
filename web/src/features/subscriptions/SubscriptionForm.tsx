@@ -145,7 +145,7 @@ export function SubscriptionForm({
   header: ReactNode
   // The Service field, for a page that sends focus to the form.
   serviceRef?: RefObject<HTMLInputElement | null>
-  onSaved?: (saved: Subscription) => void
+  onSaved: (saved: Subscription) => void
   // In a dialog: what Escape, a tap outside or a drag down does. The dialog calls it for the last two.
   dismissRef?: RefObject<(() => void) | null>
   // Answers a dismissal: close, or ask first when the form has changes.
@@ -216,7 +216,7 @@ export function SubscriptionForm({
         onSuccess: (saved) => {
           // Fresh defaults, dated today even if the page stayed open past midnight; an edit's dialog just closes.
           if (!subscription) reset(blank(timeZone))
-          onSaved?.(saved)
+          onSaved(saved)
         },
         onError: (error) => {
           refusal.onError(error)

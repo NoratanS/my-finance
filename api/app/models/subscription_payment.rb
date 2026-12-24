@@ -27,9 +27,12 @@ class SubscriptionPayment
   end
   private_class_method :hold_tags_of
 
-  def initialize(subscription, charge_on)
+  attr_reader :subscription
+
+  def initialize(subscription, charge_on, seen_price:)
     @subscription = subscription
     @charge_on = charge_on
+    @seen_price = seen_price
   end
 
   def save!
@@ -42,7 +45,7 @@ class SubscriptionPayment
       refuse_unless_due
       next_on = ChargeSchedule.new(@subscription.cadence, @subscription.charge_day).step(@charge_on)
       @charge = record(tag_ids, next_on)
-      @subscription.update!(next_charge_on: next_on)
+      advance_to(next_on)
     end
     self
   end
@@ -50,11 +53,6 @@ class SubscriptionPayment
   # The recorded charge, which Undo deletes.
   def transaction_id
     @charge.id
-  end
-
-  # As the API renders it.
-  def subscription
-    @subscription.user.subscriptions.with_monthly_equivalent.find(@subscription.id)
   end
 
   private
@@ -65,11 +63,18 @@ class SubscriptionPayment
 
     # Read after the row lock, so a payment that went first is seen.
     def refuse_unless_due
+      raise Subscription::Changed unless @seen_price == @subscription.price
       raise AlreadyPaid unless @charge_on == @subscription.next_charge_on
 
       @subscription.errors.add(:charge_on, "isn’t due yet") if @charge_on.after?(Date.current)
       @subscription.errors.add(:status, "isn’t active") unless @subscription.active?
       raise ActiveRecord::RecordInvalid, @subscription if @subscription.errors.any?
+    end
+
+    def advance_to(next_on)
+      @subscription.update!(next_charge_on: next_on)
+      # Capture the paid name and price before another edit can change the response.
+      @subscription = @subscription.user.subscriptions.with_monthly_equivalent.find(@subscription.id)
     end
 
     # The charge keeps the date it paid and the next charge it moved to, so Undo rolls back exactly what this payment did,

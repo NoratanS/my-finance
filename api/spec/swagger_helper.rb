@@ -714,8 +714,8 @@ RSpec.configure do |config|
           # The charge the page showed; any other date is already paid (charge-already-paid), so a double press pays once.
           SubscriptionPaymentInput: {
             type: :object,
-            properties: { charge_on: { type: :string, format: :date } },
-            required: %w[ charge_on ]
+            properties: { charge_on: { type: :string, format: :date }, seen_price: subscription_input.fetch(:price) },
+            required: %w[ charge_on seen_price ]
           },
           # Mark as paid's answer: the recorded charge, which Undo deletes, and the subscription stepped on.
           SubscriptionPayment: {

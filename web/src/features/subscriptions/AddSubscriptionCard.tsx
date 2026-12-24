@@ -10,12 +10,14 @@ export function AddSubscriptionCard({
   currency,
   timeZone,
   serviceRef,
+  onSaved,
 }: {
   // The card itself, so the page can tell whether it shows.
   ref: RefObject<HTMLDivElement | null>
   currency: Currency
   timeZone: string
   serviceRef: RefObject<HTMLInputElement | null>
+  onSaved: (saved: components['schemas']['Subscription']) => void
 }) {
   const titleId = useId()
   return (
@@ -25,6 +27,7 @@ export function AddSubscriptionCard({
         timeZone={timeZone}
         titleId={titleId}
         serviceRef={serviceRef}
+        onSaved={onSaved}
         header={
           <h2
             id={titleId}

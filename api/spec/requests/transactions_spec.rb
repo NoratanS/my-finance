@@ -883,7 +883,7 @@ RSpec.describe "Transactions", type: :request do
 
   describe "deleting a charge recorded from a subscription" do
     def pay(subscription, charge_on)
-      post "/api/subscriptions/#{subscription.id}/payments", params: { charge_on: }, as: :json
+      post "/api/subscriptions/#{subscription.id}/payments", params: { charge_on:, seen_price: subscription.price }, as: :json
     end
 
     it "takes the payment back: the next charge returns to the charge's date, and the charge is payable again" do
