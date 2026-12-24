@@ -531,6 +531,21 @@ RSpec.describe "Insights", type: :request do
       expect(kinds).to eq([ [ "tag" ], [ "tag" ] ])
     end
 
+    it "shows a rest that nets to zero overall when a month of it doesn't, or when it is the only row" do
+      travel_to Time.utc(2026, 10, 20, 12)
+      marta = create(:user, password: "correct horse battery")
+      shops = create(:tag_group, user: marta)
+      { "income" => "2026-09-10", "expense" => "2026-10-10" }.each { |kind, date| create(:transaction, user: marta, amount: 500, kind:, date:) }
+      sign_in_as marta, password: "correct horse battery"
+
+      rows = %w[ month total ].map do |interval|
+        get "/api/insight", params: { metric: "net", split: "group", group_id: shops.id, range: "last_3_months", interval: }
+        response.parsed_body["series"].map { it.values_at("kind", "total", "amounts") }
+      end
+
+      expect(rows).to eq([ [ [ "rest", 0, [ 0, 500, -500 ] ] ], [ [ "rest", 0, [ 0 ] ] ] ])
+    end
+
     it "keeps the picked tags in the order picked, repeats dropped, in the plan" do
       travel_to Time.utc(2026, 10, 20, 12)
       marta = create(:user, password: "correct horse battery")

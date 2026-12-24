@@ -218,3 +218,5 @@ Calls the run made on the owner's behalf. One line each: `<date> · <where> · <
 - 2026-12-24 · deep review · A charge keeps the date Mark as paid paid (`charge_due_on`), and the API answers `next_charge_goes_back_to` (a date or null) in place of the boolean — editing the charge's own date must not move where Undo puts the next charge.
 - 2026-12-24 · deep review · Changing a subscription's cadence from weekly re-anchors its charge day; between monthly, quarterly and yearly it stays — weekly steps move the date without the anchor, so the old one is stale.
 - 2026-12-24 · deep review · Mutations run with `networkMode: 'always'` — a paused offline save hung with no error and still went through after Cancel.
+- 2026-12-24 · deep review · The rest row hides only when it is 0 in every period, and never when it is the only row (owner) — Net that cancelled out over the range left a blank chart.
+- 2026-12-24 · deep review · A tap outside or a drag down on a changed transaction or subscription sheet asks before discarding, as Escape does (owner) — both are easy slips.

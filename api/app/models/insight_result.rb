@@ -101,8 +101,14 @@ class InsightResult
     # A group tag with nothing in range and no forecast is left out; a picked one stays, at 0, as it was asked for (grilling 13).
     def kept?(tag_id) = @insight.split == "tags" || split_sums.key?([ tag_id, nil ]) || forecast?(tag_id)
 
-    # The rest row shows unless it is 0 (grilling 13), so Net that cancels out there hides it too, and has no forecast (grilling 32).
-    def rest_series = split_sums.fetch([ nil, nil ], 0).zero? && !forecast?(nil) ? [] : [ split_series("rest", nil, nil) ]
+    # The rest row shows unless it is 0 (grilling 13) in every period, with no forecast (grilling 32). Net that cancels out
+    # there still shows when it is the only row, so the answer is never blank.
+    def rest_series = rest? ? [ split_series("rest", nil, nil) ] : []
+
+    def rest? = rest_amounts.any?(&:nonzero?) || forecast?(nil) || (rest_amounts.any? && tag_series.empty?)
+
+    # Its total and each period that has any.
+    def rest_amounts = split_sums.filter_map { |(tag_id, _), amount| amount if tag_id.nil? }
 
     def split_series(kind, tag, tag_id)
       { kind:, tag:, total: split_sums.fetch([ tag_id, nil ], 0), amounts: buckets.map { split_sums.fetch([ tag_id, it[:key] ], 0) } + ahead(tag_id) }
