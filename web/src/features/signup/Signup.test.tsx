@@ -400,3 +400,15 @@ test('a failed background check of the invite keeps the form and what was typed'
     'a long and quiet evening',
   )
 })
+
+test('the password hint counts each emoji as one character', async () => {
+  server.use(signedOut(), invite())
+  const { user } = renderApp('/signup/piotrs-token')
+
+  await user.type(await screen.findByLabelText('Password'), '😀'.repeat(6))
+  await user.click(screen.getByRole('button', { name: 'Create account' }))
+
+  expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(
+    'Use at least 12 characters. This one has 6.',
+  )
+})

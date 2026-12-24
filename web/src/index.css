@@ -2,6 +2,7 @@
 
 /* Graphite tokens from the canvas Foundations board; dark only. */
 @theme {
+  --breakpoint-wide: 68.75rem;
   --color-bg: #0c0c0e;
   --color-surface: #1a1a1d;
   --color-surface-2: #26262b;
@@ -44,7 +45,7 @@
     @variant md {
       scroll-padding-top: calc(3.75rem + 1px);
     }
-    @variant lg {
+    @variant wide {
       scroll-padding-top: calc(4.25rem + 1px);
     }
   }

@@ -7,6 +7,11 @@ import { signedInAs, signedOut } from '@/test/sessionHandlers'
 import { subscriptionsListed } from '@/test/subscriptionHandlers'
 import { tagsListed } from '@/test/tagHandlers'
 
+async function phoneMoreButton() {
+  const tabs = await screen.findByRole('navigation', { name: 'Tab bar' })
+  return within(tabs).getByRole('button', { name: 'More' })
+}
+
 test('the tab bar marks the current page and links only pages that exist', async () => {
   server.use(signedInAs())
 
@@ -35,7 +40,7 @@ test('More opens a sheet with the other pages and your account', async () => {
   server.use(signedInAs({ email: 'chris@example.com' }))
   const { user } = renderApp('/')
 
-  await user.click(await screen.findByRole('button', { name: 'More' }))
+  await user.click(await phoneMoreButton())
 
   const sheet = screen.getByRole('dialog', { name: 'More' })
   const pages = within(sheet).getByRole('navigation', { name: 'More pages' })
@@ -65,7 +70,7 @@ test('Done closes the sheet', async () => {
   server.use(signedInAs())
   const { user } = renderApp('/')
 
-  await user.click(await screen.findByRole('button', { name: 'More' }))
+  await user.click(await phoneMoreButton())
   await user.click(screen.getByRole('button', { name: 'Done' }))
 
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -75,7 +80,7 @@ test('choosing a page closes the sheet and opens the page', async () => {
   server.use(signedInAs())
   const { user, router } = renderApp('/')
 
-  await user.click(await screen.findByRole('button', { name: 'More' }))
+  await user.click(await phoneMoreButton())
   const sheet = screen.getByRole('dialog', { name: 'More' })
   await user.click(within(sheet).getByRole('link', { name: 'Settings' }))
 
@@ -96,7 +101,7 @@ test('signing out from the sheet ends the session', async () => {
   )
   const { user, router } = renderApp('/')
 
-  await user.click(await screen.findByRole('button', { name: 'More' }))
+  await user.click(await phoneMoreButton())
   const sheet = screen.getByRole('dialog', { name: 'More' })
   await user.click(within(sheet).getByRole('button', { name: 'Sign out' }))
 
@@ -112,7 +117,7 @@ test('a reopened sheet forgets a failed sign out', async () => {
     http.delete('/api/session', () => new HttpResponse(null, { status: 500 })),
   )
   const { user } = renderApp('/')
-  const more = await screen.findByRole('button', { name: 'More' })
+  const more = await phoneMoreButton()
 
   await user.click(more)
   await user.click(screen.getByRole('button', { name: 'Sign out' }))
@@ -130,7 +135,7 @@ test('the sheet closes when the page changes under it', async () => {
   server.use(signedInAs())
   const { user, router } = renderApp('/settings')
 
-  await user.click(await screen.findByRole('button', { name: 'More' }))
+  await user.click(await phoneMoreButton())
   await router.navigate('/')
 
   expect(
@@ -166,7 +171,7 @@ test('Subscriptions opens from the sheet, and More stays current on it', async (
   server.use(signedInAs(), subscriptionsListed([]), tagsListed([]))
   const { user, router } = renderApp('/')
 
-  await user.click(await screen.findByRole('button', { name: 'More' }))
+  await user.click(await phoneMoreButton())
   const sheet = screen.getByRole('dialog', { name: 'More' })
   await user.click(within(sheet).getByRole('link', { name: 'Subscriptions' }))
 
@@ -179,4 +184,33 @@ test('Subscriptions opens from the sheet, and More stays current on it', async (
     'aria-current',
     'page',
   )
+})
+
+test('More is the current tab on Settings', async () => {
+  server.use(signedInAs())
+  renderApp('/settings')
+
+  const tabs = await screen.findByRole('navigation', { name: 'Tab bar' })
+  expect(within(tabs).getByRole('button', { name: 'More' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+})
+
+test('the tablet More menu lists the overflow pages and marks the current one', async () => {
+  server.use(signedInAs(), tagsListed([]))
+  const { user } = renderApp('/tags')
+  const main = await screen.findByRole('navigation', { name: 'Main' })
+  const more = within(main).getByRole('button', { name: 'More' })
+  expect(more).toHaveAttribute('aria-current', 'page')
+
+  await user.click(more)
+
+  const menu = screen.getByRole('menu', { name: 'More' })
+  expect(
+    within(menu)
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent),
+  ).toEqual(['Tags', 'Subscriptions', 'Insights'])
+  expect(within(menu).getByRole('menuitem', { name: 'Tags' })).toHaveFocus()
 })

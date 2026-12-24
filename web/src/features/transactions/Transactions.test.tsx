@@ -2444,6 +2444,37 @@ test('while Try again reloads the tags, the tag field keeps the alert; once they
   expect(within(dialog).getByRole('combobox', { name: 'Tags' })).toHaveFocus()
 })
 
+test('a visible list rolls into the next month at midnight in the user’s zone', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+  vi.setSystemTime(new Date('2026-10-31T22:59:30Z'))
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  server.use(signedInAs({ currency_locked: true }), listed([rent]))
+  renderApp('/transactions')
+  expect(await screen.findByRole('table')).toHaveTextContent('Rent')
+  let reads = 0
+  server.use(
+    months(['2026-11', '2026-10']),
+    http.get('/api/transactions', () => {
+      reads++
+      return HttpResponse.json(
+        transactionPage([row(3, 'November ticket', { date: '2026-11-01' })], {
+          period: '2026-11',
+        }),
+      )
+    }),
+  )
+
+  await act(() => vi.advanceTimersByTime(60_000))
+
+  expect(
+    await screen.findByRole('cell', descriptionCell('November ticket')),
+  ).toBeVisible()
+  expect(screen.getByRole('table')).not.toHaveTextContent('Rent')
+  expect(reads).toBe(1)
+})
+
 test('All time distinguishes annual payments in both lists, their actions and the delete confirmation', async () => {
   server.use(
     signedInAs({ currency_locked: true }),

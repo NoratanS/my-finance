@@ -5,6 +5,7 @@ import type { DataRouter, RouteObject } from 'react-router'
 import { isUnauthorized, isUnreachable } from '@/api/client'
 import { leaveEndedSession } from '@/features/auth/leaveEndedSession'
 import { requireSession } from '@/features/auth/requireSession'
+import { isolateSessions } from '@/features/auth/sessionQueries'
 import { AppError } from '@/features/shell/AppError'
 import { AppLayout } from '@/features/shell/AppLayout'
 import { AppLoading } from '@/features/shell/AppLoading'
@@ -91,6 +92,8 @@ export function createAppRouter(
       mutations: { networkMode: 'always' },
     },
   })
+
+  isolateSessions(queryClient)
 
   const navigate = (to: string, options: { replace: true; flushSync: true }) =>
     router.navigate(to, options)

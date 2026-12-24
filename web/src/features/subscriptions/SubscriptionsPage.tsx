@@ -1,6 +1,6 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useOutletContext, useSearchParams } from 'react-router'
 import type { components } from '@/api/schema'
 import {
   primaryButtonClass,
@@ -43,7 +43,6 @@ import {
 import { formatCalendarDate, formatCalendarDay } from '@/lib/dates'
 import { formatAmount } from '@/lib/money'
 import { aToZ } from '@/lib/tagOrder'
-import { useToday } from '@/lib/useToday'
 
 type Subscription = components['schemas']['Subscription']
 type Status = components['schemas']['SubscriptionStatus']
@@ -69,7 +68,7 @@ export function SubscriptionsPage() {
     aToZ(list.data.data.filter(({ status }) => status === 'cancelled'))
   const shown = shownList === 'cancelled' ? cancelled : current
   // Overdue is the API's call against its today, so a new day re-reads the list.
-  const today = useToday(session.time_zone)
+  const today = useOutletContext<string>()
 
   const titleRef = useRef<HTMLHeadingElement>(null)
   const pay = useMarkPaid()

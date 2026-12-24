@@ -339,3 +339,15 @@ test('a reset in a tab that showed another user’s ledger drops their cached da
     queryClient.getQueryData(['transactions', 'someone else’s']),
   ).toBeUndefined()
 })
+
+test('the new password hint counts each emoji as one character', async () => {
+  server.use(signedOut(), resetLink())
+  const { user } = renderApp('/reset/martas-token')
+
+  await user.type(await screen.findByLabelText('New password'), '😀'.repeat(6))
+  await user.click(screen.getByRole('button', { name: 'Save password' }))
+
+  expect(screen.getByLabelText('New password')).toHaveAccessibleDescription(
+    'Use at least 12 characters. This one has 6.',
+  )
+})

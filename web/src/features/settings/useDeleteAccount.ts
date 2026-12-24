@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 import { api, call, type RequestBody } from '@/api/client'
+import { announceSessionChange } from '@/features/auth/sessionChanges'
 import { leaveEndedSession } from '@/features/auth/leaveEndedSession'
 import { accountDeletedState } from '@/features/auth/SignInPage'
 
@@ -13,11 +14,13 @@ export function useDeleteAccount() {
   return useMutation({
     mutationFn: (deletion: AccountDeletion) =>
       call(api.DELETE('/api/account', { body: deletion })),
-    onSuccess: () =>
-      leaveEndedSession(
+    onSuccess: async () => {
+      await leaveEndedSession(
         (to, options) =>
           navigate(to, { ...options, state: accountDeletedState }),
         queryClient,
-      ),
+      )
+      announceSessionChange('sign-out')
+    },
   })
 }
