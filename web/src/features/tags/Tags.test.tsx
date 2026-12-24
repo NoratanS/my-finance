@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import type { RequestBody } from '@/api/client'
@@ -593,7 +593,9 @@ test('an empty group says how to fill it', async () => {
   const empty = await screen.findByRole('region', { name: 'People' })
   expect(within(empty).getByText('No tags')).toBeInTheDocument()
   expect(
-    within(empty).getByText('No tags yet. Set a tag’s group in its details.'),
+    within(empty).getByText(
+      'No tags yet. Drag a tag here, or set its group in its details.',
+    ),
   ).toBeInTheDocument()
   expect(screen.getByText('4 tags · 1 group')).toBeInTheDocument()
 })
@@ -1748,4 +1750,164 @@ test('a Group change that fails to save says so and offers to try again', async 
   ).toBeInTheDocument()
   expect(within(details).queryByRole('alert')).not.toBeInTheDocument()
   expect(within(details).getByLabelText('Group')).toHaveDisplayValue('Shops')
+})
+
+const section = (name: string) => screen.getByRole('region', { name })
+// jsdom has no DataTransfer, so the drag brings its own.
+const drag = (name: RegExp) => {
+  const dataTransfer = {}
+  const card = screen.getByRole('link', { name })
+  fireEvent.dragStart(card, { dataTransfer })
+  return {
+    over: (target: HTMLElement) =>
+      // False once the target prevented it, which is how it takes a drop.
+      !fireEvent.dragOver(target, { dataTransfer }),
+    drop: (target: HTMLElement) => fireEvent.drop(target, { dataTransfer }),
+    end: () => fireEvent.dragEnd(card, { dataTransfer }),
+  }
+}
+
+test('dragging a tag onto a group moves it there, shown at once while it saves', async () => {
+  const shops = tagGroup(4, 'Shops')
+  const moves: unknown[] = []
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  server.use(
+    signedInAs(),
+    tagsListed([lidl, cinema], {}, [shops]),
+    http.patch('/api/tags/:id', async ({ request, params }) => {
+      moves.push([params.id, await request.json()])
+      await held
+      server.use(tagsListed([{ ...lidl, group_id: 4 }, cinema], {}, [shops]))
+      return HttpResponse.json<Tag>({ ...lidl, group_id: 4 })
+    }),
+  )
+  renderApp('/tags')
+  await screen.findByRole('region', { name: 'Shops' })
+
+  const dragged = drag(/^Lidl/)
+  // Where it is already takes no drop.
+  expect(dragged.over(section('No group'))).toBe(false)
+  expect(dragged.over(section('Shops'))).toBe(true)
+  dragged.drop(section('Shops'))
+
+  expect(
+    await within(section('Shops')).findByRole('link', { name: /^Lidl/ }),
+  ).toBeInTheDocument()
+  await waitFor(() => {
+    expect(moves).toEqual([['7', { group_id: 4 }]])
+  })
+  answer()
+  await waitFor(() => {
+    expect(within(section('Shops')).getByText(/^1 tag/)).toBeInTheDocument()
+  })
+  expect(
+    within(section('No group')).queryByRole('link', { name: /^Lidl/ }),
+  ).not.toBeInTheDocument()
+})
+
+test('with every tag in a group, a drag brings No group to drop on, gone again when the drag ends', async () => {
+  const shops = tagGroup(4, 'Shops')
+  let moved: unknown
+  server.use(
+    signedInAs(),
+    tagsListed([{ ...lidl, group_id: 4 }], {}, [shops]),
+    http.patch('/api/tags/:id', async ({ request }) => {
+      moved = await request.json()
+      server.use(tagsListed([lidl], {}, [shops]))
+      return HttpResponse.json<Tag>(lidl)
+    }),
+  )
+  renderApp('/tags')
+  await screen.findByRole('region', { name: 'Shops' })
+  expect(
+    screen.queryByRole('region', { name: 'No group' }),
+  ).not.toBeInTheDocument()
+
+  drag(/^Lidl/).end()
+  expect(
+    screen.queryByRole('region', { name: 'No group' }),
+  ).not.toBeInTheDocument()
+  const dragged = drag(/^Lidl/)
+  dragged.drop(section('No group'))
+
+  await waitFor(() => {
+    expect(moved).toEqual({ group_id: null })
+  })
+  expect(
+    await within(section('No group')).findByRole('link', { name: /^Lidl/ }),
+  ).toBeInTheDocument()
+})
+
+test('a drop that fails to save puts the tag back, says so and offers to try again', async () => {
+  const shops = tagGroup(4, 'Shops')
+  let saves = 0
+  server.use(
+    signedInAs(),
+    tagsListed([lidl], {}, [shops]),
+    http.patch('/api/tags/:id', () => {
+      saves += 1
+      if (saves === 1) return new HttpResponse(null, { status: 500 })
+      server.use(tagsListed([{ ...lidl, group_id: 4 }], {}, [shops]))
+      return HttpResponse.json<Tag>({ ...lidl, group_id: 4 })
+    }),
+  )
+  const { user } = renderApp('/tags')
+  await screen.findByRole('region', { name: 'Shops' })
+
+  drag(/^Lidl/).drop(section('Shops'))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Couldn’t move Lidl to Shops.',
+  )
+  expect(
+    within(section('No group')).getByRole('link', { name: /^Lidl/ }),
+  ).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(
+    await within(section('Shops')).findByRole('link', { name: /^Lidl/ }),
+  ).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('a move that fails is said even when another tag was dropped after it', async () => {
+  const shops = tagGroup(4, 'Shops')
+  server.use(
+    signedInAs(),
+    tagsListed([lidl, cinema], {}, [shops]),
+    http.patch('/api/tags/:id', async ({ params }) => {
+      await delay(20)
+      if (params.id === '7') return new HttpResponse(null, { status: 500 })
+      server.use(tagsListed([lidl, { ...cinema, group_id: 4 }], {}, [shops]))
+      return HttpResponse.json<Tag>({ ...cinema, group_id: 4 })
+    }),
+  )
+  renderApp('/tags')
+  await screen.findByRole('region', { name: 'Shops' })
+
+  drag(/^Lidl/).drop(section('Shops'))
+  drag(/^Cinema/).drop(section('Shops'))
+
+  await waitFor(() => {
+    expect(within(section('Shops')).getByText(/^1 tag/)).toBeInTheDocument()
+  })
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'Couldn’t move Lidl to Shops.',
+  )
+})
+
+test('a drag while searching brings back the groups the search hides', async () => {
+  server.use(signedInAs(), tagsListed([lidl], {}, [tagGroup(4, 'Shops')]))
+  const { user } = renderApp('/tags')
+  await user.type(
+    await screen.findByRole('searchbox', { name: 'Search tags' }),
+    'Lidl',
+  )
+  expect(screen.queryByRole('region', { name: 'Shops' })).toBeNull()
+
+  const dragged = drag(/^Lidl/)
+
+  expect(dragged.over(section('Shops'))).toBe(true)
 })

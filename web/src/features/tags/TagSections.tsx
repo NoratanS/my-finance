@@ -1,11 +1,13 @@
-import { type ReactNode, useId } from 'react'
+import { type DragEvent, type ReactNode, useId, useState } from 'react'
 import type { components } from '@/api/schema'
 import { anyLongFigure } from '@/components/ui/AmountFigure'
 import { Menu, menuItemClass, menuItemProps } from '@/components/ui/Menu'
+import { RetryAlert } from '@/components/ui/RetryAlert'
 import { sectionTitleClass } from '@/components/ui/textStyles'
 import { floatingClass } from '@/components/ui/floatingStyles'
 import { TagCard } from '@/features/tags/TagCard'
 import { periodPhrase, type TagPeriod } from '@/features/tags/tagPeriods'
+import { useMoveTag } from '@/features/tags/useMoveTag'
 import { countOf } from '@/lib/countOf'
 import { formatAmount } from '@/lib/money'
 import { matchesSearch } from '@/lib/search'
@@ -16,6 +18,7 @@ type TagList = components['schemas']['TagList']
 type TagGroupSummary = components['schemas']['TagGroupSummary']
 
 // No group first, then the groups A–Z as the API sends them; a tag whose group is gone counts as No group.
+// Dragging a tag's card onto another section moves the tag there.
 export function TagSections({
   list: { data: tags, groups, meta },
   search,
@@ -38,25 +41,36 @@ export function TagSections({
 }) {
   const searching = search.trim() !== ''
   const known = new Set(groups.map((group) => group.id))
-  const groupOf = (tag: Tag) =>
-    tag.group_id !== null && known.has(tag.group_id) ? tag.group_id : null
+  const { move, moving, failed } = useMoveTag()
+  const [dragged, setDragged] = useState<Tag>()
+  // A tag dropped on a section shows there while the move saves.
+  const groupOf = (tag: Tag) => {
+    const groupId = moving.has(tag.id) ? moving.get(tag.id) : tag.group_id
+    return groupId != null && known.has(groupId) ? groupId : null
+  }
   // In the API's order: most spent first, income-only tags last.
   const tagsIn = (groupId: number | null) =>
     tags.filter((tag) => groupOf(tag) === groupId)
   const phrase = periodPhrase(meta.period)
-  const sections = [
-    { key: 'none', title: 'No group', all: tagsIn(null), group: undefined },
+  const noGroup = {
+    key: 'none',
+    title: 'No group',
+    all: tagsIn(null),
+    group: undefined,
+  }
+  const everySection = [
+    noGroup,
     ...groups.map((group) => ({
       key: String(group.id),
       title: group.name,
       all: tagsIn(group.id),
       group,
     })),
-  ]
-    .map((section) => ({
-      ...section,
-      shown: section.all.filter((tag) => matchesSearch(tag.name, search)),
-    }))
+  ].map((section) => ({
+    ...section,
+    shown: section.all.filter((tag) => matchesSearch(tag.name, search)),
+  }))
+  const sections = everySection
     // Searching, a section shows only for a match; otherwise every group shows, empty ones too.
     .filter(({ all, shown, group }) =>
       searching ? shown.length > 0 : group !== undefined || all.length > 0,
@@ -68,9 +82,25 @@ export function TagSections({
         No tags match “{search.trim()}”.
       </p>
     )
-  return sections.map(({ key, title, all, shown, group }) => (
+  // A drag brings the sections a search, or an empty No group, leaves out, to drop on; last, so nothing moves under it.
+  const shownSections = dragged
+    ? [
+        ...sections,
+        ...everySection.filter((section) => !sections.includes(section)),
+      ]
+    : sections
+  const cards = shownSections.map(({ key, title, all, shown, group }) => (
     <TagSection
       key={key}
+      onDrop={
+        dragged && groupOf(dragged) !== (group?.id ?? null)
+          ? () => {
+              move({ tag: dragged, group })
+              setDragged(undefined)
+            }
+          : undefined
+      }
+      onDrag={setDragged}
       boxed={group !== undefined}
       title={title}
       summary={
@@ -98,6 +128,21 @@ export function TagSections({
       stale={stale}
     />
   ))
+  return (
+    <>
+      {failed.map((each) => (
+        <RetryAlert
+          key={each.tag.id}
+          onRetry={() => {
+            move(each)
+          }}
+        >
+          Couldn’t move {each.tag.name} to {each.group?.name ?? 'No group'}.
+        </RetryAlert>
+      ))}
+      {cards}
+    </>
+  )
 }
 
 // What the header says: its tags and what they cost over the period, each transaction once.
@@ -185,6 +230,8 @@ function TagSection({
   period,
   selectedId,
   stale,
+  onDrag,
+  onDrop,
 }: {
   // A tag group sits on the boards' group panel; No group stays on the page.
   boxed: boolean
@@ -198,13 +245,38 @@ function TagSection({
   selectedId: number | undefined
   // The last period's totals, kept up while the next one loads.
   stale: boolean
+  // The tag whose card is being dragged; none once it ends.
+  onDrag: (tag: Tag | undefined) => void
+  // Takes the dragged tag; none while nothing is dragged, or for a tag that is here already.
+  onDrop: (() => void) | undefined
 }) {
   const titleId = useId()
+  const [over, setOver] = useState(false)
+  const drop = onDrop && {
+    // Prevented, a drag over it may drop here.
+    onDragOver: (event: DragEvent<HTMLElement>) => {
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'move'
+      setOver(true)
+    },
+    // Not for a step onto something inside it.
+    onDragLeave: (event: DragEvent<HTMLElement>) => {
+      const to = event.relatedTarget
+      if (!(to instanceof Node && event.currentTarget.contains(to)))
+        setOver(false)
+    },
+    onDrop: (event: DragEvent<HTMLElement>) => {
+      event.preventDefault()
+      setOver(false)
+      onDrop()
+    },
+  }
   return (
     <section
       aria-labelledby={titleId}
       aria-busy={stale || undefined}
-      className={`flex flex-col gap-3 ${boxed ? 'rounded-[1.75rem] border border-divider bg-white/3 p-4 max-md:gap-2.5 max-md:rounded-3xl max-md:p-3' : ''}`}
+      {...drop}
+      className={`flex flex-col gap-3 ${drop ? `outline-2 outline-offset-2 ${over ? 'outline-accent' : 'outline-white/22 outline-dashed'} ${boxed ? '' : 'rounded-3xl'}` : ''} ${boxed ? 'rounded-[1.75rem] border border-divider bg-white/3 p-4 max-md:gap-2.5 max-md:rounded-3xl max-md:p-3' : ''}`}
     >
       <div
         className={`flex min-h-11 items-center gap-2.5 ${boxed ? 'pl-2 max-md:pl-1' : 'px-2'}`}
@@ -226,12 +298,19 @@ function TagSection({
               currency={currency}
               period={period}
               selected={tag.id === selectedId}
+              onDrag={(dragging) => {
+                onDrag(dragging ? tag : undefined)
+              }}
             />
           ))}
         </ul>
       ) : (
         <p className="m-0 flex min-h-19 items-center justify-center rounded-[20px] border border-dashed border-white/22 px-4 py-3 text-center text-[13px] text-text-muted">
-          No tags yet. Set a tag’s group in its details.
+          {!drop
+            ? 'No tags yet. Drag a tag here, or set its group in its details.'
+            : boxed
+              ? 'Drop here to move the tag to this group.'
+              : 'Drop here to take the tag out of its group.'}
         </p>
       )}
     </section>
