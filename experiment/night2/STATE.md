@@ -19,3 +19,5 @@ Prompts for N-06 on hold the placeholder LANE: `sed 's/lane-env LANE/lane-env <x
 Each lane result: Claude reads the diff, a fresh Codex reviews it, fixes, commit, merge-slice.
 - 00:23 N-02 merged (deb9e19c) · 00:25 N-04 merged (4938e32f). Running: a N-01, b N-06, c N-03, d N-07, e N-05, f N-10. Start slices with `experiment/bin/start-slice <lane> <N-xx> <suffix>`.
 - N-13 must add value, paid_in, symbol, isin and file fields to the log filter (N-04 covers only today's ledger fields); check N-05 did for its own.
+- 00:34 N-03 (ab. bbf66574), N-07 (ea096681) merged. 00:36 merging N-06, N-10. N-01 is committed in lane a and merges together with N-11 (restore UI, running there). N-05 works but was over-built; N-05b simplifies it in lane e.
+- Then: N-12 (UI) and N-13 (AI API) both branch from the finished N-05b commit; N-15 puts investments into backup after N-11 merges; N-05b+N-15 merge to trunk first, then N-12/N-13 with `git rebase --onto ai-experiment <N-05b commit>`.
