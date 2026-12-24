@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Usage: experiment/bin/start-slice <lane> <N-xx> <branch-suffix>
+# Cuts a fresh branch from ai-experiment in the lane's worktree and runs the slice's prompt through Codex.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/../.." && pwd)"; lane=$1; slice=$2; tree="$root/.claude/worktrees/exp-$lane"
+[ -z "$(git -C "$tree" status --porcelain)" ] || { echo "lane $lane has uncommitted work" >&2; exit 1; }
+git -C "$tree" switch -q -c "$slice-$3" ai-experiment
+cmp -s "$tree/web/package-lock.json" "$tree/web/node_modules/.slice-lock" || {
+  (cd "$tree" && source experiment/bin/lane-env "$lane" >/dev/null && cd web && npm ci --silent) && cp "$tree/web/package-lock.json" "$tree/web/node_modules/.slice-lock"; }
+sed "s/lane-env LANE/lane-env $lane/" "$root/experiment/night2/prompts/$slice.md" | "$root/experiment/bin/codex-run" "$slice" "$tree" workspace-write
