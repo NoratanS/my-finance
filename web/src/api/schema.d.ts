@@ -983,9 +983,6 @@ export interface components {
             tag_ids?: number[] | null;
         };
         SubscriptionUpdate: {
-            /** Format: date */
-            seen_next_charge_on?: string;
-            seen_status?: components["schemas"]["SubscriptionStatus"];
             name?: string;
             /** @description Minor units (grosze, cents), above 0 */
             price?: number;
@@ -994,7 +991,23 @@ export interface components {
             next_charge_on?: string;
             notes?: string;
             tag_ids?: number[] | null;
+            seen_status?: components["schemas"]["SubscriptionStatus"];
+            /**
+             * Format: date
+             * @description Required when sending next_charge_on or setting status to active
+             */
+            seen_next_charge_on: string;
             status?: components["schemas"]["SubscriptionStatus"];
+        } | {
+            name?: string;
+            /** @description Minor units (grosze, cents), above 0 */
+            price?: number;
+            cadence?: components["schemas"]["Cadence"];
+            notes?: string;
+            tag_ids?: number[] | null;
+            seen_status?: components["schemas"]["SubscriptionStatus"];
+            /** @enum {string} */
+            status?: "paused" | "cancelled";
         };
         SubscriptionPaymentInput: {
             /** Format: date */
@@ -2159,7 +2172,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description signed in; the session cookie is set */
+            /** @description signed in with a session and cookie valid for 90 days */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -2390,6 +2403,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description the subscription’s tags changed during payment (type subscription-changed) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description already paid (type charge-already-paid), not due yet (charge_on) or not active (status) */
             422: {
                 headers: {
@@ -2605,7 +2628,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Subscription"];
                 };
             };
-            /** @description no field sent, or one of the wrong type */
+            /** @description no field sent, wrong type, or missing observed date or status */
             400: {
                 headers: {
                     [name: string]: unknown;

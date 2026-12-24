@@ -36,6 +36,9 @@ class SubscriptionPayment
     @subscription.transaction do
       tag_ids = lock_tags
       @subscription.lock!
+      # An edit may have replaced the links while we waited. Taking new tags here would invert the lock order.
+      raise Subscription::Changed unless tag_ids == @subscription.subscription_tags.order(:tag_id).pluck(:tag_id)
+
       refuse_unless_due
       next_on = ChargeSchedule.new(@subscription.cadence, @subscription.charge_day).step(@charge_on)
       @charge = record(tag_ids, next_on)

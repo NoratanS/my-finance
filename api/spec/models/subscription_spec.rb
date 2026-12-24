@@ -6,8 +6,8 @@ RSpec.describe Subscription, type: :model do
     moved, kept = create_list(:subscription, 2, next_charge_on: "2026-01-31")
     [ moved, kept ].each { it.update_column(:next_charge_on, "2026-02-28") } # rubocop:disable Rails/SkipsModelValidations -- where a payment's step leaves it
 
-    moved.edit!({ next_charge_on: "2026-03-15" }, tag_ids: nil)
-    kept.edit!({ next_charge_on: "2026-02-28", price: 2_000 }, tag_ids: nil)
+    moved.edit!({ next_charge_on: "2026-03-15" }, tag_ids: nil, seen: { next_charge_on: moved.next_charge_on })
+    kept.edit!({ next_charge_on: "2026-02-28", price: 2_000 }, tag_ids: nil, seen: { next_charge_on: kept.next_charge_on })
 
     expect([ moved.reload.charge_day, kept.reload.charge_day ]).to eq([ 15, 31 ])
   end
@@ -17,7 +17,7 @@ RSpec.describe Subscription, type: :model do
     gym = create(:subscription, cadence: "weekly", next_charge_on: "2026-12-21")
     gym.pay!(Date.new(2026, 12, 21))
 
-    gym.edit!({ cadence: "monthly", next_charge_on: "2026-12-28" }, tag_ids: nil)
+    gym.edit!({ cadence: "monthly", next_charge_on: "2026-12-28" }, tag_ids: nil, seen: { next_charge_on: gym.next_charge_on })
 
     expect([ gym.reload.next_charge_on.iso8601, gym.charge_day ]).to eq([ "2026-12-28", 28 ])
   end

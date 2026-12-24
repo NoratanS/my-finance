@@ -30,6 +30,10 @@ class ApplicationController < ActionController::API
     render_problem :conflict, "Another change got in the way. Try again.", type: "try-again"
   end
 
+  rescue_from ActiveRecord::QueryCanceled do
+    render_problem :service_unavailable, "The request was interrupted. Try again.", type: "try-again"
+  end
+
   # A write for a user whose account was deleted while it waited on the user row (User#delete_account! holds it FOR
   # UPDATE): only a gone user fails an FK to users, so it's an ended session, like the next request would find.
   rescue_from ActiveRecord::InvalidForeignKey do |invalid|

@@ -1045,7 +1045,7 @@ paths:
       parameters: []
       responses:
         '201':
-          description: signed in; the session cookie is set
+          description: signed in with a session and cookie valid for 90 days
           content:
             application/json:
               schema:
@@ -1245,6 +1245,15 @@ paths:
             application/problem+json:
               schema:
                 "$ref": "#/components/schemas/SubscriptionPayment"
+        '409':
+          description: the subscription’s tags changed during payment (type subscription-changed)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
         '422':
           description: already paid (type charge-already-paid), not due yet (charge_on)
             or not active (status)
@@ -1450,7 +1459,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Problem"
         '400':
-          description: no field sent, or one of the wrong type
+          description: no field sent, wrong type, or missing observed date or status
           content:
             application/json:
               schema:
@@ -3560,34 +3569,64 @@ components:
       - cadence
       - next_charge_on
     SubscriptionUpdate:
-      type: object
-      properties:
-        seen_next_charge_on:
-          type: string
-          format: date
-        seen_status:
-          "$ref": "#/components/schemas/SubscriptionStatus"
-        name:
-          type: string
-        price:
-          type: integer
-          description: Minor units (grosze, cents), above 0
-        cadence:
-          "$ref": "#/components/schemas/Cadence"
-        next_charge_on:
-          type: string
-          format: date
-        notes:
-          type: string
-        tag_ids:
-          type: array
-          items:
+      oneOf:
+      - type: object
+        properties:
+          name:
+            type: string
+          price:
             type: integer
-          nullable: true
-        status:
-          "$ref": "#/components/schemas/SubscriptionStatus"
-      minProperties: 1
-      additionalProperties: false
+            description: Minor units (grosze, cents), above 0
+          cadence:
+            "$ref": "#/components/schemas/Cadence"
+          next_charge_on:
+            type: string
+            format: date
+          notes:
+            type: string
+          tag_ids:
+            type: array
+            items:
+              type: integer
+            nullable: true
+          seen_status:
+            "$ref": "#/components/schemas/SubscriptionStatus"
+          seen_next_charge_on:
+            type: string
+            format: date
+            description: Required when sending next_charge_on or setting status to
+              active
+          status:
+            "$ref": "#/components/schemas/SubscriptionStatus"
+        required:
+        - seen_next_charge_on
+        minProperties: 2
+        additionalProperties: false
+      - type: object
+        properties:
+          name:
+            type: string
+          price:
+            type: integer
+            description: Minor units (grosze, cents), above 0
+          cadence:
+            "$ref": "#/components/schemas/Cadence"
+          notes:
+            type: string
+          tag_ids:
+            type: array
+            items:
+              type: integer
+            nullable: true
+          seen_status:
+            "$ref": "#/components/schemas/SubscriptionStatus"
+          status:
+            type: string
+            enum:
+            - paused
+            - cancelled
+        minProperties: 1
+        additionalProperties: false
     SubscriptionPaymentInput:
       type: object
       properties:

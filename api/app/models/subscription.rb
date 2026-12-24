@@ -33,9 +33,9 @@ class Subscription < ApplicationRecord
 
   # Every rendered subscription loads through this, so the API's monthly_equivalent is never missing.
   scope :with_monthly_equivalent, -> { select("subscriptions.*", "#{MONTHLY_EQUIVALENT} AS monthly_equivalent").preload(:tags) }
-  # Each with its latest charge's id, so a list of charges asks takes_back? without a query per subscription.
+  # Payments serialize on the subscription, so ids give recording order even when a charge date is edited.
   scope :with_latest_charge_id, lambda {
-    latest = Transaction.select(:id).where(Transaction.arel_table[:subscription_id].eq(arel_table[:id])).order(date: :desc, id: :desc).limit(1)
+    latest = Transaction.select(:id).where(Transaction.arel_table[:subscription_id].eq(arel_table[:id])).order(id: :desc).limit(1)
     select(arel_table[Arel.star], Arel::Nodes::Grouping.new(latest.arel).as("latest_charge_id"))
   }
   # Active first by next charge, then paused, then cancelled; the string order would put cancelled before paused.
@@ -75,7 +75,7 @@ class Subscription < ApplicationRecord
 
   # Selected by with_latest_charge_id, else read now.
   def latest_charge_id
-    has_attribute?(:latest_charge_id) ? self[:latest_charge_id] : charges.order(date: :desc, id: :desc).pick(:id)
+    has_attribute?(:latest_charge_id) ? self[:latest_charge_id] : charges.order(id: :desc).pick(:id)
   end
 
   # Returns it as the API renders it.

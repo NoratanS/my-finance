@@ -915,6 +915,21 @@ RSpec.describe "Transactions", type: :request do
       expect([ said, netflix.reload.next_charge_on.iso8601 ]).to eq([ "2026-12-22", "2026-12-22" ])
     end
 
+    it "still offers and takes back the latest payment after its date moves before the previous payment" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      gym = create(:subscription, user: marta, next_charge_on: "2026-11-05")
+      sign_in_as marta, password: "correct horse battery"
+      gym.pay!(Date.new(2026, 11, 5))
+      december = gym.pay!(Date.new(2026, 12, 5)).transaction_id
+      patch "/api/transactions/#{december}", params: { amount: 1_000, kind: "expense", date: "2026-10-05" }, as: :json
+      offered = response.parsed_body.dig("subscription", "next_charge_goes_back_to")
+
+      delete "/api/transactions/#{december}"
+
+      expect([ offered, gym.reload.next_charge_on.iso8601 ]).to eq(%w[ 2026-12-05 2026-12-05 ])
+    end
+
     it "keeps the anchor, so a 31st charge paid on 28 Feb, taken back and paid again comes next on 31 Mar" do
       travel_to Time.utc(2027, 3, 5, 12)
       marta = create(:user, password: "correct horse battery")

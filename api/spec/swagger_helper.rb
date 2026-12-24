@@ -5,6 +5,17 @@ require "rails_helper"
 RSpec.configure do |config|
   config.openapi_root = Rails.root.join("swagger").to_s
 
+  subscription_input = {
+    name: { type: :string },
+    price: { type: :integer, description: "Minor units (grosze, cents), above 0" },
+    cadence: { "$ref" => "#/components/schemas/Cadence" },
+    next_charge_on: { type: :string, format: :date },
+    notes: { type: :string },
+    # At most 5 of the user's tags. Absent or null on creation means none.
+    tag_ids: { type: :array, items: { type: :integer }, nullable: true }
+  }
+  subscription_edits = subscription_input.merge(seen_status: { "$ref" => "#/components/schemas/SubscriptionStatus" })
+
   # Paths carry the /api prefix, so the server is the app's own origin.
   config.openapi_specs = {
     "v1/openapi.yaml" => {
@@ -675,34 +686,30 @@ RSpec.configure do |config|
           # What create takes; status starts active.
           SubscriptionInput: {
             type: :object,
-            properties: {
-              name: { type: :string },
-              price: { type: :integer, description: "Minor units (grosze, cents), above 0" },
-              cadence: { "$ref" => "#/components/schemas/Cadence" },
-              next_charge_on: { type: :string, format: :date },
-              notes: { type: :string },
-              # At most 5 of the user's tags; absent or null is none.
-              tag_ids: { type: :array, items: { type: :integer }, nullable: true }
-            },
+            properties: subscription_input,
             required: %w[ name price cadence next_charge_on ]
           },
           # Only the fields sent change, at least one. A next charge sent as a different date re-anchors the charge day; tag_ids null is none.
           # seen_next_charge_on, the next charge the form was opened with, refuses a stale edit (subscription-changed); it is not a field.
           SubscriptionUpdate: {
-            type: :object,
-            properties: {
-              seen_next_charge_on: { type: :string, format: :date },
-              seen_status: { "$ref" => "#/components/schemas/SubscriptionStatus" },
-              name: { type: :string },
-              price: { type: :integer, description: "Minor units (grosze, cents), above 0" },
-              cadence: { "$ref" => "#/components/schemas/Cadence" },
-              next_charge_on: { type: :string, format: :date },
-              notes: { type: :string },
-              tag_ids: { type: :array, items: { type: :integer }, nullable: true },
-              status: { "$ref" => "#/components/schemas/SubscriptionStatus" }
-            },
-            minProperties: 1,
-            additionalProperties: false
+            oneOf: [
+              {
+                type: :object,
+                properties: subscription_edits.merge(
+                  seen_next_charge_on: { type: :string, format: :date, description: "Required when sending next_charge_on or setting status to active" },
+                  status: { "$ref" => "#/components/schemas/SubscriptionStatus" }
+                ),
+                required: %w[ seen_next_charge_on ],
+                minProperties: 2,
+                additionalProperties: false
+              },
+              {
+                type: :object,
+                properties: subscription_edits.except(:next_charge_on).merge(status: { type: :string, enum: %w[ paused cancelled ] }),
+                minProperties: 1,
+                additionalProperties: false
+              }
+            ]
           },
           # The charge the page showed; any other date is already paid (charge-already-paid), so a double press pays once.
           SubscriptionPaymentInput: {

@@ -35,6 +35,27 @@ RSpec.describe "Subscription payments", type: :request do
         end
       end
 
+      response "409", "the subscription’s tags changed during payment (type subscription-changed)" do
+        schema "$ref" => "#/components/schemas/Problem"
+        self.use_transactional_tests = false
+
+        after { [ TransactionTag, Transaction, SubscriptionTag, Subscription, Tag, Session, User ].each(&:delete_all) }
+
+        it "refuses to record the edited price with the old tags" do |example|
+          travel_to Time.utc(2026, 12, 5, 12)
+          marta = create(:user, password: "correct horse battery")
+          bills, health = create_list(:tag, 2, user: marta)
+          gym = create(:subscription, user: marta, price: 1_000, tags: [ bills ])
+          sign_in_as marta, password: "correct horse battery"
+          editing = -> { Subscription.find(gym.id).edit!({ price: 1_200 }, tag_ids: [ health.id ]) }
+
+          while_app_write(holds: editing) { post "/api/subscriptions/#{gym.id}/payments", params: { charge_on: "2026-12-05" }, as: :json }
+
+          assert_response_matches_metadata(example.metadata)
+          expect([ response.parsed_body["type"], Transaction.count, gym.reload.next_charge_on ]).to eq([ "subscription-changed", 0, Date.current ])
+        end
+      end
+
       response "422", "already paid (type charge-already-paid), not due yet (charge_on) or not active (status)" do
         schema "$ref" => "#/components/schemas/Problem"
         let(:subscription_id) { 31 }

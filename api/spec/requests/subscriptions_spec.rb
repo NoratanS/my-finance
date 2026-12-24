@@ -149,11 +149,11 @@ RSpec.describe "Subscriptions", type: :request do
       response "422", "a rule is broken: name, price, cadence, next charge, notes or more than 5 tags" do
         schema "$ref" => "#/components/schemas/Problem"
         let(:id) { 31 }
-        let(:subscription) { { name: "", price: 0, cadence: "daily", next_charge_on: "1999-12-31", notes: "x" * 201 } }
+        let(:subscription) { { seen_next_charge_on: "2026-12-12", name: "", price: 0, cadence: "daily", next_charge_on: "1999-12-31", notes: "x" * 201 } }
 
         before do
           marta = create(:user, password: "correct horse battery")
-          create(:subscription, id: 31, user: marta)
+          create(:subscription, id: 31, user: marta, next_charge_on: "2026-12-12")
           sign_in_as marta, password: "correct horse battery"
         end
 
@@ -165,7 +165,7 @@ RSpec.describe "Subscriptions", type: :request do
         end
       end
 
-      response "400", "no field sent, or one of the wrong type" do
+      response "400", "no field sent, wrong type, or missing observed date or status" do
         schema "$ref" => "#/components/schemas/Problem"
         let(:id) { 31 }
         let(:subscription) { { price: 12.5 } }
@@ -416,7 +416,7 @@ RSpec.describe "Subscriptions", type: :request do
       broken = [ { name: " " }, { name: "x" * 61 }, { price: 0 }, { cadence: "daily" }, { next_charge_on: "1999-12-31" },
                  { next_charge_on: (Date.current + 2.years + 1.day).iso8601 }, { notes: "x" * 201 }, { name: "Net\u0000flix" }, { tag_ids: tags.map(&:id) } ]
 
-      refused = broken.map { edit(netflix, **it).then { [ response.status, response.parsed_body["errors"].keys ] } }
+      refused = broken.map { edit(netflix, seen_next_charge_on: netflix.next_charge_on.iso8601, **it).then { [ response.status, response.parsed_body["errors"].keys ] } }
 
       expect(refused).to eq(broken.map { [ 422, [ it.keys.sole.to_s ] ] })
     end
@@ -425,7 +425,7 @@ RSpec.describe "Subscriptions", type: :request do
       marta = create(:user, password: "correct horse battery")
       netflix = create(:subscription, user: marta, name: "Netflix")
       sign_in_as marta, password: "correct horse battery"
-      broken = [ {}, { status: 5 }, { name: 5 }, { name: nil }, { price: "60" }, { cadence: 1 }, { next_charge_on: "08.12.2026" }, { notes: 5 }, { tag_ids: [ "1" ] } ]
+      broken = [ {}, { status: 5 }, { name: 5 }, { name: nil }, { price: "60" }, { cadence: 1 }, { next_charge_on: "08.12.2026", seen_next_charge_on: netflix.next_charge_on.iso8601 }, { notes: 5 }, { tag_ids: [ "1" ] } ]
 
       statuses = broken.map { patch("/api/subscriptions/#{netflix.id}", params: it, as: :json) }
 
@@ -438,7 +438,7 @@ RSpec.describe "Subscriptions", type: :request do
       gym = create(:subscription, user: marta, next_charge_on: "2026-01-15")
       sign_in_as marta, password: "correct horse battery"
 
-      edit(gym, next_charge_on: "2026-01-31")
+      edit(gym, seen_next_charge_on: "2026-01-15", next_charge_on: "2026-01-31")
       february = pay(gym)
       travel_to Time.utc(2026, 2, 28, 12)
       march = pay(gym)
@@ -452,9 +452,21 @@ RSpec.describe "Subscriptions", type: :request do
       gym = create(:subscription, user: marta, price: 1_000, cadence: "monthly", next_charge_on: "2026-02-28", charge_day: 31)
       sign_in_as marta, password: "correct horse battery"
 
-      edit(gym, name: gym.name, price: 1_200, cadence: "monthly", next_charge_on: "2026-02-28", notes: "", tag_ids: [])
+      edit(gym, seen_next_charge_on: "2026-02-28", name: gym.name, price: 1_200, cadence: "monthly", next_charge_on: "2026-02-28", notes: "", tag_ids: [])
 
       expect(pay(gym)).to eq("2026-03-31")
+    end
+
+    it "refuses to overwrite a paid date without the next charge the tab saw" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      gym = create(:subscription, user: marta, next_charge_on: "2026-12-05")
+      sign_in_as marta, password: "correct horse battery"
+      pay(gym)
+
+      edit(gym, next_charge_on: "2026-12-05")
+
+      expect([ response.status, gym.reload.next_charge_on.iso8601 ]).to eq([ 400, "2027-01-05" ])
     end
 
     it "refuses an edit opened before a payment as subscription-changed, so the paid charge can't be paid twice" do
@@ -623,7 +635,7 @@ RSpec.describe "Subscriptions", type: :request do
       gym = create(:subscription, user: marta, next_charge_on: "2026-11-05")
       sign_in_as marta, password: "correct horse battery"
 
-      edit(gym, status: "active", seen_status: "active")
+      edit(gym, status: "active", seen_status: "active", seen_next_charge_on: "2026-11-05")
 
       expect(response.parsed_body.slice("next_charge_on", "overdue")).to eq("next_charge_on" => "2026-11-05", "overdue" => true)
     end
@@ -634,7 +646,7 @@ RSpec.describe "Subscriptions", type: :request do
       gym = create(:subscription, user: marta, status: "paused", next_charge_on: "2026-11-20")
       sign_in_as marta, password: "correct horse battery"
 
-      edit(gym, status: "active", seen_status: "paused", next_charge_on: "1999-12-31")
+      edit(gym, status: "active", seen_status: "paused", seen_next_charge_on: "2026-11-20", next_charge_on: "1999-12-31")
 
       expect([ response.status, response.parsed_body["errors"].keys, gym.reload.status ]).to eq([ 422, [ "next_charge_on" ], "paused" ])
     end
@@ -646,7 +658,7 @@ RSpec.describe "Subscriptions", type: :request do
       moves = Subscription::STATUS_ORDER.product(Subscription::STATUS_ORDER).reject { |from, to| from == to }
 
       outcomes = moves.map do |from, to|
-        edit(create(:subscription, user: marta, status: from, next_charge_on: "2026-12-20"), status: to, seen_status: from)
+        edit(create(:subscription, user: marta, status: from, next_charge_on: "2026-12-20"), status: to, seen_status: from, seen_next_charge_on: "2026-12-20")
         "#{from} → #{to}: #{response.status}"
       end
 
@@ -686,6 +698,19 @@ RSpec.describe "Subscriptions", type: :request do
       edit(gym, status: "active", seen_status: "paused", seen_next_charge_on: "2026-11-20")
 
       expect([ response.status, response.parsed_body["type"], gym.reload.status ]).to eq([ 409, "subscription-changed", "cancelled" ])
+    end
+
+    %w[ paused cancelled ].each do |status|
+      it "refuses to roll a #{status} charge forward without the next charge the tab saw" do
+        travel_to Time.utc(2026, 12, 5, 12)
+        marta = create(:user, password: "correct horse battery")
+        gym = create(:subscription, user: marta, status:, next_charge_on: "2026-11-20")
+        sign_in_as marta, password: "correct horse battery"
+
+        edit(gym, status: "active", seen_status: status)
+
+        expect([ response.status, gym.reload.status, gym.next_charge_on.iso8601 ]).to eq([ 400, status, "2026-11-20" ])
+      end
     end
 
     it "refuses a status change without the status the tab saw as a 400" do

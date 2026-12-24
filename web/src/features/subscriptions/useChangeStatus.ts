@@ -30,11 +30,10 @@ export function useChangeStatus() {
         api.PATCH('/api/subscriptions/{id}', {
           params: { path: { id: subscription.id } },
           body: {
-            status,
             seen_status: subscription.status,
-            ...(status === 'active' && {
-              seen_next_charge_on: subscription.next_charge_on,
-            }),
+            ...(status === 'active'
+              ? { status, seen_next_charge_on: subscription.next_charge_on }
+              : { status }),
           },
         }),
       ),

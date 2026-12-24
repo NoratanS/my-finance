@@ -29,14 +29,14 @@ module Authentication
     end
 
     def find_session_by_cookie
-      Session.find_by(id: cookies.signed[:session_id]) if cookies.signed[:session_id]
+      cookies.signed[:session_id]&.then { Session.resume(it) }
     end
 
     def start_new_session_for(user)
-      user.sessions.create!(user_agent: request.user_agent, ip_address: request.remote_ip).tap do |session|
+      Session.start!(user, user_agent: request.user_agent, ip_address: request.remote_ip).tap do |session|
         Current.session = session
         # Secure comes from force_ssl in production.
-        cookies.signed.permanent[:session_id] = { value: session.id, httponly: true, same_site: :lax }
+        cookies.signed[:session_id] = { value: session.id, expires: session.expires_at, httponly: true, same_site: :lax }
       end
     end
 

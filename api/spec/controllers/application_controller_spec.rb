@@ -17,6 +17,15 @@ RSpec.describe ApplicationController, type: :controller do
       .to eq([ 409, "application/problem+json", { "type" => "try-again", "status" => 409 } ])
   end
 
+  it "answers a cancelled statement as a retryable 503" do
+    controller.error = ActiveRecord::QueryCanceled.new("statement timeout")
+
+    get :index
+
+    expect([ response.status, response.media_type, response.parsed_body.slice("type", "status") ])
+      .to eq([ 503, "application/problem+json", { "type" => "try-again", "status" => 503 } ])
+  end
+
   # Every domain error, built as its raisers build it, and the problem+json it answers with today.
   # A domain error missing here fails the walk below, so none ships without its problem.
   def self.domain_errors # rubocop:disable Metrics/AbcSize, Metrics/MethodLength -- a table, one row per error
@@ -33,6 +42,7 @@ RSpec.describe ApplicationController, type: :controller do
       "SubscriptionPayment::AlreadyPaid" => lambda {
         [ SubscriptionPayment::AlreadyPaid.new, 422, "charge-already-paid", "This charge is already marked paid" ]
       },
+      "Session::InvalidCredentials" => -> { [ Session::InvalidCredentials.new, 401, "about:blank", "That email and password don’t match" ] },
       "Subscription::Changed" => -> { [ Subscription::Changed.new, 409, "subscription-changed", "This subscription changed meanwhile" ] },
       "Invite::NotPending" => -> { [ Invite::NotPending.new("This invite has expired"), 422, "about:blank", "This invite has expired" ] },
       "TagName::Taken" => lambda {

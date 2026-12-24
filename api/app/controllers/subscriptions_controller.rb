@@ -44,14 +44,16 @@ class SubscriptionsController < ApplicationController
       params[name].tap { raise ActionController::ParameterMissing, name unless it.is_a?(String) }
     end
 
-    # What the tab showed: the next charge, if sent, and the status, which every status change sends.
+    # Every status change sends the status the tab showed.
     def seen
       { next_charge_on: seen_next_charge_on, status: (text(:seen_status) if params.key?(:status) || params.key?(:seen_status)) }.compact
     end
 
-    # A real calendar date.
+    # Sending a date, resuming or restoring to active can move the next charge.
     def seen_next_charge_on
-      Date.iso8601(expect_date(:seen_next_charge_on)) if params.key?(:seen_next_charge_on)
+      return unless params.key?(:next_charge_on) || params[:status] == "active" || params.key?(:seen_next_charge_on)
+
+      Date.iso8601(expect_date(:seen_next_charge_on))
     rescue Date::Error
       raise ActionController::ParameterMissing, :seen_next_charge_on
     end

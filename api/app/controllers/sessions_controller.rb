@@ -7,12 +7,10 @@ class SessionsController < ApplicationController
   end
 
   def create
-    if (user = authenticate)
-      start_new_session_for user
-      render json: SessionResource.new(user).serialize, status: :created
-    else
-      render_problem :unauthorized, "That email and password don’t match"
-    end
+    user = authenticate or raise Session::InvalidCredentials
+
+    start_new_session_for user
+    render json: SessionResource.new(Current.user).serialize, status: :created
   end
 
   def destroy

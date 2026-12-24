@@ -28,8 +28,9 @@ class Budget < ApplicationRecord
   # Create and update alike. Returns the budget with what it spent.
   def save_with_tag!(attributes)
     transaction do
-      self.tag_id = hold_tag(attributes.fetch(:tag_id, tag_id))
-      update!(attributes.except(:tag_id))
+      hold_tag(attributes.fetch(:tag_id, tag_id))
+      lock! if persisted?
+      update!(attributes)
     end
     user.budgets.with_spent.find(id)
   rescue ActiveRecord::RecordNotUnique
@@ -45,6 +46,6 @@ class Budget < ApplicationRecord
   private
     # Key-shares the tag: a delete or merge of it waits for this save, or wins and leaves it missing.
     def hold_tag(id)
-      user.tags.hold!([ id ]).first
+      user.tags.hold!([ id ])
     end
 end

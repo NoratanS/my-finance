@@ -86,6 +86,19 @@ RSpec.describe Budget, type: :model do
       expect([ outcome, described_class.count ]).to eq([ Tag::NotFound, 0 ])
     end
 
+    it "validates a shorter period against the start another editor just moved" do
+      budget = create(:budget, starts_on: "2026-10-01", ends_on: "2026-10-31")
+      moving = -> { described_class.find(budget.id).save_with_tag!(starts_on: "2026-10-20") }
+
+      _, refused = while_app_write(holds: moving) do
+        described_class.find(budget.id).save_with_tag!(ends_on: "2026-10-10")
+      rescue ActiveRecord::RecordInvalid => invalid
+        invalid.record.errors.to_hash
+      end
+
+      expect([ refused, budget.reload.ends_on.iso8601 ]).to eq([ { ends_on: [ "can’t be before the start" ] }, "2026-10-31" ])
+    end
+
     it "refuses a duplicate that another save commits after the check, as the check would" do
       marta = create(:user)
       groceries = create(:tag, user: marta, name: "Groceries")
