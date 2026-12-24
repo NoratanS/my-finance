@@ -26,3 +26,7 @@ Each lane result: Claude reads the diff, a fresh Codex reviews it, fixes, commit
 - 00:42 N-05b done; base for N-12 (lane b) and N-13 (lane f): d8ebf6dc on N-05-investments-api. N-12 owns the holding_changes endpoint, N-13 only drafts. N-15 (lane e) waits for N-11.
 - 00:49 N-09, N-01+N-11 (dc4c8a54) merged. N-15 running in lane e on N-05-investments-api; merge that branch as one.
 - Walkthrough: check the Saved insights row at 390 and 1440 (Rename + Pin + Delete may squeeze long names).
+- 00:5x N-16 merged (7d161968). Running: N-12 b, N-13 f, N-15 e, review-night-1 d. Lanes a, c free.
+- review-night-1 was stopped by OpenAI's safety filter (it asked for security probing). Split: Codex does correctness (review-night-1b), Claude's bug-hunter does security. After lanes finish, make codex-run return Codex's exit code (it returns 0 on failure).
+- N-13 committed in lane f; N-13b makes XTB rows ready to save (paid_in without a date allowed, currency defaults to the account's) and drops a Puma patch. When it meets N-15: Backup validator must allow paid_in without paid_in_since. N-12's form too.
+- N-12 committed in lane b; N-12b (10 screen fixes I found by using it) running there. N-15 done, committed in lane e; merging N-05-investments-api now. Then rebase b and f: git rebase --onto ai-experiment d8ebf6dc.
