@@ -82,6 +82,13 @@ export function savedInsightsServer(initial: SavedInsight[] = []) {
       .map(({ row }) => row)
   const find = (id: string | readonly string[] | undefined) =>
     rows.find(({ row }) => row.id === Number(id))
+  const taken = (name: string, except?: number) =>
+    rows.find(
+      ({ row }) =>
+        row.id !== except && row.name.toLowerCase() === name.toLowerCase(),
+    )?.row
+  const nameTaken = (row: SavedInsight) =>
+    refusal({ name: [`You already have an insight named “${row.name}”.`] })
   const handlers = [
     http.get('/api/saved_insights', () =>
       HttpResponse.json({ data: listed() }),
@@ -90,10 +97,8 @@ export function savedInsightsServer(initial: SavedInsight[] = []) {
       const body = (await request.json()) as SavedInsightInput
       requests.push({ method: 'POST', body })
       const name = body.name.trim()
-      if (rows.some(({ row }) => row.name.toLowerCase() === name.toLowerCase()))
-        return refusal({
-          name: [`You already have an insight named “${name}”.`],
-        })
+      const existing = taken(name)
+      if (existing) return nameTaken(existing)
       const row = savedInsight(nextId++, name, { query: body.query })
       rows = [...rows, { row, pinnedAt: null }]
       return HttpResponse.json(row, { status: 201 })
@@ -104,21 +109,26 @@ export function savedInsightsServer(initial: SavedInsight[] = []) {
       requests.push({ method: 'PATCH', id, body })
       const found = find(params.id)
       if (!found) return new HttpResponse(null, { status: 404 })
-      if (body.pinned && !found.row.pinned) {
-        if (rows.filter(({ row }) => row.pinned).length >= 4)
-          return refusal({ pinned: ['Up to four insights can be pinned.'] })
-        found.pinnedAt = pins++
-      }
-      if (body.pinned === false) found.pinnedAt = null
-      found.row = { ...found.row, pinned: found.pinnedAt !== null }
-      // A fixed plan replaces the old one, and the insight runs again.
-      if (body.query)
+      if ('pinned' in body) {
+        if (body.pinned && !found.row.pinned) {
+          if (rows.filter(({ row }) => row.pinned).length >= 4)
+            return refusal({ pinned: ['Up to four insights can be pinned.'] })
+          found.pinnedAt = pins++
+        }
+        if (!body.pinned) found.pinnedAt = null
+        found.row = { ...found.row, pinned: body.pinned }
+      } else if ('query' in body) {
         found.row = {
           ...found.row,
           query: body.query,
           broken: null,
-          name: body.name ?? found.row.name,
+          name: body.name && !taken(body.name, id) ? body.name : found.row.name,
         }
+      } else {
+        const existing = taken(body.name, id)
+        if (existing) return nameTaken(existing)
+        found.row = { ...found.row, name: body.name }
+      }
       return HttpResponse.json(found.row)
     }),
     http.delete('/api/saved_insights/:id', ({ params }) => {

@@ -51,6 +51,12 @@ class SavedInsight < ApplicationRecord
     refused(:name, taken_message)
   end
 
+  def rename!(name)
+    with_lock { update!(name:) }
+  rescue ActiveRecord::RecordNotUnique
+    refused(:name, taken_message)
+  end
+
   # A fix for a broken plan (grilling 64): checked and held as on create; it runs again, so it is no longer broken. A name
   # sent with it (the fixed plan's title, for a name that was the old one's) is taken only if valid and free: the fix never
   # fails on its name.

@@ -8,6 +8,7 @@ import { RetryAlert } from '@/components/ui/RetryAlert'
 import { sectionTitleClass } from '@/components/ui/textStyles'
 import { useModal } from '@/components/ui/useModal'
 import { DeleteSavedInsightDialog } from '@/features/insights/DeleteSavedInsightDialog'
+import { RenameInsightForm } from '@/features/insights/RenameInsightForm'
 import { savedInsightQueries } from '@/features/insights/savedInsightQueries'
 import { usePinSavedInsight } from '@/features/insights/usePinSavedInsight'
 
@@ -26,6 +27,7 @@ export function SavedInsights({
   openId,
   focusId,
   onDeleted,
+  confirmation,
   onSaid,
 }: {
   // The saved insight the address opened, if any.
@@ -33,7 +35,7 @@ export function SavedInsights({
   // Just saved: its row's link takes focus once it is listed.
   focusId?: number
   onDeleted: (saved: SavedInsight) => void
-  // A pin or unpin to announce.
+  confirmation: string | undefined
   onSaid: (words: string) => void
 }) {
   const list = useQuery(savedInsightQueries.list())
@@ -41,6 +43,7 @@ export function SavedInsights({
   const heading = useRef<HTMLHeadingElement>(null)
   const deleteRef = useRef<HTMLDialogElement>(null)
   const deleteDialog = useModal(deleteRef, 'delete-saved-insight')
+  const [renaming, setRenaming] = useState<number>()
   const [deleting, setDeleting] = useState<SavedInsight>()
   const rows = list.data?.data
   const pinnedCount = rows?.filter((row) => row.pinned).length ?? 0
@@ -77,6 +80,12 @@ export function SavedInsights({
       >
         Saved
       </h2>
+      <p
+        role="status"
+        className="m-0 text-sm wrap-anywhere text-income empty:sr-only"
+      >
+        {confirmation}
+      </p>
       {full && (
         <p className="m-0 text-[13px] text-text-muted">
           Four are pinned. Unpin one to pin another.
@@ -98,65 +107,85 @@ export function SavedInsights({
           {rows?.map((row) => {
             const off = full && !row.pinned
             return (
-              <li
-                key={row.id}
-                className="flex min-h-[52px] items-center gap-1 border-divider not-first:border-t"
-              >
-                {/* A broken plan says so under its name, outside the link, so the link and buttons stay named by it. */}
-                <div className="flex min-w-0 flex-auto flex-col">
-                  <Link
-                    id={linkId(row.id)}
-                    to={`/insights?saved=${String(row.id)}`}
-                    aria-current={row.id === openId ? 'page' : undefined}
-                    className={`inline-flex min-w-0 items-center font-medium wrap-anywhere text-text no-underline aria-[current=page]:text-accent ${row.broken ? 'min-h-8 pt-2' : 'min-h-11'}`}
+              <li key={row.id} className="border-divider not-first:border-t">
+                <div className="flex min-h-[52px] items-center gap-1">
+                  {/* A broken plan says so under its name, outside the link, so the link and buttons stay named by it. */}
+                  <div className="flex min-w-0 flex-auto flex-col">
+                    <Link
+                      id={linkId(row.id)}
+                      to={`/insights?saved=${String(row.id)}`}
+                      aria-current={row.id === openId ? 'page' : undefined}
+                      className={`inline-flex min-w-0 items-center font-medium wrap-anywhere text-text no-underline aria-[current=page]:text-accent ${row.broken ? 'min-h-8 pt-2' : 'min-h-11'}`}
+                    >
+                      {row.name}
+                    </Link>
+                    {row.broken && (
+                      <span className="pb-2 text-[13px] font-semibold text-over">
+                        Needs fixing
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={`Rename ${row.name}`}
+                    aria-expanded={renaming === row.id}
+                    onClick={() => {
+                      setRenaming(renaming === row.id ? undefined : row.id)
+                    }}
+                    className={`${rowButtonClass} flex-none px-2 text-text-muted`}
                   >
-                    {row.name}
-                  </Link>
-                  {row.broken && (
-                    <span className="pb-2 text-[13px] font-semibold text-over">
-                      Needs fixing
-                    </span>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  aria-pressed={row.pinned}
-                  aria-disabled={off || undefined}
-                  // Its visible text, then the name: a voice user says what they see (aria-pressed says pinned or not).
-                  aria-label={`${row.pinned ? 'Pinned' : 'Pin'} ${row.name}`}
-                  onClick={() => {
-                    if (off) return
-                    const pinned = !row.pinned
-                    pin.mutate(
-                      { id: row.id, pinned },
-                      {
-                        onSuccess: () => {
-                          onSaid(
-                            pinned
-                              ? `Pinned “${row.name}” to the dashboard.`
-                              : `Unpinned “${row.name}”.`,
-                          )
+                    Rename
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={row.pinned}
+                    aria-disabled={off || undefined}
+                    // Its visible text, then the name: a voice user says what they see (aria-pressed says pinned or not).
+                    aria-label={`${row.pinned ? 'Pinned' : 'Pin'} ${row.name}`}
+                    onClick={() => {
+                      if (off) return
+                      const pinned = !row.pinned
+                      pin.mutate(
+                        { id: row.id, pinned },
+                        {
+                          onSuccess: () => {
+                            onSaid(
+                              pinned
+                                ? `Pinned “${row.name}” to the dashboard.`
+                                : `Unpinned “${row.name}”.`,
+                            )
+                          },
                         },
-                      },
-                    )
-                  }}
-                  className={`${rowButtonClass} inline-flex flex-none items-center gap-1.5 px-3 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ${row.pinned ? 'text-accent' : 'text-text-muted'}`}
-                >
-                  {row.pinned && <PinIcon />}
-                  {row.pinned ? 'Pinned' : 'Pin'}
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Delete ${row.name}`}
-                  onClick={() => {
-                    deleteDialog.open(() => {
-                      setDeleting(row)
-                    })
-                  }}
-                  className={`${rowButtonClass} inline-flex size-11 flex-none items-center justify-center text-text-muted`}
-                >
-                  <BinIcon />
-                </button>
+                      )
+                    }}
+                    className={`${rowButtonClass} inline-flex flex-none items-center gap-1.5 px-3 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ${row.pinned ? 'text-accent' : 'text-text-muted'}`}
+                  >
+                    {row.pinned && <PinIcon />}
+                    {row.pinned ? 'Pinned' : 'Pin'}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Delete ${row.name}`}
+                    onClick={() => {
+                      deleteDialog.open(() => {
+                        setDeleting(row)
+                      })
+                    }}
+                    className={`${rowButtonClass} inline-flex size-11 flex-none items-center justify-center text-text-muted`}
+                  >
+                    <BinIcon />
+                  </button>
+                </div>
+                {renaming === row.id && (
+                  <RenameInsightForm
+                    saved={row}
+                    onClose={(name) => {
+                      setRenaming(undefined)
+                      document.getElementById(linkId(row.id))?.focus()
+                      if (name) onSaid(`Renamed to “${name}”.`)
+                    }}
+                  />
+                )}
               </li>
             )
           })}

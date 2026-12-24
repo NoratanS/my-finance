@@ -270,7 +270,7 @@ export interface paths {
         delete: operations["deleteSavedInsight"];
         options?: never;
         head?: never;
-        /** Pins or unpins one of the signed-in user's saved insights, or replaces its plan with a fixed one */
+        /** Renames, pins, unpins or fixes one of the signed-in user's saved insights */
         patch: operations["updateSavedInsight"];
         trace?: never;
     };
@@ -997,9 +997,13 @@ export interface components {
             name: string;
             query: components["schemas"]["InsightPlan"];
         };
+        /** @description Send pinned alone, name alone to rename, or query to fix a plan. A fix may suggest a name, used only if valid and free. */
         SavedInsightUpdate: {
-            pinned?: boolean;
-            query?: components["schemas"]["InsightPlan"];
+            pinned: boolean;
+        } | {
+            name: string;
+        } | {
+            query: components["schemas"]["InsightPlan"];
             name?: string;
         };
         SavedInsightList: {
@@ -2234,7 +2238,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["SavedInsight"];
                 };
             };
-            /** @description neither pinned nor query sent, or both */
+            /** @description missing change or a pin combined with another change */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2264,7 +2268,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description a fifth pin */
+            /** @description a fifth pin or an invalid or taken name */
             422: {
                 headers: {
                     [name: string]: unknown;

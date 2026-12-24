@@ -146,13 +146,48 @@ test('pinned insights show as tiles in pin order, each with its own chart', asyn
     }),
   ).toBeInTheDocument()
   // Over time, the tile shows its total too, and a column's value on focus.
-  expect(monthly).toHaveTextContent(/\d,\d\d PLN/)
+  expect(monthly).toHaveTextContent('6 564,00 PLN')
   const chart = within(monthly).getByRole('img', { name: /^Monthly spend/ })
   chart.focus()
   expect(await within(chart).findByText('May 2026: 980')).toBeInTheDocument()
   expect(
     within(monthly).getByRole('link', { name: 'Open Groceries, monthly' }),
   ).toHaveAttribute('href', '/insights?saved=2')
+})
+
+test('a split monthly tile shows its own total beside the chart, even when rows overlap', async () => {
+  server.use(
+    signedInAs({ currency_locked: true }),
+    budgetsListed({}),
+    dashboardListed(),
+    allTags(),
+    savedInsightsListed([
+      savedInsight(4, 'Shop trends', {
+        pinned: true,
+        query: { ...foodByShops, interval: 'month' },
+      }),
+    ]),
+    insightAnswered(() => ({
+      transaction_count: 2,
+      total: 3_000,
+      overlap_count: 1,
+      periods: monthPeriods('2026-08', 2),
+      series: [
+        seriesOf(lidl, 3_000, [1_000, 2_000]),
+        seriesOf(zabka, 1_000, [1_000, 0]),
+      ],
+    })).handler,
+  )
+  renderApp('/')
+
+  const trends = await tile('Shop trends')
+  expect(
+    await within(trends).findByRole('img', { name: /^Monthly spend/ }),
+  ).toBeVisible()
+  expect(trends).toHaveTextContent('30,00 PLN')
+  expect(
+    within(trends).getByRole('link', { name: 'Open Shop trends' }),
+  ).toHaveAttribute('href', '/insights?saved=4')
 })
 
 test('an unsplit total shows its figure alone', async () => {

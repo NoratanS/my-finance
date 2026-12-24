@@ -1,5 +1,8 @@
 # The signed-in user's saved insights (GLOSSARY: Saved insight).
 class SavedInsightsController < ApplicationController
+  # A PATCH is identified by its exact JSON keys.
+  wrap_parameters false
+
   def index
     render json: { data: SavedInsightResource.new(Current.user.saved_insights.in_list_order).to_h }
   end
@@ -9,10 +12,9 @@ class SavedInsightsController < ApplicationController
     render json: SavedInsightResource.new(saved).serialize, status: :created
   end
 
-  # Either a pin or a fixed plan (grilling 64), the plan maybe with a new name; another user's saved insight is a 404.
   def update
     saved = Current.user.saved_insights.find(params.expect(:id))
-    fixing_plan? ? saved.replan!(expect_plan, name: fixed_name) : saved.pin!(expect_pinned)
+    apply_change(saved)
     render json: SavedInsightResource.new(saved).serialize
   end
 
@@ -23,13 +25,14 @@ class SavedInsightsController < ApplicationController
   end
 
   private
-    # One change at a time: neither, or both, is a 400.
-    def fixing_plan?
-      fixing = !sent(:query).nil?
-      raise ActionController::ParameterMissing, :saved_insight if fixing == !sent(:pinned).nil?
-      raise ActionController::ParameterMissing, :query unless fixing || sent(:name).nil?
-
-      fixing
+    def apply_change(saved)
+      case request.request_parameters.keys.sort
+      when %w[ pinned ] then saved.pin!(expect_pinned)
+      when %w[ name ] then saved.rename!(expect_name)
+      when %w[ query ] then saved.replan!(expect_plan)
+      when %w[ name query ] then saved.replan!(expect_plan, name: expect_name)
+      else raise ActionController::ParameterMissing, :saved_insight
+      end
     end
 
     # Any string, so a blank one is the name's own 422 rather than a missing field.
@@ -46,14 +49,6 @@ class SavedInsightsController < ApplicationController
       raise Insight::Unknown, :runnable if query.key?("runnable")
 
       Insight.new(**query.symbolize_keys)
-    end
-
-    # A name comes only with a fixed plan.
-    def fixed_name
-      name = sent(:name)
-      raise ActionController::ParameterMissing, :name unless name.nil? || name.is_a?(String)
-
-      name
     end
 
     def expect_pinned

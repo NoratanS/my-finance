@@ -1027,8 +1027,7 @@ paths:
         type: integer
       required: true
     patch:
-      summary: Pins or unpins one of the signed-in user's saved insights, or replaces
-        its plan with a fixed one
+      summary: Renames, pins, unpins or fixes one of the signed-in user's saved insights
       tags:
       - Insights
       operationId: updateSavedInsight
@@ -1044,7 +1043,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/SavedInsight"
         '422':
-          description: a fifth pin
+          description: a fifth pin or an invalid or taken name
           content:
             application/json:
               schema:
@@ -1053,7 +1052,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Problem"
         '400':
-          description: neither pinned nor query sent, or both
+          description: missing change or a pin combined with another change
           content:
             application/json:
               schema:
@@ -3666,17 +3665,32 @@ components:
       - name
       - query
     SavedInsightUpdate:
-      type: object
-      properties:
-        pinned:
-          type: boolean
-        query:
-          "$ref": "#/components/schemas/InsightPlan"
-        name:
-          type: string
-      minProperties: 1
-      maxProperties: 2
-      additionalProperties: false
+      description: Send pinned alone, name alone to rename, or query to fix a plan.
+        A fix may suggest a name, used only if valid and free.
+      oneOf:
+      - type: object
+        properties:
+          pinned:
+            type: boolean
+        required:
+        - pinned
+        additionalProperties: false
+      - type: object
+        properties:
+          name:
+            type: string
+        required:
+        - name
+        additionalProperties: false
+      - type: object
+        properties:
+          query:
+            "$ref": "#/components/schemas/InsightPlan"
+          name:
+            type: string
+        required:
+        - query
+        additionalProperties: false
     SavedInsightList:
       type: object
       properties:

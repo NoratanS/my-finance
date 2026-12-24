@@ -39,6 +39,13 @@ const savedLinks = () =>
     .getAllByRole('link')
     .map((link) => link.textContent)
 
+function expectConfirmation(message: string) {
+  const status = within(saved()).getByRole('status')
+  expect(status).toHaveTextContent(message)
+  expect(status).toBeVisible()
+  expect(status).not.toHaveClass('sr-only')
+}
+
 test('Save stores the plan on screen under its title, lists it and opens it in the address', async () => {
   const savedList = savedInsightsServer()
   server.use(
@@ -77,6 +84,7 @@ test('Save stores the plan on screen under its title, lists it and opens it in t
   await waitFor(() => {
     expect(link).toHaveFocus()
   })
+  expectConfirmation('Saved “Food by Shops”.')
   expect(screen.getByText('Saved “Food by Shops”.')).toHaveAttribute(
     'role',
     'status',
@@ -183,6 +191,78 @@ test('an empty name is refused before it is sent', async () => {
   expect(savedList.requests).toEqual([])
 })
 
+test('Rename edits just the name in place, keeping the open plan and pin', async () => {
+  const list = savedInsightsServer([
+    savedInsight(1, 'Food', { pinned: true, query: foodMonthly }),
+    savedInsight(2, 'Shopping'),
+  ])
+  server.use(
+    signedInAs(),
+    tagsListed([food]),
+    insightAnswered().handler,
+    ...list.handlers,
+  )
+  const { user, router } = renderApp('/insights?saved=1')
+
+  await user.click(await screen.findByRole('button', { name: 'Rename Food' }))
+  const editor = within(saved()).getByRole('textbox', { name: 'Insight name' })
+  expect(editor).toHaveFocus()
+  expect(editor).toHaveValue('Food')
+  await user.clear(editor)
+  await user.keyboard('{Enter}')
+  expect(editor).toHaveAccessibleDescription('Give it a name.')
+  await user.paste('🎉'.repeat(61))
+  await user.keyboard('{Enter}')
+  expect(editor).toHaveAccessibleDescription('Up to 60 characters.')
+  expect(list.requests).toEqual([])
+
+  await user.clear(editor)
+  await user.type(editor, ' shopping {Enter}')
+  await waitFor(() => {
+    expect(editor).toHaveAccessibleDescription(
+      'You already have an insight named “Shopping”.',
+    )
+  })
+  expect(editor).toHaveFocus()
+  await user.clear(editor)
+  await user.type(editor, ' Monthly food ')
+  await user.click(within(saved()).getByRole('button', { name: 'Save name' }))
+
+  const link = await within(saved()).findByRole('link', {
+    name: 'Monthly food',
+  })
+  expect(link).toHaveFocus()
+  expect(link).toHaveAttribute('aria-current', 'page')
+  expect(router.state.location.search).toBe('?saved=1')
+  expect(
+    within(saved()).getByRole('button', { name: 'Pinned Monthly food' }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  expectConfirmation('Renamed to “Monthly food”.')
+  expect(list.requests).toEqual([
+    { method: 'PATCH', id: 1, body: { name: 'shopping' } },
+    { method: 'PATCH', id: 1, body: { name: 'Monthly food' } },
+  ])
+})
+
+test('cancelling a rename leaves the original link and sends nothing', async () => {
+  const list = savedInsightsServer([savedInsight(1, 'Food')])
+  server.use(
+    signedInAs(),
+    tagsListed([food]),
+    insightAnswered().handler,
+    ...list.handlers,
+  )
+  const { user } = renderApp('/insights')
+
+  await user.click(await screen.findByRole('button', { name: 'Rename Food' }))
+  await user.keyboard(' draft')
+  await user.click(within(saved()).getByRole('button', { name: 'Cancel' }))
+
+  expect(within(saved()).queryByRole('textbox')).not.toBeInTheDocument()
+  expect(within(saved()).getByRole('link', { name: 'Food' })).toHaveFocus()
+  expect(list.requests).toEqual([])
+})
+
 test('Pin turns a row to Pinned and moves it to the top', async () => {
   const savedList = savedInsightsServer([
     savedInsight(1, 'Groceries, monthly'),
@@ -202,6 +282,7 @@ test('Pin turns a row to Pinned and moves it to the top', async () => {
     'Alcohol + Party, monthly',
     'Groceries, monthly',
   ])
+  expect(pin).toHaveTextContent(/^Pin$/)
   expect(pin).toHaveAttribute('aria-pressed', 'false')
 
   await user.click(pin)
@@ -215,6 +296,7 @@ test('Pin turns a row to Pinned and moves it to the top', async () => {
   expect(
     await screen.findByText('Pinned “Groceries, monthly” to the dashboard.'),
   ).toHaveAttribute('role', 'status')
+  expectConfirmation('Pinned “Groceries, monthly” to the dashboard.')
   await waitFor(() => {
     expect(savedLinks()).toEqual([
       'Groceries, monthly',
@@ -230,6 +312,7 @@ test('Pin turns a row to Pinned and moves it to the top', async () => {
   expect(
     await screen.findByText('Unpinned “Groceries, monthly”.'),
   ).toHaveAttribute('role', 'status')
+  expectConfirmation('Unpinned “Groceries, monthly”.')
 })
 
 test('with four pinned, the other Pin buttons are off and a line says why', async () => {
@@ -288,6 +371,7 @@ test('Delete asks first, then the row goes and focus moves to the next row, or t
     ).toHaveFocus()
   })
   expect(savedLinks()).toEqual(['Groceries, monthly'])
+  expectConfirmation('Deleted “Alcohol + Party, monthly”.')
 
   await user.click(
     within(saved()).getByRole('button', { name: 'Delete Groceries, monthly' }),
@@ -308,6 +392,7 @@ test('Delete asks first, then the row goes and focus moves to the next row, or t
       'Nothing saved yet. Run a question, then save it.',
     ),
   ).toBeInTheDocument()
+  expectConfirmation('Deleted “Groceries, monthly”.')
   expect(savedList.requests).toEqual([
     { method: 'DELETE', id: 2, body: null },
     { method: 'DELETE', id: 1, body: null },

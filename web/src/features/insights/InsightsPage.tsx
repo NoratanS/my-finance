@@ -122,8 +122,7 @@ export function InsightsPage() {
   })
   const answered =
     plan !== undefined && result.data !== undefined && !result.isPlaceholderData
-  // After a Run, a polite line names the new answer; focus stays on Run. A save or pin says itself there too, until the
-  // next Run.
+  // After a Run, a polite line names the new answer; focus stays on Run.
   const [ran, setRan] = useState(false)
   const [said, setSaid] = useState<string>()
   // Just saved: its row in Saved takes focus once listed.
@@ -145,7 +144,7 @@ export function InsightsPage() {
         </div>
       </PageHeader>
       <p role="status" className="sr-only">
-        {said ?? ranAnswer}
+        {said ? '' : ranAnswer}
       </p>
       {/* The board's two columns, wrapping to one (Plan, Result, then the right column) below 964 px of page. */}
       <div className="flex flex-wrap items-start gap-6">
@@ -235,9 +234,11 @@ export function InsightsPage() {
           <SavedInsights
             openId={opened?.id}
             focusId={savedFocus}
+            confirmation={said}
             onSaid={setSaid}
             // The result stays on screen; only the address stops naming what no longer exists.
             onDeleted={(gone) => {
+              setSaid(`Deleted “${gone.name}”.`)
               if (gone.id === opened?.id && plan)
                 setSearchParams(planSearch(plan), { replace: true })
             }}

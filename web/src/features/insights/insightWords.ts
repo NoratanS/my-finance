@@ -121,12 +121,9 @@ export function insightTitle(
   return adverb ? `${split}, ${adverb}` : split
 }
 
-// The rest row's name: "None of these" for picked tags (grilling 12), else "No Shops tag", the group's name verbatim (grilling 11).
-// The title a broken plan had before its tags or group were deleted, rebuilt from the names `broken` keeps: a saved
-// insight still named so was named by the page, and a fix may rename it (picked split tags lost go last, so a title
-// whose order they changed stays as named).
+// Rebuild the old title so a fix updates a suggested name and leaves a custom one alone.
 export function formerTitle(
-  plan: Plan,
+  { query: plan, name }: components['schemas']['SavedInsight'],
   broken: components['schemas']['BrokenPlan'],
   tags: readonly NamedTag[],
   groups: readonly NamedTag[],
@@ -137,18 +134,38 @@ export function formerTitle(
   const tagged = dead(broken.tags)
   const split = dead(broken.split_tags)
   const group = broken.group && { id: next--, name: broken.group.name }
+  const tag_ids = [...plan.tag_ids, ...tagged.map((tag) => tag.id)]
+  const allTags = [...tags, ...tagged, ...split]
+  const split_tag_ids = [...plan.split_tag_ids]
+  // Deleted picks lose their position. Read it from the saved title, preserving the order of the surviving picks.
+  if (split.length) {
+    const base = insightTitle(
+      { ...plan, tag_ids, split: 'none', interval: 'total' },
+      allTags,
+    )
+    const picks = name.slice(`${base}: `.length).split(' vs ')
+    const missing = new Map(split.map((tag) => [tag.name, tag.id]))
+    for (const [at, pick] of picks.entries()) {
+      const id = missing.get(pick)
+      if (id === undefined) continue
+      split_tag_ids.splice(at, 0, id)
+      missing.delete(pick)
+    }
+    split_tag_ids.push(...missing.values())
+  }
   return insightTitle(
     {
       ...plan,
-      tag_ids: [...plan.tag_ids, ...tagged.map((tag) => tag.id)],
-      split_tag_ids: [...plan.split_tag_ids, ...split.map((tag) => tag.id)],
+      tag_ids,
+      split_tag_ids,
       ...(group && { split: 'group' as const, group_id: group.id }),
     },
-    [...tags, ...tagged, ...split],
+    allTags,
     group ? [...groups, group] : groups,
   )
 }
 
+// The rest row's name: "None of these" for picked tags (grilling 12), else "No Shops tag", the group's name verbatim (grilling 11).
 export const restName = (plan: Plan, groups: readonly NamedTag[]) =>
   plan.split === 'tags'
     ? 'None of these'

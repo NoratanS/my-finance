@@ -11,7 +11,8 @@ import { sectionTitleClass } from '@/components/ui/textStyles'
 import { splitTagLimit } from '@/features/insights/insightAddress'
 import { formerTitle, insightTitle } from '@/features/insights/insightWords'
 import { insightCardClass } from '@/features/insights/ResultCard'
-import { useFixSavedInsight } from '@/features/insights/useFixSavedInsight'
+import { useEditSavedInsight } from '@/features/insights/useEditSavedInsight'
+import { suggestedName } from '@/features/insights/useInsightName'
 import { TagDot } from '@/features/tags/TagDot'
 import { TagFilterPicker } from '@/features/tags/TagFilterPicker'
 
@@ -62,7 +63,7 @@ export function BrokenPlanAlert({
   groups: readonly Group[]
   onFixed: () => void
 }) {
-  const fix = useFixSavedInsight(onFixed)
+  const fix = useEditSavedInsight(onFixed)
   const fixOnce = useOneAtATime(fix.mutateAsync)
   // The tags part, fixed and held while the group part is still to fix.
   const [held, setHeld] = useState<InsightPlan>()
@@ -102,8 +103,9 @@ export function BrokenPlanAlert({
         {
           id: saved.id,
           query: next,
-          ...(saved.name === formerTitle(saved.query, broken, tags, groups) && {
-            name: insightTitle(next, tags, groups),
+          ...(saved.name ===
+            suggestedName(formerTitle(saved, broken, tags, groups)) && {
+            name: suggestedName(insightTitle(next, tags, groups)),
           }),
         },
         {

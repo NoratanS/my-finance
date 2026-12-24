@@ -239,6 +239,8 @@ test('the last result stays, dimmed and busy, while the next run loads', async (
   await waitFor(() => {
     expect(result()).toHaveAttribute('aria-busy', 'true')
   })
+  // Keep the previous answer readable while the request is in flight.
+  expect(result()).toHaveClass('opacity-90')
   expect(result()).toHaveTextContent('Spend')
   expect(result()).toHaveTextContent('1,00 PLN')
 })
@@ -567,6 +569,11 @@ test('a starter moves focus to the Plan’s first control', async () => {
   await user.click(screen.getByRole('button', { name: /Income vs spending/ }))
 
   expect(within(plan()).getByRole('button', { name: 'Spend' })).toHaveFocus()
+  const run = within(plan()).getByRole('button', { name: 'Run' })
+  run.focus()
+  await user.keyboard('{Enter}')
+  await resultHeading('Net, monthly')
+  expect(run).toHaveFocus()
 })
 
 test('a figure of 12 digits or more steps down a size on a phone', async () => {
@@ -581,6 +588,23 @@ test('a figure of 12 digits or more steps down a size on a phone', async () => {
   expect(
     within(result()).getByText('999 999 999,99').parentElement,
   ).toHaveClass('max-md:text-3xl')
+})
+
+test('a signed ten-billion net takes a further step down on a phone', async () => {
+  server.use(
+    signedInAs(),
+    tagsListed([]),
+    insightAnswered(() => ({
+      total: -1_000_000_000_000,
+      transaction_count: 11,
+    })).handler,
+  )
+  renderApp('/insights?metric=net')
+  await resultHeading('Net')
+
+  expect(
+    within(result()).getByText('−10 000 000 000,00').parentElement,
+  ).toHaveClass('max-md:text-2xl')
 })
 
 test('Back after running a starter leaves the starter behind: the Plan is the address’s again', async () => {

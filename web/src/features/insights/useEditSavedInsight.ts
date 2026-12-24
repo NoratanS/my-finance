@@ -4,39 +4,35 @@ import { useRefresh } from '@/api/refresh'
 import type { components } from '@/api/schema'
 import { savedInsightQueries } from '@/features/insights/savedInsightQueries'
 
-type InsightPlan = components['schemas']['InsightPlan']
+type Edit = Exclude<
+  components['schemas']['SavedInsightUpdate'],
+  { pinned: boolean }
+>
 type SavedInsightList = components['schemas']['SavedInsightList']
 
-// A broken plan's fix (grilling 64). The fixed row replaces the broken one in the cached list at once, so the page runs
-// it without first serving the broken row again, as a reload of the list would.
-export function useFixSavedInsight(onFixed: () => void) {
+// Renames and fixes replace the cached row at once, so the page never reopens a broken plan while the list reloads.
+export function useEditSavedInsight(onFixed?: () => void) {
   const queryClient = useQueryClient()
   const refresh = useRefresh('savedInsight')
   const refreshTags = useRefresh('tag')
   const refreshGroups = useRefresh('group')
   return useMutation({
-    mutationFn: ({
-      id,
-      ...body
-    }: {
-      id: number
-      query: InsightPlan
-      // The fixed plan's title, for an insight whose name was its old plan's (the API keeps the old one if it's taken).
-      name?: string
-    }) =>
+    mutationFn: ({ id, ...body }: { id: number } & Edit) =>
       call(
         api.PATCH('/api/saved_insights/{id}', {
           params: { path: { id } },
           body,
         }),
       ),
-    onSuccess: (fixed) => {
-      onFixed()
+    onSuccess: (updated) => {
+      onFixed?.()
       queryClient.setQueryData<SavedInsightList>(
         savedInsightQueries.lists(),
         (list) =>
           list && {
-            data: list.data.map((row) => (row.id === fixed.id ? fixed : row)),
+            data: list.data.map((row) =>
+              row.id === updated.id ? updated : row,
+            ),
           },
       )
       void refresh()

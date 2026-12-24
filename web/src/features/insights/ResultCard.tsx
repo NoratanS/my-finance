@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { components } from '@/api/schema'
+import { maxAmount } from '@/lib/money'
 import { AmountFigure, anyLongFigure } from '@/components/ui/AmountFigure'
 import { segmentButtonClass } from '@/components/ui/buttonStyles'
 import { RetryAlert } from '@/components/ui/RetryAlert'
@@ -57,7 +58,7 @@ export function ResultCard({
     <section
       aria-label="Result"
       aria-busy={!failed && (insight === undefined || stale)}
-      className={`${insightCardClass} gap-5 transition-opacity ${stale ? 'opacity-60' : ''}`}
+      className={`${insightCardClass} gap-5 transition-opacity ${stale ? 'opacity-90' : ''}`}
     >
       {failed ? (
         <RetryAlert onRetry={onRetry}>Couldn’t run this insight.</RetryAlert>
@@ -97,6 +98,14 @@ function Answer({
   // Local and unsaved, Chart first; over the cap the table is the only view.
   const [chosen, setChosen] = useState<View>('chart')
   const format = metricFormat(plan.metric, currency)
+  const figure = format(total)
+  // Aggregates can have another digit group beyond the largest single transaction.
+  const phoneSize =
+    Math.abs(total) > maxAmount
+      ? 'max-md:text-2xl'
+      : anyLongFigure([figure], currency)
+        ? 'max-md:text-3xl'
+        : ''
   const title = insightTitle(plan, tags, groups)
   const rest = restName(plan, groups)
   const names = series.map((each) => seriesName(each, rest))
@@ -152,11 +161,10 @@ function Answer({
         )}
       </div>
       <div className="flex flex-col gap-0.5">
-        {/* A figure of 12 digits or more steps down on a phone, so it fits the card. */}
         <AmountFigure
-          className={`text-[40px] leading-[1.08] font-bold tracking-[-0.024em] ${anyLongFigure([format(total)], currency) ? 'max-md:text-3xl' : ''}`}
+          className={`text-[40px] leading-[1.08] font-bold tracking-[-0.024em] ${phoneSize}`}
         >
-          {format(total)}
+          {figure}
         </AmountFigure>
         <div className="text-[13px] text-text-muted">
           {insightSubline(plan, tags)}

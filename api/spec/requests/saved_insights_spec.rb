@@ -118,7 +118,7 @@ RSpec.describe "Saved insights", type: :request do
   path "/api/saved_insights/{id}" do
     parameter name: :id, in: :path, schema: { type: :integer }
 
-    patch "Pins or unpins one of the signed-in user's saved insights, or replaces its plan with a fixed one" do
+    patch "Renames, pins, unpins or fixes one of the signed-in user's saved insights" do
       tags "Insights"
       operationId "updateSavedInsight"
       consumes "application/json"
@@ -141,7 +141,7 @@ RSpec.describe "Saved insights", type: :request do
         end
       end
 
-      response "422", "a fifth pin" do
+      response "422", "a fifth pin or an invalid or taken name" do
         schema "$ref" => "#/components/schemas/Problem"
         let(:id) { 31 }
         let(:saved_insight) { { pinned: true } }
@@ -158,7 +158,7 @@ RSpec.describe "Saved insights", type: :request do
         end
       end
 
-      response "400", "neither pinned nor query sent, or both" do
+      response "400", "missing change or a pin combined with another change" do
         schema "$ref" => "#/components/schemas/Problem"
         let(:id) { 31 }
         let(:saved_insight) { { pinned: true, query: {} } }
@@ -310,6 +310,59 @@ RSpec.describe "Saved insights", type: :request do
   describe "PATCH /api/saved_insights/:id" do
     def change(saved, **body)
       patch "/api/saved_insights/#{saved.id}", params: body, as: :json
+    end
+
+    it "renames in place, keeping a broken plan and its pin" do
+      marta = create(:user, password: "correct horse battery")
+      saved = create(:saved_insight, :pinned, user: marta, broken: { tags: [ "Party" ] })
+      original = saved.attributes.slice("query", "broken", "pinned_at")
+      sign_in_as marta, password: "correct horse battery"
+
+      change(saved, name: "  Friday nights  ")
+
+      expect([ response.status, response.parsed_body["name"], saved.reload.attributes ])
+        .to match([ 200, "Friday nights", include(original.merge("name" => "Friday nights")) ])
+    end
+
+    it "refuses a rename to another of the user's names, ignoring case and surrounding spaces" do
+      marta = create(:user, password: "correct horse battery")
+      saved = create(:saved_insight, user: marta, name: "Food")
+      create(:saved_insight, user: marta, name: "Groceries")
+      sign_in_as marta, password: "correct horse battery"
+
+      change(saved, name: " groceries ")
+
+      expect([ response.status, response.parsed_body["errors"], saved.reload.name ])
+        .to eq([ 422, { "name" => [ "You already have an insight named “Groceries”." ] }, "Food" ])
+    end
+
+    it "checks the same name rules on rename as on save" do
+      marta = create(:user, password: "correct horse battery")
+      saved = create(:saved_insight, user: marta, name: "Food")
+      sign_in_as marta, password: "correct horse battery"
+
+      statuses = [ " ", "a" * 61, "a\u0000b", false, nil ].map { change(saved, name: it).then { response.status } }
+
+      expect([ statuses, saved.reload.name ]).to eq([ [ 422, 422, 422, 400, 400 ], "Food" ])
+    end
+
+    it "does not treat a malformed fix or pin as a rename" do
+      marta = create(:user, password: "correct horse battery")
+      saved = create(:saved_insight, user: marta, name: "Food")
+      sign_in_as marta, password: "correct horse battery"
+
+      statuses = [ { query: nil }, { pinned: nil }, { broken: nil } ].map { change(saved, name: "New", **it).then { response.status } }
+
+      expect([ statuses, saved.reload.name ]).to eq([ [ 400, 400, 400 ], "Food" ])
+    end
+
+    it "cannot rename another user's insight" do
+      saved = create(:saved_insight, name: "Food")
+      sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery"
+
+      change(saved, name: "Groceries")
+
+      expect([ response.status, saved.reload.name ]).to eq([ 404, "Food" ])
     end
 
     it "unpins a pinned one without checking its plan" do

@@ -159,6 +159,61 @@ test('Choose another tag puts the pick in the dead tag’s list and saves it', a
   ])
 })
 
+test('a truncated suggested name follows the fixed plan without the deleted tag', async () => {
+  const gone = 'A'.repeat(40)
+  const old = `${gone} + Alcohol + Eating out + Food`.slice(0, 60).trim()
+  const { user } = openBroken(
+    savedInsight(8, old, {
+      query: planOf({ tag_ids: [3, 7, 9] }),
+      broken: { tags: [gone] },
+    }),
+  )
+  await brokenCard(old)
+  await user.click(
+    within(fixAlert()).getByRole('button', { name: 'Remove it from the plan' }),
+  )
+
+  const fixed = 'Alcohol + Eating out + Food'
+  expect(
+    await screen.findByRole('textbox', { name: 'Insight name' }),
+  ).toHaveValue(fixed)
+  expect(savedRow(fixed)).toBeInTheDocument()
+})
+
+test.each([
+  { old: 'Spend: Party vs Lidl, monthly', deleted: ['Party'] },
+  {
+    old: 'Spend: Party vs Disco vs Lidl, monthly',
+    deleted: ['Disco', 'Party'],
+  },
+])(
+  'a suggested split name drops deleted picks from $old regardless of deletion order',
+  async ({ old, deleted }) => {
+    const { user } = openBroken(
+      savedInsight(8, old, {
+        query: planOf({
+          split: 'tags',
+          split_tag_ids: [11],
+          interval: 'month',
+        }),
+        broken: { split_tags: deleted },
+      }),
+    )
+    await brokenCard(old)
+    await user.click(
+      within(fixAlert()).getByRole('button', {
+        name: 'Remove it from the plan',
+      }),
+    )
+
+    const fixed = 'Spend: Lidl, monthly'
+    expect(
+      await screen.findByRole('textbox', { name: 'Insight name' }),
+    ).toHaveValue(fixed)
+    expect(savedRow(fixed)).toBeInTheDocument()
+  },
+)
+
 test('a fixed insight with a name of its own keeps it', async () => {
   const { user, insight, savedList } = openBroken({
     ...alcoholAndParty,

@@ -1,7 +1,4 @@
-import { zodResolver } from '@hookform/resolvers/zod'
 import { useId } from 'react'
-import { useForm } from 'react-hook-form'
-import { z } from 'zod'
 import { ApiError, isTagGroupNotFound, isTagNotFound } from '@/api/client'
 import type { components } from '@/api/schema'
 import { Alert } from '@/components/ui/Alert'
@@ -10,19 +7,13 @@ import { errorClass, fieldClass } from '@/components/ui/fieldStyles'
 import { sectionTitleClass } from '@/components/ui/textStyles'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
 import { useOneAtATime } from '@/components/ui/useOneAtATime'
+import {
+  useInsightName,
+  suggestedName,
+} from '@/features/insights/useInsightName'
 import { useSaveInsight } from '@/features/insights/useSaveInsight'
 
 type InsightPlan = components['schemas']['InsightPlan']
-
-// Zod's max counts characters (code points), as the API's 60 does.
-const saveSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, 'Give it a name.')
-    .max(60, 'Up to 60 characters.'),
-})
-type SaveFields = z.input<typeof saveSchema>
 
 // What a 404 for a gone tag or group says; the page keeps it, as the plan without it remounts this form.
 export const goneNotices = {
@@ -50,11 +41,7 @@ export function SaveInsightForm({
   onGone: (notice: string) => void
 }) {
   const saveInsight = useSaveInsight()
-  const form = useForm<SaveFields, unknown, z.output<typeof saveSchema>>({
-    resolver: zodResolver(saveSchema),
-    // Cut by code points, so an emoji at the edge isn't split into half a character the API refuses.
-    defaultValues: { name: Array.from(title).slice(0, 60).join('') },
-  })
+  const form = useInsightName(suggestedName(title))
   const {
     register,
     handleSubmit,
@@ -76,7 +63,7 @@ export function SaveInsightForm({
 
   const saving = saveInsight.isPending
   const saveOnce = useOneAtATime(saveInsight.mutateAsync)
-  const onSubmit = ({ name }: z.output<typeof saveSchema>) => {
+  const onSubmit = ({ name }: { name: string }) => {
     if (loading) return
     saveOnce(
       { name, query: plan },
