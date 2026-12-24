@@ -155,10 +155,10 @@ RSpec.configure do |config|
                 type: :object, nullable: true,
                 properties: {
                   id: { type: :integer }, name: { type: :string },
-                  # Whether deleting it takes the payment back, moving the next charge to its date; the delete decides again.
-                  next_charge_goes_back: { type: :boolean }
+                  # Where deleting it moves the next charge, taking the payment back; null when it stays. The delete decides again.
+                  next_charge_goes_back_to: { type: :string, format: :date, nullable: true }
                 },
-                required: %w[ id name next_charge_goes_back ], additionalProperties: false
+                required: %w[ id name next_charge_goes_back_to ], additionalProperties: false
               }
             },
             required: %w[ id amount kind date description tags subscription ],

@@ -12,6 +12,26 @@ RSpec.describe Subscription, type: :model do
     expect([ moved.reload.charge_day, kept.reload.charge_day ]).to eq([ 15, 31 ])
   end
 
+  it "re-anchors the charge day when a weekly one turns monthly, as its steps moved the next charge off the first one's day" do
+    travel_to Time.utc(2026, 12, 24, 12)
+    gym = create(:subscription, cadence: "weekly", next_charge_on: "2026-12-21")
+    gym.pay!(Date.new(2026, 12, 21))
+
+    gym.edit!({ cadence: "monthly", next_charge_on: "2026-12-28" }, tag_ids: nil)
+
+    expect([ gym.reload.next_charge_on.iso8601, gym.charge_day ]).to eq([ "2026-12-28", 28 ])
+  end
+
+  it "keeps the anchor when a monthly one turns yearly, so a 31st clamped to 28 Feb stays a 31st" do
+    travel_to Time.utc(2026, 2, 10, 12)
+    rent = create(:subscription, cadence: "monthly", next_charge_on: "2026-01-31")
+    rent.pay!(Date.new(2026, 1, 31))
+
+    rent.edit!({ cadence: "yearly" }, tag_ids: nil)
+
+    expect([ rent.reload.next_charge_on.iso8601, rent.charge_day ]).to eq([ "2026-02-28", 31 ])
+  end
+
   it "has a database check behind each rule" do
     subscription = create(:subscription)
     broken = { name: "", price: 0, cadence: "daily", status: "gone", charge_day: 32, next_charge_on: "1999-12-31", notes: "x" * 201 }

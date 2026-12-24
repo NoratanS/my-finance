@@ -141,10 +141,10 @@ class Subscription < ApplicationRecord
     def pausing_overdue? = paused? && status_was == "active" && next_charge_on&.before?(Date.current)
 
     # A next charge moved to another date re-anchors the day; the same date sent back, as the form sends every field,
-    # keeps it (grilling 10).
+    # keeps it (grilling 10). Leaving weekly re-anchors too: weekly steps move the date without the anchor.
     def assign_edit(attributes)
       assign_attributes(attributes)
-      self.charge_day = next_charge_on.day if next_charge_on_changed? && next_charge_on
+      self.charge_day = next_charge_on.day if next_charge_on && (next_charge_on_changed? || (cadence_changed? && cadence_was == "weekly"))
       moved_status if status_changed?
     end
 

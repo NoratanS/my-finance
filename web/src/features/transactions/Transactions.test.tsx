@@ -69,7 +69,7 @@ test('the list shows this month’s transactions with date, description and amou
 test('a row recorded from a subscription says so under its description, and other rows don’t', async () => {
   const spotify = row(3, 'Spotify', {
     amount: 2399,
-    subscription: { id: 7, name: 'Spotify', next_charge_goes_back: false },
+    subscription: { id: 7, name: 'Spotify', next_charge_goes_back_to: null },
   })
   server.use(signedInAs({ currency_locked: true }), listed([spotify, rent]))
 
@@ -1102,14 +1102,18 @@ test('deleting asks first, shows the row, and confirming removes it', async () =
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
 })
 
-test('deleting the charge that made a subscription’s next charge says the next charge goes back to its date; an older one doesn’t', async () => {
+test('deleting the charge that made a subscription’s next charge says the next charge goes back to the date it was due; an older one doesn’t', async () => {
   const latest = row(3, 'Netflix', {
-    date: '2026-10-05',
-    subscription: { id: 7, name: 'Netflix', next_charge_goes_back: true },
+    date: '2026-10-07',
+    subscription: {
+      id: 7,
+      name: 'Netflix',
+      next_charge_goes_back_to: '2026-10-05',
+    },
   })
   const older = row(4, 'Netflix (Sept)', {
     date: '2026-09-05',
-    subscription: { id: 7, name: 'Netflix', next_charge_goes_back: false },
+    subscription: { id: 7, name: 'Netflix', next_charge_goes_back_to: null },
   })
   server.use(editable(), listed([latest, older]))
   const { user } = renderApp('/transactions')

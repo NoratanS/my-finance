@@ -696,7 +696,8 @@ export interface components {
             subscription: {
                 id: number;
                 name: string;
-                next_charge_goes_back: boolean;
+                /** Format: date */
+                next_charge_goes_back_to: string | null;
             } | null;
         };
         TransactionInput: {

@@ -5,7 +5,7 @@ class SubscriptionPayment
     problem :unprocessable_content, "This charge is already marked paid", type: "charge-already-paid"
   end
 
-  # Deletes a charge Mark as paid recorded; when it was the payment that made the next charge, that goes back to its date.
+  # Deletes a charge Mark as paid recorded; when it was the payment that made the next charge, that goes back to the date it paid.
   # Returns whether it went back.
   # Tags (both records', one statement, id order), then the charge, then the row: a merge and a subscription delete take
   # transactions before subscriptions, so the row first would deadlock against them. All read again under the locks.
@@ -16,7 +16,7 @@ class SubscriptionPayment
       subscription = Subscription.lock.find_by(id: charge.subscription_id)
       going_back = subscription&.takes_back?(charge)
       charge.destroy!
-      subscription.update!(next_charge_on: charge.date) if going_back
+      subscription.update!(next_charge_on: charge.due_on) if going_back
       going_back || false
     end
   end
@@ -69,10 +69,11 @@ class SubscriptionPayment
       raise ActiveRecord::RecordInvalid, @subscription if @subscription.errors.any?
     end
 
-    # The charge keeps the next charge it moved to, so Undo rolls back only what this payment did.
+    # The charge keeps the date it paid and the next charge it moved to, so Undo rolls back exactly what this payment did,
+    # even after the charge's own date is edited.
     def record(tag_ids, next_on)
       attributes = { kind: "expense", amount: @subscription.price, date: @charge_on, description: @subscription.name, subscription: @subscription,
-                     advanced_next_charge_to: next_on }
+                     charge_due_on: @charge_on, advanced_next_charge_to: next_on }
       @subscription.user.transactions.new.save_with_tags!(attributes, tag_ids:)
     end
 end

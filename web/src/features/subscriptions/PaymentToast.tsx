@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { Toast, toastActionClass } from '@/components/ui/Toast'
+import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { useUndoPayment } from '@/features/subscriptions/useUndoPayment'
 
 // What Mark as paid recorded, with Undo: deleting the charge takes the payment back, as a delete on Transactions does,
@@ -21,6 +22,7 @@ export function PaymentToast({
   onDismiss: () => void
 }) {
   const undo = useUndoPayment()
+  const undoOnce = useOneAtATime(undo.mutateAsync)
   const undoRef = useRef<HTMLButtonElement>(null)
 
   if (undo.isSuccess)
@@ -45,8 +47,7 @@ export function PaymentToast({
         type="button"
         aria-disabled={undo.isPending}
         onClick={() => {
-          if (undo.isPending) return
-          undo.mutate(transactionId, {
+          undoOnce(transactionId, {
             onSuccess: () => {
               if (document.activeElement === undoRef.current)
                 onUndoneFromToast()

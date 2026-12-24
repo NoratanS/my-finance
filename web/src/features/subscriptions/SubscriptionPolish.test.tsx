@@ -1,8 +1,10 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
-import { http, HttpResponse } from 'msw'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { delay, http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { RequestBody } from '@/api/client'
 import type { components } from '@/api/schema'
+import { PaymentToast } from '@/features/subscriptions/PaymentToast'
 import { server } from '@/test/server'
 import { renderApp } from '@/test/renderApp'
 import { signedInAs } from '@/test/sessionHandlers'
@@ -229,4 +231,63 @@ test('a page left open past midnight shows yesterday’s charge as overdue', asy
   await act(() => vi.advanceTimersByTime(60_000))
 
   expect(await within(table()).findByText('Overdue')).toBeInTheDocument()
+})
+
+test('Escape while an edit saves asks nothing, so no question outlives the form', async () => {
+  server.use(
+    signedInAs(),
+    subscriptionsListed([overdue, spotify]),
+    http.patch('/api/subscriptions/:id', async () => {
+      await delay(200)
+      return HttpResponse.json({ ...spotify, price: 9_999 })
+    }),
+  )
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+  const dialog = await openEdit(user, 'Spotify')
+  const price = within(dialog).getByLabelText('Price')
+  await user.clear(price)
+  await user.type(price, '99,99{Enter}')
+  await waitFor(() => {
+    expect(price).toHaveAttribute('readonly')
+  })
+
+  await user.keyboard('{Escape}')
+
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
+
+test('Undo pressed twice at once takes the payment back once', async () => {
+  const undone: string[] = []
+  server.use(
+    http.delete('/api/payments/:id', async ({ params }) => {
+      undone.push(String(params.id))
+      await delay(50)
+      return HttpResponse.json({ next_charge_moved_back: true })
+    }),
+  )
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <PaymentToast
+        title="Paid"
+        detail="Recorded"
+        transactionId={31}
+        undoneTitle="Undone"
+        onUndoneFromToast={() => undefined}
+        onDismiss={() => undefined}
+      />
+    </QueryClientProvider>,
+  )
+  const undo = screen.getByRole('button', { name: 'Undo' })
+
+  act(() => {
+    undo.click()
+    undo.click()
+  })
+
+  expect(await screen.findByText('Undone')).toBeInTheDocument()
+  expect(undone).toEqual(['31'])
 })

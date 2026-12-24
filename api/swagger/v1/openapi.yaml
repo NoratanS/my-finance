@@ -2690,12 +2690,14 @@ components:
               type: integer
             name:
               type: string
-            next_charge_goes_back:
-              type: boolean
+            next_charge_goes_back_to:
+              type: string
+              format: date
+              nullable: true
           required:
           - id
           - name
-          - next_charge_goes_back
+          - next_charge_goes_back_to
           additionalProperties: false
       required:
       - id

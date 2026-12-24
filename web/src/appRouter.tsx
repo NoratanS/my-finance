@@ -87,6 +87,8 @@ export function createAppRouter(
         retry: (failureCount, error) =>
           failureCount < 3 && isUnreachable(error),
       },
+      // Offline, a save fails at once and offers Try again. Paused instead, it would hang, and still go through after Cancel.
+      mutations: { networkMode: 'always' },
     },
   })
 

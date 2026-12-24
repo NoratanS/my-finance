@@ -58,10 +58,14 @@ class Transaction < ApplicationRecord
     false
   end
 
-  # For the delete confirmation; the delete itself decides under its locks.
-  def next_charge_goes_back?
-    subscription&.takes_back?(self) || false
+  # Where deleting it puts its subscription's next charge, nil when it stays. For the delete confirmation; the delete
+  # itself decides under its locks.
+  def next_charge_goes_back_to
+    due_on if subscription&.takes_back?(self)
   end
+
+  # The date Mark as paid paid, whatever date the charge was edited to since.
+  def due_on = charge_due_on || date
 
   # Create and update alike.
   def save_with_tags!(attributes, tag_ids:)

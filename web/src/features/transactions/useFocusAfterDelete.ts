@@ -64,8 +64,9 @@ export function useFocusAfterDelete(list: ShownList) {
       }
       setAnnouncement('')
     },
-    finishDelete: () => {
-      setDeleted(origin.current)
+    // A delete that lands after another confirmation opened leaves focus there.
+    finishDelete: (id: number) => {
+      if (origin.current?.id === id) setDeleted(origin.current)
       setAnnouncement('Transaction deleted.')
     },
   }

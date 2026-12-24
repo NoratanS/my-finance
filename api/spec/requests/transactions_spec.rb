@@ -449,7 +449,7 @@ RSpec.describe "Transactions", type: :request do
       get "/api/transactions"
 
       expect(response.parsed_body["data"].map { it.values_at("description", "subscription") })
-        .to eq([ [ "Lidl", nil ], [ "Spotify", { "id" => spotify.id, "name" => "Spotify", "next_charge_goes_back" => true } ] ])
+        .to eq([ [ "Lidl", nil ], [ "Spotify", { "id" => spotify.id, "name" => "Spotify", "next_charge_goes_back_to" => "2026-12-01" } ] ])
     end
 
     it "names none once the subscription is deleted" do
@@ -477,7 +477,7 @@ RSpec.describe "Transactions", type: :request do
       5.times { paid_one.call }
       many = count_queries { get "/api/transactions" }
 
-      expect([ response.parsed_body["data"].map { it.dig("subscription", "next_charge_goes_back") }.uniq, many ]).to eq([ [ true ], few ])
+      expect([ response.parsed_body["data"].map { it.dig("subscription", "next_charge_goes_back_to") }.uniq, many ]).to eq([ [ "2026-12-05" ], few ])
     end
 
     it "runs as many queries for six rows from subscriptions as for one" do
@@ -900,6 +900,21 @@ RSpec.describe "Transactions", type: :request do
       expect([ restored, response.status, netflix.reload.next_charge_on.iso8601 ]).to eq([ [ 204, 0, "2026-12-05" ], 201, "2027-01-05" ])
     end
 
+    it "returns to the date the charge was due, not the one it was edited to, and the list says that date" do
+      travel_to Time.utc(2026, 12, 24, 12)
+      marta = create(:user, password: "correct horse battery")
+      netflix = create(:subscription, user: marta, next_charge_on: "2026-12-22")
+      sign_in_as marta, password: "correct horse battery"
+      pay(netflix, "2026-12-22")
+      charge = Transaction.sole
+      patch "/api/transactions/#{charge.id}", params: { amount: 1_000, kind: "expense", date: "2026-12-04", description: "Netflix" }, as: :json
+      said = response.parsed_body.dig("subscription", "next_charge_goes_back_to")
+
+      delete "/api/transactions/#{charge.id}"
+
+      expect([ said, netflix.reload.next_charge_on.iso8601 ]).to eq([ "2026-12-22", "2026-12-22" ])
+    end
+
     it "keeps the anchor, so a 31st charge paid on 28 Feb, taken back and paid again comes next on 31 Mar" do
       travel_to Time.utc(2027, 3, 5, 12)
       marta = create(:user, password: "correct horse battery")
@@ -1017,8 +1032,8 @@ RSpec.describe "Transactions", type: :request do
 
       get "/api/transactions?period=all"
 
-      expect(response.parsed_body["data"].map { [ it.dig("subscription", "id"), it["date"], it.dig("subscription", "next_charge_goes_back") ] })
-        .to contain_exactly([ gym.id, "2026-12-05", true ], [ gym.id, "2026-11-05", false ], [ pool.id, "2026-12-05", false ], [ pool.id, "2026-11-05", false ])
+      expect(response.parsed_body["data"].map { [ it.dig("subscription", "id"), it["date"], it.dig("subscription", "next_charge_goes_back_to") ] })
+        .to contain_exactly([ gym.id, "2026-12-05", "2026-12-05" ], [ gym.id, "2026-11-05", nil ], [ pool.id, "2026-12-05", nil ], [ pool.id, "2026-11-05", nil ])
     end
   end
 

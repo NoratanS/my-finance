@@ -259,6 +259,8 @@ export function SubscriptionForm({
         )
           return
         event.preventDefault()
+        // On its way already: asked now, the question would outlive the form. Cancel still closes it.
+        if (saving) return
         onDirtyEscape()
       }}
       className={`flex flex-col gap-4 ${className}`}
@@ -358,6 +360,8 @@ export function SubscriptionForm({
           id={ids.next_charge_on}
           type="date"
           min={firstDate}
+          // Four digits for the year; the fields allow six otherwise.
+          max="9999-12-31"
           readOnly={saving}
           aria-invalid={errors.next_charge_on ? true : undefined}
           aria-describedby={errorId('next_charge_on')}

@@ -84,6 +84,8 @@ export function TransactionsPage() {
   // A new key per opening: a fresh form, dated today even if the page stayed open past midnight.
   const [dialogKey, setDialogKey] = useState(0)
   const [editing, setEditing] = useState<Transaction>()
+  // What the dialog was last opened on, for a delete that lands after another was opened.
+  const openedOn = useRef<number>(undefined)
   const tagsRef = useRef<HTMLInputElement>(null)
   // The row control that opened the edit dialog, where focus goes if it deletes the transaction.
   const editOrigin = useRef<RowControl>('edit')
@@ -95,6 +97,7 @@ export function TransactionsPage() {
     control: RowControl = 'edit',
   ) => {
     editOrigin.current = control
+    openedOn.current = transaction?.id
     openedOnEmpty.current = !session.currency_locked
     flushSync(() => {
       setDialogKey((count) => count + 1)
@@ -290,10 +293,10 @@ export function TransactionsPage() {
         ref={deleteRef}
         currency={session.currency}
         transaction={pendingDelete}
-        onDeleted={() => {
-          dialogRef.current?.close()
+        onDeleted={({ id }) => {
+          if (openedOn.current === id) dialogRef.current?.close()
           keepPageValid()
-          finishDelete()
+          finishDelete(id)
         }}
       />
       <p role="status" className="sr-only">

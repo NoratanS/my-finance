@@ -187,7 +187,8 @@ export function TransactionDialog({
   const saveFailed =
     saveTransaction.error !== null && isUnreachable(saveTransaction.error)
   const invalidCount = Object.keys(errors).length
-  const descriptionLength = description.trim().length
+  // Characters (code points), as the limit counts them.
+  const descriptionLength = Array.from(description.trim()).length
   const describedBy = (field: keyof typeof ids, extra?: string) =>
     [errors[field as keyof typeof errors] && `${ids[field]}-error`, extra]
       .filter(Boolean)
@@ -215,6 +216,8 @@ export function TransactionDialog({
         )
           return
         event.preventDefault()
+        // On its way already: asked now, the question would outlive the form. Cancel still closes it.
+        if (saving) return
         discardRef.current?.showModal()
       }}
       className={`${dialogClass} w-[min(480px,calc(100%-2rem))] p-0 max-md:fixed max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:m-0 ${transaction ? 'max-md:h-[calc(100dvh-52px)]' : 'max-md:h-[85dvh]'} max-md:max-h-[calc(100dvh-env(safe-area-inset-top))] max-md:w-full max-md:overflow-y-auto max-md:overscroll-contain max-md:rounded-b-none max-md:border-x-0 max-md:border-b-0 max-md:shadow-[0_-12px_48px_rgba(0,0,0,0.5)] max-md:backdrop:bg-black/50`}

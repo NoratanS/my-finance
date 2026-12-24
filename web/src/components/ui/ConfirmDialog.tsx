@@ -90,6 +90,8 @@ export function ConfirmDialog({
     ref.current?.close()
   }
   const runConfirm = useOneAtATime(async () => {
+    // This opening's own dialog: cancelled while deleting, the ref may hold the next one by the time it lands.
+    const dialog = ref.current
     setDeleting(true)
     setFailed(false)
     try {
@@ -100,7 +102,7 @@ export function ConfirmDialog({
     } finally {
       setDeleting(false)
     }
-    close()
+    dialog?.close()
     onDone?.()
   })
 

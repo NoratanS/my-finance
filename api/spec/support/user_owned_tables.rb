@@ -10,7 +10,7 @@ module UserOwnedTables
     "tags" => %w[ normalized_name ], # the name, folded for uniqueness
     "tag_groups" => %w[ normalized_name ],
     "subscriptions" => %w[ charge_day ], # where a step lands, read from the first next charge
-    "transactions" => %w[ advanced_next_charge_to ], # where Mark as paid moved the next charge, to undo it
+    "transactions" => %w[ advanced_next_charge_to charge_due_on ], # what Mark as paid moved, to undo it
     "saved_insights" => %w[ pinned_at ], # carried as pinned
     "transaction_tags" => %w[ id ], # a join row is its pair of ids
     "subscription_tags" => %w[ id ]

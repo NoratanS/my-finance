@@ -21,13 +21,13 @@ export function DeleteTransactionDialog({
   ref: RefObject<HTMLDialogElement | null>
   currency: Currency
   transaction: Transaction | undefined
-  onDeleted: () => void
+  onDeleted: (deleted: Transaction) => void
 }) {
   const deleteTransaction = useDeleteTransaction()
   // The charge that made its subscription's next charge: the delete takes that payment back.
   const goesBack =
-    transaction?.subscription?.next_charge_goes_back &&
-    ` ${transaction.subscription.name}’s next charge goes back to ${formatCalendarDay(transaction.date)}.`
+    transaction?.subscription?.next_charge_goes_back_to &&
+    ` ${transaction.subscription.name}’s next charge goes back to ${formatCalendarDay(transaction.subscription.next_charge_goes_back_to)}.`
   return (
     <ConfirmDialog
       ref={ref}
@@ -64,7 +64,9 @@ export function DeleteTransactionDialog({
       onConfirm={async () => {
         if (transaction) await deleteTransaction.mutateAsync(transaction.id)
       }}
-      onDone={onDeleted}
+      onDone={() => {
+        if (transaction) onDeleted(transaction)
+      }}
     >
       {transaction && (
         <div className="flex items-center justify-between gap-4 rounded-xl bg-surface-2 px-4 py-3 max-md:hidden">
