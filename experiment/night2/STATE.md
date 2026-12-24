@@ -21,3 +21,5 @@ Each lane result: Claude reads the diff, a fresh Codex reviews it, fixes, commit
 - N-13 must add value, paid_in, symbol, isin and file fields to the log filter (N-04 covers only today's ledger fields); check N-05 did for its own.
 - 00:34 N-03 (ab. bbf66574), N-07 (ea096681) merged. 00:36 merging N-06, N-10. N-01 is committed in lane a and merges together with N-11 (restore UI, running there). N-05 works but was over-built; N-05b simplifies it in lane e.
 - Then: N-12 (UI) and N-13 (AI API) both branch from the finished N-05b commit; N-15 puts investments into backup after N-11 merges; N-05b+N-15 merge to trunk first, then N-12/N-13 with `git rebase --onto ai-experiment <N-05b commit>`.
+- 00:38 N-06 (bad7f566) and N-10 (3a1a6cac) merged. N-16 (Insights leftovers) starts after N-08.
+- For the morning report: preview database is a branch of production with real data (bin/setup-hosting, deliberate, behind Vercel sign-in) — owner to decide; Neon role statement_timeout (X-25) and pg_trgm check still need the owner.
