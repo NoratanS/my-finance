@@ -23,7 +23,11 @@ export function SubscriptionDialog({
   timeZone: string
   onSaved: (saved: Subscription) => void
 }) {
-  const { grabberRef, dragHandleProps, backdropProps } = useSheetDrag(ref)
+  // The form's, as it knows whether anything changed.
+  const dismissRef = useRef<() => void>(null)
+  const { grabberRef, dragHandleProps, backdropProps } = useSheetDrag(ref, () =>
+    dismissRef.current?.(),
+  )
   const titleId = useId()
   const close = () => {
     ref.current?.close()
@@ -46,7 +50,11 @@ export function SubscriptionDialog({
           close()
           onSaved(saved)
         }}
-        onDirtyEscape={() => discardRef.current?.showModal()}
+        dismissRef={dismissRef}
+        onDismiss={(changed) => {
+          if (changed) discardRef.current?.showModal()
+          else close()
+        }}
         header={
           <div
             {...dragHandleProps}

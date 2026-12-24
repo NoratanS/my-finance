@@ -1,6 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
-import { type ReactNode, type RefObject, useId, useState } from 'react'
+import {
+  type ReactNode,
+  type RefObject,
+  useId,
+  useImperativeHandle,
+  useState,
+} from 'react'
 import { useController, useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { isTagNotFound, isUnreachable, status } from '@/api/client'
@@ -125,7 +131,8 @@ export function SubscriptionForm({
   header,
   serviceRef,
   onSaved,
-  onDirtyEscape,
+  dismissRef,
+  onDismiss,
   className,
 }: {
   subscription?: Subscription
@@ -137,8 +144,10 @@ export function SubscriptionForm({
   // The Service field, for a page that sends focus to the form.
   serviceRef?: RefObject<HTMLInputElement | null>
   onSaved?: (saved: Subscription) => void
-  // Given, Escape on a changed form calls it instead of letting the dialog close (a list closing on Escape prevents it).
-  onDirtyEscape?: () => void
+  // In a dialog: what Escape, a tap outside or a drag down does. The dialog calls it for the last two.
+  dismissRef?: RefObject<(() => void) | null>
+  // Answers a dismissal: close, or ask first when the form has changes.
+  onDismiss?: (changed: boolean) => void
   className: string
 }) {
   const saveSubscription = useSaveSubscription(subscription)
@@ -197,6 +206,12 @@ export function SubscriptionForm({
   const tagsHintId = `${fieldId}-tags-every`
 
   const saving = saveSubscription.isPending
+  const dismiss = () => {
+    // On its way already: asked now, the question would outlive the form. Close still closes it.
+    if (isDirty && saving) return
+    onDismiss?.(isDirty)
+  }
+  useImperativeHandle(dismissRef, () => dismiss)
   const saveOnce = useOneAtATime(saveSubscription.mutateAsync)
   const onSubmit = (fields: z.output<SubscriptionSchema>) => {
     saveOnce(
@@ -251,7 +266,7 @@ export function SubscriptionForm({
       onSubmit={(event) => void handleSubmit(onSubmit)(event)}
       onKeyDown={(event) => {
         if (
-          !onDirtyEscape ||
+          !onDismiss ||
           event.key !== 'Escape' ||
           event.nativeEvent.defaultPrevented ||
           event.nativeEvent.isComposing ||
@@ -259,9 +274,7 @@ export function SubscriptionForm({
         )
           return
         event.preventDefault()
-        // On its way already: asked now, the question would outlive the form. Cancel still closes it.
-        if (saving) return
-        onDirtyEscape()
+        dismiss()
       }}
       className={`flex flex-col gap-4 ${className}`}
     >

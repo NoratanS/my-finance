@@ -146,7 +146,6 @@ export function TransactionDialog({
   const kind = useWatch({ control, name: 'kind' })
   const description = useWatch({ control, name: 'description' })
   const typedAmount = useWatch({ control, name: 'amount' })
-  const { grabberRef, dragHandleProps, backdropProps } = useSheetDrag(ref)
   const titleId = useId()
   const fieldId = useId()
   const ids = {
@@ -162,6 +161,16 @@ export function TransactionDialog({
   }
   const discardRef = useRef<HTMLDialogElement>(null)
   const saving = saveTransaction.isPending
+  // Escape, a tap outside and a drag down are easy slips, so a changed form asks first.
+  const dismiss = () => {
+    if (!isDirty) close()
+    // On its way already: asked now, the question would outlive the form. Cancel still closes it.
+    else if (!saving) discardRef.current?.showModal()
+  }
+  const { grabberRef, dragHandleProps, backdropProps } = useSheetDrag(
+    ref,
+    dismiss,
+  )
   const saveOnce = useOneAtATime(saveTransaction.mutateAsync)
   const onSubmit = (fields: z.output<TransactionSchema>) => {
     saveOnce(fields, {
@@ -206,7 +215,7 @@ export function TransactionDialog({
       ref={ref}
       aria-labelledby={titleId}
       {...backdropProps}
-      // Escape is an easy slip, so a changed form asks first; a list inside that closes on Escape has prevented it.
+      // A list inside that closes on Escape has prevented it.
       onKeyDown={(event) => {
         if (
           event.key !== 'Escape' ||
@@ -216,9 +225,7 @@ export function TransactionDialog({
         )
           return
         event.preventDefault()
-        // On its way already: asked now, the question would outlive the form. Cancel still closes it.
-        if (saving) return
-        discardRef.current?.showModal()
+        dismiss()
       }}
       className={`${dialogClass} w-[min(480px,calc(100%-2rem))] p-0 max-md:fixed max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:m-0 ${transaction ? 'max-md:h-[calc(100dvh-52px)]' : 'max-md:h-[85dvh]'} max-md:max-h-[calc(100dvh-env(safe-area-inset-top))] max-md:w-full max-md:overflow-y-auto max-md:overscroll-contain max-md:rounded-b-none max-md:border-x-0 max-md:border-b-0 max-md:shadow-[0_-12px_48px_rgba(0,0,0,0.5)] max-md:backdrop:bg-black/50`}
     >

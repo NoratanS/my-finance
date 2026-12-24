@@ -291,3 +291,22 @@ test('Undo pressed twice at once takes the payment back once', async () => {
   expect(await screen.findByText('Undone')).toBeInTheDocument()
   expect(undone).toEqual(['31'])
 })
+
+test('a tap outside a changed subscription sheet asks before discarding; an unchanged one closes', async () => {
+  server.use(signedInAs(), subscriptionsListed([overdue, spotify]))
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+  await user.click(await openEdit(user, 'Spotify'))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+  const dialog = await openEdit(user, 'Spotify')
+  await user.type(within(dialog).getByLabelText('Service'), ' Family')
+  await user.click(dialog)
+
+  await user.click(
+    within(
+      screen.getByRole('alertdialog', { name: 'Discard this subscription?' }),
+    ).getByRole('button', { name: 'Discard' }),
+  )
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})

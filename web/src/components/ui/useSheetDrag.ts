@@ -30,8 +30,11 @@ type Sample = { at: number; y: number }
 export const isShown = (element: HTMLElement | null) =>
   element !== null && getComputedStyle(element).display !== 'none'
 
-// Tap-outside for a <dialog>, while phoneOnlyRef's element shows.
-export function useBackdropClose(phoneOnlyRef: RefObject<HTMLElement | null>) {
+// Tap-outside for a <dialog>, while phoneOnlyRef's element shows. It closes unless `onDismiss` decides instead.
+export function useBackdropClose(
+  phoneOnlyRef: RefObject<HTMLElement | null>,
+  onDismiss?: () => void,
+) {
   // A click lands where press and release meet: a press in a field released outside hits the <dialog>.
   const pressedBackdrop = useRef(false)
   return {
@@ -43,17 +46,23 @@ export function useBackdropClose(phoneOnlyRef: RefObject<HTMLElement | null>) {
         pressedBackdrop.current &&
         event.target === event.currentTarget &&
         isShown(phoneOnlyRef.current)
-      )
-        event.currentTarget.close()
+      ) {
+        if (onDismiss) onDismiss()
+        else event.currentTarget.close()
+      }
     },
   }
 }
 
-// Drag to dismiss and tap-outside for a <dialog> shown as a bottom sheet while its grabber shows.
-export function useSheetDrag(sheetRef: RefObject<HTMLDialogElement | null>) {
+// Drag to dismiss and tap-outside for a <dialog> shown as a bottom sheet while its grabber shows. `onDismiss` closes it,
+// or asks first; left open, the sheet springs back.
+export function useSheetDrag(
+  sheetRef: RefObject<HTMLDialogElement | null>,
+  onDismiss: () => void,
+) {
   const grabberRef = useRef<HTMLSpanElement>(null)
   const drag = useRef<Drag | null>(null)
-  const backdropProps = useBackdropClose(grabberRef)
+  const backdropProps = useBackdropClose(grabberRef, onDismiss)
 
   // The drag in progress for this pointer, with its sheet.
   const dragging = (event: PointerEvent<HTMLElement>) => {
@@ -68,7 +77,7 @@ export function useSheetDrag(sheetRef: RefObject<HTMLDialogElement | null>) {
     drag.current = null
     sheet.style.transition = ''
     sheet.style.transform = ''
-    if (close) sheet.close()
+    if (close) onDismiss()
   }
 
   return {

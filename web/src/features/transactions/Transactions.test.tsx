@@ -1602,6 +1602,41 @@ test('a tap outside the sheet closes it', async () => {
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 
+test('a tap outside or a drag down on a changed form asks before discarding', async () => {
+  server.use(editable(), listed([rent]))
+  const { user } = renderApp('/transactions')
+  await user.click(
+    await screen.findByRole('button', { name: 'Add transaction' }),
+  )
+  const dialog = screen.getByRole('dialog', { name: 'Add transaction' })
+  const description = within(dialog).getByLabelText(/Description/)
+  await user.type(description, 'Groceries')
+  const question = { name: 'Discard this transaction?' }
+
+  await user.click(dialog)
+  await user.click(
+    within(screen.getByRole('alertdialog', question)).getByRole('button', {
+      name: 'Keep editing',
+    }),
+  )
+  expect(description).toHaveValue('Groceries')
+
+  const title = within(dialog).getByRole('heading', { name: 'Add transaction' })
+  await user.pointer([
+    { keys: '[TouchA>]', target: title, coords: { clientY: 100 } },
+    { pointerName: 'TouchA', target: title, coords: { clientY: 500 } },
+    { keys: '[/TouchA]', target: title, coords: { clientY: 500 } },
+  ])
+  expect(dialog.style.transform).toBe('')
+  await user.click(
+    within(screen.getByRole('alertdialog', question)).getByRole('button', {
+      name: 'Discard',
+    }),
+  )
+
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
 test('a press inside the sheet released over the backdrop keeps it open', async () => {
   server.use(editable(), listed([rent]))
   const { user } = renderApp('/transactions')

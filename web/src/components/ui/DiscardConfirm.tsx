@@ -10,7 +10,7 @@ import {
   dialogWidthClass,
 } from '@/components/ui/dialogStyles'
 
-// Asked when Escape would throw away a changed form. Escape here, like Keep editing, goes back to the form.
+// Asked when Escape, a tap outside or a drag down would throw away a changed form. Escape here, like Keep editing, goes back to the form.
 export function DiscardConfirm({
   ref,
   noun,
