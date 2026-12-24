@@ -24,3 +24,5 @@ Each lane result: Claude reads the diff, a fresh Codex reviews it, fixes, commit
 - 00:38 N-06 (bad7f566) and N-10 (3a1a6cac) merged. N-16 (Insights leftovers) starts after N-08.
 - For the morning report: preview database is a branch of production with real data (bin/setup-hosting, deliberate, behind Vercel sign-in) — owner to decide; Neon role statement_timeout (X-25) and pg_trgm check still need the owner.
 - 00:42 N-05b done; base for N-12 (lane b) and N-13 (lane f): d8ebf6dc on N-05-investments-api. N-12 owns the holding_changes endpoint, N-13 only drafts. N-15 (lane e) waits for N-11.
+- 00:49 N-09, N-01+N-11 (dc4c8a54) merged. N-15 running in lane e on N-05-investments-api; merge that branch as one.
+- Walkthrough: check the Saved insights row at 390 and 1440 (Rename + Pin + Delete may squeeze long names).
