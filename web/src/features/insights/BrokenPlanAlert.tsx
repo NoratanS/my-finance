@@ -32,7 +32,7 @@ const settled = (plan: InsightPlan): InsightPlan =>
     : plan
 
 // "the tag Party", "the tags Party and Disco", "the group Shops", or both, as the card's subline names them.
-function deletedWords(broken: BrokenPlan) {
+export function deletedWords(broken: BrokenPlan) {
   const tags = [
     ...new Set([...(broken.tags ?? []), ...(broken.split_tags ?? [])]),
   ]

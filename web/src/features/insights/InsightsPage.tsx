@@ -15,6 +15,7 @@ import { BrokenPlanAlert } from '@/features/insights/BrokenPlanAlert'
 import { insightQueries } from '@/features/insights/insightQueries'
 import { insightTitle } from '@/features/insights/insightWords'
 import { PlanCard } from '@/features/insights/PlanCard'
+import { ReportButton } from '@/features/insights/report/ReportDialog'
 import { metricFormat } from '@/features/insights/resultShape'
 import { insightCardClass, ResultCard } from '@/features/insights/ResultCard'
 import { SaveInsightForm } from '@/features/insights/SaveInsightForm'
@@ -132,7 +133,11 @@ export function InsightsPage() {
 
   return (
     <>
-      <PageHeader title="Insights" className="flex flex-col gap-1">
+      <PageHeader
+        title="Insights"
+        className="grid grid-cols-[1fr_auto] items-center gap-1"
+        actions={<ReportButton />}
+      >
         <div className={`${pageHeaderLineClass} max-md:px-1`}>
           One question at a time
         </div>

@@ -66,7 +66,7 @@ const intervalOf = (interval: Interval) =>
 const metricLabel = (metric: Metric) =>
   insightMetrics.find((each) => each.metric === metric)?.label ?? metric
 
-const rangeLabel = (range: Range) =>
+export const rangeLabel = (range: Range) =>
   insightRanges.find((each) => each.range === range)?.label ?? range
 
 // The filter tags' names A–Z, as their chips list them; a tag not in the list is left out.
@@ -274,7 +274,7 @@ const monthName = new Intl.DateTimeFormat('en-GB', {
 })
 
 // "August to October 2026"; one month is named once, and across years each carries its own.
-function monthSpan(from: string, to: string) {
+export function monthSpan(from: string, to: string) {
   const first = from.slice(0, 7)
   const last = to.slice(0, 7)
   if (first === last) return formatCalendarMonth(last)
