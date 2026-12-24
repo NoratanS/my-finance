@@ -19,3 +19,5 @@ my-finance v2: Rails 8.1 API in `api/`, React SPA in `web/`, on Vercel. Shape an
 ## Guardrails
 
 Push only your own slice branch. The owner merges, closes issues and changes repo settings.
+
+Use Codex only when the owner asks for it.

@@ -44,7 +44,7 @@ Then it goes on to **Implement**, unless the note flags something: an open quest
 
 **Verify.** If `web/` changed, run the `verify` skill. Every acceptance criterion gets a pass or fail line.
 
-**Review.** In parallel, against `origin/dev`: `/code-review` (Standards + Spec) and the `bug-hunter` agent. The implementer fixes every hard violation, spec gap and proven finding. A proven finding becomes a failing spec first. A judgement call is fixed or answered in one line in the PR. A critical finding re-runs `bug-hunter` on the fix; nothing else re-runs. After two fix rounds, stop and report.
+**Review.** In parallel, against `origin/dev`: `/mattpocock-skills:code-review` (Standards + Spec) and the `bug-hunter` agent. The implementer fixes every hard violation, spec gap and proven finding. A proven finding becomes a failing spec first. A judgement call is fixed or answered in one line in the PR. A critical finding re-runs `bug-hunter` on the fix; nothing else re-runs. After two fix rounds, stop and report.
 
 **PR.**
 - Push the slice branch, then `gh pr create --base dev`.
