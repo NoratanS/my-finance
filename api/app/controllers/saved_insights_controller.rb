@@ -42,6 +42,9 @@ class SavedInsightsController < ApplicationController
       query = sent(:query)
       raise ActionController::ParameterMissing, :query unless query.is_a?(Hash)
 
+      # Insight.new's own switch, not a plan field: sent, it would skip the checks.
+      raise Insight::Unknown, :runnable if query.key?("runnable")
+
       Insight.new(**query.symbolize_keys)
     end
 

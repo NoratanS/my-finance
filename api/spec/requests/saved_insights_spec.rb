@@ -421,4 +421,12 @@ RSpec.describe "Saved insights", type: :request do
       end
     end
   end
+
+  it "refuses a key that isn't part of a plan, so a plan can't switch off its own checks" do
+    sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery"
+
+    post "/api/saved_insights", params: { name: "All time, daily", query: { range: "all_time", interval: "day", runnable: false } }, as: :json
+
+    expect([ response.status, response.parsed_body["errors"].keys, SavedInsight.count ]).to eq([ 400, [ "runnable" ], 0 ])
+  end
 end
