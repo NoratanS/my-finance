@@ -1,19 +1,21 @@
 import { useQuery } from '@tanstack/react-query'
-import { type KeyboardEvent, useRef, useState } from 'react'
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { CloseIcon } from '@/components/ui/CloseIcon'
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import { useActiveOption } from '@/components/ui/useActiveOption'
 import type { components } from '@/api/schema'
 import { labelClass } from '@/components/ui/fieldStyles'
 import { floatingClass } from '@/components/ui/floatingStyles'
+import { NewTagLabel } from '@/features/tags/NewTagLabel'
 import { TagDot } from '@/features/tags/TagDot'
 import { tagLimit, tagLimitReached } from '@/features/tags/tagLimit'
 import { tagGroupNames } from '@/features/tags/tagGroupNames'
+import { nameLimit, newTagName } from '@/features/tags/tagName'
 import { tagQueries } from '@/features/tags/tagQueries'
+import { useCreateNamedTag } from '@/features/tags/useCreateNamedTag'
 import { matchesSearch } from '@/lib/search'
 import { aToZ, byRecentUse, recentHeading } from '@/lib/tagOrder'
 
-type Tag = components['schemas']['Tag']
 type TagChip = components['schemas']['TagChip']
 
 const recentCount = 5
@@ -21,14 +23,14 @@ const matchCount = 6
 
 const optionHoverClass = 'press hover:bg-white/6'
 
-// Picks existing tags only: a tag is created on the Tags page, so a typo never becomes one.
+// Picks tags, and creates one from a name none has; the existing matches come first, so Enter prefers them.
 export function TagField({
   id,
   value,
   onChange,
   known,
   inputRef,
-  readOnly,
+  readOnly: saving,
   invalid,
   describedBy,
   className = '',
@@ -53,6 +55,9 @@ export function TagField({
 }) {
   const tags = useQuery(tagQueries.list())
   const tagList = tags.data?.data
+  const create = useCreateNamedTag()
+  // While a tag is on its way the chosen ones hold still, so it joins the ones shown.
+  const readOnly = saving || create.isPending
   const groupNames = tagGroupNames(tags.data)
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
@@ -79,11 +84,14 @@ export function TagField({
         )
       : // With nothing used yet the list is "All tags", so it holds them all.
         byRecentUse(free).slice(0, anyUsed ? recentCount : undefined)
-  const { listId, activeIndex, optionId, move, reset } = useActiveOption(
-    options.length,
-  )
+  // The last option, after the tags that match.
+  const newName =
+    full || tagList === undefined ? undefined : newTagName(query, tagList)
+  const optionCount = options.length + (newName === undefined ? 0 : 1)
+  const { listId, activeIndex, optionId, move, reset } =
+    useActiveOption(optionCount)
   const listLabelId = `${listId}-label`
-  const expanded = open && options.length > 0
+  const expanded = open && optionCount > 0
   // A Try again sets the list back to pending; it stays failed until a load succeeds.
   const failed = !tags.data && tags.errorUpdateCount > 0
   // isPending also covers the automatic retries before a load counts as failed.
@@ -95,10 +103,39 @@ export function TagField({
     tags.isSuccess &&
     !tags.data.data.some((tag) => matchesSearch(tag.name, search))
 
-  const add = (tag: Tag) => {
-    onChange([...value, tag.id])
+  const add = (tagId: number) => {
+    onChange([...value, tagId])
     setQuery('')
     reset()
+  }
+  // A Save pressed while the tag is on its way would go without it: held, then sent once the tag is on.
+  const saveHeld = useRef(false)
+  const creating = create.isPending
+  useEffect(() => {
+    const form = field.current?.form
+    if (!creating || !form) return
+    const hold = (event: SubmitEvent) => {
+      event.preventDefault()
+      event.stopPropagation()
+      saveHeld.current = true
+    }
+    form.addEventListener('submit', hold)
+    return () => {
+      form.removeEventListener('submit', hold)
+    }
+  }, [creating])
+  // Sent after the render that lets go of the form, or it would be held again.
+  useEffect(() => {
+    if (creating || !saveHeld.current) return
+    saveHeld.current = false
+    // Cancelled meanwhile, or asking whether to discard: the form is no longer the front dialog, so nothing is sent.
+    const front = [...document.querySelectorAll('dialog[open]')].at(-1) ?? null
+    const form = field.current?.form
+    if (create.isSuccess && form && form.closest('dialog') === front)
+      form.requestSubmit()
+  }, [creating, create.isSuccess])
+  const createTag = (name: string) => {
+    if (!readOnly && !full) create.mutate(name, { onSuccess: add })
   }
   const remove = (tagId: number) => {
     onChange(value.filter((kept) => kept !== tagId))
@@ -116,7 +153,8 @@ export function TagField({
       if (!expanded && query === '') return
       event.preventDefault()
       const picked = expanded ? options[activeIndex] : undefined
-      if (picked && !readOnly) add(picked)
+      if (picked && !readOnly) add(picked.id)
+      else if (expanded && !picked && newName !== undefined) createTag(newName)
     } else if (
       event.key === 'Escape' &&
       (expanded || loading) &&
@@ -201,6 +239,7 @@ export function TagField({
             value={query}
             onChange={(event) => {
               setQuery(event.target.value)
+              if (create.isError) create.reset()
               reset()
               setOpen(true)
             }}
@@ -233,7 +272,11 @@ export function TagField({
               id={listLabelId}
               className="px-3 pt-1 pb-1.5 text-xs font-semibold text-text-muted"
             >
-              {search ? 'Matching tags' : heading}
+              {!search
+                ? heading
+                : options.length > 0
+                  ? 'Matching tags'
+                  : 'New tag'}
             </div>
           )}
           <div
@@ -258,7 +301,7 @@ export function TagField({
                     event.preventDefault()
                   }}
                   onClick={() => {
-                    if (!readOnly) add(tag)
+                    if (!readOnly) add(tag.id)
                   }}
                   className={`flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[10px] px-3 ${index === activeIndex ? 'bg-accent-tint font-semibold' : optionHoverClass}`}
                 >
@@ -278,6 +321,29 @@ export function TagField({
                   )}
                 </div>
               ))}
+            {expanded && newName !== undefined && (
+              // eslint-disable-next-line jsx-a11y/click-events-have-key-events
+              <div
+                id={optionId(options.length)}
+                role="option"
+                tabIndex={-1}
+                aria-selected={activeIndex === options.length}
+                onMouseDown={(event) => {
+                  event.preventDefault()
+                }}
+                onClick={() => {
+                  createTag(newName)
+                }}
+                className={`flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[10px] px-3 ${activeIndex === options.length ? 'bg-accent-tint font-semibold' : optionHoverClass}`}
+              >
+                <NewTagLabel name={newName} creating={create.isPending} />
+                {activeIndex === options.length && !create.isPending && (
+                  <span className="text-xs font-normal text-text-muted">
+                    Enter
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -292,8 +358,22 @@ export function TagField({
             No tag named “{search}”
           </span>
           <span className="text-[13px] text-text-muted">
-            Save without it and create the tag later on the Tags page.
+            {newName === undefined
+              ? `A tag’s name can have up to ${String(nameLimit)} characters.`
+              : 'Create it from the list, or save without it.'}
           </span>
+        </div>
+      )}
+      {create.isError && !full && (
+        <div className="max-md:basis-full max-md:pb-2">
+          <RetryAlert
+            onRetry={() => {
+              createTag(create.variables)
+              field.current?.focus()
+            }}
+          >
+            Couldn’t create “{create.variables}”.
+          </RetryAlert>
         </div>
       )}
       {full && (

@@ -1775,7 +1775,7 @@ test('a tag in a group shows the group as a grey suffix, before typing and while
 
   expect(
     optionNames(within(dialog).getByRole('listbox', { name: 'Matching tags' })),
-  ).toEqual(['LidlShops'])
+  ).toEqual(['LidlShops', 'Create “li”'])
 })
 
 test('typing filters tags ignoring case and Polish letters, A–Z', async () => {
@@ -1792,7 +1792,7 @@ test('typing filters tags ignoring case and Polish letters, A–Z', async () => 
 
   expect(
     optionNames(within(dialog).getByRole('listbox', { name: 'Matching tags' })),
-  ).toEqual(['Łódź', 'Zakupy', 'Żabka'])
+  ).toEqual(['Łódź', 'Zakupy', 'Żabka', 'Create “z”'])
 })
 
 test('arrow keys move and wrap, Enter adds without saving, Backspace removes the last tag', async () => {
@@ -1917,13 +1917,11 @@ test('an unknown name says so, and saving goes ahead without it, creating no tag
     }),
   )
 
-  await user.type(field, 'Cinema{Enter}')
+  await user.type(field, 'Cinema')
 
   expect(within(dialog).getByRole('status')).toHaveTextContent(
-    'No tag named “Cinema”Save without it and create the tag later on the Tags page.',
+    'No tag named “Cinema”Create it from the list, or save without it.',
   )
-  expect(within(dialog).queryByRole('listbox')).not.toBeInTheDocument()
-  expect(sent()).toBeUndefined()
   await user.type(within(dialog).getByLabelText('Amount'), '12')
   await user.click(
     within(dialog).getByRole('button', { name: 'Save transaction' }),
@@ -1932,6 +1930,166 @@ test('an unknown name says so, and saving goes ahead without it, creating no tag
     expect(sent()?.tag_ids).toEqual([])
   })
   expect(tagsCreated).toBe(0)
+})
+
+// Creating a tag answers 50 and lists it with the others.
+const tagCreated = (name: string) => {
+  const names: string[] = []
+  server.use(
+    http.post('/api/tags', async ({ request }) => {
+      names.push(((await request.json()) as { name: string }).name)
+      await delay(50)
+      server.use(tagsListed([tag(50, name)]))
+      return HttpResponse.json(tag(50, name), { status: 201 })
+    }),
+  )
+  return names
+}
+
+test('Enter on a name no tag has creates the tag and puts it on; a Save pressed meanwhile waits for it', async () => {
+  const { user, dialog, field, sent } = await openTagField()
+  const names = tagCreated('Cinema')
+  await user.type(within(dialog).getByLabelText('Amount'), '12')
+
+  await user.type(field, ' Cinema {Enter}')
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Save transaction' }),
+  )
+
+  await waitFor(() => {
+    expect(sent()?.tag_ids).toEqual([50])
+  })
+  expect(names).toEqual(['Cinema'])
+})
+
+test('Cancel after a held Save saves nothing once the tag arrives', async () => {
+  const { user, dialog, field, sent } = await openTagField()
+  const names = tagCreated('Cinema')
+  await user.type(within(dialog).getByLabelText('Amount'), '12')
+  await user.type(field, 'Cinema{Enter}')
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Save transaction' }),
+  )
+  const [cancel] = within(dialog).getAllByRole('button', { name: 'Cancel' })
+  if (cancel) await user.click(cancel)
+
+  await waitFor(() => {
+    expect(names).toEqual(['Cinema'])
+  })
+  await delay(200)
+  expect(dialog).not.toHaveAttribute('open')
+  expect(sent()).toBeUndefined()
+})
+
+test('Try again on a failed save waits for a tag on its way too', async () => {
+  const { user, dialog, field } = await openTagField()
+  const saves: number[][] = []
+  server.use(
+    http.post('/api/transactions', async ({ request }) => {
+      saves.push(((await request.json()) as NewTransaction).tag_ids ?? [])
+      return saves.length === 1
+        ? new HttpResponse(null, { status: 500 })
+        : HttpResponse.json<Transaction>(rent, { status: 201 })
+    }),
+  )
+  tagCreated('Cinema')
+  await user.type(within(dialog).getByLabelText('Amount'), '12')
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Save transaction' }),
+  )
+  const again = await within(dialog).findByRole('button', { name: 'Try again' })
+
+  await user.type(field, 'Cinema{Enter}')
+  await user.click(again)
+
+  await waitFor(() => {
+    expect(saves).toEqual([[], [50]])
+  })
+})
+
+test('a failed create can’t be tried again past 5 tags', async () => {
+  const { user, dialog, field } = await openTagField()
+  server.use(
+    http.post('/api/tags', () => new HttpResponse(null, { status: 500 })),
+  )
+  await user.keyboard('{Enter}{Enter}{Enter}{Enter}')
+  await user.type(field, 'Cinema{Enter}')
+  await within(dialog).findByRole('alert')
+
+  await user.clear(field)
+  await user.type(field, 'z{Enter}')
+
+  expect(within(dialog).getByText('5 of 5')).toBeInTheDocument()
+  expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('a name I already have, in other letter case, is offered as that tag and never as a new one', async () => {
+  const { user, dialog, field } = await openTagField()
+
+  await user.type(field, 'pARTY')
+
+  expect(
+    within(dialog).getByRole('option', { name: /^Party/ }),
+  ).toBeInTheDocument()
+  expect(
+    within(dialog).queryByRole('option', { name: /^Create/ }),
+  ).not.toBeInTheDocument()
+  await user.clear(field)
+  await user.type(field, 'Par')
+  expect(
+    within(dialog)
+      .getAllByRole('option')
+      .map((option) => option.textContent),
+  ).toEqual([expect.stringMatching(/^Party/), 'Create “Par”'])
+})
+
+test('a name taken since the list loaded puts on the tag that has it', async () => {
+  const { user, dialog, field } = await openTagField()
+  server.use(
+    http.post('/api/tags', () => {
+      server.use(tagsListed([tag(60, 'Cinema')]))
+      return HttpResponse.json(
+        {
+          type: 'tag-name-taken',
+          title: 'You already have a tag with this name',
+          status: 422,
+          errors: { name: ['You already have “Cinema”.'] },
+          existing_id: 60,
+        },
+        { status: 422 },
+      )
+    }),
+  )
+
+  await user.type(field, 'cinema')
+  await user.click(
+    within(dialog).getByRole('option', { name: /^Create “cinema”/ }),
+  )
+
+  expect(
+    await within(dialog).findByRole('button', { name: 'Remove tag Cinema' }),
+  ).toBeInTheDocument()
+  expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('a tag that fails to create says so, keeps what was typed, and Try again puts it on', async () => {
+  const { user, dialog, field } = await openTagField()
+  server.use(
+    http.post('/api/tags', () => new HttpResponse(null, { status: 500 })),
+  )
+
+  await user.type(field, 'Cinema{Enter}')
+
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'Couldn’t create “Cinema”.',
+  )
+  expect(field).toHaveValue('Cinema')
+  tagCreated('Cinema')
+  await user.click(within(dialog).getByRole('button', { name: 'Try again' }))
+  expect(
+    await within(dialog).findByRole('button', { name: 'Remove tag Cinema' }),
+  ).toBeInTheDocument()
+  expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
 })
 
 test('at 5 tags the field says that is the limit and offers no more', async () => {

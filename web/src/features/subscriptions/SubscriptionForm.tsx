@@ -6,6 +6,7 @@ import {
   useId,
   useImperativeHandle,
   useState,
+  useRef,
 } from 'react'
 import { useController, useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -248,7 +249,9 @@ export function SubscriptionForm({
       setValue('tag_ids', tagIds)
     },
   )
-  const submit = () => void handleSubmit(onSubmit)()
+  // As Save does it, so the tag field can hold it while a tag is on its way.
+  const formRef = useRef<HTMLFormElement>(null)
+  const submit = () => formRef.current?.requestSubmit()
   // Nothing typed is wrong, so the form keeps it for another try.
   const saveFailed =
     saveSubscription.error !== null && isUnreachable(saveSubscription.error)
@@ -260,6 +263,7 @@ export function SubscriptionForm({
     // Listens for Escape from any field; the keys themselves go to the form's controls.
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <form
+      ref={formRef}
       aria-labelledby={titleId}
       aria-busy={saving}
       noValidate

@@ -992,3 +992,71 @@ test('Try again by keyboard keeps the picker usable: it stays put while the tags
     screen.queryByRole('dialog', { name: /^Add tags/ }),
   ).not.toBeInTheDocument()
 })
+
+test('a name no tag has can be created in the Add tags picker, picked at once and added to the rows', async () => {
+  server.use(twoPages())
+  const bodies = bulkAsked('transaction_tag_additions', {
+    changed: [{ id: 1, tag_ids: [50] }],
+    skipped_ids: [],
+  })
+  const names: string[] = []
+  server.use(
+    http.post('/api/tags', async ({ request }) => {
+      names.push(((await request.json()) as { name: string }).name)
+      server.use(tagsListed([groceries, biedronka, food, tag(50, 'Cinema')]))
+      return HttpResponse.json(tag(50, 'Cinema'), { status: 201 })
+    }),
+  )
+  const { user } = renderApp('/transactions')
+  await user.click(await screen.findByRole('checkbox', { name: 'Select Rent' }))
+  await user.click(within(toolbar()).getByRole('button', { name: 'Add tags' }))
+  const picker = screen.getByRole('dialog', { name: /^Add tags/ })
+  const find = within(picker).getByRole('textbox', { name: 'Find a tag' })
+
+  // One I have, whatever its letter case, is only offered as itself.
+  await user.type(find, 'FOOD')
+  expect(
+    within(picker)
+      .getAllByRole('option')
+      .map((option) => option.textContent),
+  ).toEqual(['Food'])
+  await user.clear(find)
+  await user.type(find, 'Cinema{Enter}')
+
+  expect(
+    await within(picker).findByRole('option', { name: 'Cinema' }),
+  ).toHaveAttribute('aria-selected', 'true')
+  expect(find).toHaveValue('')
+  await user.click(within(picker).getByRole('button', { name: 'Add 1 tag' }))
+  expect(
+    await screen.findByText('Added Cinema to 1 transaction'),
+  ).toBeInTheDocument()
+  expect(names).toEqual(['Cinema'])
+  expect(bodies).toEqual([{ transaction_ids: [1], tag_ids: [50] }])
+})
+
+test('a tag that fails to create in the Add tags picker says so and keeps the name typed', async () => {
+  server.use(
+    twoPages(),
+    http.post('/api/tags', () => new HttpResponse(null, { status: 500 })),
+  )
+  const { user } = renderApp('/transactions')
+  await user.click(await screen.findByRole('checkbox', { name: 'Select Rent' }))
+  await user.click(within(toolbar()).getByRole('button', { name: 'Add tags' }))
+  const picker = screen.getByRole('dialog', { name: /^Add tags/ })
+
+  await user.type(
+    within(picker).getByRole('textbox', { name: 'Find a tag' }),
+    'Cinema',
+  )
+  await user.click(
+    within(picker).getByRole('option', { name: 'Create “Cinema”' }),
+  )
+
+  expect(
+    await within(picker).findByText(/^Couldn’t create the tag\./),
+  ).toBeInTheDocument()
+  expect(
+    within(picker).getByRole('textbox', { name: 'Find a tag' }),
+  ).toHaveValue('Cinema')
+})

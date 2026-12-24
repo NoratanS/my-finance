@@ -1,5 +1,5 @@
 // NFD splits accents off (ż → z + ˙), but ł is a letter of its own, so it gets its own map.
-const fold = (text: string) =>
+export const foldForSearch = (text: string) =>
   text
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
@@ -9,4 +9,4 @@ const fold = (text: string) =>
 
 // A search typed into a list's box: case and Polish letters ignored, surrounding spaces too.
 export const matchesSearch = (text: string, search: string) =>
-  fold(text).includes(fold(search.trim()))
+  foldForSearch(text).includes(foldForSearch(search.trim()))

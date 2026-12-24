@@ -191,7 +191,9 @@ export function TransactionDialog({
       setValue('tag_ids', tagIds)
     },
   )
-  const submit = () => void handleSubmit(onSubmit)()
+  // As Save does it, so the tag field can hold it while a tag is on its way.
+  const formRef = useRef<HTMLFormElement>(null)
+  const submit = () => formRef.current?.requestSubmit()
   // Nothing typed is wrong, so the dialog stays open with it for another try.
   const saveFailed =
     saveTransaction.error !== null && isUnreachable(saveTransaction.error)
@@ -230,6 +232,7 @@ export function TransactionDialog({
       className={`${dialogClass} w-[min(480px,calc(100%-2rem))] p-0 max-md:fixed max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:m-0 ${transaction ? 'max-md:h-[calc(100dvh-52px)]' : 'max-md:h-[85dvh]'} max-md:max-h-[calc(100dvh-env(safe-area-inset-top))] max-md:w-full max-md:overflow-y-auto max-md:overscroll-contain max-md:rounded-b-none max-md:border-x-0 max-md:border-b-0 max-md:shadow-[0_-12px_48px_rgba(0,0,0,0.5)] max-md:backdrop:bg-black/50`}
     >
       <form
+        ref={formRef}
         aria-labelledby={titleId}
         aria-busy={saving}
         noValidate
