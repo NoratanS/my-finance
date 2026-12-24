@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Usage: experiment/bin/codex-run <name> <dir> <read-only|workspace-write> [extra codex flags…] < prompt
+# Runs Codex headless; the final message lands in experiment/night2/out/<name>.md, the event log in /tmp.
+set -uo pipefail
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+name=$1; dir=$2; sandbox=$3; shift 3
+# Lanes need the local Postgres, so the write sandbox gets network; read-only runs get none beyond web search.
+net=(); [ "$sandbox" = workspace-write ] && net=(-c sandbox_workspace_write.network_access=true)
+codex exec -m gpt-6.3-astra --effort high -C "$dir" -s "$sandbox" "${net[@]}" "$@" --json \
+  -o "$root/experiment/night2/out/$name.md" - > "/tmp/codex-$name.jsonl" 2> "/tmp/codex-$name.err"
+code=$?
+grep -o '"thread_id":"[^"]*"' "/tmp/codex-$name.jsonl" | head -1
+echo "$name exit $code · $(wc -w < "$root/experiment/night2/out/$name.md" 2>/dev/null || echo 0) words"
+[ $code = 0 ] || tail -5 "/tmp/codex-$name.err"
