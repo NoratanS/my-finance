@@ -21,6 +21,7 @@ import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { useSheetDrag } from '@/components/ui/useSheetDrag'
 import { TagField } from '@/features/tags/TagField'
 import { useDropDeletedTags } from '@/features/tags/useDropDeletedTags'
+import { useSubmitAfterTag } from '@/features/tags/useSubmitAfterTag'
 import { phoneAmountSize } from '@/features/transactions/phoneAmountSize'
 import { useSaveTransaction } from '@/features/transactions/useSaveTransaction'
 import { formatCalendarDate, todayIn } from '@/lib/dates'
@@ -161,16 +162,6 @@ export function TransactionDialog({
   }
   const discardRef = useRef<HTMLDialogElement>(null)
   const saving = saveTransaction.isPending
-  // Escape, a tap outside and a drag down are easy slips, so a changed form asks first.
-  const dismiss = () => {
-    if (!isDirty) close()
-    // On its way already: asked now, the question would outlive the form. Cancel still closes it.
-    else if (!saving) discardRef.current?.showModal()
-  }
-  const { grabberRef, dragHandleProps, backdropProps } = useSheetDrag(
-    ref,
-    dismiss,
-  )
   const saveOnce = useOneAtATime(saveTransaction.mutateAsync)
   const onSubmit = (fields: z.output<TransactionSchema>) => {
     saveOnce(fields, {
@@ -191,9 +182,20 @@ export function TransactionDialog({
       setValue('tag_ids', tagIds)
     },
   )
-  // As Save does it, so the tag field can hold it while a tag is on its way.
-  const formRef = useRef<HTMLFormElement>(null)
-  const submit = () => formRef.current?.requestSubmit()
+  const { create, submit, cancelSubmit } = useSubmitAfterTag(() => {
+    if (ref.current?.open) void handleSubmit(onSubmit)()
+  })
+  // Escape, a tap outside and a drag down are easy slips, so a changed form asks first.
+  const dismiss = () => {
+    cancelSubmit()
+    if (!isDirty) close()
+    // On its way already: asked now, the question would outlive the form. Cancel still closes it.
+    else if (!saving) discardRef.current?.showModal()
+  }
+  const { grabberRef, dragHandleProps, backdropProps } = useSheetDrag(
+    ref,
+    dismiss,
+  )
   // Nothing typed is wrong, so the dialog stays open with it for another try.
   const saveFailed =
     saveTransaction.error !== null && isUnreachable(saveTransaction.error)
@@ -206,6 +208,7 @@ export function TransactionDialog({
       .join(' ') || undefined
 
   const deleteThis = () => {
+    cancelSubmit()
     if (transaction) onDelete?.(transaction)
   }
 
@@ -232,11 +235,13 @@ export function TransactionDialog({
       className={`${dialogClass} w-[min(480px,calc(100%-2rem))] p-0 max-md:fixed max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:m-0 ${transaction ? 'max-md:h-[calc(100dvh-52px)]' : 'max-md:h-[85dvh]'} max-md:max-h-[calc(100dvh-env(safe-area-inset-top))] max-md:w-full max-md:overflow-y-auto max-md:overscroll-contain max-md:rounded-b-none max-md:border-x-0 max-md:border-b-0 max-md:shadow-[0_-12px_48px_rgba(0,0,0,0.5)] max-md:backdrop:bg-black/50`}
     >
       <form
-        ref={formRef}
         aria-labelledby={titleId}
         aria-busy={saving}
         noValidate
-        onSubmit={(event) => void handleSubmit(onSubmit)(event)}
+        onSubmit={(event) => {
+          event.preventDefault()
+          submit()
+        }}
         className="flex flex-col gap-4 p-7 max-md:min-h-full max-md:gap-0 max-md:p-0 max-md:pb-[calc(1rem+env(safe-area-inset-bottom))]"
       >
         <div
@@ -370,6 +375,7 @@ export function TransactionDialog({
                 <TagField
                   id={ids.tag_ids}
                   value={tagIds.field.value}
+                  create={create}
                   onChange={tagIds.field.onChange}
                   known={transaction?.tags ?? []}
                   inputRef={(element) => {

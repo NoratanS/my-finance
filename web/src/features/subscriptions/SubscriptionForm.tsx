@@ -27,6 +27,7 @@ import { useFormRefusal } from '@/components/ui/useFormRefusal'
 import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { TagField } from '@/features/tags/TagField'
 import { useDropDeletedTags } from '@/features/tags/useDropDeletedTags'
+import { useSubmitAfterTag } from '@/features/tags/useSubmitAfterTag'
 import { subscriptionQueries } from '@/features/subscriptions/subscriptionQueries'
 import {
   isSubscriptionChanged,
@@ -207,12 +208,6 @@ export function SubscriptionForm({
   const tagsHintId = `${fieldId}-tags-every`
 
   const saving = saveSubscription.isPending
-  const dismiss = () => {
-    // On its way already: asked now, the question would outlive the form. Close still closes it.
-    if (isDirty && saving) return
-    onDismiss?.(isDirty)
-  }
-  useImperativeHandle(dismissRef, () => dismiss)
   const saveOnce = useOneAtATime(saveSubscription.mutateAsync)
   const onSubmit = (fields: z.output<SubscriptionSchema>) => {
     saveOnce(
@@ -249,9 +244,18 @@ export function SubscriptionForm({
       setValue('tag_ids', tagIds)
     },
   )
-  // As Save does it, so the tag field can hold it while a tag is on its way.
   const formRef = useRef<HTMLFormElement>(null)
-  const submit = () => formRef.current?.requestSubmit()
+  const { create, submit, cancelSubmit } = useSubmitAfterTag(() => {
+    if (formRef.current?.closest('dialog')?.open === false) return
+    void handleSubmit(onSubmit)()
+  })
+  const dismiss = () => {
+    // On its way already: asked now, the question would outlive the form. Close still closes it.
+    if (isDirty && saving) return
+    cancelSubmit()
+    onDismiss?.(isDirty)
+  }
+  useImperativeHandle(dismissRef, () => dismiss)
   // Nothing typed is wrong, so the form keeps it for another try.
   const saveFailed =
     saveSubscription.error !== null && isUnreachable(saveSubscription.error)
@@ -267,7 +271,10 @@ export function SubscriptionForm({
       aria-labelledby={titleId}
       aria-busy={saving}
       noValidate
-      onSubmit={(event) => void handleSubmit(onSubmit)(event)}
+      onSubmit={(event) => {
+        event.preventDefault()
+        submit()
+      }}
       onKeyDown={(event) => {
         if (
           !onDismiss ||
@@ -395,6 +402,7 @@ export function SubscriptionForm({
         <TagField
           id={ids.tag_ids}
           value={tagIds.field.value}
+          create={create}
           onChange={tagIds.field.onChange}
           known={subscription?.tags ?? []}
           inputRef={tagIds.field.ref}

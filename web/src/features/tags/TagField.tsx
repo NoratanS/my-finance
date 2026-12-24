@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, useRef, useState } from 'react'
 import { CloseIcon } from '@/components/ui/CloseIcon'
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import { useActiveOption } from '@/components/ui/useActiveOption'
@@ -12,7 +12,7 @@ import { tagLimit, tagLimitReached } from '@/features/tags/tagLimit'
 import { tagGroupNames } from '@/features/tags/tagGroupNames'
 import { nameLimit, newTagName } from '@/features/tags/tagName'
 import { tagQueries } from '@/features/tags/tagQueries'
-import { useCreateNamedTag } from '@/features/tags/useCreateNamedTag'
+import type { useCreateNamedTag } from '@/features/tags/useCreateNamedTag'
 import { matchesSearch } from '@/lib/search'
 import { aToZ, byRecentUse, recentHeading } from '@/lib/tagOrder'
 
@@ -28,6 +28,7 @@ export function TagField({
   id,
   value,
   onChange,
+  create,
   known,
   inputRef,
   readOnly: saving,
@@ -40,6 +41,7 @@ export function TagField({
   id: string
   value: number[]
   onChange: (tagIds: number[]) => void
+  create: ReturnType<typeof useCreateNamedTag>
   // The transaction's own chips, so they show before the tag list loads.
   known: TagChip[]
   // The form's ref for focusing a refused field, and the page's for opening on tags.
@@ -55,7 +57,6 @@ export function TagField({
 }) {
   const tags = useQuery(tagQueries.list())
   const tagList = tags.data?.data
-  const create = useCreateNamedTag()
   // While a tag is on its way the chosen ones hold still, so it joins the ones shown.
   const readOnly = saving || create.isPending
   const groupNames = tagGroupNames(tags.data)
@@ -108,32 +109,6 @@ export function TagField({
     setQuery('')
     reset()
   }
-  // A Save pressed while the tag is on its way would go without it: held, then sent once the tag is on.
-  const saveHeld = useRef(false)
-  const creating = create.isPending
-  useEffect(() => {
-    const form = field.current?.form
-    if (!creating || !form) return
-    const hold = (event: SubmitEvent) => {
-      event.preventDefault()
-      event.stopPropagation()
-      saveHeld.current = true
-    }
-    form.addEventListener('submit', hold)
-    return () => {
-      form.removeEventListener('submit', hold)
-    }
-  }, [creating])
-  // Sent after the render that lets go of the form, or it would be held again.
-  useEffect(() => {
-    if (creating || !saveHeld.current) return
-    saveHeld.current = false
-    // Cancelled meanwhile, or asking whether to discard: the form is no longer the front dialog, so nothing is sent.
-    const front = [...document.querySelectorAll('dialog[open]')].at(-1) ?? null
-    const form = field.current?.form
-    if (create.isSuccess && form && form.closest('dialog') === front)
-      form.requestSubmit()
-  }, [creating, create.isSuccess])
   const createTag = (name: string) => {
     if (!readOnly && !full) create.mutate(name, { onSuccess: add })
   }
@@ -190,12 +165,12 @@ export function TagField({
       {/* Anchors the list to the box; on a phone it drops out so the list spans the whole row. */}
       <div className="relative max-md:contents">
         <div
-          className={`flex min-h-13 flex-wrap items-center gap-1.5 rounded-xl border border-transparent bg-surface-2 px-2 py-1.5 focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-accent has-aria-invalid:border-danger ${phoneRow ? 'max-md:min-h-11 max-md:flex-1 max-md:border-0 max-md:bg-transparent max-md:px-0 max-md:focus-within:outline-none' : 'max-md:min-h-11 max-md:py-0.5'}`}
+          className={`flex min-h-13 flex-wrap items-center gap-1.5 rounded-xl border border-transparent bg-surface-2 px-2 py-1.5 focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-accent has-aria-invalid:border-danger ${phoneRow ? 'max-md:min-h-11 max-md:flex-1 max-md:border-0 max-md:bg-transparent max-md:px-0' : 'max-md:min-h-11 max-md:py-0.5'}`}
         >
           {chips.map((chip) => (
             <span
               key={chip.id}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white/10 pr-1 pl-3 text-sm font-semibold max-md:min-h-8"
+              className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/10 pl-3 text-sm font-semibold wrap-anywhere"
             >
               <TagDot colour={chip.colour} />
               {chip.name}
@@ -207,7 +182,7 @@ export function TagField({
                   remove(chip.id)
                   field.current?.focus()
                 }}
-                className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-text-muted hover:bg-white/12"
+                className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-text-muted hover:bg-white/12"
               >
                 <CloseIcon />
               </button>
@@ -315,7 +290,7 @@ export function TagField({
                     )}
                   </span>
                   {index === activeIndex && (
-                    <span className="text-xs font-normal text-text-muted">
+                    <span className="text-xs font-normal text-text/85">
                       Enter
                     </span>
                   )}
@@ -338,7 +313,7 @@ export function TagField({
               >
                 <NewTagLabel name={newName} creating={create.isPending} />
                 {activeIndex === options.length && !create.isPending && (
-                  <span className="text-xs font-normal text-text-muted">
+                  <span className="text-xs font-normal text-text/85">
                     Enter
                   </span>
                 )}

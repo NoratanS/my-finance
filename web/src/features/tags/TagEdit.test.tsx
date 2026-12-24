@@ -2,6 +2,8 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw'
 import { expect, test } from 'vitest'
 import type { RequestBody } from '@/api/client'
+import { tagDependents } from '@/features/tags/tagDependents'
+import { countOf } from '@/lib/countOf'
 import { server } from '@/test/server'
 import { renderApp } from '@/test/renderApp'
 import { type Problem, signedInAs } from '@/test/sessionHandlers'
@@ -393,6 +395,45 @@ const confirmMergeIntoEatingOut = async (
     name: 'Merge “Restaurant” into “Eating out”?',
   })
 }
+
+test.each(['delete', 'merge'])(
+  'the %s confirmation explains every registered tag dependent',
+  async (action) => {
+    const populated = {
+      transaction_count: 7,
+      subscription_count: 3,
+      saved_insight_count: 2,
+      budgets: [{ id: 41, ...october, amount: 20_000 }],
+    }
+    server.use(
+      signedInAs(),
+      tagsListed([restaurant, eatingOut]),
+      tagDetailShown(tagDetail(populated)),
+      mergePreviewShown(populated),
+    )
+    const { user } = renderApp('/tags?tag=7')
+
+    if (action === 'merge') await confirmMergeIntoEatingOut(user)
+    else {
+      const menu = await openTagMenu(user, 'Restaurant')
+      await user.click(
+        within(menu).getByRole('menuitem', { name: 'Delete tag' }),
+      )
+    }
+
+    const rows = await within(screen.getByRole('alertdialog')).findByRole(
+      'list',
+    )
+    for (const { detail, noun } of tagDependents) {
+      const value = populated[detail]
+      const count = Array.isArray(value) ? value.length : value
+      expect(count).toBeGreaterThan(0)
+      const label = countOf(count, noun)
+      const row = within(rows).getByText(label).closest('li')
+      expect(row).toHaveTextContent(new RegExp(`^${label}.+`))
+    }
+  },
+)
 
 test('the merge confirmation says which budgets move, names a budget both tags have for the same dates, and has no subscription row for a tag on none', async () => {
   server.use(
