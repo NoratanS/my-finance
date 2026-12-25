@@ -17,8 +17,7 @@ class ImportDraft::Row
     reason ||= review_reason(holding)
     status = reason ? "needs_review" : action
     result = holding.slice(*FIELDS).symbolize_keys.merge(status:, reason:, currency: @currency)
-    result.merge!(id: @existing.id, seen_value: @existing.value) if @existing
-    result
+    @existing ? matched(result) : result
   end
 
   private
@@ -28,11 +27,16 @@ class ImportDraft::Row
       @ambiguous = value_unclear || profit_unclear
     end
 
+    def matched(result)
+      result[:file_name] = @row[:name] if @row[:name] && @row[:name] != @existing.name
+      result.merge(id: @existing.id, previous_value: @existing.value, seen_version: @existing.version)
+    end
+
     def action = @existing ? "update" : "new"
 
     def attributes
-      fields = @row.slice(:name, :symbol, :asset_class).merge(isin: @row[:isin]&.upcase, annual_rate_bps: @rate).compact
-      fields[:name] ||= fields[:symbol] unless @existing
+      fields = @row.slice(:symbol, :asset_class).merge(isin: @row[:isin]&.upcase, annual_rate_bps: @rate).compact
+      fields[:name] = @row[:name] || fields[:symbol] unless @existing
       fields[:paid_in] = @value - @profit if @value && @profit && !conflicting_labels?
       fields.merge(value: @value, valued_on: Date.current)
     end

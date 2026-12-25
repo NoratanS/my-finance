@@ -23,7 +23,7 @@ RSpec.describe "Holdings", type: :request do
       response "201", "created, using today in the user's time zone" do
         schema "$ref" => "#/components/schemas/Holding"
         let(:holding) do
-          { name: "ETF", asset_class: "funds", value: 12_100, valued_on: "2026-06-02", paid_in: 10_000,
+          { seen_currency: "PLN", name: "ETF", asset_class: "funds", value: 12_100, valued_on: "2026-06-02", paid_in: 10_000,
             paid_in_since: "2024-06-02", paid_in_regularly: true, symbol: "IWDA", isin: "IE00B4L5Y983", investment_account_id: 99 }
         end
 
@@ -35,9 +35,20 @@ RSpec.describe "Holdings", type: :request do
         end
       end
 
+      response "409", "the account currency changed before the first holding was saved" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:holding) { { name: "Fund", asset_class: "funds", value: 10_000, valued_on: "2026-06-01", seen_currency: "PLN" } }
+
+        before { create(:investment_account, id: 31, user: sign_in).edit!(currency: "EUR") }
+
+        run_test! do |response|
+          expect([ response.parsed_body, Holding.count ]).to match([ include("type" => "currency-changed", "currency" => "EUR"), 0 ])
+        end
+      end
+
       response "422", "invalid fields" do
         schema "$ref" => "#/components/schemas/Problem"
-        let(:holding) { { name: "ETF", asset_class: "stocks", value: 1, valued_on: "2026-06-03", isin: "IE00B4L5Y980" } }
+        let(:holding) { { seen_currency: "PLN", name: "ETF", asset_class: "stocks", value: 1, valued_on: "2026-06-03", isin: "IE00B4L5Y980" } }
 
         before { create(:investment_account, id: 31, user: sign_in) }
 
@@ -48,7 +59,7 @@ RSpec.describe "Holdings", type: :request do
 
       response "400", "missing field or wrong type" do
         schema "$ref" => "#/components/schemas/Problem"
-        let(:holding) { { name: "ETF", asset_class: "stocks", value: "500", valued_on: "2026-06-01" } }
+        let(:holding) { { seen_currency: "PLN", name: "ETF", asset_class: "stocks", value: "500", valued_on: "2026-06-01" } }
 
         before { create(:investment_account, id: 31, user: sign_in) }
 
@@ -57,7 +68,7 @@ RSpec.describe "Holdings", type: :request do
 
       response "404", "another user's account" do
         schema "$ref" => "#/components/schemas/Problem"
-        let(:holding) { { name: "ETF", asset_class: "stocks", value: 500, valued_on: "2026-06-01" } }
+        let(:holding) { { seen_currency: "PLN", name: "ETF", asset_class: "stocks", value: 500, valued_on: "2026-06-01" } }
 
         before { sign_in; create(:investment_account, id: 31) }
 
@@ -75,7 +86,7 @@ RSpec.describe "Holdings", type: :request do
 
   it "accepts a payment without a date and explains the missing return" do
     holding = create(:holding, investment_account: create(:investment_account, user: sign_in))
-    patch "/api/holdings/#{holding.id}", params: { paid_in: 500 }, as: :json
+    patch "/api/holdings/#{holding.id}", params: { seen_currency: "PLN", paid_in: 500 }, as: :json
     expect(response.parsed_body).to include("paid_in" => 500, "paid_in_since" => nil,
       "yearly_return" => { "rate" => nil, "reason" => "needs a start date" })
   end
@@ -93,7 +104,7 @@ RSpec.describe "Holdings", type: :request do
 
       response "200", "updated" do
         schema "$ref" => "#/components/schemas/Holding"
-        let(:holding) { { value: 0, paid_in: nil, paid_in_since: nil, symbol: nil } }
+        let(:holding) { { seen_currency: "PLN", value: 0, paid_in: nil, paid_in_since: nil, symbol: nil } }
 
         before do
           create(:holding, id: 41, investment_account: create(:investment_account, user: sign_in),
@@ -102,6 +113,17 @@ RSpec.describe "Holdings", type: :request do
 
         run_test! do |response|
           expect(response.parsed_body).to include("value" => 0, "paid_in" => nil, "symbol" => nil, "asset_class" => "cash")
+        end
+      end
+
+      response "409", "the amount was entered in a different currency" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:holding) { { seen_currency: "EUR", paid_in: 500, name: "Different" } }
+
+        before { create(:holding, id: 41, investment_account: create(:investment_account, user: sign_in)) }
+
+        run_test! do |response|
+          expect([ response.parsed_body["currency"], Holding.pluck(:name, :paid_in) ]).to eq([ "PLN", [ [ "Balance", nil ] ] ])
         end
       end
 
@@ -164,6 +186,21 @@ RSpec.describe "Holdings", type: :request do
         schema "$ref" => "#/components/schemas/Problem"
         run_test!
       end
+    end
+  end
+
+  it "requires the displayed currency for a new holding" do
+    account = create(:investment_account, user: sign_in)
+    fields = { name: "Fund", asset_class: "funds", value: 100, valued_on: "2026-06-01" }
+    post "/api/investment_accounts/#{account.id}/holdings", params: fields, as: :json
+    expect([ response.status, Holding.count ]).to eq([ 400, 0 ])
+  end
+
+  [ { value: 200 }, { paid_in: 200 }, { paid_in: nil } ].each do |change|
+    it "requires the displayed currency for #{change}" do
+      holding = create(:holding, investment_account: create(:investment_account, user: sign_in), paid_in: 100)
+      patch "/api/holdings/#{holding.id}", params: change, as: :json
+      expect([ response.status, holding.reload.value, holding.paid_in ]).to eq([ 400, 100, 100 ])
     end
   end
 end

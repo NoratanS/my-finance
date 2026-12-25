@@ -1,4 +1,8 @@
 class InvestmentAccount < ApplicationRecord
+  class CurrencyChanged < User::CurrencyChanged
+    problem :conflict, "The investment account currency changed", type: "currency-changed"
+  end
+
   KINDS = %w[ savings oki ike ikze broker ].freeze
   MAX_PER_USER = 50
 
@@ -49,6 +53,11 @@ class InvestmentAccount < ApplicationRecord
     return unless pension?
 
     contributions_year == Date.current.year ? contributions : 0
+  end
+
+  def hold_currency!(seen_currency)
+    lock!
+    raise CurrencyChanged, currency if seen_currency && seen_currency != currency
   end
 
   def open!(attributes, holding:)

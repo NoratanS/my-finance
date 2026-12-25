@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { api, ApiError, call, type RequestBody } from '@/api/client'
 import { useRefresh } from '@/api/refresh'
+import { changedCurrency } from '@/features/auth/useLedgerCurrency'
 
 export function useHoldingChanges(id: number) {
   const refresh = useRefresh('holding')
@@ -16,9 +17,14 @@ export function useHoldingChanges(id: number) {
         ),
       ),
     onSuccess: refresh,
+    onError: (error) => {
+      if (changedCurrency(error)) void refresh()
+    },
   })
+  const newCurrency = changedCurrency(save.error)
   const stale =
-    save.error instanceof ApiError &&
-    save.error.problem?.type === 'holding-value-changed'
-  return { save, stale }
+    Boolean(newCurrency) ||
+    (save.error instanceof ApiError &&
+      save.error.problem?.type === 'holding-changed')
+  return { save, stale, newCurrency }
 }

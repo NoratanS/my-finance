@@ -22,7 +22,7 @@ import { investmentQueries } from '@/features/investments/investmentQueries'
 import type { Account } from '@/features/investments/investments'
 import { useHoldingChanges } from '@/features/investments/useHoldingChanges'
 import { formatCalendarDate } from '@/lib/dates'
-import { formatAmountInput } from '@/lib/money'
+import { formatAmount, formatAmountInput } from '@/lib/money'
 
 const valuePath = (i: number) =>
   `changes.${String(i)}.value` as `changes.${number}.value`
@@ -33,11 +33,11 @@ const paidInPath = (i: number) =>
 export function ValuesDialog({ ref, id }: { ref: DialogRef; id: number }) {
   const today = useOutletContext<string>()
   const query = useQuery(investmentQueries.account(id))
-  // A background reload must never advance seen_value while the user is typing.
+  // A background reload must never advance the reviewed version while the user is typing.
   const [seen, setSeen] = useState<Account>()
   if (!seen && query.data) setSeen(query.data)
   const holdings = seen?.holdings ?? []
-  const { save, stale } = useHoldingChanges(id)
+  const { save, stale, newCurrency } = useHoldingChanges(id)
   const currency = seen?.currency ?? 'PLN'
   const schema = z.object({
     changes: z.array(
@@ -64,14 +64,17 @@ export function ValuesDialog({ ref, id }: { ref: DialogRef; id: number }) {
     formState: { errors, isDirty },
   } = form
   const paths = holdings.flatMap((_, i) => [valuePath(i), paidInPath(i)])
-  const { onError, banner } = useFormRefusal(form, paths, { error: save.error })
+  const { onError, banner } = useFormRefusal(form, paths, {
+    error: newCurrency ? null : save.error,
+  })
   const submit = useOneAtATime(() =>
     form.handleSubmit(({ changes }) =>
       save.mutateAsync(
         {
-          changes: holdings.map(({ id, value, paid_in }, i) => ({
+          seen_currency: currency,
+          changes: holdings.map(({ id, version, paid_in }, i) => ({
             id,
-            seen_value: value,
+            seen_version: version,
             value: changes[i]?.value,
             valued_on: today,
             ...(changes[i]?.paid_in != null &&
@@ -87,6 +90,7 @@ export function ValuesDialog({ ref, id }: { ref: DialogRef; id: number }) {
   const reload = async () => {
     const result = await query.refetch()
     if (result.isSuccess) {
+      form.reset() // A rename alone leaves the default amounts unchanged.
       setSeen(result.data)
       save.reset()
     }
@@ -123,7 +127,7 @@ export function ValuesDialog({ ref, id }: { ref: DialogRef; id: number }) {
               aria-label={h.name + ' values'}
               className={
                 h.paid_in === null
-                  ? undefined
+                  ? 'grid gap-1'
                   : 'grid gap-3 md:grid-cols-2 md:items-end'
               }
             >
@@ -133,6 +137,9 @@ export function ValuesDialog({ ref, id }: { ref: DialogRef; id: number }) {
                 registration={registerAmount(form, valuePath(i))}
                 error={errors.changes?.[i]?.value?.message}
               />
+              <p className="text-sm text-text-muted tabular-nums md:order-last md:col-span-2">
+                Previous value · {formatAmount(h.value, currency)}
+              </p>
               {h.paid_in !== null && (
                 <Field
                   label="Paid in so far"
@@ -147,7 +154,9 @@ export function ValuesDialog({ ref, id }: { ref: DialogRef; id: number }) {
             <div role="alert" className="grid gap-2 text-over">
               {query.isRefetchError
                 ? 'Couldn’t reload. Try again.'
-                : 'A value changed elsewhere. Reload to replace your edits with the latest values.'}
+                : newCurrency
+                  ? `The account currency changed to ${newCurrency}. Nothing was saved. Reload to review the latest holdings.`
+                  : 'A holding changed elsewhere. Reload to replace your edits with the latest values.'}
               <button
                 type="button"
                 className={tintedButtonClass}

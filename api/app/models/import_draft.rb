@@ -1,5 +1,6 @@
 class ImportDraft
   attr_reader :rows, :untouched, :warnings
+  delegate :currency, to: :@account
 
   def self.read(account, filename:, file:)
     raise HoldingExtraction::Unavailable unless HoldingExtraction.available?

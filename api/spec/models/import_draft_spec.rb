@@ -158,4 +158,12 @@ RSpec.describe ImportDraft do
     rows = draft(create(:investment_account), row(isin: "IE00B4L5Y983", symbol: "ONE"), row(isin: "ie00b4l5y983", symbol: "TWO")).rows
     expect(rows).to all(include(status: "needs_review", reason: "duplicate_row"))
   end
+
+  it "keeps the owner's name and offers a different statement name only as a hint" do
+    account = create(:investment_account)
+    create(:holding, investment_account: account, name: "My fund", symbol: "ABC")
+    create(:holding, investment_account: account, name: "Cash")
+    rows = draft(account, row(symbol: "ABC"), row(name: "Cash"), row(name: "New")).rows
+    expect(rows.pluck(:name, :file_name)).to eq([ [ "My fund", "Fund" ], [ "Cash", nil ], [ "New", nil ] ])
+  end
 end

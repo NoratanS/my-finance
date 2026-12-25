@@ -35,7 +35,9 @@ const update: Draft['rows'][number] = {
   ...fund,
   status: 'update',
   id: cash.id,
-  seen_value: cash.value,
+  previous_value: cash.value,
+  seen_version: cash.version,
+  file_name: 'Statement cash',
   name: 'Balance',
   asset_class: 'cash',
   symbol: null,
@@ -44,6 +46,7 @@ const update: Draft['rows'][number] = {
   paid_in: null,
 }
 const draft: Draft = {
+  currency: 'PLN',
   rows: [fund, update],
   untouched: [{ id: 12, name: 'Reserve', value: 1000 }],
   warnings: ['Check the statement date.'],
@@ -120,6 +123,7 @@ test('pick a statement, review totals, edit a holding and save only checked rows
     expect(screen.queryByRole('dialog')).toBeNull()
   })
   expect(saved).toEqual({
+    seen_currency: 'PLN',
     changes: [
       {
         name: 'World fund',
@@ -282,48 +286,90 @@ test('cancel aborts an in-flight read', async () => {
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
-test('stale update requires an explicit reload and another save with the refreshed value', async () => {
-  const writes: Changes[] = []
-  server.use(
-    http.post(savePath, async ({ request }) => {
-      writes.push((await request.json()) as Changes)
-      if (writes.length > 1) return HttpResponse.json(bank, { status: 201 })
-      server.use(
-        http.get(accountPath, () =>
-          HttpResponse.json({ ...bank, holdings: [{ ...cash, value: 11500 }] }),
-        ),
+test.each([false, true])(
+  'stale update reloads current details and waits for another save (different printed currency: %s)',
+  async (converted) => {
+    const writes: Changes[] = []
+    server.use(
+      read({
+        ...draft,
+        rows: [
+          fund,
+          converted
+            ? {
+                ...update,
+                currency: 'EUR',
+                reason: 'currency_differs',
+                status: 'needs_review',
+              }
+            : update,
+        ],
+      }),
+      http.post(savePath, async ({ request }) => {
+        writes.push((await request.json()) as Changes)
+        if (writes.length > 1) return HttpResponse.json(bank, { status: 201 })
+        server.use(
+          http.get(accountPath, () =>
+            HttpResponse.json({
+              ...bank,
+              holdings: [
+                {
+                  ...cash,
+                  value: 11500,
+                  version: 'v2',
+                  name: 'Reserve fund',
+                  paid_in: 10500,
+                },
+              ],
+            }),
+          ),
+        )
+        return HttpResponse.json<Problem>(
+          {
+            status: 409,
+            type: 'holding-changed',
+            title: 'Changed',
+            errors: { 'changes.0.value': ['has changed'] },
+          },
+          { status: 409 },
+        )
+      }),
+    )
+    const user = await pick()
+    await screen.findByText('Review holdings')
+    await user.click(dialog().getByRole('checkbox', { name: 'Include World' }))
+    if (converted) {
+      await user.click(
+        dialog().getByRole('checkbox', { name: 'Include Balance' }),
       )
-      return HttpResponse.json<Problem>(
-        {
-          status: 409,
-          type: 'holding-value-changed',
-          title: 'Changed',
-          errors: { 'changes.0.value': ['has changed'] },
-        },
-        { status: 409 },
-      )
-    }),
-  )
-  const user = await pick()
-  await screen.findByText('Review holdings')
-  await user.click(dialog().getByRole('checkbox', { name: 'Include World' }))
-  await user.click(button('Save 1 holding'))
-  await screen.findByText(/changed elsewhere/)
-  expect(writes[0]?.changes).toMatchObject([
-    { id: 11, seen_value: 10000, value: 12500 },
-  ])
-  expect(dialog().queryByRole('button', { name: /Save/ })).toBeNull()
-  await user.click(button('Reload values'))
-  expect(await dialog().findByText('115,00 PLN → 125,00 PLN')).toBeVisible()
-  expect(writes).toHaveLength(1)
-  await user.click(button('Save 1 holding'))
-  await waitFor(() => {
-    expect(writes).toHaveLength(2)
-  })
-  expect(writes[1]?.changes).toMatchObject([
-    { id: 11, seen_value: 11500, value: 12500 },
-  ])
-})
+      await user.click(button('Edit Balance'))
+      await user.type(dialog().getByLabelText('Value'), '125')
+    }
+    await user.click(button('Save 1 holding'))
+    await screen.findByText(/changed elsewhere/)
+    expect(writes[0]?.changes).toMatchObject([
+      { id: 11, seen_version: 'v1', value: 12500 },
+    ])
+    expect(dialog().queryByRole('button', { name: /Save/ })).toBeNull()
+    await user.click(button('Reload values'))
+    expect(await dialog().findByText('115,00 PLN → 125,00 PLN')).toBeVisible()
+    expect(dialog().getByText('Reserve fund')).toBeVisible()
+    expect(writes).toHaveLength(1)
+    await user.click(button('Save 1 holding'))
+    await waitFor(() => {
+      expect(writes).toHaveLength(2)
+    })
+    expect(writes[1]?.changes).toMatchObject([
+      {
+        id: 11,
+        seen_version: 'v2',
+        name: 'Reserve fund',
+        paid_in: 10500,
+        value: 12500,
+      },
+    ])
+  },
+)
 
 test('correcting a flagged row keeps its editor open and waits for an explicit save', async () => {
   let saved: Changes | undefined
@@ -458,4 +504,63 @@ test('out-of-range amounts and rates explain how to correct them', async () => {
   expect(
     dialog().getByText('Enter a rate from 0 to 100 with up to 2 decimals.'),
   ).toBeVisible()
+})
+
+test('only a different statement name is hinted and the owner can still rename the match', async () => {
+  let saved: Changes | undefined
+  server.use(
+    http.post(savePath, async ({ request }) => {
+      saved = (await request.json()) as Changes
+      return HttpResponse.json(bank, { status: 201 })
+    }),
+  )
+  const user = await pick()
+  await screen.findByText('Review holdings')
+  expect(dialog().getAllByText(/In file/)).toHaveLength(1)
+  expect(dialog().getByText(/In file.*Statement cash/)).toBeVisible()
+  await user.click(button('Edit Balance'))
+  const name = dialog().getByLabelText('Holding name')
+  expect(name).toHaveValue('Balance')
+  await user.type(name, ' for travel')
+  await user.click(button('Save 2 holdings'))
+  await waitFor(() => {
+    expect(saved?.changes[1]).toMatchObject({
+      id: 11,
+      name: 'Balance for travel',
+      seen_version: 'v1',
+    })
+  })
+})
+
+test('a currency refusal keeps edited import amounts in the original currency and explains how to restart', async () => {
+  let saved: Changes | undefined
+  server.use(
+    read({ ...draft, rows: [fund], untouched: [] }),
+    http.post(savePath, async ({ request }) => {
+      saved = (await request.json()) as Changes
+      return HttpResponse.json<Problem>(
+        {
+          status: 409,
+          type: 'currency-changed',
+          currency: 'EUR',
+          title: 'Changed',
+        },
+        { status: 409 },
+      )
+    }),
+  )
+  const user = await pick()
+  await screen.findByText('Review holdings')
+  await user.click(button('Edit World'))
+  const value = dialog().getByLabelText('Value')
+  await user.clear(value)
+  await user.type(value, '123')
+  await user.click(button('Save 1 holding'))
+  expect(await dialog().findByRole('alert')).toHaveTextContent(
+    /EUR.*Nothing was saved.*import again/i,
+  )
+  expect(saved?.seen_currency).toBe('PLN')
+  expect(value).toHaveValue('123,00')
+  expect(dialog().getByText('123,00 PLN', { selector: 'strong' })).toBeVisible()
+  expect(dialog().queryByRole('button', { name: /Save/ })).toBeNull()
 })

@@ -55,6 +55,11 @@ export function ImportRow({
         <div className="relative flex min-h-11 flex-1 items-center justify-between gap-2 py-1">
           <span className="grid gap-0.5">
             <span className="font-semibold">{name}</span>
+            {row.file_name && row.file_name !== name && (
+              <span className="text-sm text-text-muted">
+                In file · {row.file_name}
+              </span>
+            )}
             <span className="text-sm text-text-muted">
               <span
                 className={review ? 'font-semibold text-over' : 'text-accent'}
@@ -66,8 +71,8 @@ export function ImportRow({
               {edit.symbol && ' · ' + edit.symbol}
             </span>
             <span className="text-sm font-medium tabular-nums">
-              {row.seen_value !== undefined &&
-                formatAmount(row.seen_value, currency) + ' → '}
+              {row.previous_value !== undefined &&
+                formatAmount(row.previous_value, currency) + ' → '}
               {value === undefined
                 ? 'Enter value'
                 : formatAmount(value, currency)}

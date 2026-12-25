@@ -6,7 +6,7 @@ class HoldingChanges
   end
 
   class Stale < ApplicationError
-    problem :conflict, "A holding changed. Reload the values and try again.", type: "holding-value-changed"
+    problem :conflict, "A holding changed. Reload the values and try again.", type: "holding-changed"
 
     def members = { errors: { message => [ "has changed" ] } }
   end
@@ -26,8 +26,9 @@ class HoldingChanges
     @account = account
   end
 
-  def apply!(changes)
-    @account.with_lock do
+  def apply!(changes, seen_currency:)
+    @account.transaction do
+      @account.hold_currency!(seen_currency)
       ids = changes.filter_map { it[:id] }
       holdings = @account.holdings.where(id: ids).order(:id).lock.index_by(&:id)
       raise ActiveRecord::RecordNotFound unless holdings.size == ids.uniq.size
@@ -47,8 +48,8 @@ class HoldingChanges
 
     def update(holding, row, index)
       raise Invalid.new(index, id: [ "appears twice" ]) unless holding
-      raise Stale, "changes.#{index}.value" unless holding.value == row[:seen_value]
+      raise Stale, "changes.#{index}.value" unless holding.version == row[:seen_version]
 
-      holding.update!(row.except(:id, :seen_value))
+      holding.update!(row.except(:id, :seen_version))
     end
 end

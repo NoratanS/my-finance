@@ -17,20 +17,28 @@ function currencyDiffers(row: DraftRow, currency: Account['currency']) {
   return row.reason === 'currency_differs' || row.currency !== currency
 }
 
-export function editable(row: DraftRow, currency: Account['currency']) {
-  const wrongCurrency = currencyDiffers(row, currency)
+export function holdingDetails(row: DraftRow) {
   return {
-    selected: row.status !== 'needs_review' && !wrongCurrency,
     name: row.name ?? '',
     asset_class: assets.find((asset) => asset === row.asset_class) ?? 'other',
     symbol: row.symbol ?? '',
     isin: row.isin ?? '',
-    value: wrongCurrency ? '' : amount(row.value),
-    valued_on: row.valued_on,
-    paid_in: wrongCurrency ? '' : amount(row.paid_in),
+    paid_in: amount(row.paid_in),
     paid_in_since: row.paid_in_since ?? '',
     paid_in_regularly: row.paid_in_regularly,
     annual_rate_bps: amount(row.annual_rate_bps),
+  }
+}
+
+export function editable(row: DraftRow, currency: Account['currency']) {
+  const wrongCurrency = currencyDiffers(row, currency)
+  const details = holdingDetails(row)
+  return {
+    ...details,
+    selected: row.status !== 'needs_review' && !wrongCurrency,
+    value: wrongCurrency ? '' : amount(row.value),
+    valued_on: row.valued_on,
+    paid_in: wrongCurrency ? '' : details.paid_in,
   }
 }
 
@@ -92,7 +100,7 @@ function reviewReason(row: DraftRow) {
 // The draft is a snapshot. Count an existing holding once even if two rows matched it.
 export function previousTotal(draft: Draft) {
   const matched = new Map(
-    draft.rows.map((row) => [row.id, row.seen_value ?? 0]),
+    draft.rows.map((row) => [row.id, row.previous_value ?? 0]),
   )
   return (
     draft.untouched.reduce((total, row) => total + row.value, 0) +
@@ -106,7 +114,16 @@ export function refreshedDraft(draft: Draft, account: Account) {
     ...draft,
     rows: draft.rows.map((row) => {
       const current = account.holdings.find((h) => h.id === row.id)
-      return current ? { ...row, seen_value: current.value } : row
+      if (!current || row.seen_version === current.version) return row
+      // Keep the proposed valuation, but never retry with obsolete holding details.
+      return {
+        ...row,
+        ...current,
+        value: row.value,
+        valued_on: row.valued_on,
+        previous_value: current.value,
+        seen_version: current.version,
+      }
     }),
     untouched: account.holdings.filter((h) => !matches.has(h.id)),
   }

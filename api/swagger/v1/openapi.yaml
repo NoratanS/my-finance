@@ -428,8 +428,8 @@ paths:
         type: integer
       required: true
     post:
-      summary: Applies all changes together. Updates require id and seen_value. Error
-        keys use zero-based changes.index.field.
+      summary: Applies all changes together. Updates require id and seen_version.
+        Error keys use zero-based changes.index.field.
       parameters:
       - "$ref": "#/components/parameters/AccountId"
       tags:
@@ -446,7 +446,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/InvestmentAccountDetail"
         '409':
-          description: the value changed since the user saw it
+          description: the holding or the account currency changed since review
           content:
             application/json:
               schema:
@@ -519,6 +519,15 @@ paths:
             application/problem+json:
               schema:
                 "$ref": "#/components/schemas/Holding"
+        '409':
+          description: the account currency changed before the first holding was saved
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
         '422':
           description: invalid fields
           content:
@@ -584,6 +593,15 @@ paths:
             application/problem+json:
               schema:
                 "$ref": "#/components/schemas/Holding"
+        '409':
+          description: the amount was entered in a different currency
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
         '422':
           description: start date requires a payment
           content:
@@ -3227,8 +3245,13 @@ components:
             ambiguous_match or duplicate_row.
         id:
           type: integer
-        seen_value:
+        previous_value:
           type: integer
+        seen_version:
+          type: string
+          description: Opaque version of the entire holding at review.
+        file_name:
+          type: string
       required:
       - name
       - symbol
@@ -3247,6 +3270,8 @@ components:
     ImportDraft:
       type: object
       properties:
+        currency:
+          "$ref": "#/components/schemas/Currency"
         rows:
           type: array
           items:
@@ -3272,6 +3297,7 @@ components:
           items:
             type: string
       required:
+      - currency
       - rows
       - untouched
       - warnings
@@ -3594,7 +3620,7 @@ components:
       - id
       - investment_account_id
       additionalProperties: false
-    HoldingInput:
+    NestedHoldingInput:
       type: object
       properties:
         name:
@@ -3646,16 +3672,73 @@ components:
       - value
       - valued_on
       additionalProperties: false
+    HoldingInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        asset_class:
+          type: string
+          enum:
+          - cash
+          - bonds
+          - stocks
+          - funds
+          - crypto
+          - other
+        value:
+          type: integer
+          minimum: 0
+          maximum: 99999999999
+        valued_on:
+          type: string
+          format: date
+        symbol:
+          type: string
+          nullable: true
+          maxLength: 32
+        isin:
+          type: string
+          nullable: true
+        paid_in:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 99999999999
+        paid_in_since:
+          type: string
+          format: date
+          nullable: true
+        paid_in_regularly:
+          type: boolean
+        annual_rate_bps:
+          type: integer
+          nullable: true
+          minimum: 0
+          maximum: 10000
+        seen_currency:
+          "$ref": "#/components/schemas/Currency"
+      required:
+      - name
+      - asset_class
+      - value
+      - valued_on
+      - seen_currency
+      additionalProperties: false
     HoldingChanges:
       type: object
       properties:
+        seen_currency:
+          "$ref": "#/components/schemas/Currency"
         changes:
           type: array
           minItems: 1
           maxItems: 200
           items:
             oneOf:
-            - "$ref": "#/components/schemas/HoldingInput"
+            - "$ref": "#/components/schemas/NestedHoldingInput"
             - type: object
               properties:
                 name:
@@ -3703,16 +3786,16 @@ components:
                   maximum: 10000
                 id:
                   type: integer
-                seen_value:
-                  type: integer
-                  minimum: 0
-                  maximum: 99999999999
+                seen_version:
+                  type: string
+                  description: Opaque version of the entire holding at review.
               required:
               - id
-              - seen_value
+              - seen_version
               additionalProperties: false
               minProperties: 3
       required:
+      - seen_currency
       - changes
       additionalProperties: false
     HoldingUpdate:
@@ -3761,8 +3844,12 @@ components:
           nullable: true
           minimum: 0
           maximum: 10000
+        seen_currency:
+          "$ref": "#/components/schemas/Currency"
       additionalProperties: false
       minProperties: 1
+      description: Only supplied fields change. Include seen_currency with value or
+        paid_in.
     Holding:
       type: object
       properties:
@@ -3813,6 +3900,9 @@ components:
           type: integer
         investment_account_id:
           type: integer
+        version:
+          type: string
+          description: Opaque version of the entire holding at review.
         yearly_return:
           type: object
           properties:
@@ -3841,6 +3931,7 @@ components:
       - annual_rate_bps
       - id
       - investment_account_id
+      - version
       - yearly_return
       additionalProperties: false
     InvestmentAccountInput:
@@ -3874,7 +3965,7 @@ components:
           type: boolean
           description: IKZE only.
         holding:
-          "$ref": "#/components/schemas/HoldingInput"
+          "$ref": "#/components/schemas/NestedHoldingInput"
       required:
       - name
       - kind

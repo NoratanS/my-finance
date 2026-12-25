@@ -14,11 +14,11 @@ RSpec.describe "Concurrent investment writes", type: :model do
     fields
   end
 
-  it "compares seen_value after a concurrent holding edit commits" do
+  it "compares the reviewed version after a concurrent holding edit commits" do
     holding = create(:holding)
     edit = -> { Holding.find(holding.id).update!(value: 150) }
     _, result = while_app_write(holds: edit) do
-      HoldingChanges.new(holding.investment_account).apply!([ { id: holding.id, seen_value: 100, value: 200 } ])
+      HoldingChanges.new(holding.investment_account).apply!([ { id: holding.id, seen_version: holding.version, value: 200 } ], seen_currency: "PLN")
     rescue HoldingChanges::Stale
       :stale
     end
@@ -53,5 +53,16 @@ RSpec.describe "Concurrent investment writes", type: :model do
     edit = -> { InvestmentAccount.find(account.id).edit!(currency: "EUR") }
     _, holding = while_app_write(holds: edit) { create(:holding, investment_account: account) }
     expect(holding.investment_account.currency).to eq("EUR")
+  end
+
+  it "refuses a first holding entered before the concurrent currency change" do
+    account = create(:investment_account)
+    edit = -> { InvestmentAccount.find(account.id).edit!(currency: "EUR") }
+    _, result = while_app_write(holds: edit) do
+      create(:holding, investment_account: account, seen_currency: "PLN")
+    rescue InvestmentAccount::CurrencyChanged => error
+      error.members
+    end
+    expect([ result, account.holdings.count ]).to eq([ { currency: "EUR" }, 0 ])
   end
 end

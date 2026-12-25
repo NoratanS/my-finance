@@ -50,13 +50,16 @@ module InvestmentSchemas
     reason: TEXT.merge(description: "A holding field or no_value, profit, ambiguous_amount, currency_differs, ambiguous_match or duplicate_row.")
   }.freeze
 
+  VERSION = { type: :string, description: "Opaque version of the entire holding at review." }.freeze
+
   SCHEMAS = {
     ImportFile: object(
       filename: { type: :string, description: "PNG, JPEG, WebP, PDF, XLSX or CSV. Must match the file contents." },
       file: { type: :string, format: :byte, maxLength: 4_194_304, description: "Base64 without a data URL prefix, up to 3 MB decoded." }
     ),
-    ImportDraftRow: object(DRAFT_ROW.merge(id: INTEGER, seen_value: INTEGER), DRAFT_ROW.keys),
+    ImportDraftRow: object(DRAFT_ROW.merge(id: INTEGER, previous_value: INTEGER, seen_version: VERSION, file_name: { type: :string }), DRAFT_ROW.keys),
     ImportDraft: object(
+      currency: ref("Currency"),
       rows: { type: :array, items: ref("ImportDraftRow") },
       untouched: { type: :array, items: object(id: INTEGER, name: { type: :string }, value: INTEGER) },
       warnings: { type: :array, items: { type: :string } }
@@ -78,15 +81,17 @@ module InvestmentSchemas
     )),
     BackupInvestmentAccount: object(READ_ACCOUNT.except(:limit, :remaining, :shared_contributions)),
     BackupHolding: object(HOLDING.merge(id: INTEGER, investment_account_id: INTEGER)),
-    HoldingInput: object(HOLDING, %i[name asset_class value valued_on]),
-    HoldingChanges: object(changes: {
+    NestedHoldingInput: object(HOLDING, %i[name asset_class value valued_on]),
+    HoldingInput: object(HOLDING.merge(seen_currency: ref("Currency")), %i[name asset_class value valued_on seen_currency]),
+    HoldingChanges: object(seen_currency: ref("Currency"), changes: {
       type: :array, minItems: 1, maxItems: Holding::MAX_PER_ACCOUNT,
-      items: { oneOf: [ ref("HoldingInput"), object(HOLDING.merge(id: INTEGER, seen_value: HOLDING[:value]),
-        %i[id seen_value]).merge(minProperties: 3) ] }
+      items: { oneOf: [ ref("NestedHoldingInput"), object(HOLDING.merge(id: INTEGER, seen_version: VERSION),
+        %i[id seen_version]).merge(minProperties: 3) ] }
     }),
-    HoldingUpdate: object(HOLDING).except(:required).merge(minProperties: 1),
-    Holding: object(HOLDING.merge(id: INTEGER, investment_account_id: INTEGER, yearly_return: object(RETURN))),
-    InvestmentAccountInput: object(ACCOUNT.merge(holding: ref("HoldingInput")), %i[name kind currency]),
+    HoldingUpdate: object(HOLDING.merge(seen_currency: ref("Currency"))).except(:required).merge(
+      minProperties: 1, description: "Only supplied fields change. Include seen_currency with value or paid_in."),
+    Holding: object(HOLDING.merge(id: INTEGER, investment_account_id: INTEGER, version: VERSION, yearly_return: object(RETURN))),
+    InvestmentAccountInput: object(ACCOUNT.merge(holding: ref("NestedHoldingInput")), %i[name kind currency]),
     InvestmentAccountUpdate: object(ACCOUNT).except(:required).merge(minProperties: 1),
     InvestmentAccountDetail: object(READ_ACCOUNT.merge(holdings: { type: :array, items: ref("Holding") }))
   }.freeze

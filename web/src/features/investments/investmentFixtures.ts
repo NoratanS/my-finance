@@ -6,6 +6,7 @@ import type {
 
 export const cash: Holding = {
   id: 11,
+  version: 'v1',
   investment_account_id: 1,
   name: 'Balance',
   value: 10000,

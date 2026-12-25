@@ -45,8 +45,9 @@ RSpec.describe "Import drafts", type: :request do
         end
 
         run_test! aggregate_failures: true do |response|
-          expect(response.parsed_body).to include("untouched" => [ include("id" => 42, "name" => "Bonds") ], "rows" => [
-            include("status" => "update", "id" => 41, "seen_value" => 100, "value" => 123_456, "paid_in" => 120_000,
+          expect(response.parsed_body).to include("currency" => "PLN", "untouched" => [ include("id" => 42, "name" => "Bonds") ], "rows" => [
+            include("status" => "update", "id" => 41, "seen_version" => Holding.find(41).version,
+              "name" => "World", "file_name" => "iShares Core MSCI World", "previous_value" => 100, "value" => 123_456, "paid_in" => 120_000,
               "valued_on" => "2026-06-02", "paid_in_since" => "2025-01-02", "paid_in_regularly" => true, "symbol" => "IWDA"),
             include("status" => "new", "name" => "Cash", "value" => 5000, "annual_rate_bps" => 425)
           ])
@@ -160,7 +161,7 @@ RSpec.describe "Import drafts", type: :request do
     serve_screenshot
     post "/api/investment_accounts/#{broker.id}/import_draft", params: screenshot, as: :json
     rows = response.parsed_body.fetch("rows")
-    expect(rows.pluck("status", "id", "seen_value", "value", "paid_in")).to eq(expected_positions)
+    expect(rows.pluck("status", "id", "previous_value", "value", "paid_in")).to eq(expected_positions)
     expect(rows).to all(include("currency" => "PLN", "paid_in_since" => nil, "reason" => nil))
     expect(response.parsed_body.fetch("warnings")).to contain_exactly(match(/account currency.*PLN/i))
   end
@@ -179,5 +180,28 @@ RSpec.describe "Import drafts", type: :request do
     allow(ENV).to receive(:[]).with("OPENAI_FAKE").and_return(nil)
     get "/api/investments"
     expect([ fake, response.parsed_body["import_available"] ]).to eq([ true, false ])
+  end
+
+  it "refuses a draft after a currency change on an empty account" do
+    broker = account
+    post "/api/investment_accounts/31/import_draft", params: screenshot, as: :json
+    draft = response.parsed_body
+    row = draft.fetch("rows").first.except("status", "reason", "currency")
+    broker.edit!(currency: "EUR")
+    batch = { seen_currency: draft.fetch("currency"), changes: [ row ] }
+    post "/api/investment_accounts/31/holding_changes", params: batch, as: :json
+    expect([ response.status, response.parsed_body["type"], response.parsed_body["currency"], Holding.count ])
+      .to eq([ 409, "currency-changed", "EUR", 0 ])
+  end
+
+  it "rolls back the import after a rename and capital correction at the same value" do
+    holding = create(:holding, investment_account: account, symbol: "IWDA", paid_in: 100_000)
+    post "/api/investment_accounts/31/import_draft", params: screenshot, as: :json
+    update, cash = response.parsed_body.fetch("rows")
+    holding.update!(name: "My fund", paid_in: 130_000)
+    changes = [ cash, update ].map { it.except("status", "reason", "currency", "file_name", "previous_value") }
+    post "/api/investment_accounts/31/holding_changes", params: { seen_currency: "PLN", changes: }, as: :json
+    expect([ response.status, response.parsed_body["type"], Holding.pluck(:name, :paid_in, :value) ])
+      .to eq([ 409, "holding-changed", [ [ "My fund", 130_000, 100 ] ] ])
   end
 end

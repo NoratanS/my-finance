@@ -3,7 +3,7 @@ class HoldingChangesController < ApplicationController
 
   def create
     account = Current.user.investment_accounts.find(params.expect(:investment_account_id))
-    HoldingChanges.new(account).apply!(changes)
+    HoldingChanges.new(account).apply!(changes, seen_currency: expect_string(:seen_currency))
     render json: InvestmentAccountDetailResource.new(account).serialize, status: :created
   end
 
@@ -19,9 +19,9 @@ class HoldingChangesController < ApplicationController
 
     def change(row, index)
       fields = holding_fields(row, partial: row.key?(:id))
-      return fields unless row.key?(:id) || row.key?(:seen_value)
+      return fields unless row.key?(:id) || row.key?(:seen_version)
 
-      fields.merge(id: typed_field(row, :id, Integer), seen_value: typed_field(row, :seen_value, Integer))
+      fields.merge(id: typed_field(row, :id, Integer), seen_version: typed_field(row, :seen_version, String))
     rescue ActionController::ParameterMissing => error
       raise HoldingChanges::Malformed, "changes.#{index}.#{error.param}"
     end

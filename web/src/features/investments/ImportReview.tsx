@@ -11,6 +11,7 @@ import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { ImportRow } from '@/features/investments/ImportRow'
 import {
   editable,
+  holdingDetails,
   previousTotal,
   refreshedDraft,
   reviewSchema,
@@ -34,7 +35,8 @@ export function ImportReview({
   onSaved: () => void
 }) {
   const today = useOutletContext<string>()
-  const { id, currency } = account
+  const { id } = account
+  const { currency } = draft
   const [seen, setSeen] = useState(draft)
   const form = useForm({
     resolver: zodResolver(reviewSchema(currency, today)),
@@ -51,15 +53,24 @@ export function ImportReview({
   const canSave = Boolean(selected.length) && !duplicate
   const before = previousTotal(seen)
   const after = selected.reduce(
-    (sum, i) => sum + (values[i] ?? NaN) - (seen.rows[i]?.seen_value ?? 0),
+    (sum, i) => sum + (values[i] ?? NaN) - (seen.rows[i]?.previous_value ?? 0),
     before,
   )
-  const { save, stale } = changesMutation
+  const { save, stale, newCurrency } = changesMutation
   const query = useQuery({ ...investmentQueries.account(id), enabled: false })
   const reload = async () => {
     const latest = await query.refetch()
     if (latest.isSuccess) {
-      setSeen(refreshedDraft(seen, latest.data))
+      const next = refreshedDraft(seen, latest.data)
+      next.rows.forEach((row, i) => {
+        const edit = edits[i]
+        if (row === seen.rows[i] || !edit) return
+        form.setValue(`changes.${String(i)}` as `changes.${number}`, {
+          ...edit,
+          ...holdingDetails(row),
+        })
+      })
+      setSeen(next)
       save.reset()
     }
   }
@@ -73,7 +84,7 @@ export function ImportReview({
   const onError = (error: Error) => {
     if (
       !(error instanceof ApiError) ||
-      error.problem?.type === 'holding-value-changed'
+      error.problem?.type === 'holding-changed'
     )
       return
     for (const [key, messages] of Object.entries(error.problem?.errors ?? {})) {
@@ -94,10 +105,11 @@ export function ImportReview({
     form.handleSubmit(({ changes }) =>
       save.mutateAsync(
         {
+          seen_currency: currency,
           changes: changes.flatMap((fields, i) => {
             if (!fields) return []
             const row = seen.rows[i]
-            return [{ ...fields, id: row?.id, seen_value: row?.seen_value }]
+            return [{ ...fields, id: row?.id, seen_version: row?.seen_version }]
           }),
         },
         { onSuccess: onSaved, onError },
@@ -178,11 +190,16 @@ export function ImportReview({
               </strong>
             </p>
           </div>
-          {stale ? (
+          {newCurrency ? (
+            <Alert>
+              The account currency changed to {newCurrency}. Nothing was saved.
+              Close and import again to review amounts in {newCurrency}.
+            </Alert>
+          ) : stale ? (
             <div role="alert" className="grid gap-2 text-sm text-over">
               {query.isRefetchError
                 ? 'Couldn’t reload. Try again.'
-                : 'A value changed elsewhere. Reload and review the new totals before saving.'}
+                : 'A holding changed elsewhere. Reload to keep your proposed values and use the latest details for changed holdings.'}
               <button
                 type="button"
                 className={tintedButtonClass}

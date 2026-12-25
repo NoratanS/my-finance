@@ -224,6 +224,7 @@ test('a new pension leads to its own address and a holding with optional cost in
   await screen.findByText('Index fund')
   expect(saved).toMatchObject({
     name: 'Index fund',
+    seen_currency: 'EUR',
     symbol: 'VWCE',
     asset_class: 'funds',
     value: 2000,
@@ -285,7 +286,14 @@ test('update values saves all rows, even zero and unchanged, with the original v
     ...bank,
     holdings: [
       cash,
-      { ...cash, id: 12, name: 'Reserve', symbol: 'ABC', value: 2500 },
+      {
+        ...cash,
+        id: 12,
+        name: 'Reserve',
+        symbol: 'ABC',
+        value: 2500,
+        version: 'v2',
+      },
     ],
   }
   let saved: RequestBody<'createHoldingChanges'> | undefined
@@ -304,12 +312,14 @@ test('update values saves all rows, even zero and unchanged, with the original v
   const field = await screen.findByLabelText('Reserve · ABC')
   await user.clear(field)
   await user.type(field, '0')
+  expect(dialog().getByText(/Previous.*25,00 PLN/)).toBeVisible()
   await user.keyboard('{Enter}')
   await waitFor(() => {
     expect(saved).toEqual({
+      seen_currency: 'PLN',
       changes: [
-        { id: 11, value: 10000, seen_value: 10000, valued_on: '2026-12-05' },
-        { id: 12, value: 0, seen_value: 2500, valued_on: '2026-12-05' },
+        { id: 11, value: 10000, seen_version: 'v1', valued_on: '2026-12-05' },
+        { id: 12, value: 0, seen_version: 'v2', valued_on: '2026-12-05' },
       ],
     })
   })
@@ -322,7 +332,7 @@ test('a conflict identifies the row and offers a reload without overwriting the 
       return refused(
         409,
         { 'changes.0.value': ['has changed'] },
-        'holding-value-changed',
+        'holding-changed',
       )
     }),
   )
@@ -366,7 +376,7 @@ test('editing a holding by keyboard leaves the value and valuation date alone un
   await user.clear(name)
   await user.type(name, 'Savings{Enter}')
   await screen.findByText('Savings')
-  expect(patch).toMatchObject({ name: 'Savings' })
+  expect(patch).toEqual({ name: 'Savings' })
   expect(patch).not.toHaveProperty('value')
   expect(patch).not.toHaveProperty('valued_on')
   expect(screen.queryByRole('button', { name: /Delete Savings/ })).toBeNull()
@@ -603,11 +613,11 @@ test('quick update distinguishes a regular deposit from growth and skips untouch
       {
         id: 11,
         value: 20000,
-        seen_value: 10000,
+        seen_version: 'v1',
         paid_in: 20000,
         valued_on: '2026-12-05',
       },
-      { id: 12, value: 10000, seen_value: 10000, valued_on: '2026-12-05' },
+      { id: 12, value: 10000, seen_version: 'v1', valued_on: '2026-12-05' },
     ])
   })
 })
@@ -825,4 +835,87 @@ test('pension contributions explain the limit in PLN', async () => {
   expect(
     await dialog().findByText('Amounts go up to 999 999 999,99 PLN.'),
   ).toBeVisible()
+})
+
+test('a background reload cannot relabel a draft and the currency refusal keeps the amount for confirmation', async () => {
+  const writes: RequestBody<'createHolding'>[] = []
+  server.use(
+    detail({ ...bank, holdings: [] }),
+    http.post('/api/investment_accounts/1/holdings', async ({ request }) => {
+      writes.push((await request.json()) as RequestBody<'createHolding'>)
+      if (writes.length > 1) return HttpResponse.json(cash, { status: 201 })
+      return HttpResponse.json<Problem>(
+        {
+          status: 409,
+          type: 'currency-changed',
+          title: 'Changed',
+          currency: 'EUR',
+        },
+        { status: 409 },
+      )
+    }),
+  )
+  const { user, queryClient } = renderApp('/investments/1')
+  await user.click(await screen.findByRole('button', { name: 'Add holding' }))
+  await user.type(dialog().getByLabelText('Holding name'), 'Fund')
+  await user.type(dialog().getByLabelText('Value'), '150')
+  server.use(detail({ ...bank, holdings: [], currency: 'EUR' }))
+  await act(() => queryClient.refetchQueries())
+  expect(dialog().getAllByText('PLN')[0]).toBeVisible()
+  await user.click(dialog().getByRole('button', { name: 'Add holding' }))
+  expect(await dialog().findByRole('alert')).toHaveTextContent(
+    /EUR.*Nothing was saved.*save again/i,
+  )
+  expect(dialog().getByLabelText('Value')).toHaveValue('150,00')
+  expect(dialog().getByLabelText('Holding name')).toHaveValue('Fund')
+  expect(dialog().getAllByText('EUR')[0]).toBeVisible()
+  await user.click(dialog().getByRole('button', { name: 'Add holding' }))
+  await waitFor(() => {
+    expect(writes.map((row) => row.seen_currency)).toEqual(['PLN', 'EUR'])
+  })
+})
+
+test('editing capital alone sends only the amount and its currency despite a concurrent rename', async () => {
+  let patch: RequestBody<'updateHolding'> | undefined
+  server.use(
+    http.patch('/api/holdings/11', async ({ request }) => {
+      patch = (await request.json()) as typeof patch
+      return HttpResponse.json(cash)
+    }),
+  )
+  const { user, queryClient } = renderApp('/investments/1')
+  await user.click(await screen.findByRole('button', { name: /Edit Balance/ }))
+  await user.type(dialog().getByLabelText('Holding name'), ' ')
+  await user.type(dialog().getByLabelText('What you paid in'), '50')
+  server.use(detail({ ...bank, holdings: [{ ...cash, name: 'New name' }] }))
+  await act(() => queryClient.refetchQueries())
+  await user.click(dialog().getByRole('button', { name: 'Save' }))
+  await waitFor(() => {
+    expect(patch).toEqual({ paid_in: 5000, seen_currency: 'PLN' })
+  })
+})
+
+test('reloading after a rename replaces edits even when the previous amount is unchanged', async () => {
+  server.use(
+    http.post('/api/investment_accounts/1/holding_changes', () => {
+      server.use(
+        detail({
+          ...bank,
+          holdings: [{ ...cash, name: 'Renamed', version: 'v2' }],
+        }),
+      )
+      return refused(
+        409,
+        { 'changes.0.value': ['has changed'] },
+        'holding-changed',
+      )
+    }),
+  )
+  const { user } = renderApp('/investments/1')
+  await user.click(await screen.findByRole('button', { name: 'Update values' }))
+  const field = dialog().getByLabelText('Balance')
+  await user.clear(field)
+  await user.type(field, '75{Enter}')
+  await user.click(await screen.findByRole('button', { name: 'Reload values' }))
+  expect(await dialog().findByLabelText('Renamed')).toHaveValue('100,00')
 })

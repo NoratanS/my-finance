@@ -3,6 +3,7 @@ class Holding < ApplicationRecord
   MAX_PER_ACCOUNT = 200
 
   belongs_to :investment_account
+  attr_accessor :seen_currency
   normalizes :name, with: ->(name) { name.strip }
   normalizes :symbol, :isin, with: ->(text) { text.strip.presence }
 
@@ -22,6 +23,17 @@ class Holding < ApplicationRecord
   validate { errors.add(:paid_in_since, "can’t be after today") if paid_in_since&.after?(Date.current) }
   validate :holding_limit, on: :create
 
+  # Include every stored field, even when two edits share a timestamp.
+  def version = Digest::SHA256.hexdigest(attributes_for_database.sort.to_json)
+
+  def edit!(attributes)
+    transaction do
+      investment_account.hold_currency!(attributes[:seen_currency])
+      lock!
+      update!(attributes)
+    end
+  end
+
   def self.valid_isin?(isin)
     return false unless isin.match?(/\A[A-Z]{2}[A-Z0-9]{9}[0-9]\z/)
 
@@ -39,7 +51,7 @@ class Holding < ApplicationRecord
       return unless investment_account&.persisted?
 
       investment_account.user.hold_ledger!
-      investment_account.lock!
+      investment_account.hold_currency!(seen_currency)
       errors.add(:base, "Up to #{MAX_PER_ACCOUNT} holdings.") if investment_account.holdings.count >= MAX_PER_ACCOUNT
     end
 end

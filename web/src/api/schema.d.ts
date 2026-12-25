@@ -122,7 +122,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Applies all changes together. Updates require id and seen_value. Error keys use zero-based changes.index.field. */
+        /** Applies all changes together. Updates require id and seen_version. Error keys use zero-based changes.index.field. */
         post: operations["createHoldingChanges"];
         delete?: never;
         options?: never;
@@ -777,9 +777,13 @@ export interface components {
             /** @description A holding field or no_value, profit, ambiguous_amount, currency_differs, ambiguous_match or duplicate_row. */
             reason: string | null;
             id?: number;
-            seen_value?: number;
+            previous_value?: number;
+            /** @description Opaque version of the entire holding at review. */
+            seen_version?: string;
+            file_name?: string;
         };
         ImportDraft: {
+            currency: components["schemas"]["Currency"];
             rows: components["schemas"]["ImportDraftRow"][];
             untouched: {
                 id: number;
@@ -882,7 +886,7 @@ export interface components {
             id: number;
             investment_account_id: number;
         };
-        HoldingInput: {
+        NestedHoldingInput: {
             name: string;
             /** @enum {string} */
             asset_class: "cash" | "bonds" | "stocks" | "funds" | "crypto" | "other";
@@ -897,8 +901,25 @@ export interface components {
             paid_in_regularly?: boolean;
             annual_rate_bps?: number | null;
         };
+        HoldingInput: {
+            name: string;
+            /** @enum {string} */
+            asset_class: "cash" | "bonds" | "stocks" | "funds" | "crypto" | "other";
+            value: number;
+            /** Format: date */
+            valued_on: string;
+            symbol?: string | null;
+            isin?: string | null;
+            paid_in?: number | null;
+            /** Format: date */
+            paid_in_since?: string | null;
+            paid_in_regularly?: boolean;
+            annual_rate_bps?: number | null;
+            seen_currency: components["schemas"]["Currency"];
+        };
         HoldingChanges: {
-            changes: (components["schemas"]["HoldingInput"] | {
+            seen_currency: components["schemas"]["Currency"];
+            changes: (components["schemas"]["NestedHoldingInput"] | {
                 name?: string;
                 /** @enum {string} */
                 asset_class?: "cash" | "bonds" | "stocks" | "funds" | "crypto" | "other";
@@ -913,9 +934,11 @@ export interface components {
                 paid_in_regularly?: boolean;
                 annual_rate_bps?: number | null;
                 id: number;
-                seen_value: number;
+                /** @description Opaque version of the entire holding at review. */
+                seen_version: string;
             })[];
         };
+        /** @description Only supplied fields change. Include seen_currency with value or paid_in. */
         HoldingUpdate: {
             name?: string;
             /** @enum {string} */
@@ -930,6 +953,7 @@ export interface components {
             paid_in_since?: string | null;
             paid_in_regularly?: boolean;
             annual_rate_bps?: number | null;
+            seen_currency?: components["schemas"]["Currency"];
         };
         Holding: {
             name: string;
@@ -947,6 +971,8 @@ export interface components {
             annual_rate_bps: number | null;
             id: number;
             investment_account_id: number;
+            /** @description Opaque version of the entire holding at review. */
+            version: string;
             yearly_return: {
                 /** @description Annual fraction, e.g. 0.1 for 10%. */
                 rate: number | null;
@@ -964,7 +990,7 @@ export interface components {
             contributions_year?: number;
             /** @description IKZE only. */
             self_employed?: boolean;
-            holding?: components["schemas"]["HoldingInput"];
+            holding?: components["schemas"]["NestedHoldingInput"];
         };
         InvestmentAccountUpdate: {
             name?: string;
@@ -2081,7 +2107,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description the value changed since the user saw it */
+            /** @description the holding or the account currency changed since review */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2153,6 +2179,16 @@ export interface operations {
             };
             /** @description another user's account */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the account currency changed before the first holding was saved */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2264,6 +2300,16 @@ export interface operations {
             };
             /** @description another user's holding */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the amount was entered in a different currency */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

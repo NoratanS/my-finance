@@ -6,9 +6,11 @@ import { useOutletContext } from 'react-router'
 import { api, call, type RequestBody } from '@/api/client'
 import { useRefresh } from '@/api/refresh'
 import { registerAmount } from '@/components/ui/amountField'
+import { changedFields } from '@/components/ui/changedFields'
 import { hintClass } from '@/components/ui/fieldStyles'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
 import { useOneAtATime } from '@/components/ui/useOneAtATime'
+import { changedCurrency } from '@/features/auth/useLedgerCurrency'
 import {
   InvestmentDialog,
   Field,
@@ -38,26 +40,9 @@ export function HoldingDialog({
   const [returnOpen, setReturnOpen] = useState(
     Boolean(holding?.paid_in || holding?.annual_rate_bps != null),
   )
-  const save = useMutation({
-    mutationFn: (body: RequestBody<'createHolding'>) =>
-      call(
-        holding
-          ? api.PATCH('/api/holdings/{id}', {
-              params: { path: { id: holding.id } },
-              body:
-                holding.value === body.value
-                  ? { ...body, value: undefined, valued_on: undefined }
-                  : body,
-            })
-          : api.POST(
-              '/api/investment_accounts/{investment_account_id}/holdings',
-              { params: { path: { investment_account_id: account.id } }, body },
-            ),
-      ),
-    onSuccess: refresh,
-  })
+  const [currency, setCurrency] = useState(account.currency)
   const form = useForm({
-    resolver: zodResolver(holdingSchema(account.currency, today)),
+    resolver: zodResolver(holdingSchema(currency, today)),
     defaultValues: {
       name: holding?.name ?? '',
       symbol: holding?.symbol ?? '',
@@ -74,8 +59,51 @@ export function HoldingDialog({
   })
   const {
     register,
-    formState: { errors, isDirty },
+    formState: { errors, isDirty, dirtyFields },
   } = form
+  const save = useMutation({
+    mutationFn: async (body: RequestBody<'createHolding'>) => {
+      if (!holding)
+        return call(
+          api.POST(
+            '/api/investment_accounts/{investment_account_id}/holdings',
+            {
+              params: { path: { investment_account_id: account.id } },
+              body,
+            },
+          ),
+        )
+
+      const value = body.value !== holding.value
+      const paid_in = body.paid_in !== holding.paid_in
+      // Trimming text or reformatting a number can leave a dirty field unchanged.
+      const changes = changedFields(body, {
+        ...dirtyFields,
+        name: body.name !== holding.name,
+        symbol: body.symbol !== holding.symbol,
+        annual_rate_bps: body.annual_rate_bps !== holding.annual_rate_bps,
+        value,
+        paid_in,
+        valued_on: value,
+        seen_currency: value || paid_in,
+      })
+      if (!Object.keys(changes).length) return holding
+      return call(
+        api.PATCH('/api/holdings/{id}', {
+          params: { path: { id: holding.id } },
+          body: changes,
+        }),
+      )
+    },
+    onSuccess: refresh,
+    onError: (error) => {
+      const current = changedCurrency(error)
+      if (current) {
+        setCurrency(current)
+        void refresh()
+      }
+    },
+  })
   const { onError, banner } = useFormRefusal(
     form,
     [
@@ -99,6 +127,7 @@ export function HoldingDialog({
       save.mutateAsync(
         {
           ...fields,
+          seen_currency: currency,
           valued_on: today,
         },
         { onError, onSuccess: () => ref.current?.close() },
@@ -140,7 +169,7 @@ export function HoldingDialog({
       </div>
       <Field
         label="Value"
-        currency={account.currency}
+        currency={currency}
         registration={registerAmount(form, 'value')}
         error={errors.value?.message}
       />
@@ -165,7 +194,7 @@ export function HoldingDialog({
           </p>
           <Field
             label="What you paid in"
-            currency={account.currency}
+            currency={currency}
             registration={registerAmount(form, 'paid_in')}
             error={errors.paid_in?.message}
           />
