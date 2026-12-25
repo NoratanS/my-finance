@@ -1,5 +1,9 @@
 # Night 2 state (started 2026-12-25 00:10 CET, aim to wrap up by 07:30)
 
+## Result
+Everything in `BRIEF.md` is built, reviewed and on `ai-experiment`: backup and restore, the report PDF, Investments & savings with AI import, and the whole-app review with its findings fixed. Slices N-01 to N-23. Decisions: `experiment/DECISIONS.md`. What needs the owner and what is left: `experiment/FOLLOWUPS.md` (lines marked night2).
+Not tried: a real OpenAI call, real Vercel, a real phone. The rest of this file is the log of the night.
+
 Owner's ask and rules: `BRIEF.md`. Owner is asleep: decide, log in `experiment/DECISIONS.md`, report in the morning. Codex does the heavy work (`experiment/bin/codex-run`, prompts in `prompts/`, results in `out/`); Claude decides, checks, merges with `experiment/bin/merge-slice` (which pushes ai-experiment only).
 
 - feat/tag-shortcuts fast-forwarded into ai-experiment at 4b547175 (skill fixes included).
