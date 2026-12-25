@@ -35,3 +35,5 @@ Each lane result: Claude reads the diff, a fresh Codex reviews it, fixes, commit
 - Correctness review (out/review-night-1b.md): 12 proven findings. 1,2,3,4,6,7,9 -> N-18 lane d; 5,8,10,11,12 -> N-19 lane c. Merge order: N-17, N-19, N-18.
 - The owner's api_development has run 20261224150000 but not the investments migrations: at wrap-up make sure bin/dev migrates or tell the owner.
 - N-13 rebased (own migration 011400 for paid_in), 1109 specs green, merging. Then start N-14 when N-12 is merged.
+- N-13 merged 1e6ddadf. Waiting: N-12b b, N-17 a, N-18 d, N-19 c. N-14 goes to lane f after N-12 merges.
+- N-12b done, rebased in lane b. N-17 merging first, then N-12 (needs X-Account-Id: regenerate contract), then start N-14.
