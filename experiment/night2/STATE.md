@@ -40,3 +40,6 @@ Each lane result: Claude reads the diff, a fresh Codex reviews it, fixes, commit
 - N-17 merged cc39b03c. N-12 merging. N-19 done in lane c, to review. N-14 starts in lane b from N-12's tip.
 - N-12 merged 6587e80d. N-14 running in lane b. N-19 rebased, green, merging; then N-18 (lane d, reviewed ok).
 - N-19 merged. N-18 rebased, 1171/816 green, merging. After: N-14, then review of investments+import, walkthrough, wrap-up.
+- N-18 merged. Running: N-14 b, review-night-2 c, N-20 (walkthrough + small fixes) d.
+- review-night-2 (investments): 12 findings. 2-6,8,10-12 + account coverage -> N-21 lane c. 7 (seen currency for holdings) and 9 (version of a holding on confirm, keep user's names) -> after N-14 merges, as N-22.
+- N-14 done, tried in the browser with the fake, merging. N-21 c, N-20 d running. Then N-22 (findings 7, 9).
