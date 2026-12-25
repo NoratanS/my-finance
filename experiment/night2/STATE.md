@@ -43,3 +43,5 @@ Each lane result: Claude reads the diff, a fresh Codex reviews it, fixes, commit
 - N-18 merged. Running: N-14 b, review-night-2 c, N-20 (walkthrough + small fixes) d.
 - review-night-2 (investments): 12 findings. 2-6,8,10-12 + account coverage -> N-21 lane c. 7 (seen currency for holdings) and 9 (version of a holding on confirm, keep user's names) -> after N-14 merges, as N-22.
 - N-14 done, tried in the browser with the fake, merging. N-21 c, N-20 d running. Then N-22 (findings 7, 9).
+- N-14 merged locally 96fd0679, gate rerunning (wording test). N-22 (findings 7, 9) lane b from it.
+- N-20 walkthrough done (all 8 walks, 48 paired screens equal after restore, 42 PDF pages); 3 fixes merging. Left: creating an investment account drops focus to body -> give to N-22 or do last.
