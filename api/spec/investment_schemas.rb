@@ -40,8 +40,28 @@ module InvestmentSchemas
   SUMMARY = object(RETURN.merge(coverage: SHARE.merge(description: "Fraction of known value with a return."))).freeze
   ALLOCATION = { value: INTEGER, share: SHARE }.freeze
 
+  # Unreadable or invalid fields remain editable on rows that need review.
+  TEXT = { type: :string, nullable: true }.freeze
+  DRAFT_ROW = {
+    name: TEXT, symbol: TEXT, isin: TEXT, asset_class: TEXT, currency: { type: :string }, value: NULL_INTEGER, valued_on: DATE,
+    paid_in: NULL_INTEGER, paid_in_since: DATE.merge(nullable: true), paid_in_regularly: BOOLEAN, annual_rate_bps: NULL_INTEGER,
+    status: { type: :string, enum: %w[new update needs_review] },
+    reason: TEXT.merge(description: "A holding field or no_value, profit, currency_differs, ambiguous_match or duplicate_row.")
+  }.freeze
+
   SCHEMAS = {
+    ImportFile: object(
+      filename: { type: :string, description: "PNG, JPEG, WebP, PDF, XLSX or CSV. Must match the file contents." },
+      file: { type: :string, format: :byte, maxLength: 4_194_304, description: "Base64 without a data URL prefix, up to 3 MB decoded." }
+    ),
+    ImportDraftRow: object(DRAFT_ROW.merge(id: INTEGER, seen_value: INTEGER), DRAFT_ROW.keys),
+    ImportDraft: object(
+      rows: { type: :array, items: ref("ImportDraftRow") },
+      untouched: { type: :array, items: object(id: INTEGER, name: { type: :string }, value: INTEGER) },
+      warnings: { type: :array, items: { type: :string } }
+    ),
     Investments: object(
+      import_available: BOOLEAN,
       total: INTEGER.merge(description: "Sum of converted holdings in display currency minor units."),
       currency: ref("Currency"), incomplete: BOOLEAN.merge(description: "A missing exchange rate excludes at least one account."),
       yearly_return: SUMMARY,

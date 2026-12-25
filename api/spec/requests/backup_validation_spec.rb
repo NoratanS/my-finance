@@ -76,7 +76,7 @@ RSpec.describe "Backup validation", type: :request do
       { "name" => " " }, { "name" => "Fund\u2003" }, { "investment_account_id" => nil }, { "asset_class" => "equity" },
       { "isin" => "IE00B4L5Y980" }, { "symbol" => "x" * 33 }, { "value" => -1 }, { "value" => 1.0 },
       { "value" => 100_000_000_000 }, { "annual_rate_bps" => 10_001 }, { "annual_rate_bps" => "300" },
-      { "paid_in" => 1 }, { "paid_in_since" => "2020-01-01" }, { "paid_in_regularly" => 1 },
+      { "paid_in_since" => "2020-01-01" }, { "paid_in_regularly" => 1 },
       { "paid_in" => 0, "paid_in_since" => "2020-01-01" }, { "valued_on" => "2026-02-30" }
     ]
   }.each do |collection, changes|
@@ -169,6 +169,16 @@ RSpec.describe "Backup validation", type: :request do
     upload(Zlib.gzip(file.to_json))
 
     expect([ response.status, response.parsed_body["counts"] ]).to match([ 201, include("investment_accounts" => 1, "holdings" => 1) ])
+  end
+
+  it "keeps what was paid in without a start date" do
+    user = signed_in_user
+    file = sample
+    file["holdings"].first.merge!("paid_in" => 1, "paid_in_since" => nil)
+
+    upload(Zlib.gzip(file.to_json))
+
+    expect([ response.status, user.holdings.pick(:paid_in, :paid_in_since) ]).to eq([ 201, [ 1, nil ] ])
   end
 
   it "rejects over 50,000 transactions before validating individual rows" do

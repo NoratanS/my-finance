@@ -73,6 +73,13 @@ RSpec.describe "Holdings", type: :request do
     end
   end
 
+  it "accepts a payment without a date and explains the missing return" do
+    holding = create(:holding, investment_account: create(:investment_account, user: sign_in))
+    patch "/api/holdings/#{holding.id}", params: { paid_in: 500 }, as: :json
+    expect(response.parsed_body).to include("paid_in" => 500, "paid_in_since" => nil,
+      "yearly_return" => { "rate" => nil, "reason" => "needs a start date" })
+  end
+
   path "/api/holdings/{id}" do
     parameter name: :id, in: :path, schema: { type: :integer }
     let(:id) { 41 }
@@ -98,9 +105,9 @@ RSpec.describe "Holdings", type: :request do
         end
       end
 
-      response "422", "payment requires its date" do
+      response "422", "start date requires a payment" do
         schema "$ref" => "#/components/schemas/Problem"
-        let(:holding) { { paid_in: 500 } }
+        let(:holding) { { paid_in_since: "2025-01-01" } }
 
         before { create(:holding, id: 41, investment_account: create(:investment_account, user: sign_in)) }
 

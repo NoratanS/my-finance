@@ -54,9 +54,14 @@ RSpec.describe User do
     create(:transaction, user:, subscription:, tags: [ tag ])
     create(:budget, user:, tag:)
     create(:saved_insight, user:)
-    create(:holding, investment_account: create(:investment_account, user:))
+    seed_investments(user)
     2.times { user.sessions.create! }
     user
+  end
+
+  def seed_investments(user)
+    create(:holding, investment_account: create(:investment_account, user:))
+    ImportQuota.during(user) { nil }
   end
 
   # Every row of users and of every table hanging off them, in a stable order.

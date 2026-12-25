@@ -31,6 +31,8 @@ Money is an integer in minor units plus a `kind` (expense / income). [ADR 0006](
 
 Investment accounts hold dated values in their own currencies. The overview converts them using a shared NBP cache. [ADR 0022](docs/adr/0022-investment-currencies.md)
 
+Investment import sends a user-selected file to OpenAI for transcription. Rails matches the draft locally. Only a separate confirmation can write holdings. [ADR 0023](docs/adr/0023-investment-import.md)
+
 ## Contract between api/ and web/
 
 rswag request specs → OpenAPI file → `openapi-typescript` → TS types in `web/`. CI fails if the generated types drift from the specs. [ADR 0005](docs/adr/0005-code-is-the-doc.md)

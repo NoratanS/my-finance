@@ -19,6 +19,7 @@ gem "bcrypt", "~> 3.1"
 
 # Serializes API responses [https://github.com/okuramasafumi/alba]
 gem "alba"
+gem "csv", require: false
 
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem

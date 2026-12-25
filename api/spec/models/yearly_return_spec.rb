@@ -57,6 +57,15 @@ RSpec.describe YearlyReturn do
     expect(described_class.for(build(:holding))).to have_attributes(rate: nil, reason: "needs what you paid in")
   end
 
+  it "needs a start date to estimate a return on a known payment" do
+    expect(described_class.for(build(:holding, paid_in: 100))).to have_attributes(rate: nil, reason: "needs a start date")
+  end
+
+  it "uses a stated rate without a start date" do
+    holding = build(:holding, paid_in: 100, annual_rate_bps: 450)
+    expect(described_class.for(holding)).to have_attributes(rate: 0.045, reason: nil)
+  end
+
   it "keeps a zero rate" do
     expect(described_class.total([ build(:holding, annual_rate_bps: 0) ]).rate).to eq(0)
   end

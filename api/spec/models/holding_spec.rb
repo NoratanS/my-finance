@@ -17,10 +17,14 @@ RSpec.describe Holding do
 
   { name: [ "", " ", "x" * 121, "a\0b" ], symbol: [ "a\0b", "a" * 33 ], asset_class: [ "equity" ],
     annual_rate_bps: [ -1, 10_001, 1.5 ], value: [ -1, nil, 1.5 ], isin: [ "US0378331006", "000000000000", "invalid" ],
-    valued_on: [ nil, "2026-06-13" ], paid_in: [ 100 ], paid_in_since: [ "2026-06-11" ] }.each do |field, values|
+    valued_on: [ nil, "2026-06-13" ], paid_in: [ 0, -1 ], paid_in_since: [ "2026-06-11" ] }.each do |field, values|
     it "refuses invalid #{field}" do
       expect(values.map { build(:holding, field => it) }).to all(be_invalid)
     end
+  end
+
+  it "saves a payment without a known start date" do
+    expect(create(:holding, paid_in: 100).reload).to have_attributes(paid_in: 100, paid_in_since: nil)
   end
 
   it "requires a positive payment and a start no later than today" do
@@ -40,7 +44,7 @@ RSpec.describe Holding do
 
   [ { name: "" }, { name: "n" * 121 }, { isin: "IE00B4L5Y98X" }, { asset_class: "equity" },
     { paid_in: 0, paid_in_since: "2025-01-01" }, { annual_rate_bps: -1 }, { value: -1 }, { annual_rate_bps: 10_001 },
-    { paid_in: 1 }, { paid_in_since: "2025-01-01" } ].each do |attributes|
+    { paid_in: -1 }, { paid_in_since: "2025-01-01" } ].each do |attributes|
     it "enforces #{attributes} even on direct writes" do
       holding = create(:holding)
       expect { holding.update_columns(attributes) }.to raise_error(ActiveRecord::StatementInvalid, /CheckViolation/) # rubocop:disable Rails/SkipsModelValidations -- exercise the database directly

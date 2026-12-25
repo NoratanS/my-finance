@@ -1,0 +1,23 @@
+#!/usr/bin/env ruby
+abort "Usage: bin/try-import <file>" unless ARGV.size == 1
+require_relative "../api/config/environment"
+
+abort "Run locally in development or test." unless Rails.env.local?
+warn "OPENAI_FAKE=1 uses a recorded answer." if HoldingExtraction.fake?
+
+begin
+  filename = ARGV.first
+  file = Base64.strict_encode64(File.binread(filename, ImportFile::MAX_BYTES + 1).to_s)
+  # A disposable account exercises quota, matching and validation without using anyone's portfolio.
+  User.transaction(requires_new: true) do
+    user = User.create!(email: "#{SecureRandom.uuid}@example.invalid", password: SecureRandom.hex, currency: "PLN")
+    account = user.investment_accounts.create!(name: "Trial", kind: "broker", currency: "PLN")
+    draft = ImportDraft.read(account, filename:, file:)
+    puts JSON.pretty_generate(ImportDraftResource.new(draft).to_h.as_json)
+    raise ActiveRecord::Rollback
+  end
+rescue ApplicationError => e
+  abort e.title
+rescue SystemCallError
+  abort "Couldn’t read the file."
+end

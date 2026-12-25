@@ -1,0 +1,16 @@
+{
+  "status": "completed",
+  "output": [
+    {
+      "type": "message",
+      "status": "completed",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "{\"rows\":[{\"name\":\"iShares Core MSCI World\",\"symbol\":\"IWDA\",\"isin\":\"IE00B4L5Y983\",\"asset_class\":\"funds\",\"currency\":\"PLN\",\"value\":\"1 234,56\",\"profit\":\"+34,56\",\"rate\":null},{\"name\":\"Cash\",\"symbol\":null,\"isin\":null,\"asset_class\":\"cash\",\"currency\":\"PLN\",\"value\":\"50.00\",\"profit\":null,\"rate\":\"4,25%\"}],\"warnings\":[]}"
+        }
+      ]
+    }
+  ]
+}

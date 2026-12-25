@@ -6,12 +6,14 @@ class YearlyReturn
   def self.for(holding, today: Date.current)
     bps = holding.annual_rate_bps
     return Figure.new(bps.fdiv(10_000), nil) if bps
-    return Figure.new(nil, "needs what you paid in") unless holding.paid_in
+    paid_in = holding.paid_in
+    return Figure.new(nil, "needs what you paid in") unless paid_in
+    return Figure.new(nil, "needs a start date") unless holding.paid_in_since
 
     years = invested_years(holding, today)
     return Figure.new(nil, "too early") if years < 0.5
 
-    growth = holding.value.fdiv(holding.paid_in)
+    growth = holding.value.fdiv(paid_in)
     Figure.new(growth**(1 / years) - 1, nil)
   end
 

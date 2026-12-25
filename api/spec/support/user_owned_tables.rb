@@ -1,6 +1,6 @@
 # The live FK closure guards both account deletion and the backup (ADR 0017).
 module UserOwnedTables
-  NOT_BACKED_UP = %w[ sessions invites exchange_rates exchange_rate_refreshes investment_import_usage ].freeze
+  NOT_BACKED_UP = %w[ sessions invites exchange_rates exchange_rate_refreshes import_quotas ].freeze
 
   # No blanket exclusions. Even a new column on an excluded table needs a decision.
   # user_id comes from the session. updated_at is write bookkeeping, never displayed or sorted.
@@ -10,7 +10,7 @@ module UserOwnedTables
     "invites" => %w[ id email token_digest expires_at accepted_at created_by_id created_at updated_at ], # Admin credentials for others.
     "exchange_rates" => %w[ id currency pln_per_unit effective_on fetched_at created_at updated_at ], # Shared public NBP data.
     "exchange_rate_refreshes" => %w[ id retry_at created_at updated_at ], # Shared refresh schedule.
-    "investment_import_usage" => %w[ user_id day attempts last_attempt_at ], # Import rate limits stay with the destination login.
+    "import_quotas" => %w[ id user_id day attempts busy_until created_at updated_at ], # Import rate limits stay with the destination login.
     "investment_accounts" => %w[ user_id created_at updated_at ], # The destination owns the account. IDs keep entry order.
     "holdings" => %w[ created_at updated_at ], # valued_on records the valuation date.
     "tag_groups" => %w[ user_id normalized_name created_at updated_at ], # Name determines uniqueness and list order.

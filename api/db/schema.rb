@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_25_010100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_25_011400) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -46,7 +46,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_010100) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["currency"], name: "index_exchange_rates_on_currency", unique: true
-    t.check_constraint "currency::text = ANY (ARRAY['EUR'::character varying, 'USD'::character varying, 'GBP'::character varying, 'CHF'::character varying]::text[])", name: "exchange_rates_currency"
+    t.check_constraint "currency::text = ANY (ARRAY['EUR'::character varying::text, 'USD'::character varying::text, 'GBP'::character varying::text, 'CHF'::character varying::text])", name: "exchange_rates_currency"
     t.check_constraint "effective_on <= ((fetched_at AT TIME ZONE 'UTC'::text) AT TIME ZONE 'Europe/Warsaw'::text)::date", name: "exchange_rates_date"
     t.check_constraint "pln_per_unit > 0::numeric AND pln_per_unit <> 'NaN'::numeric", name: "exchange_rates_positive"
   end
@@ -66,12 +66,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_010100) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["investment_account_id"], name: "index_holdings_on_investment_account_id"
-    t.check_constraint "(paid_in IS NULL) = (paid_in_since IS NULL) AND paid_in >= 1 AND paid_in <= '99999999999'::bigint", name: "holdings_paid_in"
+    t.check_constraint "(paid_in_since IS NULL OR paid_in IS NOT NULL) AND paid_in >= 1 AND paid_in <= '99999999999'::bigint", name: "holdings_paid_in"
     t.check_constraint "annual_rate_bps >= 0 AND annual_rate_bps <= 10000", name: "holdings_rate"
-    t.check_constraint "asset_class::text = ANY (ARRAY['cash'::character varying, 'bonds'::character varying, 'stocks'::character varying, 'funds'::character varying, 'crypto'::character varying, 'other'::character varying]::text[])", name: "holdings_asset_class"
+    t.check_constraint "asset_class::text = ANY (ARRAY['cash'::character varying::text, 'bonds'::character varying::text, 'stocks'::character varying::text, 'funds'::character varying::text, 'crypto'::character varying::text, 'other'::character varying::text])", name: "holdings_asset_class"
     t.check_constraint "char_length(name::text) >= 1 AND char_length(name::text) <= 120 AND name::text !~ '^[[:space:]]|[[:space:]]$'::text", name: "holdings_name"
     t.check_constraint "isin::text ~ '^[A-Z]{2}[A-Z0-9]{9}[0-9]$'::text", name: "holdings_isin"
     t.check_constraint "value >= 0 AND value <= '99999999999'::bigint", name: "holdings_value"
+  end
+
+  create_table "import_quotas", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.date "day", null: false
+    t.integer "attempts", null: false
+    t.datetime "busy_until"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id"], name: "index_import_quotas_on_user_id", unique: true
+    t.check_constraint "attempts >= 1 AND attempts <= 20", name: "import_quotas_attempts"
   end
 
   create_table "investment_accounts", force: :cascade do |t|
@@ -86,10 +97,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_010100) do
     t.datetime "updated_at", null: false
     t.index ["user_id"], name: "index_investment_accounts_on_user_id"
     t.check_constraint "(kind::text = 'ikze'::text) = (self_employed IS NOT NULL)", name: "investment_accounts_employment"
-    t.check_constraint "(kind::text = ANY (ARRAY['ike'::character varying, 'ikze'::character varying]::text[])) = (contributions IS NOT NULL) AND (contributions IS NULL) = (contributions_year IS NULL) AND contributions >= 0 AND contributions <= '99999999999'::bigint AND contributions_year >= 1 AND contributions_year <= 9999", name: "investment_accounts_contributions"
+    t.check_constraint "(kind::text = ANY (ARRAY['ike'::character varying::text, 'ikze'::character varying::text])) = (contributions IS NOT NULL) AND (contributions IS NULL) = (contributions_year IS NULL) AND contributions >= 0 AND contributions <= '99999999999'::bigint AND contributions_year >= 1 AND contributions_year <= 9999", name: "investment_accounts_contributions"
     t.check_constraint "char_length(name::text) >= 1 AND char_length(name::text) <= 60 AND name::text !~ '^[[:space:]]|[[:space:]]$'::text", name: "investment_accounts_name"
-    t.check_constraint "currency::text = ANY (ARRAY['PLN'::character varying, 'EUR'::character varying, 'USD'::character varying, 'GBP'::character varying, 'CHF'::character varying]::text[])", name: "investment_accounts_currency"
-    t.check_constraint "kind::text = ANY (ARRAY['savings'::character varying, 'oki'::character varying, 'ike'::character varying, 'ikze'::character varying, 'broker'::character varying]::text[])", name: "investment_accounts_kind"
+    t.check_constraint "currency::text = ANY (ARRAY['PLN'::character varying::text, 'EUR'::character varying::text, 'USD'::character varying::text, 'GBP'::character varying::text, 'CHF'::character varying::text])", name: "investment_accounts_currency"
+    t.check_constraint "kind::text = ANY (ARRAY['savings'::character varying::text, 'oki'::character varying::text, 'ike'::character varying::text, 'ikze'::character varying::text, 'broker'::character varying::text])", name: "investment_accounts_kind"
   end
 
   create_table "invites", force: :cascade do |t|
@@ -226,6 +237,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_010100) do
   add_foreign_key "budgets", "tags", on_delete: :cascade
   add_foreign_key "budgets", "users"
   add_foreign_key "holdings", "investment_accounts", on_delete: :cascade
+  add_foreign_key "import_quotas", "users", on_delete: :cascade
   add_foreign_key "investment_accounts", "users", on_delete: :cascade
   add_foreign_key "invites", "users", column: "created_by_id"
   add_foreign_key "saved_insights", "users"

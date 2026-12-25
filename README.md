@@ -34,6 +34,18 @@ Needs Docker (Postgres runs in it), plus Ruby and Node at the versions in `.ruby
 
 - `bin/dev` starts Postgres, Rails on :3000 and Vite on :5173 (open this one).
 
+### Investment import
+
+Configure these variables in the Rails environment and restart the API after changing them.
+
+- `OPENAI_API_KEY` enables import. Keep it on the server. With no key, manual entry still works.
+- `OPENAI_MODEL` defaults to `gpt-5.4-mini`.
+- `OPENAI_FAKE=1` uses a recorded answer in development and test, even when a key is set. Production refuses to boot with the fake enabled.
+
+From the repo root, run `OPENAI_FAKE=1 bin/try-import path/to/statement.png` against a prepared local database. The command prints a draft for an empty PLN brokerage account and rolls back the trial account. The output contains holding details.
+
+For a real, billable test, unset `OPENAI_FAKE`, set the server key, then run `bin/try-import path/to/statement.png`. Crop or redact the file first. The full file goes to OpenAI with `store: false`. Provider abuse monitoring may still retain data. Check every figure and currency before confirming changes in the app.
+
 ### Checks
 
 CI runs the same scripts (`.github/workflows/checks.yml`): PRs check the specs they touch, and pushes to `dev` and `main` run everything before deploying.

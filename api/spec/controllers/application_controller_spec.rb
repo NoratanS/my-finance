@@ -46,6 +46,17 @@ RSpec.describe ApplicationController, type: :controller do
       "Insight::Unknown" => lambda {
         [ Insight::Unknown.new(:range), 400, "about:blank", "Pick a plan the page offers", { "range" => [ "isn’t one the page offers" ] } ]
       },
+      "ImportFile::Invalid" => lambda {
+        title = "Send a PNG, JPEG, WebP, PDF, XLSX or CSV up to 3 MB."
+        [ ImportFile::Invalid.new, 422, "invalid-import-file", title, { "file" => [ title ] } ]
+      },
+      "ImportQuota::Limited" => -> { [ ImportQuota::Limited.new, 429, "import-limit", "Only one import at a time and 20 per day." ] },
+      "HoldingExtraction::Unavailable" => -> { [ HoldingExtraction::Unavailable.new, 503, "import-unavailable", "Investment import is not configured." ] },
+      "HoldingExtraction::Unreadable" => lambda {
+        [ HoldingExtraction::Unreadable.new, 422, "import-unreadable", "Couldn’t read this statement. Try a smaller, clearer file." ]
+      },
+      "HoldingExtraction::Failed" => -> { [ HoldingExtraction::Failed.new, 502, "import-failed", "The import provider couldn’t process the request." ] },
+      "HoldingExtraction::TimedOut" => -> { [ HoldingExtraction::TimedOut.new, 504, "import-timeout", "The import timed out." ] },
       "Tag::NotFound" => -> { [ Tag::NotFound.new, 404, "tag-not-found", "A tag was deleted elsewhere" ] },
       "TagGroup::NotFound" => -> { [ TagGroup::NotFound.new, 404, "tag-group-not-found", "A tag group was deleted elsewhere" ] },
       "SubscriptionPayment::AlreadyPaid" => lambda {

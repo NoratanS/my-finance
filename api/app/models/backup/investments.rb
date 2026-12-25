@@ -52,7 +52,7 @@ module Backup::Investments
       return if row["paid_in"].nil? && row["paid_in_since"].nil?
 
       money(row, "paid_in")
-      date(row, "paid_in_since", @today, earliest: Date.new(1))
+      date(row, "paid_in_since", @today, earliest: Date.new(1)) unless row["paid_in_since"].nil?
     end
 
     def integer_in(row, field, range)

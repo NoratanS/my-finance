@@ -1,0 +1,11 @@
+# 0023 — Review investment statements before changing holdings
+
+Date: 2026-12-25 · Status: Experiment, awaiting owner
+
+**Context.** A statement can contain private information, ambiguous amounts or instructions addressed to a model. Import is optional and a request can incur a charge.
+
+**Decision.** Rails sends one inline file to the OpenAI Responses API with storage off, a strict schema and no tools. The provider receives no existing portfolio or original filename. Ruby parses printed numbers, matches holdings inside the selected account and validates an unsaved draft. The user confirms changes separately with the previous values they reviewed.
+
+A short user lock reserves one attempt and one active slot in Postgres before the provider call. Failed calls count toward the daily limit. The slot expires after a minute if the process dies. Account deletion cascades to the counter.
+
+**Consequences.** The web server may buffer a request in a temporary file. The application must never store or log the upload. `ImportFile` enforces the 3 MB limit. Keep production logging at info because Rails can include malformed JSON bodies at debug. The provider may retain data for abuse monitoring.

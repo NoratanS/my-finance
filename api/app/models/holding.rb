@@ -17,7 +17,6 @@ class Holding < ApplicationRecord
   validates :paid_in, numericality: { only_integer: true, in: 1..Transaction::MAX_AMOUNT }, allow_nil: true
   validates :paid_in_regularly, inclusion: { in: [ true, false ] }
   validates :paid_in, presence: true, if: :paid_in_since
-  validates :paid_in_since, presence: true, if: :paid_in
   validates :valued_on, presence: true
   validate { errors.add(:valued_on, "can’t be after today") if valued_on&.after?(Date.current) }
   validate { errors.add(:paid_in_since, "can’t be after today") if paid_in_since&.after?(Date.current) }

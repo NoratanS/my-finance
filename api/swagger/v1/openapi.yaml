@@ -471,7 +471,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Holding"
         '422':
-          description: payment requires its date
+          description: start date requires a payment
           content:
             application/json:
               schema:
@@ -531,6 +531,106 @@ paths:
             application/problem+json:
               schema:
                 "$ref": "#/components/schemas/Problem"
+  "/api/investment_accounts/{investment_account_id}/import_draft":
+    parameters:
+    - name: investment_account_id
+      in: path
+      schema:
+        type: integer
+      required: true
+    post:
+      summary: Reads a statement into an unsaved draft for review
+      tags:
+      - Investments
+      operationId: createImportDraft
+      parameters: []
+      responses:
+        '201':
+          description: review before sending selected rows to holding changes
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ImportDraft"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/ImportDraft"
+        '422':
+          description: mislabelled or unsupported file
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '400':
+          description: missing or wrongly typed file
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: no session
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '404':
+          description: another user's account
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '502':
+          description: the provider failed or returned an invalid answer
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '504':
+          description: the provider timed out
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '503':
+          description: import is not configured
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '429':
+          description: another import in progress or 20 attempts today
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/ImportFile"
   "/api/insight":
     get:
       summary: 'Answers one question over the signed-in user''s transactions: a metric,
@@ -2854,9 +2954,123 @@ servers:
 - url: "/"
 components:
   schemas:
+    ImportFile:
+      type: object
+      properties:
+        filename:
+          type: string
+          description: PNG, JPEG, WebP, PDF, XLSX or CSV. Must match the file contents.
+        file:
+          type: string
+          format: byte
+          maxLength: 4194304
+          description: Base64 without a data URL prefix, up to 3 MB decoded.
+      required:
+      - filename
+      - file
+      additionalProperties: false
+    ImportDraftRow:
+      type: object
+      properties:
+        name:
+          type: string
+          nullable: true
+        symbol:
+          type: string
+          nullable: true
+        isin:
+          type: string
+          nullable: true
+        asset_class:
+          type: string
+          nullable: true
+        currency:
+          type: string
+        value:
+          type: integer
+          nullable: true
+        valued_on:
+          type: string
+          format: date
+        paid_in:
+          type: integer
+          nullable: true
+        paid_in_since:
+          type: string
+          format: date
+          nullable: true
+        paid_in_regularly:
+          type: boolean
+        annual_rate_bps:
+          type: integer
+          nullable: true
+        status:
+          type: string
+          enum:
+          - new
+          - update
+          - needs_review
+        reason:
+          type: string
+          nullable: true
+          description: A holding field or no_value, profit, currency_differs, ambiguous_match
+            or duplicate_row.
+        id:
+          type: integer
+        seen_value:
+          type: integer
+      required:
+      - name
+      - symbol
+      - isin
+      - asset_class
+      - currency
+      - value
+      - valued_on
+      - paid_in
+      - paid_in_since
+      - paid_in_regularly
+      - annual_rate_bps
+      - status
+      - reason
+      additionalProperties: false
+    ImportDraft:
+      type: object
+      properties:
+        rows:
+          type: array
+          items:
+            "$ref": "#/components/schemas/ImportDraftRow"
+        untouched:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              name:
+                type: string
+              value:
+                type: integer
+            required:
+            - id
+            - name
+            - value
+            additionalProperties: false
+        warnings:
+          type: array
+          items:
+            type: string
+      required:
+      - rows
+      - untouched
+      - warnings
+      additionalProperties: false
     Investments:
       type: object
       properties:
+        import_available:
+          type: boolean
         total:
           type: integer
           description: Sum of converted holdings in display currency minor units.
@@ -2944,6 +3158,7 @@ components:
             - asset_class
             additionalProperties: false
       required:
+      - import_available
       - total
       - currency
       - incomplete
