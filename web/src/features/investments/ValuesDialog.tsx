@@ -1,11 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useOutletContext } from 'react-router'
 import { z } from 'zod'
-import { api, ApiError, call, type RequestBody } from '@/api/client'
-import { useRefresh } from '@/api/refresh'
 import { registerAmount } from '@/components/ui/amountField'
 import { tintedButtonClass } from '@/components/ui/buttonStyles'
 import { RetryAlert } from '@/components/ui/RetryAlert'
@@ -19,6 +17,7 @@ import {
 import { balanceField } from '@/features/investments/investmentFields'
 import { investmentQueries } from '@/features/investments/investmentQueries'
 import type { Account } from '@/features/investments/investments'
+import { useHoldingChanges } from '@/features/investments/useHoldingChanges'
 import { formatCalendarDate } from '@/lib/dates'
 import { formatAmountInput } from '@/lib/money'
 
@@ -32,20 +31,7 @@ export function ValuesDialog({ ref, id }: { ref: DialogRef; id: number }) {
   const [seen, setSeen] = useState<Account>()
   if (!seen && query.data) setSeen(query.data)
   const holdings = seen?.holdings ?? []
-  const refresh = useRefresh('holding')
-  const save = useMutation({
-    mutationFn: (body: RequestBody<'createHoldingChanges'>) =>
-      call(
-        api.POST(
-          '/api/investment_accounts/{investment_account_id}/holding_changes',
-          {
-            params: { path: { investment_account_id: id } },
-            body,
-          },
-        ),
-      ),
-    onSuccess: refresh,
-  })
+  const { save, stale } = useHoldingChanges(id)
   const schema = z.object({
     changes: z.array(
       z.object({ value: balanceField(seen?.currency ?? 'PLN') }),
@@ -66,9 +52,6 @@ export function ValuesDialog({ ref, id }: { ref: DialogRef; id: number }) {
   } = form
   const paths = holdings.map((_, i) => valuePath(i))
   const { onError, banner } = useFormRefusal(form, paths, { error: save.error })
-  const stale =
-    save.error instanceof ApiError &&
-    save.error.problem?.type === 'holding-value-changed'
   const submit = useOneAtATime(() =>
     form.handleSubmit(({ changes }) =>
       save.mutateAsync(

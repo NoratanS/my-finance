@@ -3,10 +3,9 @@ import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useOutletContext } from 'react-router'
-import { z } from 'zod'
 import { api, call, type RequestBody } from '@/api/client'
 import { useRefresh } from '@/api/refresh'
-import { amountField, registerAmount } from '@/components/ui/amountField'
+import { registerAmount } from '@/components/ui/amountField'
 import { hintClass } from '@/components/ui/fieldStyles'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
 import { useOneAtATime } from '@/components/ui/useOneAtATime'
@@ -15,49 +14,13 @@ import {
   Field,
   type DialogRef,
 } from '@/features/investments/InvestmentDialog'
-import {
-  balanceField,
-  rateField,
-} from '@/features/investments/investmentFields'
+import { assets, holdingSchema } from '@/features/investments/investmentFields'
 import {
   classes,
   type Account,
   type Holding,
 } from '@/features/investments/investments'
-import { amountMessages, formatAmountInput } from '@/lib/money'
-
-const assets = Object.keys(classes) as Holding['asset_class'][]
-const blank = z.literal('').transform(() => null)
-const schema = (account: Account, today: string) =>
-  z
-    .object({
-      name: z
-        .string()
-        .trim()
-        .min(1, 'Enter a holding name.')
-        .max(120, 'Keep it to 120 characters.'),
-      asset_class: z.enum(assets),
-      symbol: z
-        .string()
-        .trim()
-        .max(32, 'Keep it to 32 characters.')
-        .transform((value) => value || null),
-      value: balanceField(account.currency),
-      annual_rate_bps: blank.or(rateField),
-      paid_in: blank.or(amountField(amountMessages(account.currency))),
-      paid_in_since: blank.or(
-        z.iso.date().refine((day) => day <= today, 'Choose today or earlier.'),
-      ),
-      paid_in_regularly: z.boolean(),
-    })
-    .superRefine(({ paid_in, paid_in_since }, ctx) => {
-      if (paid_in === null && paid_in_since !== null)
-        ctx.addIssue({
-          code: 'custom',
-          path: ['paid_in'],
-          message: 'Enter what you paid in.',
-        })
-    })
+import { formatAmountInput } from '@/lib/money'
 
 export function HoldingDialog({
   ref,
@@ -94,7 +57,7 @@ export function HoldingDialog({
     onSuccess: refresh,
   })
   const form = useForm({
-    resolver: zodResolver(schema(account, today)),
+    resolver: zodResolver(holdingSchema(account.currency, today)),
     defaultValues: {
       name: holding?.name ?? '',
       symbol: holding?.symbol ?? '',

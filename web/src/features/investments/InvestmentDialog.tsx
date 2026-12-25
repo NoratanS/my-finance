@@ -29,63 +29,16 @@ export function InvestmentDialog({
   onSubmit?: () => void
   onDelete?: () => void
 }) {
-  const titleId = useId()
-  const discard = useRef<HTMLDialogElement>(null)
-  const close = () => ref.current?.close()
-  const dismiss = () => {
-    if (saving) return
-    if (dirty) discard.current?.showModal()
-    else close()
-  }
-  const { grabberRef, dragHandleProps, backdropProps } = useSheetDrag(
-    ref,
-    dismiss,
-  )
   return (
-    <dialog
-      ref={ref}
-      aria-labelledby={titleId}
-      {...backdropProps}
-      onCancel={(event) => {
-        event.preventDefault()
-        dismiss()
-      }}
-      className={
-        dialogClass +
-        ' max-h-none w-[min(480px,calc(100%-2rem))] overflow-hidden p-0 max-md:fixed max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:m-0 max-md:w-full max-md:rounded-b-none max-md:border-x-0 max-md:border-b-0'
-      }
-    >
+    <InvestmentSheet ref={ref} title={title} dirty={dirty} saving={saving}>
       <form
         noValidate
         onSubmit={(event) => {
           event.preventDefault()
           if (!saving) onSubmit?.()
         }}
-        className="flex max-h-[85dvh] flex-col max-md:max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)]"
+        className="flex min-h-0 flex-col"
       >
-        <div
-          {...dragHandleProps}
-          className="flex flex-col px-5 pt-4 max-md:touch-none max-md:pt-2 md:px-7"
-        >
-          <span
-            ref={grabberRef}
-            aria-hidden="true"
-            className="h-[5px] w-9 self-center rounded-full bg-text-muted/50 md:hidden"
-          />
-          <div className="flex items-center justify-between gap-2">
-            <h2 id={titleId} className={dialogTitleClass}>
-              {title}
-            </h2>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={dismiss}
-              className="min-h-11 cursor-pointer text-accent"
-            >
-              Close
-            </button>
-          </div>
-        </div>
         <div className="flex flex-col gap-4 overflow-y-auto overscroll-contain px-5 py-4 md:px-7">
           {children}
         </div>
@@ -111,6 +64,82 @@ export function InvestmentDialog({
           </div>
         )}
       </form>
+    </InvestmentSheet>
+  )
+}
+
+export function InvestmentSheet({
+  ref,
+  title,
+  dirty,
+  saving,
+  children,
+  closeLabel = 'Close',
+  onClose,
+}: {
+  ref: DialogRef
+  title: string
+  dirty?: boolean
+  saving?: boolean
+  children: ReactNode
+  closeLabel?: string
+  onClose?: () => void
+}) {
+  const titleId = useId()
+  const discard = useRef<HTMLDialogElement>(null)
+  const close = () => ref.current?.close()
+  const dismiss = () => {
+    if (saving) return
+    if (dirty) discard.current?.showModal()
+    else close()
+  }
+  const { grabberRef, dragHandleProps, backdropProps } = useSheetDrag(
+    ref,
+    dismiss,
+  )
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      onClose={(event) => {
+        if (event.currentTarget === event.target) onClose?.()
+      }}
+      {...backdropProps}
+      onCancel={(event) => {
+        event.preventDefault()
+        dismiss()
+      }}
+      className={
+        dialogClass +
+        ' max-h-none w-[min(480px,calc(100%-2rem))] overflow-hidden p-0 max-md:fixed max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:m-0 max-md:w-full max-md:rounded-b-none max-md:border-x-0 max-md:border-b-0'
+      }
+    >
+      <div className="flex max-h-[85dvh] flex-col max-md:max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)]">
+        <div
+          {...dragHandleProps}
+          className="flex flex-col px-5 pt-4 max-md:touch-none max-md:pt-2 md:px-7"
+        >
+          <span
+            ref={grabberRef}
+            aria-hidden="true"
+            className="h-[5px] w-9 self-center rounded-full bg-text-muted/50 md:hidden"
+          />
+          <div className="flex items-center justify-between gap-2">
+            <h2 id={titleId} className={dialogTitleClass}>
+              {title}
+            </h2>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={dismiss}
+              className="min-h-11 cursor-pointer text-accent"
+            >
+              {closeLabel}
+            </button>
+          </div>
+        </div>
+        {children}
+      </div>
       <DiscardConfirm
         ref={discard}
         noun="change"

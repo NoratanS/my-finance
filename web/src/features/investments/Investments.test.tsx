@@ -3,70 +3,19 @@ import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { RequestBody } from '@/api/client'
 import type { components } from '@/api/schema'
+import {
+  bank,
+  cash,
+  empty,
+  noReturn,
+  savings,
+} from '@/features/investments/investmentFixtures'
 import { renderApp } from '@/test/renderApp'
 import { server } from '@/test/server'
 import { type Problem, signedInAs } from '@/test/sessionHandlers'
 
 type Overview = components['schemas']['Investments']
 type Detail = components['schemas']['InvestmentAccountDetail']
-type Holding = components['schemas']['Holding']
-
-const cash: Holding = {
-  id: 11,
-  investment_account_id: 1,
-  name: 'Balance',
-  value: 10000,
-  valued_on: '2026-12-05',
-  asset_class: 'cash',
-  annual_rate_bps: 525,
-  symbol: null,
-  isin: null,
-  paid_in: null,
-  paid_in_since: null,
-  paid_in_regularly: false,
-  yearly_return: { rate: 0.0525, reason: null },
-}
-const bank: Detail = {
-  id: 1,
-  name: 'Rainy day',
-  currency: 'PLN',
-  kind: 'savings',
-  contributions: null,
-  contributions_year: null,
-  self_employed: null,
-  limit: null,
-  remaining: null,
-  holdings: [cash],
-}
-const noReturn = { rate: null, coverage: 0, reason: 'needs what you paid in' }
-const empty: Overview = {
-  total: 0,
-  currency: 'PLN',
-  incomplete: false,
-  import_available: false,
-  accounts: [],
-  rates: [],
-  by_kind: [],
-  by_asset_class: [],
-  yearly_return: noReturn,
-}
-const savings: Overview = {
-  ...empty,
-  total: 10000,
-  yearly_return: { ...cash.yearly_return, coverage: 1 },
-  accounts: [
-    {
-      ...bank,
-      holding_count: 1,
-      native_value: 10000,
-      converted_value: 10000,
-      oldest_valued_on: cash.valued_on,
-      yearly_return: { ...cash.yearly_return, coverage: 1 },
-    },
-  ],
-  by_kind: [{ kind: 'savings', value: 10000, share: 1 }],
-  by_asset_class: [{ asset_class: 'cash', value: 10000, share: 1 }],
-}
 const pension: Detail = {
   ...bank,
   id: 2,

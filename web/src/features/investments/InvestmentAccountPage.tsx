@@ -20,6 +20,7 @@ import {
   RateDates,
   Updated,
 } from '@/features/investments/AccountFigures'
+import { ImportDialog } from '@/features/investments/ImportDialog'
 import { HoldingDialog } from '@/features/investments/HoldingDialog'
 import {
   investmentQueries,
@@ -89,7 +90,7 @@ export function InvestmentAccountPage() {
   )
 }
 
-type Action = 'account' | 'holding' | 'values'
+type Action = 'account' | 'holding' | 'values' | 'import'
 function AccountDetail({
   account,
   overview,
@@ -221,7 +222,16 @@ function AccountDetail({
                   Update values
                 </button>
               )}
-              {/* Import from a file belongs alongside Add holding. */}
+              <button
+                type="button"
+                className={ghostButtonClass}
+                disabled={failed}
+                onClick={() => {
+                  open('import')
+                }}
+              >
+                Import from a file
+              </button>
               <button
                 type="button"
                 className={dialogActionClass}
@@ -302,6 +312,20 @@ function AccountDetail({
                 }
               : undefined
           }
+        />
+      )}
+      {action === 'import' && (
+        <ImportDialog
+          key={modal.key}
+          ref={ref}
+          account={account}
+          available={Boolean(overview?.import_available)}
+          onClose={() => {
+            setAction((current) => (current === 'import' ? undefined : current))
+          }}
+          onAdd={() => {
+            open('holding')
+          }}
         />
       )}
       {action === 'values' && (
