@@ -27,8 +27,10 @@ export function useSessionMutation<Variables>(
   return useMutation({
     mutationFn: send,
     onSuccess: (session) => {
+      const { queryKey } = sessionQueries.current()
       if (signsIn) queryClient.clear()
-      queryClient.setQueryData(sessionQueries.current().queryKey, session)
+      else if (queryClient.getQueryData(queryKey)?.id !== session.id) return
+      queryClient.setQueryData(queryKey, session)
       if (signsIn) announceSessionChange('sign-in')
     },
     onError,

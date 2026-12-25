@@ -8,10 +8,11 @@ paths:
     patch:
       summary: 'Changes the signed-in user''s own settings: their ledger''s currency,
         their time zone, or both'
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Account
       operationId: updateAccount
-      parameters: []
       responses:
         '200':
           description: the settings sent changed; the rest stay as they were
@@ -64,10 +65,11 @@ paths:
     delete:
       summary: Deletes the signed-in user's account and everything in their ledger,
         then signs them out (not the admin)
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Account
       operationId: deleteAccount
-      parameters: []
       responses:
         '204':
           description: the account, its ledger and its sessions are gone, and the
@@ -116,6 +118,8 @@ paths:
     get:
       summary: Returns the signed-in user's whole ledger in one read, for the Settings
         downloads
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Backup
       operationId: showBackup
@@ -129,6 +133,15 @@ paths:
             application/problem+json:
               schema:
                 "$ref": "#/components/schemas/Backup"
+        '409':
+          description: the displayed account differs from the cookie owner
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
         '401':
           description: no session
           content:
@@ -142,16 +155,17 @@ paths:
     get:
       summary: Lists the signed-in user's budgets for one timing, each with what its
         tag's expenses spent within its dates
-      tags:
-      - Budgets
-      operationId: listBudgets
       parameters:
+      - "$ref": "#/components/parameters/AccountId"
       - name: timing
         in: query
         required: false
         schema:
           "$ref": "#/components/schemas/BudgetTiming"
         description: Against today in the user's time zone; active when absent
+      tags:
+      - Budgets
+      operationId: listBudgets
       responses:
         '200':
           description: only my active budgets, most spent first, with the counts per
@@ -184,10 +198,11 @@ paths:
     post:
       summary: Sets a spending limit for one of the signed-in user's tags over a start
         and an end date, both included
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Budgets
       operationId: createBudget
-      parameters: []
       responses:
         '201':
           description: created, with what its tag's expenses already spent within
@@ -243,10 +258,11 @@ paths:
     patch:
       summary: Changes one of the signed-in user's budgets; only the fields sent change,
         under the same rules as creating one
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Budgets
       operationId: updateBudget
-      parameters: []
       responses:
         '200':
           description: changed, with what its tag's expenses spent within its dates
@@ -300,6 +316,8 @@ paths:
               "$ref": "#/components/schemas/BudgetUpdate"
     delete:
       summary: Deletes one of the signed-in user's budgets; its transactions stay
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Budgets
       operationId: deleteBudget
@@ -321,10 +339,8 @@ paths:
   "/api/dashboard":
     get:
       summary: Shows the signed-in user's dashboard for a month
-      tags:
-      - Dashboard
-      operationId: showDashboard
       parameters:
+      - "$ref": "#/components/parameters/AccountId"
       - name: month
         in: query
         required: true
@@ -333,6 +349,9 @@ paths:
           pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
         description: 'The month the figures cover, as YYYY-MM: the client sends this
           month in the user''s time zone'
+      tags:
+      - Dashboard
+      operationId: showDashboard
       responses:
         '200':
           description: the month's totals and transaction count, the 1st and the last
@@ -392,10 +411,11 @@ paths:
       required: true
     post:
       summary: Adds a holding in the account currency
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Investments
       operationId: createHolding
-      parameters: []
       responses:
         '201':
           description: created, using today in the user's time zone
@@ -456,10 +476,11 @@ paths:
       required: true
     patch:
       summary: Updates a holding, clearing optional fields with null
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Investments
       operationId: updateHolding
-      parameters: []
       responses:
         '200':
           description: updated
@@ -513,6 +534,8 @@ paths:
               "$ref": "#/components/schemas/HoldingUpdate"
     delete:
       summary: Removes one holding
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Investments
       operationId: deleteHolding
@@ -540,10 +563,11 @@ paths:
       required: true
     post:
       summary: Reads a statement into an unsaved draft for review
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Investments
       operationId: createImportDraft
-      parameters: []
       responses:
         '201':
           description: review before sending selected rows to holding changes
@@ -635,10 +659,8 @@ paths:
     get:
       summary: 'Answers one question over the signed-in user''s transactions: a metric,
         the tags they carry, over a month-aligned range'
-      tags:
-      - Insights
-      operationId: showInsight
       parameters:
+      - "$ref": "#/components/parameters/AccountId"
       - name: metric
         in: query
         required: false
@@ -716,6 +738,9 @@ paths:
           after this one, each series at the rounded average of the full months before
           this one (up to three, none before the first transaction); totals stay the
           range''s'
+      tags:
+      - Insights
+      operationId: showInsight
       responses:
         '200':
           description: spend tagged Food over the last 3 months, as one total
@@ -756,10 +781,11 @@ paths:
   "/api/investment_accounts":
     post:
       summary: Opens an investment account, optionally with its first holding
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Investments
       operationId: createInvestmentAccount
-      parameters: []
       responses:
         '201':
           description: created empty with pension progress in PLN minor units
@@ -811,6 +837,8 @@ paths:
       required: true
     get:
       summary: Shows the signed-in user's account and all its holdings
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Investments
       operationId: getInvestmentAccount
@@ -844,10 +872,11 @@ paths:
                 "$ref": "#/components/schemas/Problem"
     patch:
       summary: Changes only the supplied fields
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Investments
       operationId: updateInvestmentAccount
-      parameters: []
       responses:
         '200':
           description: updated
@@ -901,6 +930,8 @@ paths:
               "$ref": "#/components/schemas/InvestmentAccountUpdate"
     delete:
       summary: Deletes an investment account and all its holdings
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Investments
       operationId: deleteInvestmentAccount
@@ -922,6 +953,8 @@ paths:
   "/api/investments":
     get:
       summary: Summarizes the signed-in user's investments in their display currency
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Investments
       operationId: listInvestments
@@ -947,6 +980,8 @@ paths:
   "/api/invites":
     get:
       summary: Lists pending invites (admin only)
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Invites
       operationId: listInvites
@@ -984,10 +1019,11 @@ paths:
                 "$ref": "#/components/schemas/Problem"
     post:
       summary: Invites an email (admin only); the token is returned once
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Invites
       operationId: createInvite
-      parameters: []
       responses:
         '201':
           description: invite created; build the link from its token
@@ -1044,6 +1080,8 @@ paths:
         type: integer
     delete:
       summary: Revokes a pending invite (admin only)
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Invites
       operationId: deleteInvite
@@ -1170,10 +1208,11 @@ paths:
     patch:
       summary: Changes the signed-in user's password; ends their other sessions and
         keeps this one
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Password
       operationId: updatePassword
-      parameters: []
       responses:
         '200':
           description: password changed; this device stays signed in, every other
@@ -1249,6 +1288,8 @@ paths:
     post:
       summary: Creates a password reset link for a user (admin only); the token is
         returned once
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Users
       operationId: createResetLink
@@ -1284,10 +1325,11 @@ paths:
     post:
       summary: Restores a gzipped v1 or v2 backup into the signed-in user's empty
         ledger
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Backup
       operationId: restoreBackup
-      parameters: []
       responses:
         '201':
           description: the ledger, currency and time zone were restored
@@ -1377,6 +1419,8 @@ paths:
     get:
       summary: 'Lists the signed-in user''s saved insights: pinned first in pin order,
         then the rest newest first'
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Insights
       operationId: listSavedInsights
@@ -1402,10 +1446,11 @@ paths:
                 "$ref": "#/components/schemas/Problem"
     post:
       summary: Saves the plan on screen under a name
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Insights
       operationId: createSavedInsight
-      parameters: []
       responses:
         '201':
           description: saved, the name trimmed and the plan's defaults written out
@@ -1467,10 +1512,11 @@ paths:
       required: true
     patch:
       summary: Renames, pins, unpins or fixes one of the signed-in user's saved insights
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Insights
       operationId: updateSavedInsight
-      parameters: []
       responses:
         '200':
           description: pinned
@@ -1525,6 +1571,8 @@ paths:
     delete:
       summary: Deletes one of the signed-in user's saved insights; its transactions
         don't change
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Insights
       operationId: deleteSavedInsight
@@ -1631,6 +1679,8 @@ paths:
               - password
     delete:
       summary: Signs out
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Session
       operationId: deleteSession
@@ -1761,10 +1811,11 @@ paths:
     post:
       summary: 'Marks the subscription''s due charge paid: records it as an expense
         and moves the next charge one step'
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Subscriptions
       operationId: createSubscriptionPayment
-      parameters: []
       responses:
         '201':
           description: 'recorded: the transaction id for Undo and the subscription
@@ -1840,6 +1891,8 @@ paths:
     delete:
       summary: 'Undo: deletes a payment''s charge, and moves the next charge back
         when that payment made it'
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Subscriptions
       operationId: deleteSubscriptionPayment
@@ -1875,6 +1928,8 @@ paths:
     get:
       summary: Lists the signed-in user's subscriptions, active by next charge, then
         paused, then cancelled, with the two totals
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Subscriptions
       operationId: listSubscriptions
@@ -1900,10 +1955,11 @@ paths:
                 "$ref": "#/components/schemas/Problem"
     post:
       summary: Adds a subscription to the signed-in user's list
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Subscriptions
       operationId: createSubscription
-      parameters: []
       responses:
         '201':
           description: added, with its tags A–Z and monthly equivalent
@@ -1966,10 +2022,11 @@ paths:
     patch:
       summary: Changes one of the signed-in user's subscriptions; only the fields
         sent change, under the same rules as adding one
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Subscriptions
       operationId: updateSubscription
-      parameters: []
       responses:
         '200':
           description: saved, with its tags A–Z and monthly equivalent
@@ -2036,6 +2093,8 @@ paths:
     delete:
       summary: Deletes one of the signed-in user's subscriptions; its recorded charges
         stay as transactions
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Subscriptions
       operationId: deleteSubscription
@@ -2057,10 +2116,11 @@ paths:
   "/api/tag_groups":
     post:
       summary: Creates an empty tag group in the signed-in user's set
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Tag groups
       operationId: createTagGroup
-      parameters: []
       responses:
         '201':
           description: created, the name trimmed and kept as typed
@@ -2113,10 +2173,11 @@ paths:
       required: true
     patch:
       summary: Renames one of the signed-in user's tag groups
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Tag groups
       operationId: renameTagGroup
-      parameters: []
       responses:
         '200':
           description: renamed, the name trimmed and kept as typed
@@ -2172,6 +2233,8 @@ paths:
     delete:
       summary: Deletes one of the signed-in user's tag groups; its tags move to No
         group
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Tag groups
       operationId: deleteTagGroup
@@ -2207,6 +2270,8 @@ paths:
       summary: 'What merging one of the signed-in user''s tags into another would
         do, without doing it: what moves (rows already carrying the target gain nothing)
         and the source budgets the target''s own replace'
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Tags
       operationId: previewTagMerge
@@ -2259,10 +2324,11 @@ paths:
       summary: 'Merges one of the signed-in user''s tags into another: its transactions,
         budgets and subscriptions get the target (which keeps its own budget for the
         same dates), then it is deleted'
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Tags
       operationId: mergeTag
-      parameters: []
       responses:
         '201':
           description: 'merged: the target, with its totals this month'
@@ -2318,10 +2384,8 @@ paths:
     get:
       summary: Lists the signed-in user's tags with their totals, most spent first,
         income-only tags last
-      tags:
-      - Tags
-      operationId: listTags
       parameters:
+      - "$ref": "#/components/parameters/AccountId"
       - name: period
         in: query
         required: false
@@ -2329,6 +2393,9 @@ paths:
           "$ref": "#/components/schemas/TagPeriod"
         description: Calendar months the amounts cover, this one included; this month
           when absent
+      tags:
+      - Tags
+      operationId: listTags
       responses:
         '200':
           description: only my tags; with nothing spent or earned, A–Z ignoring case
@@ -2359,10 +2426,11 @@ paths:
                 "$ref": "#/components/schemas/Problem"
     post:
       summary: Creates a tag in the signed-in user's set
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Tags
       operationId: createTag
-      parameters: []
       responses:
         '201':
           description: created, the name trimmed and kept as typed
@@ -2427,10 +2495,8 @@ paths:
       summary: 'Shows one of the signed-in user''s tags in detail: its last 6 months,
         the tags it is often with, its newest transactions, its budgets, how many
         subscriptions carry it'
-      tags:
-      - Tags
-      operationId: showTag
       parameters:
+      - "$ref": "#/components/parameters/AccountId"
       - name: period
         in: query
         required: false
@@ -2438,6 +2504,9 @@ paths:
           "$ref": "#/components/schemas/TagPeriod"
         description: Calendar months Often with covers, this one included; this month
           when absent
+      tags:
+      - Tags
+      operationId: showTag
       responses:
         '200':
           description: the last 6 months oldest first, a month with nothing at zero
@@ -2478,10 +2547,11 @@ paths:
     patch:
       summary: Renames, recolours or regroups one of the signed-in user's tags; only
         the fields sent change
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Tags
       operationId: updateTag
-      parameters: []
       responses:
         '200':
           description: changed, with its totals this month
@@ -2537,6 +2607,8 @@ paths:
     delete:
       summary: Deletes one of the signed-in user's tags; its transactions and subscriptions
         stay, without it
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Tags
       operationId: deleteTag
@@ -2560,6 +2632,8 @@ paths:
     get:
       summary: Lists the months the signed-in user's transactions fall in, and this
         month, newest first
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Transactions
       operationId: listTransactionMonths
@@ -2593,10 +2667,11 @@ paths:
     post:
       summary: Adds tags to some of the signed-in user's transactions, keeping the
         tags they carry
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Transactions
       operationId: addTransactionTags
-      parameters: []
       responses:
         '201':
           description: 'added: each changed row with the tags it got; a row that would
@@ -2644,10 +2719,11 @@ paths:
     post:
       summary: Removes tags from some of the signed-in user's transactions, keeping
         their other tags; Undo of an addition
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Transactions
       operationId: removeTransactionTags
-      parameters: []
       responses:
         '201':
           description: 'removed: each changed row with the tags it lost; nothing is
@@ -2695,10 +2771,8 @@ paths:
     get:
       summary: Lists the signed-in user's transactions for a period, newest first,
         25 a page
-      tags:
-      - Transactions
-      operationId: listTransactions
       parameters:
+      - "$ref": "#/components/parameters/AccountId"
       - name: period
         in: query
         required: false
@@ -2743,6 +2817,9 @@ paths:
         description: From 1; out of range shows the nearest page
         schema:
           type: integer
+      tags:
+      - Transactions
+      operationId: listTransactions
       responses:
         '200':
           description: this month's page, by date then entry, newest first
@@ -2773,10 +2850,11 @@ paths:
                 "$ref": "#/components/schemas/Problem"
     post:
       summary: Records an expense or income in the signed-in user's ledger
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Transactions
       operationId: createTransaction
-      parameters: []
       responses:
         '201':
           description: recorded
@@ -2837,10 +2915,11 @@ paths:
         type: integer
     patch:
       summary: Replaces every field of one of the signed-in user's transactions
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Transactions
       operationId: updateTransaction
-      parameters: []
       responses:
         '200':
           description: saved
@@ -2894,6 +2973,8 @@ paths:
               "$ref": "#/components/schemas/TransactionInput"
     delete:
       summary: Deletes one of the signed-in user's transactions
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Transactions
       operationId: deleteTransaction
@@ -2915,6 +2996,8 @@ paths:
   "/api/users":
     get:
       summary: Lists every user (admin only)
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
       tags:
       - Users
       operationId: listUsers
@@ -2953,6 +3036,15 @@ paths:
 servers:
 - url: "/"
 components:
+  parameters:
+    AccountId:
+      in: header
+      name: X-Account-Id
+      required: true
+      schema:
+        type: integer
+      description: User ID from the session shown in the tab. Missing or different
+        from the cookie owner returns 409 account-changed.
   schemas:
     ImportFile:
       type: object
@@ -3685,6 +3777,8 @@ components:
     Session:
       type: object
       properties:
+        id:
+          type: integer
         email:
           type: string
         admin:
@@ -3696,6 +3790,7 @@ components:
         time_zone:
           "$ref": "#/components/schemas/TimeZone"
       required:
+      - id
       - email
       - admin
       - currency

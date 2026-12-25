@@ -1,11 +1,13 @@
-import createClient from 'openapi-fetch'
+import createClient, { type Middleware } from 'openapi-fetch'
 import type { components, operations, paths } from '@/api/schema'
 
-// OpenAPI describes binary bodies as strings. Fetch sends the bytes unchanged.
-type BinaryRequests<T> = {
-  [K in keyof T]: K extends 'application/gzip'
-    ? ArrayBuffer
-    : BinaryRequests<T[K]>
+// Fetch sends gzip as bytes. The client supplies the account header for every feature.
+type ClientRequests<T> = {
+  [K in keyof T]: K extends 'parameters'
+    ? Omit<T[K], 'header'>
+    : K extends 'application/gzip'
+      ? ArrayBuffer
+      : ClientRequests<T[K]>
 }
 
 export const gzipBody = (body: ArrayBuffer) => ({
@@ -16,10 +18,25 @@ export const gzipBody = (body: ArrayBuffer) => ({
 
 // Same origin everywhere (Vite proxy in dev, Vercel rewrite in prod); absolute so Node's fetch parses it in tests.
 // Default to JSON even without a body (the login-CSRF guard).
-export const api = createClient<BinaryRequests<paths>>({
+export const api = createClient<ClientRequests<paths>>({
   baseUrl: window.location.origin,
   headers: { 'Content-Type': 'application/json' },
 })
+
+// Bind to the committed screen, even if a background session read has already updated the cache.
+export function identifyAccount(id: components['schemas']['Session']['id']) {
+  const account: Middleware = {
+    onRequest({ request }) {
+      request.headers.set('X-Account-Id', String(id))
+    },
+  }
+  api.use(account)
+  return () => {
+    api.eject(account)
+  }
+}
+
+export const accountChanged = 'account-changed'
 
 type Problem = components['schemas']['Problem']
 
@@ -62,6 +79,8 @@ export async function call<T>(
   request: Promise<{ data?: T; error?: Problem; response: Response }>,
 ): Promise<T> {
   const { data, error, response } = await request
+  if (response.status === status.conflict && error?.type === accountChanged)
+    window.dispatchEvent(new Event(accountChanged))
   if (!response.ok)
     throw new ApiError(response.status, error, retryAfterSeconds(response))
   return data as T

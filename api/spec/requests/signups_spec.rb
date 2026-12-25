@@ -65,7 +65,7 @@ RSpec.describe "Signups", type: :request do
           get "/api/session"
 
           expect(response.parsed_body).to eq(
-            "email" => "piotr@example.com", "admin" => false, "currency" => "EUR", "currency_locked" => false, "time_zone" => "Pacific/Auckland"
+            "id" => User.find_by!(email: "piotr@example.com").id, "email" => "piotr@example.com", "admin" => false, "currency" => "EUR", "currency_locked" => false, "time_zone" => "Pacific/Auckland"
           )
         end
       end

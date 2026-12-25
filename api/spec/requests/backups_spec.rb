@@ -37,6 +37,15 @@ RSpec.describe "Backup", type: :request do
         end
       end
 
+      response "409", "the displayed account differs from the cookie owner" do
+        schema "$ref" => "#/components/schemas/Problem"
+        define_method(:"X-Account-Id") { "0" }
+
+        before { sign_in_as create(:user), password: "correct horse battery" }
+
+        run_test! { |response| expect(response.parsed_body["type"]).to eq("account-changed") }
+      end
+
       response "401", "no session" do
         schema "$ref" => "#/components/schemas/Problem"
 

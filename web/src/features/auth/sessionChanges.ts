@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { accountChanged } from '@/api/client'
 import { leaveEndedSession } from '@/features/auth/leaveEndedSession'
 import { sessionQueries } from '@/features/auth/sessionQueries'
 
@@ -21,6 +22,7 @@ export function announceSessionChange(change: 'sign-in' | 'sign-out') {
 
 // The cookie is shared across tabs. Read the actual session even if a message was missed.
 export function useSessionChanges() {
+  const [changed, setChanged] = useState(false)
   const client = useQueryClient()
   const navigate = useNavigate()
   useEffect(() => {
@@ -32,10 +34,22 @@ export function useSessionChanges() {
       if (event.data === 'sign-out') void leaveEndedSession(navigate, client)
       if (event.data === 'sign-in') refresh()
     })
+    const refused = () => {
+      setChanged(true)
+      refresh()
+    }
+    window.addEventListener(accountChanged, refused)
     window.addEventListener('focus', refresh)
     return () => {
       channel?.close()
+      window.removeEventListener(accountChanged, refused)
       window.removeEventListener('focus', refresh)
     }
   }, [client, navigate])
+  return {
+    changed,
+    dismiss: () => {
+      setChanged(false)
+    },
+  }
 }

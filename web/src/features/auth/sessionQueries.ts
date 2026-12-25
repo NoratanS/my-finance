@@ -16,17 +16,17 @@ export const sessionQueries = {
 export function isolateSessions(client: QueryClient) {
   const { queryKey } = sessionQueries.current()
   const sessionHash = hashKey(queryKey)
-  let email: string | undefined
+  let accountId: number | undefined
   client.getQueryCache().subscribe((event) => {
     if (event.query.queryHash !== sessionHash) return
-    if (event.type === 'removed') email = undefined
+    if (event.type === 'removed') accountId = undefined
     if (event.type !== 'updated' || event.action.type !== 'success') return
     const session = client.getQueryData(queryKey)
     if (!session) return
-    if (email && email !== session.email) {
+    if (accountId !== undefined && accountId !== session.id) {
       client.clear()
       client.setQueryData(queryKey, session)
     }
-    email = session.email
+    accountId = session.id
   })
 }

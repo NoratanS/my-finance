@@ -56,6 +56,7 @@ test('saving the password signs you in and opens the dashboard', async () => {
     http.patch('/api/password_reset', async ({ request }) => {
       sent = (await request.json()) as NewPassword
       return HttpResponse.json<Session>({
+        id: 1,
         email: 'marta@example.com',
         admin: false,
         currency: 'PLN',
@@ -315,6 +316,7 @@ test('a reset in a tab that showed another user’s ledger drops their cached da
     resetLink(),
     http.patch('/api/password_reset', () =>
       HttpResponse.json<Session>({
+        id: 1,
         email: 'marta@example.com',
         admin: false,
         currency: 'PLN',

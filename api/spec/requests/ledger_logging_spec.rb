@@ -11,6 +11,46 @@ RSpec.describe "Ledger logging", type: :request do
     Rails.logger.stop_broadcasting_to(capture)
   end
 
+  it "logs the handled domain error class without the private tag in its message" do
+    user = create(:user)
+    create(:tag, user:, name: "privateTag")
+    sign_in_as user, password: "correct horse battery"
+
+    log = capture_log { post "/api/tags", params: { name: "privateTag" }, as: :json }
+
+    expect(log).to include("rescue_from handled TagName::Taken").and not_include("privateTag")
+  end
+
+  it "logs a handled validation error without the invite email" do
+    member = create(:user)
+    sign_in_as create(:user, :admin), password: "correct horse battery"
+
+    log = capture_log { post "/api/invites", params: { email: member.email }, as: :json }
+
+    expect(log).to include("rescue_from handled ActiveRecord::RecordInvalid").and not_include(member.email)
+  end
+
+  it "keeps the message and backtrace of an unhandled exception", :aggregate_failures do
+    sign_in_as create(:user), password: "correct horse battery"
+    allow(Backup).to receive(:new).and_raise("unexpected backup failure")
+
+    # Exercise production exception reporting. Test mode ordinarily reraises before logging.
+    config = Rails.application.env_config.merge("action_dispatch.show_exceptions" => :all)
+    allow(Rails.application).to receive(:env_config).and_return(config)
+    log = capture_log { get "/api/backup", as: :json }
+
+    expect(response).to have_http_status(:internal_server_error)
+    expect(log).to include("RuntimeError (unexpected backup failure)", "backups_controller.rb")
+  end
+
+  it "hides the date a subscription was charged" do
+    sign_in_as create(:user), password: "correct horse battery"
+
+    log = capture_log { post "/api/subscriptions/123/payments", params: { charge_on: "2020-03-19" }, as: :json }
+
+    expect(log).to include('"charge_on" => "[FILTERED]"').and not_include("2020-03-19")
+  end
+
   it "hides search text in the request path and parameters" do
     sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery"
 

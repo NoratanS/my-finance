@@ -6,6 +6,18 @@ require_relative "investment_schemas"
 RSpec.configure do |config|
   config.openapi_root = Rails.root.join("swagger").to_s
 
+  # Every operation except the public links, health probe and session lookup/sign-in verifies the tab.
+  config.define_derived_metadata(:operation) do |metadata|
+    operation = metadata[:operation]
+    next if operation.key?(:parameters)
+
+    path = metadata.dig(:path_item, :template)
+    next if %w[ /api/health /api/signup /api/password_reset ].include?(path)
+    next if path == "/api/session" && operation[:verb] != :delete
+
+    operation[:parameters] = [ { "$ref" => "#/components/parameters/AccountId" } ]
+  end
+
   subscription_input = {
     name: { type: :string },
     price: { type: :integer, description: "Minor units (grosze, cents), above 0" },
@@ -25,11 +37,18 @@ RSpec.configure do |config|
       paths: {},
       servers: [ { url: "/" } ],
       components: {
+        parameters: {
+          AccountId: {
+            in: :header, name: "X-Account-Id", required: true, schema: { type: :integer },
+            description: "User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed."
+          }
+        },
         schemas: {
           **InvestmentSchemas::SCHEMAS,
           Session: {
             type: :object,
             properties: {
+              id: { type: :integer },
               email: { type: :string },
               admin: { type: :boolean },
               currency: { "$ref" => "#/components/schemas/Currency" },
@@ -37,7 +56,7 @@ RSpec.configure do |config|
               currency_locked: { type: :boolean },
               time_zone: { "$ref" => "#/components/schemas/TimeZone" }
             },
-            required: %w[ email admin currency currency_locked time_zone ],
+            required: %w[ id email admin currency currency_locked time_zone ],
             additionalProperties: false
           },
           # The signed-in user's whole ledger in one read; the web builds the downloads from it (GLOSSARY: Backup).

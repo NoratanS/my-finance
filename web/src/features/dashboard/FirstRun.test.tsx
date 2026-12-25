@@ -46,6 +46,7 @@ test('first run’s Add transaction opens the add dialog, and saving the first o
   server.use(
     http.get('/api/session', () =>
       HttpResponse.json<Session>({
+        id: 1,
         email: 'marta@example.com',
         admin: false,
         currency: 'PLN',

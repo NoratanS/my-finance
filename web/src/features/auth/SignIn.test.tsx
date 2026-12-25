@@ -26,6 +26,7 @@ test('signing in opens the dashboard', async () => {
       const body = (await request.json()) as Credentials
       return HttpResponse.json<Session>(
         {
+          id: 1,
           email: body.email,
           admin: false,
           currency: 'PLN',

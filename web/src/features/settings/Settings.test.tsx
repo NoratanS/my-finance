@@ -69,6 +69,7 @@ test('saving another currency changes the ledger’s currency', async () => {
       saved = await request.json()
       server.use(signedInAs({ currency: 'EUR' }))
       return HttpResponse.json<Session>({
+        id: 1,
         email: 'marta@example.com',
         admin: false,
         currency: 'EUR',
@@ -172,6 +173,7 @@ test('saving another time zone changes it, labelled with each zone’s offset', 
       saved = await request.json()
       server.use(signedInAs({ time_zone: 'Pacific/Auckland' }))
       return HttpResponse.json<Session>({
+        id: 1,
         email: 'marta@example.com',
         admin: false,
         currency: 'PLN',
@@ -262,6 +264,7 @@ test('changing the password says the other devices are signed out, and clears th
     http.patch('/api/password', async ({ request }) => {
       sent = await request.json()
       return HttpResponse.json<Session>({
+        id: 1,
         email: 'marta@example.com',
         admin: false,
         currency: 'PLN',

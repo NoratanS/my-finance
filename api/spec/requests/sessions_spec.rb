@@ -19,7 +19,7 @@ RSpec.describe "Session", type: :request do
 
         run_test! do |response|
           expect(response.parsed_body).to eq(
-            "email" => "marta@example.com", "admin" => false, "currency" => "EUR", "currency_locked" => false, "time_zone" => "Pacific/Auckland"
+            "id" => User.sole.id, "email" => "marta@example.com", "admin" => false, "currency" => "EUR", "currency_locked" => false, "time_zone" => "Pacific/Auckland"
           )
         end
       end
@@ -55,7 +55,7 @@ RSpec.describe "Session", type: :request do
         before { create(:user, :admin, email: "marta@example.com", password: "correct horse battery") }
 
         run_test! do |response|
-          expect(response.parsed_body).to eq("email" => "marta@example.com", "admin" => true, "currency" => "PLN", "currency_locked" => false, "time_zone" => "Europe/Warsaw")
+          expect(response.parsed_body).to eq("id" => User.sole.id, "email" => "marta@example.com", "admin" => true, "currency" => "PLN", "currency_locked" => false, "time_zone" => "Europe/Warsaw")
         end
       end
 
@@ -100,8 +100,7 @@ RSpec.describe "Session", type: :request do
 
       response "204", "signed out; the session no longer works" do
         before do
-          create(:user, email: "marta@example.com", password: "correct horse battery")
-          post "/api/session", params: { email: "marta@example.com", password: "correct horse battery" }, as: :json
+          sign_in_as create(:user), password: "correct horse battery"
         end
 
         run_test! do
@@ -250,8 +249,7 @@ RSpec.describe "Session", type: :request do
     end
 
     it "refuses the old cookie after sign out" do
-      create(:user, email: "jan@example.com", password: "correct horse battery")
-      post "/api/session", params: { email: "jan@example.com", password: "correct horse battery" }, as: :json
+      sign_in_as create(:user), password: "correct horse battery"
       old_cookie = cookies[:session_id]
 
       delete "/api/session"

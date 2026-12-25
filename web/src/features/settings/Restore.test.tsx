@@ -143,6 +143,7 @@ test('first run previews locally, sends one raw gzip on confirmation and refresh
   expect(uploads).toHaveLength(1)
   const [request] = uploads
   expect(request?.headers.get('Content-Type')).toBe('application/gzip')
+  expect(request?.headers.get('X-Account-Id')).toBe('1')
   const json = await new Response(
     request?.body?.pipeThrough(new DecompressionStream('gzip')),
   ).text()

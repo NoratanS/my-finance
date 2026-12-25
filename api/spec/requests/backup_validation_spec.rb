@@ -7,6 +7,8 @@ RSpec.describe "Backup validation", type: :request do
     "trailing bytes" => [ 400, -> { Zlib.gzip("{}") + "x" } ],
     "trailing whitespace" => [ 400, -> { Zlib.gzip("{}") + " " } ],
     "a second gzip member" => [ 400, -> { Zlib.gzip("{}") * 2 } ],
+    "a 300-digit number after an escaped quote" => [ 400, -> { Zlib.gzip([ 'a"b', 10**299 ].to_json) } ],
+    "over a million containers" => [ 400, -> { Zlib.gzip("[" + "{},[]," * 500_000 + "0]") } ],
     "non-JSON" => [ 400, -> { Zlib.gzip("no") } ],
     "duplicate keys" => [ 400, -> { Zlib.gzip('{"a":1,"a":2}') } ],
     "invalid UTF-8" => [ 400, -> { Zlib.gzip("\xff".b) } ],
@@ -179,6 +181,26 @@ RSpec.describe "Backup validation", type: :request do
     upload(Zlib.gzip(file.to_json))
 
     expect([ response.status, user.holdings.pick(:paid_in, :paid_in_since) ]).to eq([ 201, [ 1, nil ] ])
+  end
+
+  it "ignores long runs inside strings, including after escaped quotes and backslashes" do
+    signed_in_user
+    file = sample
+    file["account"]["email"] = 'a\"' + "9" * 300 + "@example.com"
+
+    upload(Zlib.gzip(file.to_json))
+
+    expect(response).to have_http_status(:created)
+  end
+
+  it "leaves long quoted digits in notes to field validation" do
+    signed_in_user
+    file = sample
+    file["subscriptions"].first["notes"] = "1" * 300
+
+    upload(Zlib.gzip(file.to_json))
+
+    expect(response.parsed_body).to include("status" => 422, "errors" => { "subscriptions[0].notes" => [ "Maximum 200 characters" ] })
   end
 
   it "rejects over 50,000 transactions before validating individual rows" do

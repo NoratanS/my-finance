@@ -1,5 +1,6 @@
 class SessionsController < ApplicationController
   allow_unauthenticated_access only: :create
+  skip_before_action :require_matching_account, only: :show
   limit_attempts only: :create
 
   def show

@@ -65,6 +65,7 @@ test('creating the account signs you in and opens the dashboard', async () => {
       sent = (await request.json()) as NewAccount
       return HttpResponse.json<Session>(
         {
+          id: 1,
           email: 'piotr@example.com',
           admin: false,
           currency: 'EUR',
@@ -109,6 +110,7 @@ test('signing up sends the browser’s time zone, with no field for it', async (
       sent = (await request.json()) as NewAccount
       return HttpResponse.json<Session>(
         {
+          id: 1,
           email: 'piotr@example.com',
           admin: false,
           currency: 'PLN',

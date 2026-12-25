@@ -953,6 +953,7 @@ export interface components {
             holdings: components["schemas"]["Holding"][];
         };
         Session: {
+            id: number;
             email: string;
             admin: boolean;
             currency: components["schemas"]["Currency"];
@@ -1470,7 +1471,10 @@ export interface components {
         };
     };
     responses: never;
-    parameters: never;
+    parameters: {
+        /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+        AccountId: number;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
@@ -1480,7 +1484,10 @@ export interface operations {
     deleteAccount: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -1542,7 +1549,10 @@ export interface operations {
     updateAccount: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -1600,7 +1610,10 @@ export interface operations {
     showBackup: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -1626,6 +1639,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description the displayed account differs from the cookie owner */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     listBudgets: {
@@ -1634,7 +1657,10 @@ export interface operations {
                 /** @description Against today in the user's time zone; active when absent */
                 timing?: components["schemas"]["BudgetTiming"];
             };
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -1675,7 +1701,10 @@ export interface operations {
     createBudget: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -1730,7 +1759,10 @@ export interface operations {
     deleteBudget: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path: {
                 id: number;
             };
@@ -1768,7 +1800,10 @@ export interface operations {
     updateBudget: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path: {
                 id: number;
             };
@@ -1838,7 +1873,10 @@ export interface operations {
                 /** @description The month the figures cover, as YYYY-MM: the client sends this month in the user's time zone */
                 month: string;
             };
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -1902,7 +1940,10 @@ export interface operations {
     createHolding: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path: {
                 investment_account_id: number;
             };
@@ -1969,7 +2010,10 @@ export interface operations {
     deleteHolding: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path: {
                 id: number;
             };
@@ -2007,7 +2051,10 @@ export interface operations {
     updateHolding: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path: {
                 id: number;
             };
@@ -2074,7 +2121,10 @@ export interface operations {
     createImportDraft: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path: {
                 investment_account_id: number;
             };
@@ -2200,7 +2250,10 @@ export interface operations {
                 /** @description Only with interval=month, else a 400: adds the three months after this one, each series at the rounded average of the full months before this one (up to three, none before the first transaction); totals stay the range's */
                 forecast?: "true";
             };
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -2251,7 +2304,10 @@ export interface operations {
     createInvestmentAccount: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -2306,7 +2362,10 @@ export interface operations {
     getInvestmentAccount: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path: {
                 id: number;
             };
@@ -2349,7 +2408,10 @@ export interface operations {
     deleteInvestmentAccount: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path: {
                 id: number;
             };
@@ -2387,7 +2449,10 @@ export interface operations {
     updateInvestmentAccount: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path: {
                 id: number;
             };
@@ -2454,7 +2519,10 @@ export interface operations {
     listInvestments: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -2485,7 +2553,10 @@ export interface operations {
     listInvites: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -2526,7 +2597,10 @@ export interface operations {
     createInvite: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -2583,7 +2657,10 @@ export interface operations {
     deleteInvite: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path: {
                 id: number;
             };
@@ -2724,7 +2801,10 @@ export interface operations {
     updatePassword: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -2794,7 +2874,10 @@ export interface operations {
     createResetLink: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path: {
                 user_id: number;
             };
@@ -2837,7 +2920,10 @@ export interface operations {
     restoreBackup: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -2934,7 +3020,10 @@ export interface operations {
     listSavedInsights: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -2965,7 +3054,10 @@ export interface operations {
     createSavedInsight: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -3030,7 +3122,10 @@ export interface operations {
     deleteSavedInsight: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path: {
                 id: number;
             };
@@ -3068,7 +3163,10 @@ export interface operations {
     updateSavedInsight: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path: {
                 id: number;
             };
@@ -3226,7 +3324,10 @@ export interface operations {
     deleteSession: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -3358,7 +3459,10 @@ export interface operations {
     createSubscriptionPayment: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path: {
                 subscription_id: number;
             };
@@ -3435,7 +3539,10 @@ export interface operations {
     deleteSubscriptionPayment: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path: {
                 /** @description The transaction Mark as paid recorded */
                 id: number;
@@ -3479,7 +3586,10 @@ export interface operations {
     listSubscriptions: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -3510,7 +3620,10 @@ export interface operations {
     createSubscription: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -3575,7 +3688,10 @@ export interface operations {
     deleteSubscription: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path: {
                 id: number;
             };
@@ -3613,7 +3729,10 @@ export interface operations {
     updateSubscription: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path: {
                 id: number;
             };
@@ -3690,7 +3809,10 @@ export interface operations {
     createTagGroup: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -3745,7 +3867,10 @@ export interface operations {
     deleteTagGroup: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path: {
                 id: number;
             };
@@ -3783,7 +3908,10 @@ export interface operations {
     renameTagGroup: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path: {
                 id: number;
             };
@@ -3853,7 +3981,10 @@ export interface operations {
                 /** @description The tag kept */
                 into?: number;
             };
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path: {
                 /** @description The tag merged away */
                 tag_id: number;
@@ -3907,7 +4038,10 @@ export interface operations {
     mergeTag: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path: {
                 /** @description The tag merged away */
                 tag_id: number;
@@ -3978,7 +4112,10 @@ export interface operations {
                 /** @description Calendar months the amounts cover, this one included; this month when absent */
                 period?: components["schemas"]["TagPeriod"];
             };
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -4019,7 +4156,10 @@ export interface operations {
     createTag: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -4087,7 +4227,10 @@ export interface operations {
                 /** @description Calendar months Often with covers, this one included; this month when absent */
                 period?: components["schemas"]["TagPeriod"];
             };
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path: {
                 id: number;
             };
@@ -4140,7 +4283,10 @@ export interface operations {
     deleteTag: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path: {
                 id: number;
             };
@@ -4178,7 +4324,10 @@ export interface operations {
     updateTag: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path: {
                 id: number;
             };
@@ -4245,7 +4394,10 @@ export interface operations {
     listTransactionMonths: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -4276,7 +4428,10 @@ export interface operations {
     addTransactionTags: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -4331,7 +4486,10 @@ export interface operations {
     removeTransactionTags: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -4399,7 +4557,10 @@ export interface operations {
                 /** @description From 1; out of range shows the nearest page */
                 page?: number;
             };
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -4440,7 +4601,10 @@ export interface operations {
     createTransaction: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -4505,7 +4669,10 @@ export interface operations {
     deleteTransaction: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path: {
                 id: number;
             };
@@ -4543,7 +4710,10 @@ export interface operations {
     updateTransaction: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path: {
                 id: number;
             };
@@ -4610,7 +4780,10 @@ export interface operations {
     listUsers: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };

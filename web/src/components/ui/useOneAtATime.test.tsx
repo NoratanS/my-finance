@@ -58,6 +58,7 @@ async function expectSentOnce(calls: { count: number }) {
 }
 
 const marta: Session = {
+  id: 1,
   email: 'marta@example.com',
   admin: false,
   currency: 'PLN',

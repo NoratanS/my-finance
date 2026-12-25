@@ -30,7 +30,7 @@ RSpec.describe "Account", type: :request do
           get "/api/session"
 
           expect([ changed, response.parsed_body ]).to all(
-            eq("email" => "marta@example.com", "admin" => false, "currency" => "EUR", "currency_locked" => false, "time_zone" => "Europe/Warsaw")
+            eq("id" => User.sole.id, "email" => "marta@example.com", "admin" => false, "currency" => "EUR", "currency_locked" => false, "time_zone" => "Europe/Warsaw")
           )
         end
       end

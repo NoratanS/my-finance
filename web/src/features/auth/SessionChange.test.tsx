@@ -4,7 +4,12 @@ import { expect, onTestFinished, test, vi } from 'vitest'
 import { sessionQueries } from '@/features/auth/sessionQueries'
 import { renderApp } from '@/test/renderApp'
 import { server } from '@/test/server'
-import { type Session, signedInAs, signedOut } from '@/test/sessionHandlers'
+import {
+  type Problem,
+  type Session,
+  signedInAs,
+  signedOut,
+} from '@/test/sessionHandlers'
 import { tagsListed } from '@/test/tagHandlers'
 import { row, transactionPage } from '@/test/transactionHandlers'
 
@@ -40,6 +45,7 @@ async function openDraft() {
 
 const otherUser = () =>
   signedInAs({
+    id: 2,
     email: 'piotr@example.com',
     currency_locked: true,
     currency: 'EUR',
@@ -121,6 +127,7 @@ test('signing in and out notifies other tabs without sharing the account', async
     http.post('/api/session', () =>
       HttpResponse.json<Session>(
         {
+          id: 1,
           email: 'marta@example.com',
           admin: false,
           currency: 'PLN',
@@ -185,4 +192,88 @@ test('a session refresh for the same account keeps the open draft', async () => 
   expect(within(dialog).getByLabelText(/Description/)).toHaveValue(
     'Private draft',
   )
+})
+
+test('a refused draft reloads the actual account without replaying the save', async () => {
+  const { user } = await openDraft()
+  const accounts: (string | null)[] = []
+  server.use(
+    otherUser(),
+    http.post('/api/transactions', ({ request }) => {
+      accounts.push(request.headers.get('X-Account-Id'))
+      return HttpResponse.json<Problem>(
+        { type: 'account-changed', title: 'Account changed', status: 409 },
+        { status: 409 },
+      )
+    }),
+    http.get('/api/transactions', () =>
+      HttpResponse.json(transactionPage([row(2, 'Piotr’s train')])),
+    ),
+  )
+  const dialog = within(screen.getByRole('dialog', { name: 'Add transaction' }))
+  await user.type(dialog.getByLabelText('Amount'), '12')
+  await user.click(dialog.getByRole('button', { name: 'Save transaction' }))
+
+  await expectFreshScreen()
+  expect(await screen.findByText(/Nothing was saved/)).toBeVisible()
+  expect(accounts).toEqual(['1'])
+})
+
+test('a refused download checks the session and never retries against the new ledger', async () => {
+  const accounts: (string | null)[] = []
+  server.use(
+    signedInAs(),
+    http.get('/api/backup', ({ request }) => {
+      accounts.push(request.headers.get('X-Account-Id'))
+      server.use(otherUser())
+      return HttpResponse.json<Problem>(
+        { type: 'account-changed', title: 'Account changed', status: 409 },
+        { status: 409 },
+      )
+    }),
+  )
+  const { user } = renderApp('/settings', { retries: true })
+
+  await user.click(await screen.findByRole('button', { name: 'Download CSV' }))
+
+  await expectFreshScreen()
+  expect(await screen.findByText(/Nothing was saved/)).toBeVisible()
+  expect(accounts).toEqual(['1'])
+})
+
+test('a late settings save cannot bring back the previous account', async () => {
+  let finish: () => void = () => undefined
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  server.use(
+    signedInAs(),
+    http.patch('/api/account', async () => {
+      await pending
+      return HttpResponse.json<Session>({
+        id: 1,
+        email: 'marta@example.com',
+        admin: false,
+        currency: 'EUR',
+        currency_locked: false,
+        time_zone: 'Europe/Warsaw',
+      })
+    }),
+  )
+  const { user, queryClient } = renderApp('/settings')
+  const form = within(await screen.findByRole('form', { name: 'Currency' }))
+  await user.selectOptions(form.getByLabelText('Currency'), 'EUR · Euro')
+  await user.click(form.getByRole('button', { name: 'Save' }))
+  const [save] = queryClient.getMutationCache().getAll()
+  server.use(otherUser())
+  await queryClient.refetchQueries(sessionQueries.current())
+  await expectFreshScreen()
+
+  finish()
+  await waitFor(() => {
+    expect(save?.state.status).toBe('success')
+  })
+  expect(
+    queryClient.getQueryData(sessionQueries.current().queryKey)?.email,
+  ).toBe('piotr@example.com')
 })

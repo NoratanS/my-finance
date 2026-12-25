@@ -7,6 +7,7 @@ export type Problem = components['schemas']['Problem']
 export const signedInAs = (session: Partial<Session> = {}) =>
   http.get('/api/session', () =>
     HttpResponse.json<Session>({
+      id: 1,
       email: 'marta@example.com',
       admin: false,
       currency: 'PLN',

@@ -32,6 +32,7 @@ class Backup::Reader
     def parse
       json = inflate.force_encoding(Encoding::UTF_8)
       raise Malformed.new("file", "Expected UTF-8") unless json.valid_encoding?
+      Backup::JsonLimits.new.check!(json)
 
       # The parser does not count an innermost empty array or object. Bound those to 16 too.
       JSON.parse(json, max_nesting: 15, allow_duplicate_key: false, allow_comments: false, allow_invalid_escape: false)
