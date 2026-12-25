@@ -29,7 +29,7 @@ type View = 'chart' | 'table'
 
 // The boards' Insights card: 24 px corners, padded 24/32 from a tablet up and 20 on a phone.
 export const insightCardClass =
-  'flex flex-col rounded-3xl bg-surface p-[20px] md:px-8 md:py-6'
+  'flex flex-col rounded-3xl bg-surface p-[20px] wrap-anywhere md:px-8 md:py-6'
 
 // The answer to the last run plan, worded from the answer's own plan, so a result kept while the next one runs keeps its words.
 export function ResultCard({

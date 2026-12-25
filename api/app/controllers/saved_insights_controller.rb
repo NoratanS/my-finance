@@ -30,14 +30,14 @@ class SavedInsightsController < ApplicationController
       when %w[ pinned ] then saved.pin!(expect_pinned)
       when %w[ name ] then saved.rename!(expect_name)
       when %w[ query ] then saved.replan!(expect_plan)
-      when %w[ name query ] then saved.replan!(expect_plan, name: expect_name)
+      when %w[ expected_name name query ] then saved.replan!(expect_plan, name: expect_name, expected_name: expect_name(:expected_name))
       else raise ActionController::ParameterMissing, :saved_insight
       end
     end
 
     # Any string, so a blank one is the name's own 422 rather than a missing field.
-    def expect_name
-      sent(:name).tap { raise ActionController::ParameterMissing, :name unless it.is_a?(String) }
+    def expect_name(field = :name)
+      sent(field).tap { raise ActionController::ParameterMissing, field unless it.is_a?(String) }
     end
 
     # The plan as JSON (numbers, booleans, null), read through Insight's own checks, so it is refused as GET /api/insight refuses it.

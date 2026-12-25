@@ -1,4 +1,4 @@
-import type { QueryClient } from '@tanstack/react-query'
+import type { QueryClient, QueryState } from '@tanstack/react-query'
 import type { components } from '@/api/schema'
 import {
   planSearch,
@@ -8,7 +8,18 @@ import { insightQueries } from '@/features/insights/insightQueries'
 
 export type Saved = components['schemas']['SavedInsight']
 export type Entry = { name: string; insight: components['schemas']['Insight'] }
-export type Results = Map<string, Entry['insight']>
+export type Results = Map<string, QueryState<Entry['insight']>>
+
+// Refetch, invalidation and eviction all replace the state we kept with an answer.
+export function stillCurrent(client: QueryClient, results: Results) {
+  return [...results.values()].every(
+    (state) =>
+      state.data &&
+      !state.isInvalidated &&
+      client.getQueryState(insightQueries.result(state.data.plan).queryKey) ===
+        state,
+  )
+}
 
 export function reportPlans(rows: Saved[], range?: InsightPlan['range']) {
   return rows.map(({ name, query }) => {
@@ -35,13 +46,15 @@ export async function reportResults(
     for (const [key, plan] of work) {
       if (!active()) return
       try {
-        const result = await client.query({
-          ...insightQueries.result(plan),
+        const options = insightQueries.result(plan)
+        await client.query({
+          ...options,
           staleTime: 0,
           retry: false,
           networkMode: 'always',
         })
-        results.set(key, result)
+        const state = client.getQueryState(options.queryKey)
+        if (state?.data) results.set(key, state)
       } catch {
         // Missing answers are offered for retry together, in saved order.
       }

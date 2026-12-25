@@ -773,3 +773,35 @@ test('a saved plan that changed since it was cached, as after a merge, shows in 
     expect(router.state.location.search).toBe('?tag_ids=7')
   })
 })
+
+test('a saved plan keeps its filter and split even when the tag list knows neither', async () => {
+  const savedList = savedInsightsServer([
+    savedInsight(5, 'Food by Shops', { query: foodByShops }),
+  ])
+  const runs = insightAnswered((plan) => ({
+    total: plan.tag_ids.includes(food.id) ? 1000 : 25000,
+    transaction_count: 1,
+  }))
+  server.use(signedInAs(), tagsListed([]), runs.handler, ...savedList.handlers)
+
+  const { user } = renderApp('/insights?saved=5')
+
+  await screen.findByText('10,00')
+  expect(runs.asked).toEqual([foodByShops])
+  const result = screen.getByRole('region', { name: 'Result' })
+  expect(result).toHaveTextContent('10,00 PLN')
+  expect(result).toHaveTextContent('Everything tagged Tag #7 in this range')
+  expect(result).toHaveTextContent('Tag #7 by Group #2')
+  const plan = within(screen.getByRole('region', { name: 'Plan' }))
+  expect(plan.queryByRole('button', { name: 'Run' })).toBeNull()
+
+  server.use(tagsListed([food], {}, [shops]))
+  await user.click(plan.getByRole('button', { name: 'Try again' }))
+  expect(
+    await screen.findByRole('button', { name: 'Remove tag Food' }),
+  ).toBeVisible()
+  expect(result).toHaveTextContent('Food by Shops')
+  expect(within(await saveForm()).getByRole('textbox')).toHaveValue(
+    'Food by Shops',
+  )
+})

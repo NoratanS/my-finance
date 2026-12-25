@@ -704,14 +704,15 @@ RSpec.configure do |config|
             required: %w[ name query ]
           },
           SavedInsightUpdate: {
-            description: "Send pinned alone, name alone to rename, or query to fix a plan. A fix may suggest a name, used only if valid and free.",
+            description: "Send pinned alone, name alone to rename, or query to fix a plan. A suggested name must be valid and free, and expected_name must still match the saved name.",
             oneOf: [
               { type: :object, properties: { pinned: { type: :boolean } }, required: %w[ pinned ], additionalProperties: false },
               { type: :object, properties: { name: { type: :string } }, required: %w[ name ], additionalProperties: false },
+              { type: :object, properties: { query: { "$ref" => "#/components/schemas/InsightPlan" } }, required: %w[ query ], additionalProperties: false },
               {
                 type: :object,
-                properties: { query: { "$ref" => "#/components/schemas/InsightPlan" }, name: { type: :string } },
-                required: %w[ query ],
+                properties: { query: { "$ref" => "#/components/schemas/InsightPlan" }, name: { type: :string }, expected_name: { type: :string } },
+                required: %w[ query name expected_name ],
                 additionalProperties: false
               }
             ]

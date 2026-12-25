@@ -105,6 +105,7 @@ export function BrokenPlanAlert({
           query: next,
           ...(saved.name ===
             suggestedName(formerTitle(saved, broken, tags, groups)) && {
+            expected_name: saved.name,
             name: suggestedName(insightTitle(next, tags, groups)),
           }),
         },

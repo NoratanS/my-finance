@@ -7,7 +7,11 @@ import { sectionTitleClass } from '@/components/ui/textStyles'
 import { floatingClass } from '@/components/ui/floatingStyles'
 import { TagCard } from '@/features/tags/TagCard'
 import { periodPhrase, type TagPeriod } from '@/features/tags/tagPeriods'
-import { useMoveTag } from '@/features/tags/useMoveTag'
+import {
+  type TagMove,
+  useMoveTag,
+  useTagMoves,
+} from '@/features/tags/useMoveTag'
 import { countOf } from '@/lib/countOf'
 import { formatAmount } from '@/lib/money'
 import { matchesSearch } from '@/lib/search'
@@ -40,14 +44,9 @@ export function TagSections({
   onDelete: (group: TagGroupSummary) => void
 }) {
   const searching = search.trim() !== ''
-  const known = new Set(groups.map((group) => group.id))
-  const { move, moving, failed } = useMoveTag()
   const [dragged, setDragged] = useState<Tag>()
-  // A tag dropped on a section shows there while the move saves.
-  const groupOf = (tag: Tag) => {
-    const groupId = moving.has(tag.id) ? moving.get(tag.id) : tag.group_id
-    return groupId != null && known.has(groupId) ? groupId : null
-  }
+  const move = useMoveTag(dragged)
+  const { groupOf, failureOf } = useTagMoves(groups)
   // In the API's order: most spent first, income-only tags last.
   const tagsIn = (groupId: number | null) =>
     tags.filter((tag) => groupOf(tag) === groupId)
@@ -95,7 +94,7 @@ export function TagSections({
       onDrop={
         dragged && groupOf(dragged) !== (group?.id ?? null)
           ? () => {
-              move({ tag: dragged, group })
+              move(group)
               setDragged(undefined)
             }
           : undefined
@@ -130,18 +129,28 @@ export function TagSections({
   ))
   return (
     <>
-      {failed.map((each) => (
-        <RetryAlert
-          key={each.tag.id}
-          onRetry={() => {
-            move(each)
-          }}
-        >
-          Couldn’t move {each.tag.name} to {each.group?.name ?? 'No group'}.
-        </RetryAlert>
-      ))}
+      {tags.map((tag) => {
+        const failure = failureOf(tag)
+        return (
+          failure &&
+          tag.id !== selectedId && <RetryMove key={tag.id} {...failure} />
+        )
+      })}
       {cards}
     </>
+  )
+}
+
+function RetryMove({ tag, group }: TagMove) {
+  const move = useMoveTag(tag)
+  return (
+    <RetryAlert
+      onRetry={() => {
+        move(group)
+      }}
+    >
+      Couldn’t move {tag.name} to {group?.name ?? 'No group'}.
+    </RetryAlert>
   )
 }
 

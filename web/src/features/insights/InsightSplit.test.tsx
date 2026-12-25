@@ -373,7 +373,7 @@ test('a grouped chart shows a column’s value on focus, stepping with the arrow
   await resultHeading('Spend by Shops, monthly')
   const chart = within(result()).getByRole('img', { name: /^Monthly spend/ })
   // The value shown over the column in focus or under the pointer.
-  const tip = () => within(chart).queryByText(/ · .+: \d+$/)
+  const tip = () => within(chart).queryByText(/ · /)?.closest('p') ?? null
 
   expect(tip()).toBeNull()
   chart.focus()
@@ -487,4 +487,34 @@ test('All tags splits by every tag with nothing to pick, the untagged last, and 
   expect(result).toHaveTextContent(
     '1 transaction here carries two or more tags, so it counts in each of those rows and the rows add up to more than the total.',
   )
+})
+
+test('a full-length legend name wraps and cannot truncate the keyboard amount', async () => {
+  const long = tag(9, 'W'.repeat(40))
+  server.use(
+    signedInAs(),
+    tagsListed([long]),
+    insightAnswered(() => ({
+      transaction_count: 1,
+      total: 123400,
+      periods: monthPeriods('2026-08', 2),
+      series: [seriesOf(chip(long), 123400, [0, 123400])],
+    })).handler,
+  )
+  const { user } = renderApp('/insights?split=all_tags&interval=month')
+  const chart = await screen.findByRole('img', { name: /^Monthly spend/ })
+
+  chart.focus()
+  await user.keyboard('{ArrowRight}')
+
+  expect(
+    within(chart)
+      .getByText(long.name, { selector: 'li' })
+      .closest('.wrap-anywhere'),
+  ).toBeInTheDocument()
+  const amount = within(chart).getByText(': 1 234')
+  const tip = amount.closest('p')
+  expect(tip).toHaveTextContent(`Sep 2026 · ${long.name}: 1 234`)
+  expect(tip).not.toHaveClass('truncate')
+  expect(amount).toHaveClass('shrink-0')
 })

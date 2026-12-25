@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { afterEach, onTestFinished, expect, test, vi } from 'vitest'
 import type { components } from '@/api/schema'
 import { defaultPlan } from '@/features/insights/insightAddress'
+import { insightQueries } from '@/features/insights/insightQueries'
 import {
   askedPlan,
   insightAnswered,
@@ -30,12 +31,12 @@ async function openReport(...rows: components['schemas']['SavedInsight'][]) {
     savedInsightsListed(rows),
     insightAnswered().handler,
   )
-  const { user } = renderApp('/insights')
+  const { user, queryClient } = renderApp('/insights')
   await screen.findByRole('form', { name: 'Save this insight' })
   await user.click(screen.getByRole('button', { name: 'Download report' }))
   const dialog = within(screen.getByRole('dialog', { name: 'Download report' }))
   const button = (name: string) => dialog.getByRole('button', { name })
-  return { user, dialog, button }
+  return { user, dialog, button, queryClient }
 }
 
 afterEach(() => {
@@ -192,3 +193,47 @@ test('Cancel stops a four-plan queue after at most three simultaneous requests',
   expect(asked).toHaveLength(3)
   expect(files).toHaveLength(0)
 })
+
+test.each(['refresh', 'midnight'])(
+  'retry reloads earlier successes after a ledger %s',
+  async (change) => {
+    vi.setSystemTime(new Date('2026-10-10T21:59:00Z'))
+    const { user, dialog, button, queryClient } = await openReport(
+      spend,
+      income,
+    )
+    const files = downloads()
+    server.use(
+      http.get('/api/insight', ({ request }) => {
+        const plan = askedPlan(request.url)
+        return plan.metric === 'income'
+          ? new HttpResponse(null, { status: 500 })
+          : HttpResponse.json(
+              insightOf(plan, { total: 1000, transaction_count: 1 }),
+            )
+      }),
+    )
+    await user.click(button('Select all'))
+    await user.click(button('Download PDF'))
+    expect(await dialog.findByRole('alert')).toHaveTextContent('Pay')
+
+    if (change === 'refresh') {
+      server.use(
+        insightAnswered(() => ({ total: 2000, transaction_count: 1 })).handler,
+      )
+      await queryClient.refetchQueries(insightQueries.result(defaultPlan))
+      await screen.findByText('20,00')
+    } else vi.setSystemTime(new Date('2026-10-10T22:01:00Z'))
+
+    const runs = insightAnswered(() => ({ total: 2000, transaction_count: 1 }))
+    server.use(runs.handler)
+    await user.click(button('Retry'))
+    await waitFor(() => {
+      expect(files).toHaveLength(1)
+    })
+    expect(runs.asked).toHaveLength(2)
+    expect(runs.asked).toEqual(
+      expect.arrayContaining([spend.query, income.query]),
+    )
+  },
+)

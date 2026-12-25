@@ -122,7 +122,12 @@ export function savedInsightsServer(initial: SavedInsight[] = []) {
           ...found.row,
           query: body.query,
           broken: null,
-          name: body.name && !taken(body.name, id) ? body.name : found.row.name,
+          name:
+            'expected_name' in body &&
+            body.expected_name === found.row.name &&
+            !taken(body.name, id)
+              ? body.name
+              : found.row.name,
         }
       } else {
         const existing = taken(body.name, id)

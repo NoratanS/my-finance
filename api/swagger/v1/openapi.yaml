@@ -5088,7 +5088,8 @@ components:
       - query
     SavedInsightUpdate:
       description: Send pinned alone, name alone to rename, or query to fix a plan.
-        A fix may suggest a name, used only if valid and free.
+        A suggested name must be valid and free, and expected_name must still match
+        the saved name.
       oneOf:
       - type: object
         properties:
@@ -5108,10 +5109,21 @@ components:
         properties:
           query:
             "$ref": "#/components/schemas/InsightPlan"
+        required:
+        - query
+        additionalProperties: false
+      - type: object
+        properties:
+          query:
+            "$ref": "#/components/schemas/InsightPlan"
           name:
+            type: string
+          expected_name:
             type: string
         required:
         - query
+        - name
+        - expected_name
         additionalProperties: false
     SavedInsightList:
       type: object

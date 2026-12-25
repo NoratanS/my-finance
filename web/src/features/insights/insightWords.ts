@@ -69,24 +69,22 @@ const metricLabel = (metric: Metric) =>
 export const rangeLabel = (range: Range) =>
   insightRanges.find((each) => each.range === range)?.label ?? range
 
-// The filter tags' names A–Z, as their chips list them; a tag not in the list is left out.
-const tagNames = (plan: Plan, tags: readonly NamedTag[]) =>
-  aToZ(tags.filter((tag) => plan.tag_ids.includes(tag.id))).map(
-    (tag) => tag.name,
-  )
+// A saved plan can arrive before its tags. Keep the filter visible until its names load.
+const namedTag = (id: number, tags: readonly NamedTag[]) =>
+  tags.find((tag) => tag.id === id) ?? { id, name: `Tag #${String(id)}` }
 
-// The split's group name as the user typed it; none without a group split, or once the group is gone.
+const tagNames = (plan: Plan, tags: readonly NamedTag[]) =>
+  aToZ(plan.tag_ids.map((id) => namedTag(id, tags))).map((tag) => tag.name)
+
 export const splitGroupName = (plan: Plan, groups: readonly NamedTag[]) =>
-  plan.split === 'group'
-    ? groups.find((group) => group.id === plan.group_id)?.name
+  plan.split === 'group' && plan.group_id !== null
+    ? (groups.find((group) => group.id === plan.group_id)?.name ??
+      `Group #${String(plan.group_id)}`)
     : undefined
 
-// The picked split tags' names, in the order picked; a tag not in the list is left out.
 const pickedNames = (plan: Plan, tags: readonly NamedTag[]) =>
   plan.split === 'tags'
-    ? plan.split_tag_ids.flatMap(
-        (id) => tags.find((tag) => tag.id === id)?.name ?? [],
-      )
+    ? plan.split_tag_ids.map((id) => namedTag(id, tags).name)
     : []
 
 // What the split adds to a title: " by Shops", " by tag", ": Lidl vs Biedronka", or nothing.

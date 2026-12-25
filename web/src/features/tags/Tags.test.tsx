@@ -1911,3 +1911,52 @@ test('a drag while searching brings back the groups the search hides', async () 
 
   expect(dragged.over(section('Shops'))).toBe(true)
 })
+
+test('a Group choice queues behind a drag of the same tag and wins in both views', async () => {
+  const groups = [tagGroup(4, 'Shops'), tagGroup(5, 'Travel')]
+  const moves: (number | null)[] = []
+  let resolve = () => {}
+  const promise = new Promise<void>((release) => {
+    resolve = release
+  })
+  onTestFinished(() => {
+    resolve()
+  })
+  server.use(
+    signedInAs(),
+    tagsListed([lidl], {}, groups),
+    tagDetailShown(),
+    http.patch('/api/tags/:id', async ({ request }) => {
+      const { group_id = null } =
+        (await request.json()) as RequestBody<'updateTag'>
+      moves.push(group_id)
+      if (group_id === 4) await promise
+      const moved = { ...lidl, group_id }
+      server.use(tagsListed([moved], {}, groups))
+      return HttpResponse.json<Tag>(moved)
+    }),
+  )
+  const { user, queryClient } = renderApp('/tags?tag=7')
+  const group = await within(await detailsOf('Lidl')).findByLabelText('Group')
+
+  drag(/^Lidl/).drop(section('Shops'))
+  await waitFor(() => {
+    expect(moves).toEqual([4])
+  })
+  expect(group).toHaveDisplayValue('Shops')
+  await user.selectOptions(group, 'Travel')
+  expect(moves).toEqual([4])
+  expect(group).toHaveDisplayValue('Travel')
+  expect(
+    within(section('Travel')).getByRole('link', { name: /^Lidl/ }),
+  ).toBeInTheDocument()
+  resolve()
+  await waitFor(() => {
+    expect(queryClient.isMutating()).toBe(0)
+  })
+  expect(moves).toEqual([4, 5])
+  expect(group).toHaveDisplayValue('Travel')
+  expect(
+    within(section('Travel')).getByRole('link', { name: /^Lidl/ }),
+  ).toBeInTheDocument()
+})

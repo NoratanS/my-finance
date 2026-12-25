@@ -1375,14 +1375,17 @@ export interface components {
             name: string;
             query: components["schemas"]["InsightPlan"];
         };
-        /** @description Send pinned alone, name alone to rename, or query to fix a plan. A fix may suggest a name, used only if valid and free. */
+        /** @description Send pinned alone, name alone to rename, or query to fix a plan. A suggested name must be valid and free, and expected_name must still match the saved name. */
         SavedInsightUpdate: {
             pinned: boolean;
         } | {
             name: string;
         } | {
             query: components["schemas"]["InsightPlan"];
-            name?: string;
+        } | {
+            query: components["schemas"]["InsightPlan"];
+            name: string;
+            expected_name: string;
         };
         SavedInsightList: {
             data: components["schemas"]["SavedInsight"][];

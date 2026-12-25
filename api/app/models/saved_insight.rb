@@ -57,14 +57,12 @@ class SavedInsight < ApplicationRecord
     refused(:name, taken_message)
   end
 
-  # A fix for a broken plan (grilling 64): checked and held as on create; it runs again, so it is no longer broken. A name
-  # sent with it (the fixed plan's title, for a name that was the old one's) is taken only if valid and free: the fix never
-  # fails on its name.
-  def replan!(plan, name: nil)
+  # Only replace the suggested title the page saw. A concurrent rename or an unavailable title leaves the repair intact.
+  def replan!(plan, name: nil, expected_name: nil)
     transaction do
       hold(plan)
       lock!
-      self.name = name if name && renamable?(name)
+      self.name = name if name && self.name == expected_name && renamable?(name)
       update!(query: plan.to_stored, broken: nil)
     end
     self

@@ -122,7 +122,11 @@ test('Remove it from the plan saves the plan without the tag, then runs it with 
     {
       method: 'PATCH',
       id: 5,
-      body: { query: fixed, name: 'Alcohol, monthly' },
+      body: {
+        query: fixed,
+        expected_name: alcoholAndParty.name,
+        name: 'Alcohol, monthly',
+      },
     },
   ])
   const result = await screen.findByRole('region', { name: 'Result' })
@@ -154,7 +158,11 @@ test('Choose another tag puts the pick in the dead tag’s list and saves it', a
     {
       method: 'PATCH',
       id: 5,
-      body: { query: fixed, name: 'Alcohol + Eating out, monthly' },
+      body: {
+        query: fixed,
+        expected_name: alcoholAndParty.name,
+        name: 'Alcohol + Eating out, monthly',
+      },
     },
   ])
 })

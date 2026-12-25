@@ -129,12 +129,21 @@ export function ColumnChart({
           past the card; kept in place while empty, so the plot doesn't move. */}
       <p
         aria-hidden="true"
-        className={`m-0 mb-2 min-h-5 truncate text-sm font-semibold text-text ${grouped ? '-mt-4' : ''}`}
+        className={`m-0 mb-2 flex min-h-5 text-sm font-semibold text-text ${grouped ? '-mt-4' : ''}`}
       >
         {shown &&
-          (grouped
-            ? `${shown.period} · ${shown.name}: ${shown.value}`
-            : `${shown.period}: ${shown.value}`)}
+          (grouped ? (
+            <>
+              <span className="truncate">
+                {shown.period} · {shown.name}
+              </span>
+              <span className="shrink-0 whitespace-nowrap">
+                : {shown.value}
+              </span>
+            </>
+          ) : (
+            `${shown.period}: ${shown.value}`
+          ))}
       </p>
       {/* Room under the plot for the lowest negative column's label. */}
       <div

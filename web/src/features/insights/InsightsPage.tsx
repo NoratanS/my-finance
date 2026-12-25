@@ -93,18 +93,29 @@ export function InsightsPage() {
   const waitingForSaved = savedId !== null && savedList.isPending
   // A tag or group it named was deleted: it isn't run until its plan is fixed (grilling 64).
   const broken = opened?.broken != null
-  // Read once the tags are in, so a tag the address names that no longer exists drops instead of failing the run.
+  // Only address links drop unknown ids. The cached tag list can be older than a saved plan.
   const plan =
-    tags && groups && !waitingForSaved
+    opened?.query ??
+    (tags && groups && !waitingForSaved
       ? readPlan(
-          opened ? new URLSearchParams(planSearch(opened.query)) : searchParams,
+          searchParams,
           tags.map((tag) => tag.id),
           groups.map((group) => group.id),
         )
-      : undefined
+      : undefined)
+  // An incomplete editor would silently remove the missing filters on Run.
+  const missingNames =
+    opened &&
+    tags &&
+    groups &&
+    ([...opened.query.tag_ids, ...opened.query.split_tag_ids].some(
+      (id) => !tags.some((tag) => tag.id === id),
+    ) ||
+      (opened.query.group_id !== null &&
+        !groups.some((group) => group.id === opened.query.group_id)))
   const unknownTag =
     tags !== undefined &&
-    !opened &&
+    savedId === null &&
     [
       ...searchParams.getAll('tag_ids'),
       ...searchParams.getAll('split_tag_ids'),
@@ -170,7 +181,7 @@ export function InsightsPage() {
                 setFixedId(opened.id)
               }}
             />
-          ) : tags && groups && plan ? (
+          ) : tags && groups && plan && (started || !missingNames) ? (
             <PlanCard
               key={`${String(address.generation)}#${String(starter?.count ?? 0)}`}
               tags={tags}
@@ -187,10 +198,12 @@ export function InsightsPage() {
                 setSearchParams(nextSearch)
               }}
             />
-          ) : tagsFailed ? (
+          ) : tagsFailed || missingNames ? (
             <section aria-label="Plan" className={insightCardClass}>
               <RetryAlert onRetry={() => void tagList.refetch()}>
-                Couldn’t load your tags.
+                {missingNames
+                  ? 'Reload your tags to edit this saved plan.'
+                  : 'Couldn’t load your tags.'}
               </RetryAlert>
             </section>
           ) : (
@@ -200,7 +213,7 @@ export function InsightsPage() {
               className={`${insightCardClass} min-h-[300px]`}
             />
           )}
-          {!(broken && tags && groups) && !tagsFailed && (
+          {!broken && (!tagsFailed || opened) && (
             <ResultCard
               insight={result.data}
               stale={result.isPlaceholderData}
@@ -214,12 +227,12 @@ export function InsightsPage() {
           )}
         </div>
         <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-6">
-          {plan && result.data && !broken && (
+          {plan && result.data && !broken && tags && !missingNames && (
             <SaveInsightForm
               key={planSearch(result.data.plan)}
               loading={result.isPlaceholderData}
               plan={result.data.plan}
-              title={insightTitle(result.data.plan, tags ?? [], groups ?? [])}
+              title={insightTitle(result.data.plan, tags, groups)}
               notice={goneNotice}
               onGone={setGoneNotice}
               // With no list in hand (it failed to load) the address keeps the plan: it can't open what it can't list.

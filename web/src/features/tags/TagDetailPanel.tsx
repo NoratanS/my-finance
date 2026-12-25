@@ -20,7 +20,7 @@ import { TagDot } from '@/features/tags/TagDot'
 import { tagsPageSearch } from '@/features/tags/tagsAddress'
 import { periodPhrase, type TagPeriod } from '@/features/tags/tagPeriods'
 import { tagQueries } from '@/features/tags/tagQueries'
-import { useEditTag } from '@/features/tags/useEditTag'
+import { useMoveTag, useTagMoves } from '@/features/tags/useMoveTag'
 import { filterSearch } from '@/features/transactions/transactionFilters'
 import { countOf } from '@/lib/countOf'
 import {
@@ -326,28 +326,25 @@ const newGroupOption = 'new'
 
 // The board's order: the groups, No group, then New group…, which creates one and moves the tag into it.
 function GroupSelect({ tag, groups }: { tag: Tag; groups: TagGroup[] }) {
-  const editTag = useEditTag(tag.id)
+  const move = useMoveTag(tag)
+  const { groupOf, failureOf } = useTagMoves(groups)
+  const failure = failureOf(tag)
   const selectId = useId()
   const newGroupRef = useRef<HTMLDialogElement>(null)
   const newGroup = useModal(newGroupRef, 'detail-new-group')
-  // The group picked shows while it saves; a group gone from the list is No group.
-  const groupId = editTag.isPending ? editTag.variables.group_id : tag.group_id
-  const shown = groups.some((group) => group.id === groupId) ? groupId : null
-
-  const pickedName = (groupId: number | null | undefined) =>
-    groups.find((group) => group.id === groupId)?.name ?? 'No group'
+  const shown = groupOf(tag)
 
   return (
     <div
       className={`flex flex-col gap-2 ${phoneCardClass} max-md:px-4 max-md:py-1.5`}
     >
-      {editTag.isError && (
+      {failure && (
         <RetryAlert
           onRetry={() => {
-            editTag.mutate(editTag.variables)
+            move(failure.group)
           }}
         >
-          Couldn’t move {tag.name} to {pickedName(editTag.variables.group_id)}.
+          Couldn’t move {tag.name} to {failure.group?.name ?? 'No group'}.
         </RetryAlert>
       )}
       <div className="flex items-center justify-between gap-3">
@@ -363,7 +360,7 @@ function GroupSelect({ tag, groups }: { tag: Tag; groups: TagGroup[] }) {
               newGroup.open()
               return
             }
-            editTag.mutate({ group_id: picked === '' ? null : Number(picked) })
+            move(groups.find((group) => group.id === Number(picked)))
           }}
           className="min-h-11 min-w-0 rounded-xl border border-transparent bg-surface-2 px-3 text-text field max-md:text-base"
         >
@@ -375,13 +372,7 @@ function GroupSelect({ tag, groups }: { tag: Tag; groups: TagGroup[] }) {
           <option value="">No group</option>
           <option value={newGroupOption}>New group…</option>
         </select>
-        <GroupDialog
-          key={newGroup.key}
-          ref={newGroupRef}
-          onSaved={(group) => {
-            editTag.mutate({ group_id: group.id })
-          }}
-        />
+        <GroupDialog key={newGroup.key} ref={newGroupRef} onSaved={move} />
       </div>
     </div>
   )

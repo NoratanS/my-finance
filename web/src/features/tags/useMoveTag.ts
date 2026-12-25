@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useMutation, useMutationState } from '@tanstack/react-query'
 import { api, call } from '@/api/client'
 import { useRefresh } from '@/api/refresh'
@@ -6,23 +5,17 @@ import type { components } from '@/api/schema'
 
 export type TagMove = {
   tag: components['schemas']['Tag']
-  // None is No group.
-  group: components['schemas']['TagGroupSummary'] | undefined
+  group: components['schemas']['TagGroup'] | undefined
 }
 
 const mutationKey = ['move-tag']
 
-// Moves the tag dropped on a section into its group; `moving` holds each move on its way, by tag id, so its card can
-// already sit where it was dropped, and `failed` each that didn't save, until its tag is moved again.
-export function useMoveTag() {
+// A new drag changes the observer's key, leaving the previous tag's queued writes in their own scope.
+export function useMoveTag(tag: TagMove['tag'] | undefined) {
   const refresh = useRefresh('tag')
-  const [failed, setFailed] = useState<TagMove[]>([])
-  const without = (moves: TagMove[], { tag }: TagMove) =>
-    moves.filter((each) => each.tag.id !== tag.id)
   const { mutate } = useMutation({
-    mutationKey,
-    // One at a time, in the order dropped, so a tag's last drop is the one that stays.
-    scope: { id: 'move-tag' },
+    mutationKey: [...mutationKey, tag?.id],
+    scope: tag && { id: `tag-${String(tag.id)}` },
     mutationFn: ({ tag, group }: TagMove) =>
       call(
         api.PATCH('/api/tags/{id}', {
@@ -30,28 +23,32 @@ export function useMoveTag() {
           body: { group_id: group?.id ?? null },
         }),
       ),
-    // Here, not on the call: a call's own callbacks run only for the last of several drops.
-    onSuccess: (_, move) => {
-      setFailed((moves) => without(moves, move))
-    },
-    onError: (_, move) => {
-      setFailed((moves) => [...without(moves, move), move])
-    },
-    // Settled, not succeeded: a 404 means the list is stale too.
     onSettled: refresh,
   })
-  const pending = useMutationState({
-    filters: { mutationKey, status: 'pending' },
-    select: (mutation) => mutation.state.variables as TagMove,
-  })
-  return {
-    move: (move: TagMove) => {
-      setFailed((moves) => without(moves, move))
-      mutate(move)
-    },
-    failed,
-    moving: new Map(
-      pending.map(({ tag, group }) => [tag.id, group?.id ?? null]),
-    ),
+  return (group: TagMove['group']) => {
+    if (tag) mutate({ tag, group })
   }
+}
+
+// Only the last choice for each tag can move its card, select its group or offer a retry.
+export function useTagMoves(groups: components['schemas']['TagGroup'][]) {
+  const known = new Set(groups.map((group) => group.id))
+  const moves = useMutationState({
+    filters: { mutationKey, predicate: ({ state }) => state.status !== 'idle' },
+    select: ({ state }) => ({
+      move: state.variables as TagMove,
+      status: state.status,
+    }),
+  })
+  const latest = new Map(moves.map((each) => [each.move.tag.id, each]))
+  const groupOf = (tag: TagMove['tag']) => {
+    const last = latest.get(tag.id)
+    const id = last?.status === 'pending' ? last.move.group?.id : tag.group_id
+    return id != null && known.has(id) ? id : null
+  }
+  const failureOf = (tag: TagMove['tag']) => {
+    const last = latest.get(tag.id)
+    return last?.status === 'error' ? last.move : undefined
+  }
+  return { groupOf, failureOf }
 }

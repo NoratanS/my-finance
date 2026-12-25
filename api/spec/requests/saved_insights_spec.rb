@@ -414,12 +414,22 @@ RSpec.describe "Saved insights", type: :request do
       saved, other, = [ "Lidl, monthly", "Lidl, monthly 2", "Groceries" ].map { create(:saved_insight, user: marta, name: it, broken: { tags: [ "Lidl" ] }) }
       sign_in_as marta, password: "correct horse battery"
 
-      change(saved, query: { tag_ids: [ 7 ] }, name: "Groceries, monthly")
+      change(saved, query: { tag_ids: [ 7 ] }, name: "Groceries, monthly", expected_name: saved.name)
       renamed = response.parsed_body["name"]
-      change(other, query: { tag_ids: [ 7 ] }, name: "groceries")
+      change(other, query: { tag_ids: [ 7 ] }, name: "groceries", expected_name: other.name)
 
       expect([ renamed, response.status, response.parsed_body.values_at("name", "broken") ])
         .to eq([ "Groceries, monthly", 200, [ "Lidl, monthly 2", nil ] ])
+    end
+
+    it "refuses an automatic rename without the name the page saw" do
+      marta = create(:user, password: "correct horse battery")
+      saved = create(:saved_insight, user: marta, name: "Custom")
+      sign_in_as marta, password: "correct horse battery"
+
+      change(saved, query: {}, name: "Spend")
+
+      expect([ response.status, saved.reload.name ]).to eq([ 400, "Custom" ])
     end
 
     it "refuses a name sent with a pin" do
@@ -453,12 +463,24 @@ RSpec.describe "Saved insights", type: :request do
       expect(response.status).to eq(400)
     end
 
-    describe "while another pin takes the fourth place" do
+    describe "concurrent edits" do
       self.use_transactional_tests = false
 
       after { [ SavedInsight, Session, User ].each(&:delete_all) }
 
-      it "waits for it, then refuses the fifth" do
+      it "repairs the plan but keeps a custom name committed while waiting for the lock" do
+        marta = create(:user, password: "correct horse battery")
+        saved = create(:saved_insight, user: marta, name: "Party", broken: { tags: [ "Party" ] })
+        sign_in_as marta, password: "correct horse battery"
+
+        while_app_write(holds: -> { saved.rename!("Custom") }) do
+          change(saved, query: {}, name: "Spend", expected_name: "Party")
+        end
+
+        expect([ response.status, saved.reload.name, saved.broken ]).to eq([ 200, "Custom", nil ])
+      end
+
+      it "waits for another pin to take the fourth place, then refuses the fifth" do
         marta = create(:user, password: "correct horse battery")
         create_list(:saved_insight, 3, :pinned, user: marta)
         fourth, fifth = create_list(:saved_insight, 2, user: marta)

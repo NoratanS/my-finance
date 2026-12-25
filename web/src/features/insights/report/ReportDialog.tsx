@@ -28,6 +28,7 @@ import { fitInterval, insightRanges } from '@/features/insights/insightWords'
 import {
   reportPlans,
   reportResults,
+  stillCurrent,
   type Results,
   type Saved,
 } from '@/features/insights/report/reportResults'
@@ -97,6 +98,7 @@ function ReportDialog({
   const [light, setLight] = useState(false)
   const [progress, setProgress] = useState<string>()
   const [failure, setFailure] = useState<{
+    today: string
     names: string[]
     results: Results
   }>()
@@ -120,34 +122,45 @@ function ReportDialog({
     setPdfFailed(false)
     setFailure(undefined)
     try {
-      const plans = reportPlans(selected, range)
-      const results =
-        leaveOut && failure
+      const today = todayIn(session.time_zone)
+      const plans = reportPlans(selected, range).filter(
+        ({ key }) => !leaveOut || failure?.results.has(key),
+      )
+      if (!plans.length) return
+      const previous =
+        failure?.today === today && stillCurrent(client, failure.results)
           ? failure.results
-          : await reportResults(
-              client,
-              plans,
-              failure?.results,
-              active,
-              (done) => {
-                setProgress(
-                  `Loading insights · ${String(done)} of ${String(plans.length)}`,
-                )
-              },
-            )
+          : undefined
+      const results = await reportResults(
+        client,
+        plans,
+        previous,
+        active,
+        (done) => {
+          setProgress(
+            `Loading insights · ${String(done)} of ${String(plans.length)}`,
+          )
+        },
+      )
       if (!active()) return
       const missing = plans.filter(({ key }) => !results.has(key))
-      if (missing.length && !leaveOut) {
-        setFailure({ names: missing.map((row) => row.name), results })
+      if (missing.length) {
+        setFailure({ today, names: missing.map((row) => row.name), results })
         return
       }
       setProgress('Preparing PDF…')
       const { renderReport } =
         await import('@/features/insights/report/renderReport')
       if (!active()) return
-      const today = todayIn(session.time_zone)
+      if (
+        today !== todayIn(session.time_zone) ||
+        !stillCurrent(client, results)
+      ) {
+        setPdfFailed(true)
+        return
+      }
       const entries = plans.flatMap(({ key, name }) => {
-        const insight = results.get(key)
+        const insight = results.get(key)?.data
         return insight ? [{ name, insight }] : []
       })
       const pdf = renderReport({
