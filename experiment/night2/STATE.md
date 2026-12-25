@@ -38,3 +38,4 @@ Each lane result: Claude reads the diff, a fresh Codex reviews it, fixes, commit
 - N-13 merged 1e6ddadf. Waiting: N-12b b, N-17 a, N-18 d, N-19 c. N-14 goes to lane f after N-12 merges.
 - N-12b done, rebased in lane b. N-17 merging first, then N-12 (needs X-Account-Id: regenerate contract), then start N-14.
 - N-17 merged cc39b03c. N-12 merging. N-19 done in lane c, to review. N-14 starts in lane b from N-12's tip.
+- N-12 merged 6587e80d. N-14 running in lane b. N-19 rebased, green, merging; then N-18 (lane d, reviewed ok).
