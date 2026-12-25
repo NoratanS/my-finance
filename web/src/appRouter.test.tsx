@@ -17,6 +17,9 @@ test('a session that ends mid-use returns to sign in and forgets the cached data
     await screen.findByRole('heading', { name: 'Sign in' }),
   ).toBeInTheDocument()
   expect(router.state.location.pathname).toBe('/sign-in')
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Your session ended. Sign in again to continue.',
+  )
   expect(queryClient.getQueryCache().getAll()).toHaveLength(0)
 })
 

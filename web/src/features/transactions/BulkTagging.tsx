@@ -45,10 +45,12 @@ type Outcome = { key: number } & (
 export function BulkTagging({
   selected,
   onSelect,
+  onMissingRow,
 }: {
   // The selected rows of the page shown, with the tags they carry.
   selected: Transaction[]
   onSelect: (ids: number[]) => void
+  onMissingRow: () => void
 }) {
   const tags = useQuery(tagQueries.list())
   const add = useAddTags()
@@ -57,6 +59,7 @@ export function BulkTagging({
   const [outcome, setOutcome] = useState<Outcome>()
   const addTrigger = useRef<HTMLButtonElement>(null)
   const removeTrigger = useRef<HTMLButtonElement>(null)
+  const resultRef = useRef<HTMLDivElement>(null)
   const pickerId = useId()
   const carriesTags = selected.some((row) => row.tags.length > 0)
 
@@ -134,28 +137,43 @@ export function BulkTagging({
     )
   }
 
+  // Undo and the timeout both remove the focused action. Leave focus alone if the user moved on.
+  const returnFocus = () => {
+    if (!resultRef.current?.contains(document.activeElement)) return
+    const result = outcome?.result
+    const id = result?.changed[0]?.id ?? result?.skipped_ids[0]
+    const row =
+      id === undefined ? null : document.getElementById(selectBoxId(id))
+    if (row) row.focus()
+    else onMissingRow()
+  }
+  const dismiss = () => {
+    returnFocus()
+    setOutcome(undefined)
+  }
+
   return (
     // Bottom centre, over the list; the toast sits above the toolbar when both show.
     <div className="pointer-events-none fixed inset-x-0 bottom-6 z-30 flex flex-col items-center gap-3 px-4 max-lg:hidden">
-      {outcome?.action === 'add' && (
-        <AddResult
-          key={outcome.key}
-          outcome={outcome}
-          onShow={onSelect}
-          onDismiss={() => {
-            setOutcome(undefined)
-          }}
-        />
-      )}
-      {outcome?.action === 'remove' && (
-        <RemoveResult
-          key={outcome.key}
-          outcome={outcome}
-          onDismiss={() => {
-            setOutcome(undefined)
-          }}
-        />
-      )}
+      <div ref={resultRef} className="contents">
+        {outcome?.action === 'add' && (
+          <AddResult
+            key={outcome.key}
+            outcome={outcome}
+            onShow={onSelect}
+            onUndone={returnFocus}
+            onDismiss={dismiss}
+          />
+        )}
+        {outcome?.action === 'remove' && (
+          <RemoveResult
+            key={outcome.key}
+            outcome={outcome}
+            onUndone={returnFocus}
+            onDismiss={dismiss}
+          />
+        )}
+      </div>
       {selected.length > 0 && (
         <div
           role="toolbar"
@@ -276,13 +294,15 @@ function undoFailure(
 function AddResult({
   outcome: { result, tagNames, tagCount, rows, alreadyHad },
   onShow,
+  onUndone,
   onDismiss,
 }: {
   outcome: Added
   onShow: (ids: number[]) => void
+  onUndone: () => void
   onDismiss: () => void
 }) {
-  const undo = useUndoBulkTagging('add', result.changed)
+  const undo = useUndoBulkTagging('add', result.changed, onUndone)
   const changed = result.changed.length
   const skipped = result.skipped_ids.length
   const failure = undoFailure(undo, changed, 'remove tags from')
@@ -360,12 +380,14 @@ function AddResult({
 // What a removal did, with Undo to put back the links it took.
 function RemoveResult({
   outcome: { result, removedLabel },
+  onUndone,
   onDismiss,
 }: {
   outcome: Removed
+  onUndone: () => void
   onDismiss: () => void
 }) {
-  const undo = useUndoBulkTagging('remove', result.changed)
+  const undo = useUndoBulkTagging('remove', result.changed, onUndone)
   const changed = result.changed.length
 
   if (undo.completed) {

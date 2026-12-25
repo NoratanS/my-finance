@@ -5,7 +5,7 @@ import type { DataRouter, RouteObject } from 'react-router'
 import { isUnauthorized, isUnreachable } from '@/api/client'
 import { leaveEndedSession } from '@/features/auth/leaveEndedSession'
 import { requireSession } from '@/features/auth/requireSession'
-import { isolateSessions } from '@/features/auth/sessionQueries'
+import { isolateSessions, sessionQueries } from '@/features/auth/sessionQueries'
 import { AppError } from '@/features/shell/AppError'
 import { AppLayout } from '@/features/shell/AppLayout'
 import { AppLoading } from '@/features/shell/AppLoading'
@@ -103,8 +103,14 @@ export function createAppRouter(
 
   isolateSessions(queryClient)
 
+  // An initial visit without a cookie also gets a 401. Only explain a session we actually had.
   const navigate = (to: string, options: { replace: true; flushSync: true }) =>
-    router.navigate(to, options)
+    router.navigate(to, {
+      ...options,
+      state: queryClient.getQueryData(sessionQueries.current().queryKey)
+        ? { sessionEnded: true }
+        : null,
+    })
 
   const router = createRouter([
     {

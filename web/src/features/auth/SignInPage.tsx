@@ -29,9 +29,10 @@ const credentialsSchema = z.object({
 
 export function SignInPage() {
   const navigate = useNavigate()
-  const accountDeleted =
-    (useLocation().state as Partial<typeof accountDeletedState> | null)
-      ?.accountDeleted === true
+  const state = useLocation().state as {
+    accountDeleted?: boolean
+    sessionEnded?: boolean
+  } | null
   const signIn = useSessionMutation(
     (credentials: Credentials) =>
       call(api.POST('/api/session', { body: credentials })),
@@ -82,7 +83,12 @@ export function SignInPage() {
         <PageTitle id={titleId}>Sign in</PageTitle>
       </header>
 
-      {accountDeleted && (
+      {state?.sessionEnded && (
+        <p role="status" className="m-0 text-center text-sm text-text-muted">
+          Your session ended. Sign in again to continue.
+        </p>
+      )}
+      {state?.accountDeleted && (
         <p
           role="status"
           className="m-0 rounded-xl bg-income/12 px-3.5 py-3 text-sm font-medium text-income"

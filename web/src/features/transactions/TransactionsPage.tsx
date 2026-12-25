@@ -330,6 +330,7 @@ export function TransactionsPage() {
           selection.selected.includes(id),
         )}
         onSelect={selection.select}
+        onMissingRow={() => titleRef.current?.focus()}
       />
     </>
   )

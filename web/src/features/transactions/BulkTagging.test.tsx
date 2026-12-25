@@ -243,10 +243,30 @@ test('Undo removes exactly the tags each row got, one call per set of tags', asy
   expect(
     await screen.findByText('Undone: the tags are off again'),
   ).toBeInTheDocument()
+  expect(screen.getByRole('checkbox', { name: 'Select Rent' })).toHaveFocus()
   expect(removed).toEqual([
     { transaction_ids: [1], tag_ids: [3, 7] },
     { transaction_ids: [2], tag_ids: [7] },
   ])
+})
+
+test('Undo returns focus to the title when the changed row is off the page', async () => {
+  server.use(twoPages())
+  bulkAsked('transaction_tag_additions', {
+    changed: [{ id: 1, tag_ids: [3, 7] }],
+    skipped_ids: [],
+  })
+  bulkAsked('transaction_tag_removals', { changed: [], skipped_ids: [] })
+  const { user } = renderApp('/transactions')
+  await addTwoTagsToTwoRows(user)
+  await screen.findByRole('button', { name: 'Undo' })
+  await user.click(screen.getByRole('button', { name: 'Next page' }))
+  await screen.findByRole('checkbox', { name: 'Select Cinema' })
+
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+
+  await screen.findByText('Undone: the tags are off again')
+  expect(screen.getByRole('heading', { name: 'Transactions' })).toHaveFocus()
 })
 
 test('when every row has the tags already, the toast says nothing was added and offers no Undo', async () => {
@@ -346,6 +366,7 @@ test('the toast leaves on its own, even with focus moved onto it', async () => {
   })
 
   expect(undo).not.toBeInTheDocument()
+  expect(screen.getByRole('checkbox', { name: 'Select Rent' })).toHaveFocus()
 })
 
 test('focus the user brings to the toast holds it until focus leaves', async () => {
@@ -686,6 +707,7 @@ test('Undo adds back exactly the tags each row lost, one call per set of tags', 
   expect(
     await screen.findByText('Undone: the tags are back'),
   ).toBeInTheDocument()
+  expect(screen.getByRole('checkbox', { name: 'Select Rent' })).toHaveFocus()
   expect(added).toEqual([
     { transaction_ids: [1], tag_ids: [3, 12] },
     { transaction_ids: [2], tag_ids: [12] },

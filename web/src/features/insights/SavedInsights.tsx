@@ -107,10 +107,13 @@ export function SavedInsights({
           {rows?.map((row) => {
             const off = full && !row.pinned
             return (
-              <li key={row.id} className="border-divider not-first:border-t">
-                <div className="flex min-h-[52px] items-center gap-1">
+              <li
+                key={row.id}
+                className="@container border-divider not-first:border-t"
+              >
+                <div className="flex min-h-[52px] flex-wrap items-center justify-end gap-x-1 @max-md:pt-2">
                   {/* A broken plan says so under its name, outside the link, so the link and buttons stay named by it. */}
-                  <div className="flex min-w-0 flex-auto flex-col">
+                  <div className="flex min-w-0 flex-1 flex-col @max-md:basis-full">
                     <Link
                       id={linkId(row.id)}
                       to={`/insights?saved=${String(row.id)}`}

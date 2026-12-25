@@ -45,6 +45,7 @@ type Undo = {
 export function useUndoBulkTagging(
   action: 'add' | 'remove',
   changed: BulkTagging['changed'],
+  onUndone: () => void,
 ) {
   const invalidate = useRefresh('transaction')
   const inverse =
@@ -85,6 +86,11 @@ export function useUndoBulkTagging(
             remaining: [...byTagSet(changed).values()],
             changed: 0,
             skipped: 0,
+          },
+          {
+            onSuccess: ({ remaining }) => {
+              if (remaining.length === 0) onUndone()
+            },
           },
         )
     },
