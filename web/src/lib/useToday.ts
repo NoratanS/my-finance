@@ -6,7 +6,7 @@ import { todayIn } from '@/lib/dates'
 const checkEvery = 60_000
 
 // Today in the user's zone, kept current for a page left open overnight: checked when the tab comes back and once a
-// minute. A new day re-reads every query, since any figure read against today (this month, overdue) may have moved.
+// minute. A new day re-reads every query, since any figure read against today (this month, a charge due) may have moved.
 export function useToday(timeZone: string) {
   const queryClient = useQueryClient()
   const subscribe = useCallback(

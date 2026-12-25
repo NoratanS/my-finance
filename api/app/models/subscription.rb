@@ -1,6 +1,6 @@
 # GLOSSARY: Subscription. Price in minor units (ADR 0006); charge_day is the anchor a step clamps to, never sent to the API.
 class Subscription < ApplicationRecord
-  # A payment or edit would use stale subscription details.
+  # A charge or edit would use stale subscription details.
   class Changed < ApplicationError
     problem :conflict, "This subscription changed meanwhile", type: "subscription-changed"
   end
@@ -24,7 +24,7 @@ class Subscription < ApplicationRecord
   belongs_to :user
   # The database cascades a deleted subscription or tag to its links.
   has_many :subscription_tags # rubocop:disable Rails/HasManyOrHasOneDependent
-  # What Mark as paid recorded; the database unlinks them when the subscription goes.
+  # The charges recorded from it (DueCharges); the database unlinks them when the subscription goes.
   has_many :charges, class_name: "Transaction", inverse_of: :subscription # rubocop:disable Rails/HasManyOrHasOneDependent
   # A–Z the Polish way, as every tag list reads.
   has_many :tags, -> { order(Arel.sql('tags.normalized_name COLLATE "pl-x-icu"'), :id) }, through: :subscription_tags
@@ -34,17 +34,14 @@ class Subscription < ApplicationRecord
 
   # Every rendered subscription loads through this, so the API's monthly_equivalent is never missing.
   scope :with_monthly_equivalent, -> { select("subscriptions.*", "#{MONTHLY_EQUIVALENT} AS monthly_equivalent").preload(:tags) }
-  # Payments serialize on the subscription, so ids give recording order even when a charge date is edited.
-  scope :with_latest_charge_id, lambda {
-    latest = Transaction.select(:id).where(Transaction.arel_table[:subscription_id].eq(arel_table[:id])).order(id: :desc).limit(1)
-    select(arel_table[Arel.star], Arel::Nodes::Grouping.new(latest.arel).as("latest_charge_id"))
-  }
+  # Active with a charge dated today or earlier, today in the user's time zone.
+  scope :due, -> { active.where(next_charge_on: ..Date.current) }
   # Active first by next charge, then paused, then cancelled; the string order would put cancelled before paused.
   scope :listed, -> { with_monthly_equivalent.in_order_of(:status, STATUS_ORDER).order(:next_charge_on, :id) }
 
   normalizes :name, :notes, with: ->(text) { text.strip }
 
-  # Only when unset: a payment's step keeps the anchor (grilling 10).
+  # Only when unset: a recorded charge's step keeps the anchor (grilling 10).
   before_validation { self.charge_day ||= next_charge_on&.day }
 
   validates :name, presence: true, length: { maximum: 60 }
@@ -53,39 +50,29 @@ class Subscription < ApplicationRecord
   validate { errors.add(:next_charge_on, "can’t be before 2000") if next_charge_on&.before?(Transaction::FIRST_DATE) }
   # A year typo (2062); no check constraint, since now() isn't immutable.
   validate { errors.add(:next_charge_on, "can’t be more than 2 years away") if next_charge_on&.after?(Date.current + 2.years) }
+  # Only as the user enters it: a paused one keeps a past date, and a charge due since the last visit has one until it is recorded.
+  validate :next_charge_not_past, on: %i[ entry edit ], if: :next_charge_on_changed?
   validates :notes, length: { maximum: 200 }
   # Only on an edit: the seeds and the factories set a status outright.
   validate :status_move_allowed, on: :edit, if: -> { status_changed? && self.class.statuses.key?(status) }
   # Postgres text can't hold NUL; refuse it as a field error instead of a 500, as Transaction does.
   validate { %i[ name notes ].each { errors.add(it, "can’t contain a NUL character") if self[it]&.include?("\u0000") } }
 
-  # GLOSSARY: Overdue. Today in the user's time zone; a charge due today isn't late yet.
   # Where Restore takes a cancelled one: the status Cancel left, or active for a row cancelled before Cancel kept it.
   def restores_to = (cancelled_from || "active" if cancelled?)
 
-  def overdue?
-    active? && next_charge_on.before?(Date.current)
-  end
+  def due? = active? && !next_charge_on.after?(Date.current)
 
-  # Whether deleting the charge takes its payment back: its payment set the next charge, nothing moved it since, it is the
-  # latest, and the subscription is active (a paused or cancelled one moved back would hold a past charge that resume and
-  # restore roll past). A charge recorded before Undo knows no next charge, so it never takes back.
-  def takes_back?(charge)
-    active? && charge.known_payment? && charge.advanced_next_charge_to == next_charge_on && latest_charge_id == charge.id
-  end
-
-  # Selected by with_latest_charge_id, else read now.
-  def latest_charge_id
-    has_attribute?(:latest_charge_id) ? self[:latest_charge_id] : charges.order(id: :desc).pick(:id)
-  end
-
-  # Returns it as the API renders it.
+  # A charge due today is recorded at once. Returns it as the API renders it.
   def save_with_tags!(attributes, tag_ids:)
-    write_with_tags!(tag_ids) { update!(attributes) }
-    user.subscriptions.with_monthly_equivalent.find(id)
+    write_with_tags!(tag_ids) do
+      assign_attributes(attributes)
+      save!(context: :entry)
+    end
+    rendered
   end
 
-  # Only the attributes given change; tag_ids nil leaves the tags. Tags, then the row, as a payment takes them.
+  # Only the attributes given change; tag_ids nil leaves the tags. Tags, then the row, as a recorded charge takes them.
   # seen is what the tab showed, next_charge_on and status: a stale next charge would write a paid charge back, a stale
   # status would resume a row cancelled meanwhile (Changed). Returns it as the API renders it.
   def edit!(attributes, tag_ids:, seen: {})
@@ -93,11 +80,12 @@ class Subscription < ApplicationRecord
       wanted = user.tags.hold!(tag_ids) unless tag_ids.nil?
       lock!
       refuse_if_moved(seen)
+      refuse_if_owed
       assign_edit(attributes)
       save!(context: :edit)
       relink!(wanted) unless wanted.nil?
     end
-    user.subscriptions.with_monthly_equivalent.find(id)
+    rendered
   end
 
   # Its charges stay, unlinked by the foreign key. A merge locks tags, then their transactions, then subscriptions; so
@@ -107,27 +95,37 @@ class Subscription < ApplicationRecord
       user.tags.hold(subscription_tags.select(:tag_id))
       Transaction.where(subscription_id: id).order(:id).lock.ids
       lock!
+      refuse_if_owed
       destroy!
     end
   end
 
-  # Mark as paid; returns the payment: the charge recorded and the subscription stepped on.
-  def pay!(charge_on, seen_price: price, seen_currency: nil)
-    SubscriptionPayment.new(self, charge_on, seen_price:, seen_currency:).save!
-  end
-
   private
-    # Read after the row lock, so a payment that went first is seen.
+    # After the save commits, so a charge that can't be recorded now never undoes it.
+    def rendered
+      DueCharges.new(self).record if due?
+      user.subscriptions.with_monthly_equivalent.find(id)
+    end
+
+    def next_charge_not_past
+      return unless next_charge_on&.before?(Date.current) && !next_charge_on.before?(Transaction::FIRST_DATE)
+
+      errors.add(:next_charge_on, "can’t be before today. Add past charges as transactions.")
+    end
+
+    # Read after the row lock, so a charge recorded first is seen.
     def refuse_if_moved(seen)
       raise Changed if seen.any? { |field, value| value != public_send(field) }
     end
 
+    # DueCharges runs before the request but may have been stopped. Paused, moved or gone, the row would never be charged for
+    # the date it owes; trying again records it first.
+    def refuse_if_owed
+      raise Changed if due?
+    end
+
     def status_move_allowed
-      if !move_allowed?
-        errors.add(:status, "can’t go from #{status_was} to #{status}")
-      elsif pausing_overdue?
-        errors.add(:status, "Mark the overdue charge paid, or change its next charge, before pausing.")
-      end
+      errors.add(:status, "can’t go from #{status_was} to #{status}") unless move_allowed?
     end
 
     # A cancelled one goes back only to where Restore takes it, as it stood before this edit.
@@ -136,10 +134,6 @@ class Subscription < ApplicationRecord
 
       STATUS_MOVES.fetch(status_was).include?(status)
     end
-
-    # Pausing an overdue one would let a resume roll past the charge owed, so that charge is settled first. A restore
-    # to paused keeps its past next charge: Resume is what rolls it.
-    def pausing_overdue? = paused? && status_was == "active" && next_charge_on&.before?(Date.current)
 
     # Changing the next charge date or leaving weekly billing resets the anchor day.
     # Weekly steps move the date without using the anchor.

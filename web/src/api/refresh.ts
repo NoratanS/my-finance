@@ -32,8 +32,6 @@ const transaction = [
 export const staleAfter = {
   restore: [...transaction, savedInsightQueries.all()],
   transaction,
-  // Mark as paid records a transaction and moves the next charge.
-  payment: transaction,
   // Rows show tag chips, budgets and subscriptions carry tags, saved plans name them (merges and deletes rewrite them).
   tag: [
     tagQueries.all(),
@@ -52,12 +50,8 @@ export const staleAfter = {
   investmentAccount: [investmentQueries.all()],
   deletedInvestmentAccount: [investmentQueries.overview().queryKey],
   holding: [investmentQueries.all()],
-  // Its tags count it; its recorded charges show where they came from.
-  subscription: [
-    subscriptionQueries.all(),
-    tagQueries.all(),
-    ...transactionsAndTheirReads,
-  ],
+  // One due today is recorded as it is saved; its tags count it, and its charges show where they came from.
+  subscription: transaction,
   // A tag's details count the saved insights naming it (its delete and merge dialogs).
   savedInsight: [savedInsightQueries.all(), tagQueries.all()],
   // An invite found accepted is a new member.
@@ -82,8 +76,6 @@ const transactionRows: Rows[] = [
 export const dropAfter: Record<Change, Rows[]> = {
   restore: [],
   transaction: transactionRows,
-  // Undo on Mark as paid deletes the charge.
-  payment: transactionRows,
   tag: [{ queryKey: tagQueries.lists(), rows: 'data' }],
   // Its tags stay, in No group.
   group: [],

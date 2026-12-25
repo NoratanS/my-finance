@@ -12,7 +12,7 @@ The reviewers' checklist (`/code-review` Standards axis, `bug-hunter`). Lint enf
 - Money is an integer in minor units plus `kind` (ADR 0006). Formatting happens in `web/`.
 
 **Controllers and routes**
-- Controllers use only `index`, `show`, `create`, `update`, `destroy`. Any other action is its own resource: "mark as paid" → `Subscriptions::PaymentsController#create`.
+- Controllers use only `index`, `show`, `create`, `update`, `destroy`. Any other action is its own resource: "merge a tag" → `TagMergesController#create`.
 - Routes are `shallow`. Updates use `PATCH`.
 - A controller action parses params, calls one model method, and renders. Logic lives below it.
 - Every record is loaded through `current_user` (`current_user.transactions.find(id)`), so another user's record is a 404.

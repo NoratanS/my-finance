@@ -1,8 +1,4 @@
-import {
-  useQuery,
-  useQueryClient,
-  useSuspenseQuery,
-} from '@tanstack/react-query'
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
 import { useOutletContext, useSearchParams } from 'react-router'
 import type { components } from '@/api/schema'
@@ -20,16 +16,11 @@ import {
   pageHeaderLineClass,
   sectionTitleClass,
 } from '@/components/ui/textStyles'
-import {
-  changedCurrency,
-  useUpdateCurrency,
-} from '@/features/auth/useLedgerCurrency'
 import { sessionQueries } from '@/features/auth/sessionQueries'
 import { AddSubscriptionCard } from '@/features/subscriptions/AddSubscriptionCard'
 import { DeleteSubscriptionDialog } from '@/features/subscriptions/DeleteSubscriptionDialog'
-import { PaymentToast } from '@/features/subscriptions/PaymentToast'
 import { SubscriptionDialog } from '@/features/subscriptions/SubscriptionDialog'
-import { overduePauseHint } from '@/features/subscriptions/SubscriptionActions'
+import type { OnSaved } from '@/features/subscriptions/SubscriptionForm'
 import { SubscriptionList } from '@/features/subscriptions/SubscriptionList'
 import { subscriptionQueries } from '@/features/subscriptions/subscriptionQueries'
 import {
@@ -43,14 +34,7 @@ import {
   useChangeStatus,
   useChangingIds,
 } from '@/features/subscriptions/useChangeStatus'
-import {
-  isAlreadyPaid,
-  useMarkPaid,
-  usePayingIds,
-} from '@/features/subscriptions/useMarkPaid'
-import { isSubscriptionChanged } from '@/features/subscriptions/useSaveSubscription'
-import { formatCalendarDate, formatCalendarDay } from '@/lib/dates'
-import { formatAmount } from '@/lib/money'
+import { formatCalendarDate } from '@/lib/dates'
 import { aToZ } from '@/lib/tagOrder'
 
 type Subscription = components['schemas']['Subscription']
@@ -60,13 +44,10 @@ type Notice = {
   title: string
   detail?: string
   failed?: boolean
-  // A payment's toast: Undo deletes the charge it recorded.
-  undo?: { transactionId: number; title: string }
 }
 
 export function SubscriptionsPage() {
   const { data: session } = useSuspenseQuery(sessionQueries.current())
-  const queryClient = useQueryClient()
   const list = useQuery(subscriptionQueries.list())
   const [searchParams, setSearchParams] = useSearchParams()
   const shownList = readShownList(searchParams)
@@ -77,75 +58,19 @@ export function SubscriptionsPage() {
     list.data &&
     aToZ(list.data.data.filter(({ status }) => status === 'cancelled'))
   const shown = shownList === 'cancelled' ? cancelled : current
-  // Overdue is the API's call against its today, so a new day re-reads the list.
+  // The API records what falls due, so a new day re-reads the list.
   const today = useOutletContext<string>()
 
   const titleRef = useRef<HTMLHeadingElement>(null)
-  const pay = useMarkPaid(session.currency)
-  const updateCurrency = useUpdateCurrency()
-  const payingIds = usePayingIds()
   const [notice, setNotice] = useState<Notice>()
   // Said when a row leaves the list and focus moves to the title.
   const [announcement, setAnnouncement] = useState('')
   const notify = (message: Omit<Notice, 'key'>) => {
     setNotice((shown) => ({ ...message, key: (shown?.key ?? 0) + 1 }))
   }
-  // Here, not in the row: the toast outlives the menu. Settles once the list is fresh, so the menu closes onto ⋯.
-  const markPaid = async (subscription: Subscription) => {
-    try {
-      const paid = await pay.mutateAsync(subscription)
-      const price = formatAmount(paid.subscription.price, session.currency)
-      notify({
-        title: `Recorded ${price} for ${paid.subscription.name} on ${bookedOn(subscription.next_charge_on, today)}.`,
-        detail: `Next charge ${formatCalendarDate(paid.subscription.next_charge_on)}.`,
-        undo: {
-          transactionId: paid.transaction_id,
-          title: `Undone: deleted the ${price} charge for ${paid.subscription.name}.`,
-        },
-      })
-    } catch (error) {
-      const currency = changedCurrency(error)
-      if (currency) {
-        updateCurrency(currency)
-        notify({
-          title: `Your currency changed to ${currency}.`,
-          detail:
-            'Nothing recorded. Check the price before marking it paid again.',
-          failed: true,
-        })
-        return
-      }
-      if (isSubscriptionChanged(error)) {
-        const latest = queryClient
-          .getQueryData(subscriptionQueries.list().queryKey)
-          ?.data.find(({ id }) => id === subscription.id)
-        notify({
-          title:
-            latest && latest.price !== subscription.price
-              ? `${latest.name} now costs ${formatAmount(latest.price, session.currency)}.`
-              : 'This subscription changed.',
-          detail:
-            'Nothing recorded. Check the details before marking it paid again.',
-          failed: true,
-        })
-        return
-      }
-      notify({
-        title: isAlreadyPaid(error)
-          ? 'Already marked paid.'
-          : `Couldn’t mark ${subscription.name} paid.`,
-        failed: true,
-      })
-    }
-  }
-
   const statusChange = useChangeStatus()
   const changingIds = useChangingIds()
   const changeStatus = async (subscription: Subscription, status: Status) => {
-    if (status === 'paused' && subscription.overdue) {
-      notify({ title: overduePauseHint, failed: true })
-      return
-    }
     const change = changeNames(subscription.status, status)
     // Pause or Resume, or ⋯ once its menu closed: the row moves when the list reorders, which drops focus.
     const control = document.activeElement
@@ -203,9 +128,12 @@ export function SubscriptionsPage() {
     titleRef.current?.focus()
     setAnnouncement('Subscription deleted.')
   }
-  const finishAdd = (saved: Subscription) => {
+  const finishAdd: OnSaved = (saved, charged) => {
     if (shownList === 'cancelled') setSearchParams(shownListSearch('current'))
-    notify({ title: `Added ${saved.name}.` })
+    notify({
+      title: `Added ${saved.name}.`,
+      detail: chargedDetail(saved, charged),
+    })
   }
   // The card shows from a tablet up; a phone has the sheet.
   const startAdding = () => {
@@ -269,9 +197,7 @@ export function SubscriptionsPage() {
                   subscriptions={shown}
                   currency={session.currency}
                   today={today}
-                  payingIds={payingIds}
                   changingIds={changingIds}
-                  onMarkPaid={markPaid}
                   onEdit={openSheet}
                   onChangeStatus={(subscription, status) =>
                     void changeStatus(subscription, status)
@@ -310,30 +236,16 @@ export function SubscriptionsPage() {
       </div>
       {/* Bottom centre; on a phone above the tab bar (52px and its padding, plus a gap) and the home indicator. */}
       <div className="pointer-events-none fixed inset-x-0 bottom-6 z-30 flex justify-center px-4 max-md:bottom-[calc(4.5rem+env(safe-area-inset-bottom))]">
-        {notice?.undo ? (
-          <PaymentToast
+        {notice && (
+          <Toast
             key={notice.key}
             title={notice.title}
-            detail={notice.detail ?? ''}
-            transactionId={notice.undo.transactionId}
-            undoneTitle={notice.undo.title}
-            onUndoneFromToast={() => titleRef.current?.focus()}
+            detail={notice.detail}
+            failed={notice.failed}
             onDismiss={() => {
               setNotice(undefined)
             }}
           />
-        ) : (
-          notice && (
-            <Toast
-              key={notice.key}
-              title={notice.title}
-              detail={notice.detail}
-              failed={notice.failed}
-              onDismiss={() => {
-                setNotice(undefined)
-              }}
-            />
-          )
         )}
       </div>
       <SubscriptionDialog
@@ -342,9 +254,13 @@ export function SubscriptionsPage() {
         subscription={editing}
         currency={session.currency}
         timeZone={session.time_zone}
-        onSaved={(saved) => {
-          if (editing) notify({ title: `Saved ${saved.name}.` })
-          else finishAdd(saved)
+        onSaved={(saved, charged) => {
+          if (editing)
+            notify({
+              title: `Saved ${saved.name}.`,
+              detail: chargedDetail(saved, charged),
+            })
+          else finishAdd(saved, charged)
         }}
       />
       {deleting && (
@@ -400,11 +316,11 @@ function ListSwitch({
   )
 }
 
-// The date a payment was booked on: "28 Nov", with the year when it isn't this one.
-const bookedOn = (date: string, today: string) =>
-  date.slice(0, 4) === today.slice(0, 4)
-    ? formatCalendarDay(date)
-    : formatCalendarDate(date)
+// A next charge of today is recorded as it is saved, so the toast says where it went.
+const chargedDetail = (saved: Subscription, charged: boolean) =>
+  charged
+    ? `Today’s charge is in Transactions. Next charge ${formatCalendarDate(saved.next_charge_on)}.`
+    : undefined
 
 // What a status change is called: any move out of cancelled is Restore; back to active from paused is Resume.
 const changeNames = (from: Status, to: Status) => {
@@ -434,7 +350,7 @@ function NoSubscriptions({
       <p className="m-0 max-w-[360px] text-text-muted">
         {someCancelled
           ? 'Yours are all under Cancelled, where you can restore one, or add a new one here.'
-          : 'Add one, then mark each charge paid when it lands. It records the transaction for you.'}
+          : 'Add one, and each charge is added to Transactions on its date.'}
       </p>
       <button
         type="button"

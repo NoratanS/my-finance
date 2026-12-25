@@ -1,6 +1,9 @@
 import { type RefObject, useId } from 'react'
 import type { components } from '@/api/schema'
-import { SubscriptionForm } from '@/features/subscriptions/SubscriptionForm'
+import {
+  type OnSaved,
+  SubscriptionForm,
+} from '@/features/subscriptions/SubscriptionForm'
 
 type Currency = components['schemas']['Currency']
 
@@ -17,7 +20,7 @@ export function AddSubscriptionCard({
   currency: Currency
   timeZone: string
   serviceRef: RefObject<HTMLInputElement | null>
-  onSaved: (saved: components['schemas']['Subscription']) => void
+  onSaved: OnSaved
 }) {
   const titleId = useId()
   return (

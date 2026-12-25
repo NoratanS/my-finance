@@ -776,19 +776,20 @@ RSpec.describe "Tags", type: :request do
         .to eq([ 5, [ [ "Drinks", [ "Lidl", "Party" ] ], [ "Weekend", [ "Lidl", "Party" ] ], [ "Wine", [ "Lidl", "Party" ] ] ] ])
     end
 
-    # The budget for a read (X-17): the session, its user, then the panel, a charge among the newest included.
-    it "reads the whole panel in at most 10 statements" do
+    # The budget for a read (X-17): the session, its user, charges due, then the panel, a charge among the newest included.
+    it "reads the whole panel in at most 11 statements" do
       travel_to Time.utc(2026, 12, 5, 12)
       marta = create(:user, password: "correct horse battery")
       bills, party = create_list(:tag, 2, user: marta)
-      create(:subscription, user: marta, next_charge_on: "2026-12-05", tags: [ bills ]).pay!(Date.new(2026, 12, 5))
+      create(:subscription, user: marta, next_charge_on: "2026-12-05", tags: [ bills ])
+      DueCharges.record(marta)
       [ create(:transaction, user: marta, date: "2026-12-01", tags: [ bills, party ]), create(:budget, user: marta, tag: bills) ]
       create(:saved_insight, user: marta, query: Insight.new(tag_ids: [ bills.id ]).to_h)
       sign_in_as marta, password: "correct horse battery"
 
       statements = count_queries { get "/api/tags/#{bills.id}" }
 
-      expect([ response.parsed_body.values_at("transaction_count", "subscription_count", "saved_insight_count"), statements ]).to match([ [ 2, 1, 1 ], be <= 10 ])
+      expect([ response.parsed_body.values_at("transaction_count", "subscription_count", "saved_insight_count"), statements ]).to match([ [ 2, 1, 1 ], be <= 11 ])
     end
   end
 

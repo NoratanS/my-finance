@@ -18,10 +18,10 @@ RSpec.describe "Restore", type: :request do
         run_test! do |response|
           user = User.find_by!(email: "new@example.com")
           counts = %w[ tag_groups tags subscriptions transactions budgets saved_insights ].index_with(1)
-          expect([ response.parsed_body, user.currency, user.subscriptions.sole.charge_day, user.transactions.sole.advanced_next_charge_to,
+          expect([ response.parsed_body, user.currency, user.subscriptions.sole.charge_day,
                    user.saved_insights.sole.query, user.saved_insights.sole.pinned? ]).to match(
             [ { "counts" => counts.merge("investment_accounts" => 0, "holdings" => 0),
-                "warnings" => include(/anchor/, /undo/, /order/) }, "EUR", 28, nil, include("v" => 1, "tag_ids" => user.tags.ids), true ]
+                "warnings" => include(/anchor/, /order/) }, "EUR", 28, include("v" => 1, "tag_ids" => user.tags.ids), true ]
           )
         end
       end
@@ -124,7 +124,7 @@ RSpec.describe "Restore", type: :request do
     sign_in_as create(:user), password: "correct horse battery"
     file = JSON.parse(file_fixture("backup_v1.json").read)
     row = file["transactions"].first.merge("subscription_id" => nil, "tag_ids" => file["tags"].pluck("id").first(2))
-    file["transactions"] = Array.new(20_000) { |i| row.merge("id" => i + 1) }
+    file.merge!("subscriptions" => [], "transactions" => Array.new(20_000) { |i| row.merge("id" => i + 1) })
     post "/api/restore", params: Zlib.gzip(file.to_json), headers: { "Content-Type" => "application/gzip" }
 
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)

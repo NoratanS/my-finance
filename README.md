@@ -10,7 +10,7 @@ v2 of this project. The first version (Spring Boot + Python, local-only) lives a
 - Tag groups, merging and bulk tagging
 - Dashboard: the month's net, pinned insights, budgets, recent transactions
 - Budgets per tag over a date range
-- Subscriptions with next-charge tracking; "mark as paid" records the transaction
+- Subscriptions that record each charge as a transaction on its date
 - Insights: a small query builder (metric × tags × split × interval), saved and pinned
 - Export your data as JSON
 

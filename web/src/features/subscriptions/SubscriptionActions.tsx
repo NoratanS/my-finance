@@ -5,31 +5,13 @@ import { Menu, menuItemClass, menuItemProps } from '@/components/ui/Menu'
 type Subscription = components['schemas']['Subscription']
 type Status = components['schemas']['SubscriptionStatus']
 
-// A resume rolls past missed charges, so one already owed is settled before pausing; the API refuses it too.
-export const overduePauseHint =
-  'Mark the overdue charge paid, or change its next charge, before pausing.'
-
-// An overdue active row can't pause; its reason shows as text, which the Pause control points to.
-export const pauseBlocked = (subscription: Subscription) =>
-  subscription.status === 'active' && subscription.overdue
-export const pauseHintId = (subscription: Subscription, place: Place) =>
-  `subscription-${place}-${String(subscription.id)}-pause-hint`
-
 type Place = 'table' | 'list'
 
-// Active and dated today or earlier: the only charge Mark as paid takes (grilling 14).
-export const isDue = (subscription: Subscription, today: string) =>
-  subscription.status === 'active' && subscription.next_charge_on <= today
-
-// The row's ⋯. A current row: Pause or Resume on a phone (the table has its own button), Mark as paid while due, Edit,
-// Cancel subscription and Delete; a cancelled one: Restore and Delete. Mark as paid stays open and disabled while it runs,
-// so a double click sends one request; settled, it closes back to ⋯, which every row keeps.
+// The row's ⋯. A current row: Pause or Resume on a phone (the table has its own button), Edit, Cancel subscription and
+// Delete; a cancelled one: Restore and Delete.
 export function SubscriptionActions({
   subscription,
   place,
-  today,
-  paying,
-  onMarkPaid,
   onEdit,
   onChangeStatus,
   onDelete,
@@ -37,9 +19,6 @@ export function SubscriptionActions({
   subscription: Subscription
   // The table and the phone list each have a ⋯; ids stay unique.
   place: Place
-  today: string
-  paying: boolean
-  onMarkPaid: (subscription: Subscription) => Promise<void>
   onEdit: (subscription: Subscription) => void
   onChangeStatus: (subscription: Subscription, status: Status) => void
   onDelete: (subscription: Subscription) => void
@@ -73,18 +52,15 @@ export function SubscriptionActions({
           path: string,
           act: () => void,
           danger = false,
-          hintId?: string,
         ) => (
           <button
             {...menuItemProps}
             type="button"
-            aria-disabled={hintId !== undefined}
-            aria-describedby={hintId}
             onClick={() => {
               close()
               act()
             }}
-            className={`${menuItemClass} text-base aria-disabled:opacity-60 ${danger ? 'text-danger' : 'text-text'}`}
+            className={`${menuItemClass} text-base ${danger ? 'text-danger' : 'text-text'}`}
           >
             {danger ? icon(path) : icon(path, 'text-text-muted')}
             {text}
@@ -106,37 +82,7 @@ export function SubscriptionActions({
               !cancelled &&
               (subscription.status === 'paused'
                 ? item('Resume', resumePath, changeTo('active'))
-                : item(
-                    'Pause',
-                    pausePath,
-                    changeTo('paused'),
-                    false,
-                    pauseBlocked(subscription)
-                      ? pauseHintId(subscription, place)
-                      : undefined,
-                  ))}
-            {place === 'list' && pauseBlocked(subscription) && (
-              <p
-                id={pauseHintId(subscription, place)}
-                className="m-0 px-3 pb-2 text-[13px] text-text-muted"
-              >
-                {overduePauseHint}
-              </p>
-            )}
-            {isDue(subscription, today) && (
-              <button
-                {...menuItemProps}
-                type="button"
-                disabled={paying}
-                onClick={() => {
-                  void onMarkPaid(subscription).then(close)
-                }}
-                className={`${menuItemClass} text-base text-text disabled:cursor-default disabled:opacity-60`}
-              >
-                {icon(paidPath, 'text-text-muted')}
-                Mark as paid
-              </button>
-            )}
+                : item('Pause', pausePath, changeTo('paused')))}
             {!cancelled &&
               item('Edit', editPath, () => {
                 onEdit(subscription)
@@ -170,16 +116,11 @@ export function StatusButton({
   onChangeStatus: (subscription: Subscription, status: Status) => void
 }) {
   const paused = subscription.status === 'paused'
-  // Pressing it still answers, with the hint the row shows, which the button also carries as its description.
-  const blocked = pauseBlocked(subscription)
   return (
     <button
       type="button"
       aria-label={`${paused ? 'Resume' : 'Pause'} ${subscription.name}`}
-      aria-disabled={changing || blocked}
-      aria-describedby={
-        blocked ? pauseHintId(subscription, 'table') : undefined
-      }
+      aria-disabled={changing}
       onClick={() => {
         if (!changing)
           onChangeStatus(subscription, paused ? 'active' : 'paused')
@@ -218,7 +159,6 @@ export function StatusButton({
 const roundButtonClass =
   'inline-flex size-11 flex-none press cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-text-muted aria-expanded:bg-white/10'
 
-const paidPath = 'M3 8.5 6.5 12 13 4.5'
 const editPath = 'M10.5 2.5l3 3L6 13H3v-3z'
 // The board's Pause bars and Resume triangle; Cancel a struck circle; Restore an arrow turning back.
 const pausePath = 'M5.5 3.5v9M10.5 3.5v9'

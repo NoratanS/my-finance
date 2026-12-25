@@ -8,7 +8,7 @@ import { formatAmount } from '@/lib/money'
 type Currency = components['schemas']['Currency']
 type Subscription = components['schemas']['Subscription']
 
-// Active charges due within 30 days, overdue ones included; the API already orders active ones by next charge.
+// Active charges due within 30 days; the API already orders active ones by next charge.
 export function UpcomingRenewals({
   subscriptions,
   currency,
@@ -45,7 +45,6 @@ export function UpcomingRenewals({
                 </span>
                 <ChargeStatus
                   status={subscription.status}
-                  overdue={subscription.overdue}
                   date={subscription.next_charge_on}
                   today={today}
                   dated

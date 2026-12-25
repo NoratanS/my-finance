@@ -1,9 +1,8 @@
-import { WarningIcon } from '@/components/ui/WarningIcon'
 import { daysBetween, formatCalendarDate } from '@/lib/dates'
 
 type ChargeState = 'active' | 'paused' | 'cancelled'
 
-// "Today", "Tomorrow" or "in N days" for a charge not yet due; "in 1 days" would read wrong.
+// "Today", "Tomorrow" or "in N days"; nothing for a past date, which only a paused one keeps; "in 1 days" would read wrong.
 function nextChargeLabel(date: string, today: string) {
   const days = daysBetween(today, date)
   if (days < 0) return undefined
@@ -15,19 +14,16 @@ function nextChargeLabel(date: string, today: string) {
 const sentenceCase = (text: string) =>
   text.charAt(0).toUpperCase() + text.slice(1)
 
-// GLOSSARY: Overdue. A subscription's next-charge line, never colour alone: under the table's date "Overdue" or "in 4 days";
-// dated, as the phone row and Upcoming renewals write it, "Overdue · 27 Nov 2026", "In 4 days · 9 Dec 2026", "Paused · 1 Nov 2026",
-// "Cancelled".
+// A subscription's next-charge line: under the table's date "in 4 days"; dated, as the phone row and Upcoming renewals
+// write it, "In 4 days · 9 Dec 2026", "Paused · 1 Nov 2026", "Cancelled".
 export function ChargeStatus({
   status,
-  overdue,
   date,
   today,
   dated = false,
   className = '',
 }: {
   status: ChargeState
-  overdue: boolean
   date: string
   today: string
   dated?: boolean
@@ -36,14 +32,6 @@ export function ChargeStatus({
   const lineClass = `inline-flex items-center gap-1.5 text-[13px] ${className}`
   // Non-breaking, so a narrow row wraps before the date, never inside it.
   const shownDate = formatCalendarDate(date).replaceAll(' ', '\u00a0')
-  const on = (word: string) => (dated ? `${word} · ${shownDate}` : word)
-  if (overdue)
-    return (
-      <span className={`${lineClass} font-semibold text-over`}>
-        <WarningIcon />
-        {on('Overdue')}
-      </span>
-    )
   // A cancelled one has no live date, so its line is the word alone.
   if (status === 'cancelled')
     return (
@@ -54,7 +42,7 @@ export function ChargeStatus({
       dated && (
         <span className={`${lineClass} text-text-muted`}>
           {pauseIcon}
-          {on('Paused')}
+          {`Paused · ${shownDate}`}
         </span>
       )
     )

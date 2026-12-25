@@ -10,13 +10,13 @@ User.find_or_create_by!(email: "verify-member@example.com") { it.password = PASS
 admin = User.find_by(admin: true) || verify_admin.tap { it.update!(admin: true) }
 warn "Seeds: #{admin.email} is the admin, not #{verify_admin.email}." unless admin == verify_admin
 
-# The Subscriptions board's five, dated from today so one is overdue and the order holds; re-seeding moves them back.
-# No payments: a transaction would lock the member's currency and hide the first-run states.
+# The Subscriptions board's five, dated from today so the order holds; re-seeding moves them back.
+# None is due yet: a recorded charge would lock the member's currency and hide the first-run states.
 member = User.find_by!(email: "verify-member@example.com")
 bills, health = { "Bills" => "sky", "Health" => "rose" }.map { |name, colour| member.tags.find_or_create_by!(name:) { it.colour = colour } }
 today = Date.current
 [
-  { name: "OVH domain", price: 5_988, cadence: "yearly", next_charge_on: today - 8, tags: [ bills ], notes: "renews automatically" },
+  { name: "OVH domain", price: 5_988, cadence: "yearly", next_charge_on: today + 2, tags: [ bills ], notes: "renews automatically" },
   { name: "Netflix", price: 6_000, cadence: "monthly", next_charge_on: today + 4, tags: [ bills ], notes: "shared with roommates" },
   { name: "iCloud+", price: 1_299, cadence: "monthly", next_charge_on: today + 9, tags: [ bills ] },
   { name: "Spotify", price: 2_399, cadence: "monthly", next_charge_on: today + 29, tags: [ bills ] },

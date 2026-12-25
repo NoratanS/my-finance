@@ -29,9 +29,7 @@ Rails.application.routes.draw do
     resources :budgets, only: %i[ index create update destroy ]
     resource :insight, only: :show
     resources :saved_insights, only: %i[ index create update destroy ]
-    resources :subscriptions, only: %i[ index create update destroy ], shallow: true do
-      resources :payments, only: %i[ create destroy ], module: :subscriptions
-    end
+    resources :subscriptions, only: %i[ index create update destroy ]
     resources :users, only: :index, shallow: true do
       resources :reset_links, only: :create
     end

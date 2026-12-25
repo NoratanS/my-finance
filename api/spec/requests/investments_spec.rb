@@ -137,7 +137,7 @@ RSpec.describe "Investments", type: :request do
     expect(response.parsed_body).to include("total" => 0, "yearly_return" => include("rate" => -1), "by_kind" => [ include("share" => 0) ])
   end
 
-  it "serves 50 accounts × 40 holdings in at most six queries and under 300 ms" do
+  it "serves 50 accounts × 40 holdings in at most seven queries and under 300 ms" do
     accounts = create_list(:investment_account, 50, user: sign_in, currency: "EUR")
     rate("EUR", 4)
     seed_holdings(accounts)
@@ -146,7 +146,7 @@ RSpec.describe "Investments", type: :request do
     ms = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000
     RSpec.current_example.reporter.message("Investments 50 × 40: #{queries} queries, #{ms.round(1)} ms")
     expect([ queries, ms, response.parsed_body["total"], response.parsed_body["accounts"].size ]).to match(
-      [ be <= 6, be < 300, 800_000, 50 ])
+      [ be <= 7, be < 300, 800_000, 50 ])
   end
 
   def seed_holdings(accounts)

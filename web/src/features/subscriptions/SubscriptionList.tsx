@@ -2,9 +2,6 @@ import type { components } from '@/api/schema'
 import { AmountFigure, anyLongFigure } from '@/components/ui/AmountFigure'
 import { ChargeStatus, pauseIcon } from '@/components/ui/ChargeStatus'
 import {
-  overduePauseHint,
-  pauseBlocked,
-  pauseHintId,
   StatusButton,
   SubscriptionActions,
 } from '@/features/subscriptions/SubscriptionActions'
@@ -41,9 +38,7 @@ export function SubscriptionList({
   subscriptions,
   currency,
   today,
-  payingIds,
   changingIds,
-  onMarkPaid,
   onEdit,
   onChangeStatus,
   onDelete,
@@ -51,9 +46,7 @@ export function SubscriptionList({
   subscriptions: Subscription[]
   currency: Currency
   today: string
-  payingIds: number[]
   changingIds: number[]
-  onMarkPaid: (subscription: Subscription) => Promise<void>
   onEdit: (subscription: Subscription) => void
   onChangeStatus: (subscription: Subscription, status: Status) => void
   onDelete: (subscription: Subscription) => void
@@ -62,9 +55,6 @@ export function SubscriptionList({
     <SubscriptionActions
       subscription={subscription}
       place={place}
-      today={today}
-      paying={payingIds.includes(subscription.id)}
-      onMarkPaid={onMarkPaid}
       onEdit={onEdit}
       onChangeStatus={onChangeStatus}
       onDelete={onDelete}
@@ -81,7 +71,6 @@ export function SubscriptionList({
         </span>
         <ChargeStatus
           status={subscription.status}
-          overdue={subscription.overdue}
           date={subscription.next_charge_on}
           today={today}
           dated
@@ -155,15 +144,6 @@ export function SubscriptionList({
                     <div className="text-[13px] text-text-muted">
                       {subtitle(subscription)}
                     </div>
-                    {/* Text, not only a tooltip, so every user learns why Pause is off. */}
-                    {pauseBlocked(subscription) && (
-                      <div
-                        id={pauseHintId(subscription, 'table')}
-                        className="mt-1 text-[13px] text-text-muted"
-                      >
-                        {overduePauseHint}
-                      </div>
-                    )}
                   </td>
                   <td className={`${cellClass} whitespace-nowrap`}>
                     <Status subscription={subscription} />
@@ -178,7 +158,6 @@ export function SubscriptionList({
                         </div>
                         <ChargeStatus
                           status={subscription.status}
-                          overdue={subscription.overdue}
                           date={subscription.next_charge_on}
                           today={today}
                         />

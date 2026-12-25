@@ -7,7 +7,7 @@ import type { components } from '@/api/schema'
 type SubscriptionInput = components['schemas']['SubscriptionInput']
 type Subscription = components['schemas']['Subscription']
 
-// A payment or another tab moved the next charge since the form opened; saving would write the old one back.
+// A recorded charge or another tab moved the next charge since the form opened; saving would write the old one back.
 export const isSubscriptionChanged = (error: unknown) =>
   error instanceof ApiError && error.problem?.type === 'subscription-changed'
 

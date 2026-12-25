@@ -4,7 +4,6 @@ class Backup::Legacy
 
   WARNINGS = [
     "Billing anchors were inferred from the next charge dates.",
-    "Historical payments cannot undo a subscription advance.",
     "Missing timestamps and pin order were reconstructed from export time and IDs."
   ].freeze
 
@@ -36,7 +35,6 @@ class Backup::Legacy
 
     def upgrade_transaction(row)
       keys!(row, %w[ id date kind amount description subscription_id tag_ids ])
-      row["charge_due_on"] = row["advanced_next_charge_to"] = nil
       upgrade_links(row)
     end
 

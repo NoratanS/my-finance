@@ -47,8 +47,8 @@ type SubscriptionInput = Omit<
 
 const nameLimit = 60
 const notesLimit = 200
-// The API's floor, as for a transaction's date.
-const firstDate = '2000-01-01'
+// charged: its next charge was today, so the API recorded it with the save.
+export type OnSaved = (saved: Subscription, charged: boolean) => void
 
 const cadences: { cadence: Cadence; label: string }[] = [
   { cadence: 'weekly', label: 'Weekly' },
@@ -67,7 +67,12 @@ const twoYearsAfter = (date: string) => {
 }
 
 // A subscription's rules, checked before saving so each shows on its own field; the API holds the same ones.
-const subscriptionSchema = (currency: Currency, timeZone: string) => {
+// kept is the next charge an edit opened on: a paused one may keep a past date, but no past date can be picked.
+const subscriptionSchema = (
+  currency: Currency,
+  timeZone: string,
+  kept?: string,
+) => {
   // A price has no Type to carry a sign, so a minus is simply not above 0.
   const messages = amountMessages(currency)
   const priceMessages = { ...messages, minus: messages.notPositive }
@@ -80,13 +85,14 @@ const subscriptionSchema = (currency: Currency, timeZone: string) => {
     price: amountField(priceMessages),
     cadence: z.enum(cadences.map(({ cadence }) => cadence)),
     next_charge_on: z.string().superRefine((date, context) => {
-      const latest = twoYearsAfter(todayIn(timeZone))
+      const today = todayIn(timeZone)
+      const latest = twoYearsAfter(today)
       if (date === '')
         context.addIssue({ code: 'custom', message: 'Pick a date.' })
-      else if (date < firstDate)
+      else if (date < today && date !== kept)
         context.addIssue({
           code: 'custom',
-          message: `The next charge can’t be before ${formatCalendarDate(firstDate)}.`,
+          message: 'Pick today or later. Add past charges as transactions.',
         })
       else if (date > latest)
         context.addIssue({
@@ -149,7 +155,7 @@ export function SubscriptionForm({
   header: ReactNode
   // The Service field, for a page that sends focus to the form.
   serviceRef?: RefObject<HTMLInputElement | null>
-  onSaved: (saved: Subscription) => void
+  onSaved: OnSaved
   // In a dialog: what Escape, a tap outside or a drag down does. The dialog calls it for the last two.
   dismissRef?: RefObject<(() => void) | null>
   // Answers a dismissal: close, or ask first when the form has changes.
@@ -167,7 +173,9 @@ export function SubscriptionForm({
     unknown,
     z.output<SubscriptionSchema>
   >({
-    resolver: zodResolver(subscriptionSchema(sessionCurrency, timeZone)),
+    resolver: zodResolver(
+      subscriptionSchema(sessionCurrency, timeZone, seenNextChargeOn),
+    ),
     mode: 'onTouched',
     defaultValues: subscription ? prefilled(subscription) : blank(timeZone),
   })
@@ -214,6 +222,7 @@ export function SubscriptionForm({
     notes: `${fieldId}-notes`,
   }
   const tagsHintId = `${fieldId}-tags-every`
+  const chargeHintId = `${fieldId}-next-recorded`
 
   const saving = saveSubscription.isPending
   const saveOnce = useOneAtATime(saveSubscription.mutateAsync)
@@ -225,7 +234,11 @@ export function SubscriptionForm({
         onSuccess: (saved) => {
           // Fresh defaults, dated today even if the page stayed open past midnight; an edit's dialog just closes.
           if (!subscription) reset(blank(timeZone))
-          onSaved(saved)
+          onSaved(
+            saved,
+            fields.next_charge_on === todayIn(timeZone) &&
+              saved.next_charge_on !== fields.next_charge_on,
+          )
         },
         onError: (error) => {
           checkCurrency(error)
@@ -393,12 +406,14 @@ export function SubscriptionForm({
         <input
           id={ids.next_charge_on}
           type="date"
-          min={firstDate}
+          min={todayIn(timeZone)}
           // Four digits for the year; the fields allow six otherwise.
           max="9999-12-31"
           readOnly={saving}
           aria-invalid={errors.next_charge_on ? true : undefined}
-          aria-describedby={errorId('next_charge_on')}
+          aria-describedby={[errorId('next_charge_on'), chargeHintId]
+            .filter(Boolean)
+            .join(' ')}
           className={fieldClass}
           {...register('next_charge_on')}
         />
@@ -406,6 +421,9 @@ export function SubscriptionForm({
           id={`${ids.next_charge_on}-error`}
           message={errors.next_charge_on?.message}
         />
+        <span id={chargeHintId} className={hintClass}>
+          Added to Transactions on this date, and on every one after.
+        </span>
       </div>
 
       <div className="flex flex-col gap-1.5">

@@ -75,9 +75,6 @@ RSpec.describe ApplicationController, type: :controller do
       },
       "Tag::NotFound" => -> { [ Tag::NotFound.new, 404, "tag-not-found", "A tag was deleted elsewhere" ] },
       "TagGroup::NotFound" => -> { [ TagGroup::NotFound.new, 404, "tag-group-not-found", "A tag group was deleted elsewhere" ] },
-      "SubscriptionPayment::AlreadyPaid" => lambda {
-        [ SubscriptionPayment::AlreadyPaid.new, 422, "charge-already-paid", "This charge is already marked paid" ]
-      },
       "Session::InvalidCredentials" => -> { [ Session::InvalidCredentials.new, 401, "about:blank", "That email and password don’t match" ] },
       "Subscription::Changed" => -> { [ Subscription::Changed.new, 409, "subscription-changed", "This subscription changed meanwhile" ] },
       "Invite::NotPending" => -> { [ Invite::NotPending.new("This invite has expired"), 422, "about:blank", "This invite has expired" ] },

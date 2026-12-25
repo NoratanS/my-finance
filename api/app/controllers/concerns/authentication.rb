@@ -7,6 +7,8 @@ module Authentication
     before_action :require_matching_account
     # After require_authentication, so a signed-in user's today and this month follow their zone (#65).
     around_action :use_time_zone
+    # Inside use_time_zone, so a charge is due by the user's own today.
+    before_action :record_due_charges
   end
 
   class_methods do
@@ -30,6 +32,11 @@ module Authentication
     # Signed out (signup, sign in), config.time_zone stays the fallback.
     def use_time_zone(&)
       Time.use_zone(Current.user&.time_zone || Time.zone_default, &)
+    end
+
+    # Before every read and write, so no figure misses a charge and no edit meets one still owed (ADR 0024).
+    def record_due_charges
+      DueCharges.record(Current.user) if Current.user
     end
 
     def resume_session

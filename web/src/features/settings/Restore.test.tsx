@@ -60,8 +60,6 @@ const backup: Backup = {
       description: 'Lunch',
       tag_links: [],
       subscription_id: null,
-      charge_due_on: null,
-      advanced_next_charge_to: null,
     },
   ],
 }
@@ -186,7 +184,6 @@ test('Settings reads an older gzip, showing all eight counts and losses before R
   expect(dialog.getByText('0 investment accounts')).toBeVisible()
   expect(dialog.getByText('0 holdings')).toBeVisible()
   expect(dialog.getByText(/billing days/i)).toBeVisible()
-  expect(dialog.getByText(/undo/i)).toBeVisible()
   expect(dialog.getByText(/timestamps/i)).toHaveTextContent(/order/i)
   expect(dialog.getByRole('button', { name: 'Restore' })).toBeEnabled()
 })

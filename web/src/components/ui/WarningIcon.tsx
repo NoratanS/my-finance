@@ -1,4 +1,4 @@
-// The boards' warning triangle beside an over-the-line word (Over budget, Overdue); never colour alone.
+// The boards' warning triangle beside an over-the-line word (Over budget); never colour alone.
 export function WarningIcon({ size = 12 }: { size?: number }) {
   return (
     <svg

@@ -242,7 +242,6 @@ function BackupSummary({ preview }: { preview: Preview }) {
           <strong>What this older backup can’t restore</strong>
           <ul className="mt-1 mb-0 flex flex-col gap-1 pl-4">
             <li>Billing days are estimated from the next charge dates.</li>
-            <li>You can’t undo past subscription payments.</li>
             <li>
               Original timestamps and the exact order of pins and recent tags
               are lost.

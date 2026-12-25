@@ -21,7 +21,6 @@ export const subscription = (
   notes: '',
   tags: [],
   monthly_equivalent: extra.price ?? 1_000,
-  overdue: false,
   restores_to: extra.status === 'cancelled' ? 'active' : null,
   ...extra,
 })
@@ -51,78 +50,6 @@ export const subscriptionsPending = () =>
     await delay('infinite')
     return HttpResponse.json(null)
   })
-
-type Payment = RequestBody<'createSubscriptionPayment'>
-type SubscriptionPayment = components['schemas']['SubscriptionPayment']
-type SubscriptionPaymentUndo = components['schemas']['SubscriptionPaymentUndo']
-
-// A list that Mark as paid changes: each payment answers with pay(row) and the list shows it from then on.
-// With a refusal, another tab got there first: the list still moves on, but the request is refused. sent holds every request.
-// Each payment records transaction 900, 901…; Undo deletes one and puts its row back as it was, unless undoFails or
-// the subscription changed meanwhile (changedSince: the next charge stays). undone holds every id deleted.
-export function subscriptionsPaying(
-  rows: Subscription[],
-  pay: (row: Subscription) => Subscription,
-  {
-    refusal,
-    wait,
-    undoFails = false,
-    changedSince = false,
-  }: {
-    refusal?: Problem
-    wait?: Promise<void>
-    undoFails?: boolean
-    changedSince?: boolean
-  } = {},
-) {
-  const sent: Payment[] = []
-  const undone: number[] = []
-  // The row as it was before each payment, by the transaction it recorded.
-  const before = new Map<number, Subscription>()
-  let shown = rows
-  const handlers = [
-    http.get('/api/subscriptions', () =>
-      HttpResponse.json<SubscriptionList>({
-        data: shown,
-        meta: { monthly_equivalent: 0, charged_this_month: 0 },
-      }),
-    ),
-    http.post<{ subscription_id: string }, Payment>(
-      '/api/subscriptions/:subscription_id/payments',
-      async ({ params, request }) => {
-        sent.push(await request.json())
-        await wait
-        const row = shown.find(
-          ({ id }) => id === Number(params.subscription_id),
-        )
-        if (!row) return new HttpResponse(null, { status: 404 })
-        const paid = pay(row)
-        shown = shown.map((row) => (row.id === paid.id ? paid : row))
-        if (refusal)
-          return HttpResponse.json<Problem>(refusal, { status: refusal.status })
-        const transactionId = 900 + before.size
-        before.set(transactionId, row)
-        return HttpResponse.json<SubscriptionPayment>(
-          { transaction_id: transactionId, subscription: paid },
-          { status: 201 },
-        )
-      },
-    ),
-    http.delete<{ id: string }>('/api/payments/:id', ({ params }) => {
-      if (undoFails) return new HttpResponse(null, { status: 500 })
-      undone.push(Number(params.id))
-      const row = before.get(Number(params.id))
-      if (row && !changedSince)
-        shown = shown.map((shownRow) =>
-          shownRow.id === row.id ? row : shownRow,
-        )
-      return HttpResponse.json<SubscriptionPaymentUndo>({
-        next_charge_moved_back: !changedSince,
-      })
-    }),
-  ]
-  return { handlers, sent, undone }
-}
 
 type Edit = RequestBody<'updateSubscription'>
 

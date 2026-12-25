@@ -139,12 +139,10 @@ RSpec.configure do |config|
               amount: { type: :integer },
               description: { type: :string },
               tag_links: { type: :array, items: { "$ref" => "#/components/schemas/BackupTagLink" } },
-              # The subscription a Mark as paid recorded it from; null when entered by hand.
-              charge_due_on: { type: :string, format: :date, nullable: true },
-              advanced_next_charge_to: { type: :string, format: :date, nullable: true },
+              # The subscription it was recorded from; null when entered by hand.
               subscription_id: { type: :integer, nullable: true }
             },
-            required: %w[ id date kind amount description tag_links subscription_id charge_due_on advanced_next_charge_to ],
+            required: %w[ id date kind amount description tag_links subscription_id ],
             additionalProperties: false
           },
           # The limit (amount) in minor units; what was spent isn't kept, the transactions give it.
@@ -160,7 +158,7 @@ RSpec.configure do |config|
             required: %w[ id tag_id starts_on ends_on amount ],
             additionalProperties: false
           },
-          # Price in minor units; monthly_equivalent and overdue aren't kept, they follow from the rest.
+          # Price in minor units; monthly_equivalent isn't kept, it follows from the rest.
           BackupSubscription: {
             type: :object,
             properties: {
@@ -236,15 +234,11 @@ RSpec.configure do |config|
               description: { type: :string },
               # Unordered; the web shows them A–Z in Polish order.
               tags: { type: :array, items: { "$ref" => "#/components/schemas/TagChip" } },
-              # The subscription Mark as paid recorded it from; null otherwise, and once that subscription is deleted.
+              # The subscription it was recorded from; null otherwise, and once that subscription is deleted.
               subscription: {
                 type: :object, nullable: true,
-                properties: {
-                  id: { type: :integer }, name: { type: :string },
-                  # Where deleting it moves the next charge, taking the payment back; null when it stays. The delete decides again.
-                  next_charge_goes_back_to: { type: :string, format: :date, nullable: true }
-                },
-                required: %w[ id name next_charge_goes_back_to ], additionalProperties: false
+                properties: { id: { type: :integer }, name: { type: :string } },
+                required: %w[ id name ], additionalProperties: false
               }
             },
             required: %w[ id amount kind date description tags subscription ],
@@ -739,7 +733,7 @@ RSpec.configure do |config|
           },
           Cadence: { type: :string, enum: Subscription.cadences.keys },
           SubscriptionStatus: { type: :string, enum: Subscription.statuses.keys },
-          # GLOSSARY: Subscription. Price and monthly_equivalent in minor units; tags A–Z; overdue against today in the user's time zone.
+          # GLOSSARY: Subscription. Price and monthly_equivalent in minor units; tags A–Z.
           Subscription: {
             type: :object,
             properties: {
@@ -753,12 +747,11 @@ RSpec.configure do |config|
               tags: { type: :array, items: { "$ref" => "#/components/schemas/TagChip" } },
               # This row's cost per month, rounded half-up: weekly ×52⁄12, quarterly ÷3, yearly ÷12.
               monthly_equivalent: { type: :integer },
-              overdue: { type: :boolean },
               # Where Restore takes a cancelled one, the status Cancel left (active for one cancelled before that was kept);
               # null unless cancelled.
               restores_to: { type: :string, enum: [ "active", "paused", nil ], nullable: true }
             },
-            required: %w[ id name price cadence next_charge_on status notes tags monthly_equivalent overdue restores_to ],
+            required: %w[ id name price cadence next_charge_on status notes tags monthly_equivalent restores_to ],
             additionalProperties: false
           },
           # What create takes; status starts active.
@@ -789,29 +782,6 @@ RSpec.configure do |config|
                 additionalProperties: false
               }
             ]
-          },
-          # The charge the page showed; any other date is already paid (charge-already-paid), so a double press pays once.
-          SubscriptionPaymentInput: {
-            type: :object,
-            properties: { seen_currency:, charge_on: { type: :string, format: :date }, seen_price: subscription_input.fetch(:price) },
-            required: %w[ charge_on seen_price seen_currency ]
-          },
-          # Mark as paid's answer: the recorded charge, which Undo deletes, and the subscription stepped on.
-          SubscriptionPayment: {
-            type: :object,
-            properties: {
-              transaction_id: { type: :integer },
-              subscription: { "$ref" => "#/components/schemas/Subscription" }
-            },
-            required: %w[ transaction_id subscription ],
-            additionalProperties: false
-          },
-          # Undo's answer: false when the subscription was edited, paid again, paused or cancelled since, so the next charge stayed.
-          SubscriptionPaymentUndo: {
-            type: :object,
-            properties: { next_charge_moved_back: { type: :boolean } },
-            required: %w[ next_charge_moved_back ],
-            additionalProperties: false
           },
           SubscriptionList: {
             type: :object,

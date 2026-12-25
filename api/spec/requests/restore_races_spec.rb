@@ -16,8 +16,8 @@ RSpec.describe "Competing ledger writes", type: :request do
 
     ActiveSupport::Notifications.subscribed(observe, "sql.active_record") { get "/api/backup" }
 
-    # The first users query authenticates the session. The snapshot includes the account, eight collections and two joins.
-    expect(settings.drop(1)).to eq(Array.new(11, [ "repeatable read", "on" ]))
+    # The first users query authenticates the session, and the first of subscriptions records due charges. The snapshot includes the account, eight collections and two joins.
+    expect(settings.drop(2)).to eq(Array.new(11, [ "repeatable read", "on" ]))
   end
 
   it "rejects a second restore even if the first restored settings only" do
@@ -119,7 +119,7 @@ RSpec.describe "Competing ledger writes", type: :request do
   {
     tags: { name: "Books" },
     tag_groups: { name: "Shops" },
-    subscriptions: { name: "Gym", price: 1000, cadence: "monthly", next_charge_on: "2026-01-01", seen_currency: "EUR" },
+    subscriptions: { name: "Gym", price: 1000, cadence: "monthly", next_charge_on: Date.current.iso8601, seen_currency: "EUR" },
     saved_insights: { name: "Books", query: { metric: "spend" } }
   }.each do |resource, fields|
     it "refuses a first write to #{resource} that waited for a restore in the same currency" do

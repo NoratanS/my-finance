@@ -443,45 +443,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/subscriptions/{subscription_id}/payments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                subscription_id: number;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Marks the subscription's due charge paid: records it as an expense and moves the next charge one step */
-        post: operations["createSubscriptionPayment"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/payments/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The transaction Mark as paid recorded */
-                id: number;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Undo: deletes a payment's charge, and moves the next charge back when that payment made it */
-        delete: operations["deleteSubscriptionPayment"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/subscriptions": {
         parameters: {
             query?: never;
@@ -1082,10 +1043,6 @@ export interface components {
             amount: number;
             description: string;
             tag_links: components["schemas"]["BackupTagLink"][];
-            /** Format: date */
-            charge_due_on: string | null;
-            /** Format: date */
-            advanced_next_charge_to: string | null;
             subscription_id: number | null;
         };
         BackupBudget: {
@@ -1156,8 +1113,6 @@ export interface components {
             subscription: {
                 id: number;
                 name: string;
-                /** Format: date */
-                next_charge_goes_back_to: string | null;
             } | null;
         };
         TransactionInput: {
@@ -1450,7 +1405,6 @@ export interface components {
             notes: string;
             tags: components["schemas"]["TagChip"][];
             monthly_equivalent: number;
-            overdue: boolean;
             /** @enum {string|null} */
             restores_to: "active" | "paused" | null;
         };
@@ -1494,20 +1448,6 @@ export interface components {
             seen_status?: components["schemas"]["SubscriptionStatus"];
             /** @enum {string} */
             status?: "paused" | "cancelled";
-        };
-        SubscriptionPaymentInput: {
-            seen_currency: components["schemas"]["Currency"];
-            /** Format: date */
-            charge_on: string;
-            /** @description Minor units (grosze, cents), above 0 */
-            seen_price: number;
-        };
-        SubscriptionPayment: {
-            transaction_id: number;
-            subscription: components["schemas"]["Subscription"];
-        };
-        SubscriptionPaymentUndo: {
-            next_charge_moved_back: boolean;
         };
         SubscriptionList: {
             data: components["schemas"]["Subscription"][];
@@ -3668,133 +3608,6 @@ export interface operations {
             };
         };
     };
-    createSubscriptionPayment: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
-                "X-Account-Id": components["parameters"]["AccountId"];
-            };
-            path: {
-                subscription_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["SubscriptionPaymentInput"];
-            };
-        };
-        responses: {
-            /** @description recorded: the transaction id for Undo and the subscription at payment time, including the recorded name and price */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SubscriptionPayment"];
-                    "application/problem+json": components["schemas"]["SubscriptionPayment"];
-                };
-            };
-            /** @description missing field, invalid charge_on date or non-integer seen_price */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description no session */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description another user's subscription, or a tag that is gone or another user's (type tag-not-found) */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description subscription-changed or currency-changed; nothing is recorded */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description already paid (type charge-already-paid), not due yet (charge_on) or not active (status) */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    deleteSubscriptionPayment: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
-                "X-Account-Id": components["parameters"]["AccountId"];
-            };
-            path: {
-                /** @description The transaction Mark as paid recorded */
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description deleted, saying whether the next charge went back */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SubscriptionPaymentUndo"];
-                    "application/problem+json": components["schemas"]["SubscriptionPaymentUndo"];
-                };
-            };
-            /** @description no session */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description another user's payment, or a transaction no subscription recorded */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     listSubscriptions: {
         parameters: {
             query?: never;
@@ -3807,7 +3620,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description only my subscriptions, each with its tags, monthly equivalent and overdue */
+            /** @description only my subscriptions, each with its tags and monthly equivalent */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3939,6 +3752,15 @@ export interface operations {
             };
             /** @description missing or another user's */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description subscription-changed: a charge due couldn't be recorded first; nothing is deleted */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

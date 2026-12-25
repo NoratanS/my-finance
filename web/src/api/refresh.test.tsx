@@ -16,7 +16,7 @@ import { budgetsListed } from '@/test/budgetHandlers'
 import { server } from '@/test/server'
 import { renderApp } from '@/test/renderApp'
 import { signedInAs } from '@/test/sessionHandlers'
-import { subscription, subscriptionsPaying } from '@/test/subscriptionHandlers'
+import { subscription, subscriptionsEditing } from '@/test/subscriptionHandlers'
 import {
   mergePreviewShown,
   type Tag,
@@ -152,11 +152,10 @@ test('every listed query family drops a removed row through some kind of change'
 })
 
 test('the dashboard drops a removed transaction from Recent', () => {
-  for (const kind of ['transaction', 'payment'] as const)
-    expect(dropAfter[kind], kind).toContainEqual({
-      queryKey: dashboardQueries.all(),
-      rows: 'recent',
-    })
+  expect(dropAfter.transaction).toContainEqual({
+    queryKey: dashboardQueries.all(),
+    rows: 'recent',
+  })
 })
 
 test('no rows are dropped outside the drop table', () => {
@@ -263,29 +262,20 @@ test('a tag merge refreshes the saved insights', async () => {
   })
 })
 
-test('a payment refreshes transactions and budgets', async () => {
-  vi.useFakeTimers({ toFake: ['Date'] })
-  vi.setSystemTime(new Date('2026-12-04T23:30:00Z'))
-  const netflix = subscription(12, 'Netflix', {
-    next_charge_on: '2026-12-01',
-    overdue: true,
-  })
-  const paying = subscriptionsPaying([netflix], (paid) => ({
-    ...paid,
-    next_charge_on: '2027-01-01',
-    overdue: false,
-  }))
-  server.use(signedInAs(), tagsListed([]), ...paying.handlers)
+// A subscription due today records a charge as it is saved.
+test('resuming a subscription refreshes transactions and budgets', async () => {
+  const editing = subscriptionsEditing(
+    [subscription(12, 'Netflix', { status: 'paused' })],
+    (row) => ({ ...row, status: 'active' }),
+  )
+  server.use(signedInAs(), tagsListed([]), ...editing.handlers)
   const { queryClient, user } = renderApp('/subscriptions')
-  const table = await screen.findByRole('table')
+  await screen.findByRole('table')
   const transactions = [...transactionQueries.lists(), 'seeded']
   const budgets = [...budgetQueries.lists(), 'seeded']
   seed(queryClient, [transactions, budgets])
 
-  await user.click(
-    within(table).getByRole('button', { name: 'More actions for Netflix' }),
-  )
-  await user.click(screen.getByRole('menuitem', { name: 'Mark as paid' }))
+  await user.click(screen.getByRole('button', { name: 'Resume Netflix' }))
 
   expect(await screen.findByRole('status')).toHaveTextContent('Netflix')
   expect(isStale(queryClient, transactions)).toBe(true)

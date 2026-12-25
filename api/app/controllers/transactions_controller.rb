@@ -19,7 +19,7 @@ class TransactionsController < ApplicationController
   end
 
   def destroy
-    find_transaction.remove!
+    find_transaction.destroy!
     head :no_content
   end
 

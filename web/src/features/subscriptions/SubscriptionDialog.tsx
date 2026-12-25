@@ -3,7 +3,10 @@ import type { components } from '@/api/schema'
 import { dialogClass } from '@/components/ui/dialogStyles'
 import { DiscardConfirm } from '@/components/ui/DiscardConfirm'
 import { useSheetDrag } from '@/components/ui/useSheetDrag'
-import { SubscriptionForm } from '@/features/subscriptions/SubscriptionForm'
+import {
+  type OnSaved,
+  SubscriptionForm,
+} from '@/features/subscriptions/SubscriptionForm'
 
 type Currency = components['schemas']['Currency']
 type Subscription = components['schemas']['Subscription']
@@ -21,7 +24,7 @@ export function SubscriptionDialog({
   subscription?: Subscription
   currency: Currency
   timeZone: string
-  onSaved: (saved: Subscription) => void
+  onSaved: OnSaved
 }) {
   // The form's, as it knows whether anything changed.
   const dismissRef = useRef<() => void>(null)
@@ -46,9 +49,9 @@ export function SubscriptionDialog({
         currency={currency}
         timeZone={timeZone}
         titleId={titleId}
-        onSaved={(saved) => {
+        onSaved={(saved, charged) => {
           close()
-          onSaved(saved)
+          onSaved(saved, charged)
         }}
         dismissRef={dismissRef}
         onDismiss={(changed) => {

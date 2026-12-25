@@ -85,16 +85,8 @@ class Backup::Validator
       choice(row, "kind", Transaction.kinds.keys)
       date(row, "date", @today)
       row["description"] = text(row["description"], "description", 200).strip
-      payment(row)
-      links(row)
-    end
-
-    def payment(row)
       reference("subscriptions", row["subscription_id"], "subscription_id") unless row["subscription_id"].nil?
-      return if row["charge_due_on"].nil? && row["advanced_next_charge_to"].nil?
-
-      due = date(row, "charge_due_on", @today)
-      invalid("advanced_next_charge_to", "Must follow due date") unless date(row, "advanced_next_charge_to") > due
+      links(row)
     end
 
     def links(row)

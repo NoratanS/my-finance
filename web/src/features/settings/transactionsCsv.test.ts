@@ -19,8 +19,6 @@ const ledger = (
     amount: 2399,
     description: 'Spotify Premium',
     tag_links: [],
-    charge_due_on: null,
-    advanced_next_charge_to: null,
     subscription_id: null,
     ...transaction,
   })),

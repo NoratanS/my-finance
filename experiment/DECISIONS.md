@@ -243,4 +243,7 @@ Calls the run made on the owner's behalf. One line each: `<date> · <where> · <
 - 2026-12-25 · N-23 · a value only the database refuses answers 422 "Something here can't be saved" instead of a 500, because the unhandled error logs the whole row.
 - 2026-12-25 · N-23 · a PDF's ten page limit counts pages inside compressed object streams (own bounded reader, no new gem).
 - 2026-12-25 · N-23 · an exchange rate is called stale only when the latest check failed or it's over five days old, so holidays raise no false warning.
+- 2026-12-25 · N-24 · Subscription charges record themselves on the first request of the day; Overdue, Mark as paid and Undo are gone (owner; ADR 0024 has the details).
+- 2026-12-25 · N-24 · Deleting a recorded charge leaves the next charge alone: moving it back would record the same charge again.
+- 2026-12-25 · N-24 · A next charge can't be set to a past date, so a typo never adds months of transactions; a paused one keeps the past date it has.
 - 2026-12-25 · N-25 · Asset classes say what a holding invests in, so Funds is gone and gold & commodities, property and mixed fund are new (owner feedback). Holdings and backups saved as funds become mixed funds, since nothing says what they hold.

@@ -68,7 +68,15 @@ class Backup::Reader
 
       add_empty_investments(file) if file["version"] == 1
       check_collections(file)
+      drop_payment_history(file)
       reclassify_funds(file)
+    end
+
+    # The first version 2 files carried what Undo on Mark as paid read; nothing reads it now (ADR 0024).
+    def drop_payment_history(file)
+      return unless file["version"] == 2
+
+      file["transactions"].grep(Hash).each { it.except!("charge_due_on", "advanced_next_charge_to") }
     end
 
     # The first version 2 files had a funds class. As in the migration, a fund that says no more is a mixed one.

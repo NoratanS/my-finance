@@ -27,15 +27,27 @@ RSpec.describe "Backup round trip", type: :request do
     expect(statements.join(" ").scan(/\w+/)).to include(*tables)
   end
 
-  it "steps from February 28 to March 31 and takes back the edited January payment" do
+  it "keeps the 31st through February, so the charge after a restored 31 March is 30 April" do
     target = create(:user)
     transfer(full_ledger, target)
     subscription = target.subscriptions.active.sole
+
     step = ChargeSchedule.new(subscription.cadence, subscription.charge_day).step(subscription.next_charge_on)
 
-    undone = subscription.charges.sole.remove!
+    expect([ subscription.next_charge_on, step, subscription.charges.count ]).to eq([ Date.new(2026, 3, 31), Date.new(2026, 4, 30), 2 ])
+  end
 
-    expect([ step, undone, subscription.reload.next_charge_on ]).to eq([ Date.new(2026, 3, 31), true, Date.new(2026, 1, 31) ])
+  it "restores the first version 2 files, which carried what Undo on Mark as paid read" do
+    source = full_ledger
+    sign_in_as source, password: "correct horse battery"
+    get "/api/backup"
+    file = response.parsed_body
+    file["transactions"].each { it.merge!("charge_due_on" => "2026-01-31", "advanced_next_charge_to" => "2026-02-28") }
+    sign_in_as create(:user), password: "correct horse battery"
+
+    post "/api/restore", params: Zlib.gzip(file.to_json), headers: { "Content-Type" => "application/gzip" }
+
+    expect([ response.status, response.parsed_body["counts"]["transactions"] ]).to eq([ 201, source.transactions.count ])
   end
 
   it "preserves pin order, recent tags, broken names and each plan's own local ids" do
@@ -82,10 +94,10 @@ RSpec.describe "Backup round trip", type: :request do
 
   def payments(user, music, family)
     due = Date.new(2026, 1, 31)
-    sub = create(:subscription, user:, next_charge_on: due, notes: "Trial", tags: [ family ])
+    create(:subscription, user:, next_charge_on: due, notes: "Trial", tags: [ family ])
     create(:subscription, user:, status: "cancelled", cancelled_from: "paused")
-    sub.pay!(due)
-    sub.charges.sole.update!(date: due - 1)
+    DueCharges.record(user)
+    user.transactions.first.update!(date: due - 1)
     travel 1.minute
     create(:transaction, user:, kind: "income", tags: [ music ], date: due - 2)
   end

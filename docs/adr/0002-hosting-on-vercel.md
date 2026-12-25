@@ -6,4 +6,4 @@ Date: 2026-11-10 · Status: accepted
 
 **Decision.** SPA as static files, Rails on the Container Runtime, Postgres from Neon via the Vercel Marketplace, email via Resend (Marketplace). The SPA calls `/api/*`, rewritten by Vercel to Rails — same origin, cookie sessions, no CORS (iOS Safari blocks cross-site cookies).
 
-**Consequences.** Cold starts after idle; no always-on worker, so nothing may depend on one (subscriptions are marked paid by hand — see ADR 0007). Milestone 1 opens with a spike: deploy a hello-world Rails API, measure cold start, confirm Hobby limits. If the beta fails, Rails moves elsewhere and only the rewrite target changes.
+**Consequences.** Cold starts after idle; no always-on worker, so nothing may depend on one (subscriptions record their due charges on the next request — see ADR 0024). Milestone 1 opens with a spike: deploy a hello-world Rails API, measure cold start, confirm Hobby limits. If the beta fails, Rails moves elsewhere and only the rewrite target changes.

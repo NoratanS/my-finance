@@ -30,7 +30,7 @@ RSpec.describe "Ledger amounts", type: :request do
       fields = if resource == :budget
         { tag_id: create(:tag, user:).id, amount: 1000, starts_on: "2026-01-01", ends_on: "2026-01-31" }
       else
-        { name: "Gym", price: 1000, cadence: "monthly", next_charge_on: "2026-01-01" }
+        { name: "Gym", price: 1000, cadence: "monthly", next_charge_on: "2026-04-01" }
       end
 
       post "/api/#{resource}s", params: fields.merge(seen_currency: "PLN"), as: :json
@@ -49,16 +49,6 @@ RSpec.describe "Ledger amounts", type: :request do
 
       expect(response.parsed_body).to include("status" => 409, "type" => "currency-changed", "currency" => "EUR")
     end
-  end
-
-  it "does not mark a payment paid in a different currency" do
-    user = create(:user, currency: "EUR")
-    gym = create(:subscription, user:)
-    sign_in_as user, password: "correct horse battery"
-
-    post "/api/subscriptions/#{gym.id}/payments", params: { charge_on: gym.next_charge_on, seen_price: gym.price, seen_currency: "PLN" }, as: :json
-
-    expect([ response.status, response.parsed_body["type"], user.transactions.count ]).to eq([ 409, "currency-changed", 0 ])
   end
 
   it "keeps the other editor's amount, description and tags on a date edit" do

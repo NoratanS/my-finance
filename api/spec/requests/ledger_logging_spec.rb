@@ -43,14 +43,6 @@ RSpec.describe "Ledger logging", type: :request do
     expect(log).to include("RuntimeError (unexpected backup failure)", "backups_controller.rb")
   end
 
-  it "hides the date a subscription was charged" do
-    sign_in_as create(:user), password: "correct horse battery"
-
-    log = capture_log { post "/api/subscriptions/123/payments", params: { charge_on: "2020-03-19" }, as: :json }
-
-    expect(log).to include('"charge_on" => "[FILTERED]"').and not_include("2020-03-19")
-  end
-
   it "hides search text in the request path and parameters" do
     sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery"
 
@@ -77,13 +69,13 @@ RSpec.describe "Ledger logging", type: :request do
       .and not_include("privatePurchase").and not_include("987654321")
   end
 
-  it "hides subscription names, notes and prices" do
+  it "hides subscription names, notes, prices and charge dates" do
     sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery"
     fields = { seen_currency: "PLN", name: "privateName", notes: "privateNote", price: 876_543_219, cadence: "monthly", next_charge_on: "2026-02-01" }
 
     log = capture_log { post "/api/subscriptions", params: fields, as: :json }
 
-    expect(log).to include('"name" => "[FILTERED]"', '"notes" => "[FILTERED]"', '"price" => "[FILTERED]"')
+    expect(log).to include('"name" => "[FILTERED]"', '"notes" => "[FILTERED]"', '"price" => "[FILTERED]"', '"next_charge_on" => "[FILTERED]"')
       .and not_include("privateName").and not_include("privateNote").and not_include("876543219")
   end
 

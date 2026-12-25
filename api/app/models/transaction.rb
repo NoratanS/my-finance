@@ -8,8 +8,8 @@ class Transaction < ApplicationRecord
   include LedgerAmount
 
   belongs_to :user
-  # Set when recorded by Mark as paid; deleting the subscription keeps the transaction.
-  belongs_to :subscription, -> { with_latest_charge_id }, optional: true, inverse_of: :charges
+  # Set when it is a subscription's recorded charge (DueCharges); deleting the subscription keeps the transaction.
+  belongs_to :subscription, optional: true, inverse_of: :charges
   # The database cascades a deleted transaction or tag to its links.
   has_many :transaction_tags, inverse_of: :ledger_transaction # rubocop:disable Rails/HasManyOrHasOneDependent
   has_many :tags, through: :transaction_tags
@@ -50,27 +50,6 @@ class Transaction < ApplicationRecord
   validates :description, length: { maximum: 200 }
   # Postgres text can't hold NUL; refuse it as a field error instead of a 500, as User does for passwords.
   validate { errors.add(:description, "can’t contain a NUL character") if description&.include?("\u0000") }
-
-  # An older writer can still leave half a pair after the cleanup migration.
-  def self.known_payment?(due, advanced)
-    due && advanced && due < advanced
-  end
-
-  def known_payment? = self.class.known_payment?(charge_due_on, advanced_next_charge_to)
-
-  # A charge from Mark as paid may take its payment back (SubscriptionPayment.take_back!). Returns whether it did.
-  def remove!
-    return SubscriptionPayment.take_back!(self) if subscription_id
-
-    destroy!
-    false
-  end
-
-  # Where deleting it puts its subscription's next charge, nil when it stays. For the delete confirmation; the delete
-  # itself decides under its locks.
-  def next_charge_goes_back_to
-    charge_due_on if subscription&.takes_back?(self)
-  end
 
   # Create and update alike.
   def save_with_tags!(attributes, tag_ids:)

@@ -94,12 +94,11 @@ RSpec.describe "Backup", type: :request do
       )
     end
 
-    it "holds my subscriptions with their tags, and links a paid charge to its subscription" do
+    it "holds my subscriptions with their tags, and links a recorded charge to its subscription" do
       travel_to Time.utc(2026, 12, 5, 12)
       marta = create(:user)
       music, family = create(:tag, user: marta), create(:tag, user: marta)
       spotify = create(:subscription, user: marta, name: "Spotify", price: 2_399, next_charge_on: Date.new(2026, 12, 3), notes: "Family plan", tags: [ music, family ])
-      spotify.pay!(Date.new(2026, 12, 3))
       sign_in_as marta, password: "correct horse battery"
 
       get "/api/backup"

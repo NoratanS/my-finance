@@ -41,7 +41,6 @@ RSpec.describe "Backup validation", type: :request do
     "a NUL" => ->(b) { b["transactions"].first["description"] = "a\u0000" },
     "a future date" => ->(b) { b["transactions"].first["date"] = "2099-12-01" },
     "a malformed date" => ->(b) { b["transactions"].first["date"] = "2024-02-31" },
-    "half a payment history" => ->(b) { b["transactions"].first["charge_due_on"] = "2020-01-01" },
     "a missing anchor" => ->(b) { b["subscriptions"].first.delete("charge_day") },
     "inconsistent cancellation" => ->(b) { b["subscriptions"].first["cancelled_from"] = "paused" },
     "a duplicate budget" => ->(b) { b["budgets"] << b["budgets"].first.merge("id" => 8) },

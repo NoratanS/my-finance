@@ -24,10 +24,6 @@ export function DeleteTransactionDialog({
   onDeleted: (deleted: Transaction) => void
 }) {
   const deleteTransaction = useDeleteTransaction()
-  // The charge that made its subscription's next charge: the delete takes that payment back.
-  const goesBack =
-    transaction?.subscription?.next_charge_goes_back_to &&
-    ` ${transaction.subscription.name}’s next charge goes back to ${formatCalendarDate(transaction.subscription.next_charge_goes_back_to)}.`
   return (
     <ConfirmDialog
       ref={ref}
@@ -47,14 +43,12 @@ export function DeleteTransactionDialog({
       description={
         <>
           <span className="max-md:hidden">
-            It leaves your totals and tag amounts.{goesBack} This can’t be
-            undone.
+            It leaves your totals and tag amounts. This can’t be undone.
           </span>
           {transaction && (
             <span className="md:hidden">
               {formatAmount(transaction.amount, currency, transaction.kind)} ·{' '}
-              {formatCalendarDate(transaction.date)}.{goesBack} This can’t be
-              undone.
+              {formatCalendarDate(transaction.date)}. This can’t be undone.
             </span>
           )}
         </>

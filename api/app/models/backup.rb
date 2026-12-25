@@ -7,7 +7,7 @@ class Backup
     "tag_groups" => %w[ name ],
     "tags" => %w[ name colour tag_group_id ],
     "subscriptions" => %w[ name price cadence next_charge_on charge_day status cancelled_from notes ],
-    "transactions" => %w[ date kind amount description subscription_id charge_due_on advanced_next_charge_to ],
+    "transactions" => %w[ date kind amount description subscription_id ],
     "budgets" => %w[ tag_id starts_on ends_on amount ],
     "saved_insights" => %w[ name query broken pinned_at created_at ],
     "investment_accounts" => %w[ name kind currency contributions_year contributions self_employed ],
@@ -53,15 +53,8 @@ class Backup
       scope.pluck(*columns).map do |values|
         row = columns.zip(values).to_h
         %i[ created_at pinned_at ].each { |key| row[key] = row[key].utc.iso8601(6) if row[key] }
-        clear_unknown_history(row) if table == "transactions"
         row
       end
-    end
-
-    def clear_unknown_history(row)
-      return if Transaction.known_payment?(row[:charge_due_on], row[:advanced_next_charge_to])
-
-      row[:charge_due_on] = row[:advanced_next_charge_to] = nil
     end
 
     def add_links(records, scope, table)

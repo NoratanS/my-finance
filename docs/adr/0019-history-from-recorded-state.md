@@ -1,6 +1,6 @@
 # 0019 — Undo and stale tabs work from recorded state
 
-Date: 2026-12-06 · Status: Experiment (ai-experiment run, awaiting owner)
+Date: 2026-12-06 · Status: Experiment (ai-experiment run, awaiting owner); undo superseded by ADR 0024
 
 **Context.** Taking back a Mark as paid has to restore the subscription's next charge. The first rule inferred it from the schedule (one cadence step back), and the X-08 review proved it wrong at month ends and after a hand-edited next charge. In the same way, two tabs can edit a subscription that has moved underneath one of them.
 
