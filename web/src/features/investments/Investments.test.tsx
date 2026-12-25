@@ -1,0 +1,616 @@
+import { act, screen, waitFor, within } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type { RequestBody } from '@/api/client'
+import type { components } from '@/api/schema'
+import { renderApp } from '@/test/renderApp'
+import { server } from '@/test/server'
+import { type Problem, signedInAs } from '@/test/sessionHandlers'
+
+type Overview = components['schemas']['Investments']
+type Detail = components['schemas']['InvestmentAccountDetail']
+type Holding = components['schemas']['Holding']
+
+const cash: Holding = {
+  id: 11,
+  investment_account_id: 1,
+  name: 'Balance',
+  value: 10000,
+  valued_on: '2026-12-05',
+  asset_class: 'cash',
+  annual_rate_bps: 525,
+  symbol: null,
+  isin: null,
+  paid_in: null,
+  paid_in_since: null,
+  paid_in_regularly: false,
+  yearly_return: { rate: 0.0525, reason: null },
+}
+const bank: Detail = {
+  id: 1,
+  name: 'Rainy day',
+  currency: 'PLN',
+  kind: 'savings',
+  contributions: null,
+  contributions_year: null,
+  self_employed: null,
+  limit: null,
+  remaining: null,
+  holdings: [cash],
+}
+const noReturn = { rate: null, coverage: 0, reason: 'needs what you paid in' }
+const empty: Overview = {
+  total: 0,
+  currency: 'PLN',
+  incomplete: false,
+  import_available: false,
+  accounts: [],
+  rates: [],
+  by_kind: [],
+  by_asset_class: [],
+  yearly_return: noReturn,
+}
+const savings: Overview = {
+  ...empty,
+  total: 10000,
+  yearly_return: { ...cash.yearly_return, coverage: 1 },
+  accounts: [
+    {
+      ...bank,
+      holding_count: 1,
+      native_value: 10000,
+      converted_value: 10000,
+      oldest_valued_on: cash.valued_on,
+      yearly_return: { ...cash.yearly_return, coverage: 1 },
+    },
+  ],
+  by_kind: [{ kind: 'savings', value: 10000, share: 1 }],
+  by_asset_class: [{ asset_class: 'cash', value: 10000, share: 1 }],
+}
+const pension: Detail = {
+  ...bank,
+  id: 2,
+  name: 'Future',
+  kind: 'ike',
+  currency: 'EUR',
+  contributions: 120000,
+  contributions_year: 2026,
+  limit: 2826000,
+  remaining: 2706000,
+  holdings: [],
+}
+const mixed: Overview = {
+  ...savings,
+  total: 50000,
+  yearly_return: { ...cash.yearly_return, coverage: 0.2 },
+  accounts: [
+    ...savings.accounts,
+    {
+      ...pension,
+      holding_count: 1,
+      native_value: 10000,
+      converted_value: 40000,
+      oldest_valued_on: '2026-10-21',
+      yearly_return: noReturn,
+    },
+  ],
+  rates: [
+    {
+      currency: 'EUR',
+      effective_on: '2026-12-04',
+      pln_per_unit: 4,
+      stale: true,
+    },
+  ],
+  by_kind: [
+    { kind: 'ike', value: 40000, share: 0.8 },
+    { kind: 'savings', value: 10000, share: 0.2 },
+  ],
+  by_asset_class: [
+    { asset_class: 'funds', value: 40000, share: 0.8 },
+    { asset_class: 'cash', value: 10000, share: 0.2 },
+  ],
+}
+const listed = (data: Overview) =>
+  http.get('/api/investments', () => HttpResponse.json(data))
+const detail = (data: Detail) =>
+  http.get('/api/investment_accounts/:id', () => HttpResponse.json(data))
+const button = (name: string) => screen.getByRole('button', { name })
+const dialog = () => within(screen.getByRole('dialog'))
+const refused = (
+  status: number,
+  errors: Problem['errors'],
+  type = 'about:blank',
+) =>
+  HttpResponse.json<Problem>(
+    { status, type, title: 'Check the fields', errors },
+    { status },
+  )
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-04T23:30:00Z'))
+  server.use(signedInAs(), listed(savings), detail(bank))
+})
+afterEach(() => vi.useRealTimers())
+
+test('an empty portfolio opens a savings account with its balance and rate in one save', async () => {
+  let body: RequestBody<'createInvestmentAccount'> | undefined
+  server.use(
+    listed(empty),
+    http.post('/api/investment_accounts', async ({ request }) => {
+      body = (await request.json()) as typeof body
+      server.use(listed(savings))
+      return HttpResponse.json(bank, { status: 201 })
+    }),
+  )
+  const { user } = renderApp('/investments')
+  await screen.findByText('No accounts yet')
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+    'Investments & savings',
+  )
+  await user.click(button('Add account'))
+  expect(dialog().getByRole('radio', { name: /IKE.*gains.*60/ })).toBeVisible()
+  expect(
+    dialog().getByRole('radio', { name: /IKZE.*taxable income/ }),
+  ).toBeVisible()
+  expect(
+    dialog().getByRole('radio', {
+      name: /OKI.*gains.*allowance.*1 January 2027/,
+    }),
+  ).toBeVisible()
+  await user.type(dialog().getByLabelText('Account name'), 'Rainy day')
+  await user.type(dialog().getByLabelText('Balance'), '100')
+  await user.type(dialog().getByLabelText(/Interest rate/), '5,25')
+  await user.keyboard('{Enter}')
+  expect(await screen.findByRole('link', { name: bank.name })).toHaveAttribute(
+    'href',
+    '/investments/1',
+  )
+  expect(body).toEqual({
+    kind: 'savings',
+    name: bank.name,
+    currency: 'PLN',
+    holding: {
+      name: 'Balance',
+      asset_class: 'cash',
+      value: 10000,
+      annual_rate_bps: 525,
+      valued_on: '2026-12-05',
+    },
+  })
+  expect(screen.getByText('Updated today')).toBeInTheDocument()
+  expect(screen.getByText(/Covers 100,0 %/)).toBeInTheDocument()
+})
+
+test('mixed portfolio shows stale rates, native balances, contributions and both splits by keyboard', async () => {
+  server.use(listed(mixed))
+  const { user } = renderApp('/investments')
+  await screen.findByText('500,00 PLN')
+  expect(screen.getByText('5,3 %')).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'Allocation' })).toBeVisible()
+  expect(screen.getByText(/Covers 20,0 % of your assets/)).toBeInTheDocument()
+  await user.click(screen.getByText('How is this worked out?'))
+  expect(screen.getByText(/before tax.*currency moves/i)).toBeVisible()
+  expect(screen.getByText(/EUR.*4 Dec 2026.*stale/i)).toBeInTheDocument()
+  expect(screen.getByText('100,00 EUR')).toBeInTheDocument()
+  expect(screen.getByText('Updated 45 days ago')).toHaveClass('text-over')
+  expect(screen.getByText(/1 200,00 PLN.*28 260,00 PLN/)).toBeInTheDocument()
+  expect(screen.getByText('Funds').closest('li')).toHaveTextContent(
+    /400,00 PLN.*80,0 %/,
+  )
+  button('Account type').focus()
+  await user.keyboard('{Enter}')
+  expect(button('Account type')).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.queryByText('Funds')).toBeNull()
+  expect(screen.getByRole('region', { name: 'Allocation' })).toHaveTextContent(
+    /IKE.*80,0 %/,
+  )
+})
+
+test('an unavailable conversion and a missing return are explained without inventing a rate', async () => {
+  server.use(
+    listed({
+      ...empty,
+      incomplete: true,
+      accounts: mixed.accounts
+        .slice(1)
+        .map((a) => ({ ...a, converted_value: null })),
+    }),
+  )
+  renderApp('/investments')
+  await screen.findByText(/Incomplete total/)
+  expect(screen.getByText('Conversion unavailable')).toBeInTheDocument()
+  expect(screen.getByText('No return yet')).toBeInTheDocument()
+  expect(screen.queryByText('0 %')).toBeNull()
+})
+
+test('a failed read offers retry and keeps the loaded page on a subsequent failure', async () => {
+  const failure = http.get(
+    '/api/investments',
+    () => new HttpResponse(null, { status: 503 }),
+  )
+  server.use(failure)
+  const { user, queryClient } = renderApp('/investments')
+  await screen.findByRole('alert')
+  server.use(listed(savings))
+  await user.click(button('Try again'))
+  await screen.findByText(bank.name)
+  server.use(failure)
+  await queryClient.refetchQueries()
+  expect(screen.getByText(bank.name)).toBeInTheDocument()
+})
+
+test('a new pension leads to its own address and a holding with optional cost information', async () => {
+  let saved: RequestBody<'createHolding'> | undefined
+  server.use(
+    detail(pension),
+    http.post('/api/investment_accounts', () =>
+      HttpResponse.json(pension, { status: 201 }),
+    ),
+    http.post('/api/investment_accounts/2/holdings', async ({ request }) => {
+      saved = (await request.json()) as typeof saved
+      const holding = { ...cash, ...saved, id: 12, investment_account_id: 2 }
+      server.use(detail({ ...pension, holdings: [holding] }))
+      return HttpResponse.json(holding, { status: 201 })
+    }),
+  )
+  const { user, router } = renderApp('/investments')
+  await screen.findByText(bank.name)
+  await user.click(button('Add account'))
+  await user.click(dialog().getByRole('radio', { name: /^IKE/ }))
+  await user.type(dialog().getByLabelText('Account name'), 'Future')
+  await user.selectOptions(dialog().getByLabelText('Currency'), 'EUR')
+  await user.click(dialog().getByRole('button', { name: 'Add account' }))
+  await user.click(await screen.findByRole('button', { name: 'Add holding' }))
+  expect(router.state.location.pathname).toBe('/investments/2')
+  await user.type(dialog().getByLabelText('Holding name'), 'Index fund')
+  await user.type(dialog().getByLabelText('Symbol (optional)'), ' VWCE ')
+  await user.selectOptions(dialog().getByLabelText('Asset class'), 'funds')
+  await user.type(dialog().getByLabelText('Value'), '20')
+  await user.click(dialog().getByText('Work out my return'))
+  await user.type(dialog().getByLabelText('What you paid in'), '15')
+  await user.type(dialog().getByLabelText('Since when'), '2025-01-01')
+  await user.click(dialog().getByRole('button', { name: 'Add holding' }))
+  await screen.findByText('Index fund')
+  expect(saved).toMatchObject({
+    name: 'Index fund',
+    symbol: 'VWCE',
+    asset_class: 'funds',
+    value: 2000,
+    paid_in: 1500,
+    paid_in_since: '2025-01-01',
+    valued_on: '2026-12-05',
+  })
+})
+
+test('edit keeps the entered name on validation errors and deletes only after confirmation', async () => {
+  let deleted = false
+  let readsAfterDeletion = 0
+  server.use(
+    http.patch('/api/investment_accounts/1', () =>
+      refused(422, { name: ['Choose another name.'] }),
+    ),
+    http.delete('/api/investment_accounts/1', () => {
+      deleted = true
+      server.use(
+        listed(empty),
+        http.get('/api/investment_accounts/1', () => {
+          readsAfterDeletion++
+          return refused(404, undefined)
+        }),
+      )
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const { user } = renderApp('/investments/1')
+  await user.click(await screen.findByRole('button', { name: 'Edit account' }))
+  const input = dialog().getByLabelText('Account name')
+  await user.type(input, ' fund')
+  await user.click(dialog().getByRole('button', { name: 'Save' }))
+  await screen.findByText('Choose another name.')
+  expect(input).toHaveValue('Rainy day fund')
+  server.use(
+    http.patch('/api/investment_accounts/1', () => {
+      const changed = { ...bank, name: 'Rainy day fund' }
+      server.use(detail(changed))
+      return HttpResponse.json(changed)
+    }),
+  )
+  await user.click(dialog().getByRole('button', { name: 'Save' }))
+  await screen.findByRole('heading', { name: 'Rainy day fund' })
+  await user.click(button('Delete account'))
+  expect(deleted).toBe(false)
+  await user.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', {
+      name: 'Delete',
+    }),
+  )
+  await screen.findByText('No accounts yet')
+  expect(deleted).toBe(true)
+  expect(readsAfterDeletion).toBe(0)
+})
+
+test('update values saves all rows, even zero and unchanged, with the original values and today', async () => {
+  const account = {
+    ...bank,
+    holdings: [
+      cash,
+      { ...cash, id: 12, name: 'Reserve', symbol: 'ABC', value: 2500 },
+    ],
+  }
+  let saved: RequestBody<'createHoldingChanges'> | undefined
+  server.use(
+    detail(account),
+    http.post(
+      '/api/investment_accounts/1/holding_changes',
+      async ({ request }) => {
+        saved = (await request.json()) as typeof saved
+        return HttpResponse.json(account, { status: 201 })
+      },
+    ),
+  )
+  const { user } = renderApp('/investments')
+  await user.click(await screen.findByRole('button', { name: 'Update values' }))
+  const field = await screen.findByLabelText('Reserve · ABC')
+  await user.clear(field)
+  await user.type(field, '0')
+  await user.keyboard('{Enter}')
+  await waitFor(() => {
+    expect(saved).toEqual({
+      changes: [
+        { id: 11, value: 10000, seen_value: 10000, valued_on: '2026-12-05' },
+        { id: 12, value: 0, seen_value: 2500, valued_on: '2026-12-05' },
+      ],
+    })
+  })
+})
+
+test('a conflict identifies the row and offers a reload without overwriting the edit', async () => {
+  server.use(
+    http.post('/api/investment_accounts/1/holding_changes', () => {
+      server.use(detail({ ...bank, holdings: [{ ...cash, value: 300 }] }))
+      return refused(
+        409,
+        { 'changes.0.value': ['has changed'] },
+        'holding-value-changed',
+      )
+    }),
+  )
+  const { user } = renderApp('/investments/1')
+  await user.click(await screen.findByRole('button', { name: 'Update values' }))
+  const field = dialog().getByLabelText('Balance')
+  await user.clear(field)
+  await user.type(field, '75')
+  await user.keyboard('{Enter}')
+  await screen.findByText('has changed')
+  expect(field).toHaveValue('75')
+  await user.click(button('Reload values'))
+  await waitFor(() =>
+    expect(dialog().getByLabelText('Balance')).toHaveValue('3,00'),
+  )
+})
+
+test('editing a holding by keyboard leaves the value and valuation date alone until updated, and deletion requires confirmation', async () => {
+  let patch: RequestBody<'updateHolding'> | undefined
+  let deleted = false
+  server.use(
+    http.patch('/api/holdings/11', async ({ request }) => {
+      patch = (await request.json()) as typeof patch
+      const saved = { ...cash, name: 'Savings' }
+      server.use(detail({ ...bank, holdings: [saved] }))
+      return HttpResponse.json(saved)
+    }),
+    http.delete('/api/holdings/11', () => {
+      deleted = true
+      server.use(detail({ ...bank, holdings: [] }))
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const { user } = renderApp('/investments/1')
+  const row = await screen.findByRole('button', {
+    name: /Edit Balance.*Cash.*100,00 PLN/,
+  })
+  row.focus()
+  await user.keyboard('{Enter}')
+  const name = dialog().getByLabelText('Holding name')
+  await user.clear(name)
+  await user.type(name, 'Savings{Enter}')
+  await screen.findByText('Savings')
+  expect(patch).toMatchObject({ name: 'Savings' })
+  expect(patch).not.toHaveProperty('value')
+  expect(patch).not.toHaveProperty('valued_on')
+  expect(screen.queryByRole('button', { name: /Delete Savings/ })).toBeNull()
+  await user.click(screen.getByRole('button', { name: /Edit Savings/ }))
+  await user.type(dialog().getByLabelText('Holding name'), ' fund')
+  await user.click(dialog().getByRole('button', { name: 'Delete holding' }))
+  await user.keyboard('{Escape}')
+  expect(dialog().getByLabelText('Holding name')).toHaveValue('Savings fund')
+  await user.click(dialog().getByRole('button', { name: 'Delete holding' }))
+  expect(screen.getByRole('alertdialog')).toHaveAccessibleName(
+    'Delete Savings?',
+  )
+  expect(deleted).toBe(false)
+  await user.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', {
+      name: 'Delete',
+    }),
+  )
+  await screen.findByText(/No holdings yet/)
+  expect(deleted).toBe(true)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('heading', { name: 'Holdings' })).toHaveFocus()
+})
+
+test('an early return and an update exactly 30 days ago are distinct from a stale valuation', async () => {
+  server.use(
+    listed({
+      ...savings,
+      yearly_return: { ...noReturn, reason: 'too early' },
+      accounts: savings.accounts.map((a) => ({
+        ...a,
+        oldest_valued_on: '2026-11-05',
+      })),
+    }),
+  )
+  renderApp('/investments')
+  await screen.findByText('Too early to estimate a return.')
+  expect(screen.getByText('Updated 30 days ago')).not.toHaveClass('text-over')
+})
+
+test('Escape closes an untouched account sheet and asks before discarding changes', async () => {
+  const { user } = renderApp('/investments')
+  await screen.findByText(bank.name)
+  await user.click(button('Add account'))
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await user.click(button('Add account'))
+  await user.type(dialog().getByLabelText('Account name'), 'Rain')
+  await user.keyboard('{Escape}')
+  await user.click(button('Keep editing'))
+  expect(dialog().getByLabelText('Account name')).toHaveValue('Rain')
+})
+
+const missingEuro: Overview = {
+  ...savings,
+  incomplete: true,
+  accounts: mixed.accounts.map((account) =>
+    account.currency === 'EUR'
+      ? { ...account, converted_value: null }
+      : account,
+  ),
+}
+
+test('coverage refers only to the partial total until the missing rate arrives, then polling ends', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+  let reads = 0
+  server.use(
+    http.get('/api/investments', () =>
+      HttpResponse.json(++reads === 1 ? missingEuro : mixed),
+    ),
+  )
+  renderApp('/investments')
+  await screen.findByText('Conversion unavailable')
+  expect(
+    screen.getByText(/Covers 100,0 % of the total shown.*missing rates/i),
+  ).toBeVisible()
+  await act(() => vi.advanceTimersByTime(2999))
+  expect(reads).toBe(1)
+  await act(() => vi.advanceTimersByTime(1))
+  await screen.findByText('500,00 PLN')
+  expect(screen.queryByText('Conversion unavailable')).toBeNull()
+  expect(screen.getByText('Covers 20,0 % of your assets')).toBeVisible()
+  await act(() => vi.advanceTimersByTime(15000))
+  expect(reads).toBe(2)
+})
+
+test('an account with a missing conversion gives up after four automatic retries', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+  let reads = 0
+  server.use(
+    detail(pension),
+    http.get('/api/investments', () => {
+      reads++
+      return HttpResponse.json(missingEuro)
+    }),
+  )
+  const { queryClient } = renderApp('/investments/2')
+  await screen.findByText('Conversion unavailable')
+  for (let i = 1; i <= 5; i++) {
+    await act(async () => vi.advanceTimersByTimeAsync(3000))
+    await waitFor(() => {
+      expect(queryClient.isFetching()).toBe(0)
+    })
+    expect(reads).toBe(Math.min(i + 1, 5))
+  }
+  expect(screen.getByText('Conversion unavailable')).toBeVisible()
+})
+
+test('account title, parent link and signed gains distinguish gains from yearly returns', async () => {
+  server.use(
+    detail({
+      ...bank,
+      holdings: [
+        { ...cash, symbol: 'ABC', paid_in: 8000, paid_in_since: '2025-01-01' },
+        {
+          ...cash,
+          id: 12,
+          name: 'Loss',
+          symbol: 'XYZ',
+          paid_in: 12500,
+          paid_in_since: '2025-01-01',
+        },
+        { ...cash, id: 13, name: 'Unknown' },
+      ],
+    }),
+  )
+  renderApp('/investments/1')
+  await screen.findByRole('heading', { level: 1, name: bank.name })
+  expect(
+    within(screen.getByRole('main')).getByRole('link', { name: 'Investments' }),
+  ).toHaveAttribute('href', '/investments')
+  const gain = screen.getByRole('button', { name: /Edit Balance.*Cash · ABC/ })
+  expect(within(gain).getByText('+20,00 PLN (+25,0 %)')).toHaveClass(
+    'text-income',
+  )
+  const loss = screen.getByRole('button', { name: /Edit Loss.*Cash · XYZ/ })
+  expect(within(loss).getByText('−25,00 PLN (−20,0 %)')).toHaveClass(
+    'text-over',
+  )
+  expect(
+    screen.getByRole('button', { name: /Edit Unknown/ }),
+  ).not.toHaveTextContent(/\(.*%\)/)
+})
+
+test('a payment alone shows the gain, but a start date still requires a payment', async () => {
+  let saved: RequestBody<'createHolding'> | undefined
+  server.use(
+    http.post('/api/investment_accounts/1/holdings', async ({ request }) => {
+      saved = (await request.json()) as typeof saved
+      const holding = {
+        ...cash,
+        ...saved,
+        id: 12,
+        annual_rate_bps: null,
+        yearly_return: noReturn,
+      }
+      server.use(detail({ ...bank, holdings: [cash, holding] }))
+      return HttpResponse.json(holding, { status: 201 })
+    }),
+  )
+  const { user } = renderApp('/investments/1')
+  await user.click(await screen.findByRole('button', { name: 'Add holding' }))
+  await user.type(dialog().getByLabelText('Holding name'), 'Fund')
+  await user.type(dialog().getByLabelText('Value'), '150')
+  await user.click(dialog().getByText('Work out my return'))
+  expect(dialog().getByText(/start date.*yearly return/i)).toBeVisible()
+  const date = dialog().getByLabelText('Since when')
+  await user.type(date, '2025-01-01')
+  await user.click(dialog().getByRole('button', { name: 'Add holding' }))
+  expect(await dialog().findByText('Enter what you paid in.')).toBeVisible()
+  expect(saved).toBeUndefined()
+  await user.clear(date)
+  await user.type(dialog().getByLabelText('What you paid in'), '100')
+  expect(dialog().getByLabelText('What you paid in')).toBeVisible()
+  await user.click(dialog().getByRole('button', { name: 'Add holding' }))
+  await screen.findByText('+50,00 PLN (+50,0 %)')
+  expect(saved).toMatchObject({ paid_in: 10000, paid_in_since: null })
+})
+
+test('opening a lower account starts at the top and the back link returns focus to that account', async () => {
+  const scroll = vi.spyOn(window, 'scrollTo')
+  try {
+    const { user } = renderApp('/investments')
+    await user.click(await screen.findByRole('link', { name: bank.name }))
+    await screen.findByRole('heading', { name: bank.name })
+    expect(scroll).toHaveBeenLastCalledWith(0, 0)
+    await user.click(
+      within(screen.getByRole('main')).getByRole('link', {
+        name: 'Investments',
+      }),
+    )
+    expect(await screen.findByRole('link', { name: bank.name })).toHaveFocus()
+  } finally {
+    scroll.mockRestore()
+  }
+})

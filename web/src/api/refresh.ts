@@ -4,6 +4,7 @@ import { budgetQueries } from '@/features/budgets/budgetQueries'
 import { dashboardQueries } from '@/features/dashboard/dashboardQueries'
 import { insightQueries } from '@/features/insights/insightQueries'
 import { savedInsightQueries } from '@/features/insights/savedInsightQueries'
+import { investmentQueries } from '@/features/investments/investmentQueries'
 import { inviteQueries } from '@/features/settings/inviteQueries'
 import { userQueries } from '@/features/settings/userQueries'
 import { subscriptionQueries } from '@/features/subscriptions/subscriptionQueries'
@@ -48,6 +49,9 @@ export const staleAfter = {
     savedInsightQueries.all(),
   ],
   budget: [budgetQueries.all()],
+  investmentAccount: [investmentQueries.all()],
+  deletedInvestmentAccount: [investmentQueries.overview().queryKey],
+  holding: [investmentQueries.all()],
   // Its tags count it; its recorded charges show where they came from.
   subscription: [
     subscriptionQueries.all(),
@@ -63,7 +67,10 @@ export const staleAfter = {
 export type Change = keyof typeof staleAfter
 
 // Cached rows a removed record is listed in: a query's `data` list, or the dashboard's `recent`.
-type Rows = { queryKey: QueryKey; rows: 'data' | 'recent' }
+type Rows = {
+  queryKey: QueryKey
+  rows: 'data' | 'recent' | 'accounts' | 'holdings'
+}
 type Listing = Partial<Record<Rows['rows'], { id: number }[]>>
 
 const transactionRows: Rows[] = [
@@ -80,6 +87,11 @@ export const dropAfter: Record<Change, Rows[]> = {
   tag: [{ queryKey: tagQueries.lists(), rows: 'data' }],
   // Its tags stay, in No group.
   group: [],
+  investmentAccount: [],
+  deletedInvestmentAccount: [
+    { queryKey: investmentQueries.overview().queryKey, rows: 'accounts' },
+  ],
+  holding: [{ queryKey: investmentQueries.details(), rows: 'holdings' }],
   budget: [{ queryKey: budgetQueries.lists(), rows: 'data' }],
   subscription: [{ queryKey: subscriptionQueries.lists(), rows: 'data' }],
   savedInsight: [{ queryKey: savedInsightQueries.lists(), rows: 'data' }],

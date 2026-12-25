@@ -1,0 +1,36 @@
+import type { components } from '@/api/schema'
+
+export type Overview = components['schemas']['Investments']
+export type Account = components['schemas']['InvestmentAccountDetail']
+export type Summary = components['schemas']['InvestmentAccountSummary']
+export type Holding = components['schemas']['Holding']
+
+export const kinds = {
+  savings: 'Savings account',
+  broker: 'Brokerage account',
+  ike: 'IKE',
+  ikze: 'IKZE',
+  oki: 'OKI',
+} satisfies Record<Account['kind'], string>
+
+export const classes = {
+  cash: 'Cash',
+  bonds: 'Bonds',
+  stocks: 'Stocks',
+  funds: 'Funds',
+  crypto: 'Crypto',
+  other: 'Other',
+} satisfies Record<Holding['asset_class'], string>
+
+const percentage = new Intl.NumberFormat('pl-PL', {
+  style: 'percent',
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+})
+export const percent = (fraction: number) =>
+  percentage.format(fraction).replace('%', ' %').replace('-', '−')
+
+export function returnLabel({ rate, reason }: Holding['yearly_return']) {
+  if (rate !== null) return percent(rate)
+  return reason === 'too early' ? 'Too early' : 'Not available'
+}

@@ -94,7 +94,7 @@ const pages: (NavItem & { live: boolean })[] = [
     to: '/investments',
     label: 'Investments',
     direct: 'tablet',
-    live: false,
+    live: true,
     icon: icon(<path d="M3 19h18M4 15l6-6 4 4 6-8M14 5h6v6" />),
   },
   {

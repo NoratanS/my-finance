@@ -78,6 +78,11 @@ module InvestmentSchemas
     BackupInvestmentAccount: object(READ_ACCOUNT.except(:limit, :remaining)),
     BackupHolding: object(HOLDING.merge(id: INTEGER, investment_account_id: INTEGER)),
     HoldingInput: object(HOLDING, %i[name asset_class value valued_on]),
+    HoldingChanges: object(changes: {
+      type: :array, minItems: 1, maxItems: Holding::MAX_PER_ACCOUNT,
+      items: { oneOf: [ ref("HoldingInput"), object(HOLDING.merge(id: INTEGER, seen_value: HOLDING[:value]),
+        %i[id seen_value]).merge(minProperties: 3) ] }
+    }),
     HoldingUpdate: object(HOLDING).except(:required).merge(minProperties: 1),
     Holding: object(HOLDING.merge(id: INTEGER, investment_account_id: INTEGER, yearly_return: object(RETURN))),
     InvestmentAccountInput: object(ACCOUNT.merge(holding: ref("HoldingInput")), %i[name kind currency]),

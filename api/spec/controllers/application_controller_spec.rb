@@ -57,6 +57,18 @@ RSpec.describe ApplicationController, type: :controller do
       },
       "HoldingExtraction::Failed" => -> { [ HoldingExtraction::Failed.new, 502, "import-failed", "The import provider couldn’t process the request." ] },
       "HoldingExtraction::TimedOut" => -> { [ HoldingExtraction::TimedOut.new, 504, "import-timeout", "The import timed out." ] },
+      "HoldingChanges::Malformed" => lambda {
+        [ HoldingChanges::Malformed.new("changes.0.id"), 400, "about:blank", "Check the holding fields",
+          { "changes.0.id" => [ "is missing or has the wrong type" ] } ]
+      },
+      "HoldingChanges::Invalid" => lambda {
+        [ HoldingChanges::Invalid.new(1, name: [ "is invalid" ]), 422, "about:blank", "Check the highlighted fields",
+          { "changes.1.name" => [ "is invalid" ] } ]
+      },
+      "HoldingChanges::Stale" => lambda {
+        [ HoldingChanges::Stale.new("changes.0.value"), 409, "holding-value-changed", "A holding changed. Reload the values and try again.",
+          { "changes.0.value" => [ "has changed" ] } ]
+      },
       "Tag::NotFound" => -> { [ Tag::NotFound.new, 404, "tag-not-found", "A tag was deleted elsewhere" ] },
       "TagGroup::NotFound" => -> { [ TagGroup::NotFound.new, 404, "tag-group-not-found", "A tag group was deleted elsewhere" ] },
       "SubscriptionPayment::AlreadyPaid" => lambda {

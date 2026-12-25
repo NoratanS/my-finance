@@ -14,6 +14,17 @@ RSpec.describe "Concurrent investment writes", type: :model do
     fields
   end
 
+  it "compares seen_value after a concurrent holding edit commits" do
+    holding = create(:holding)
+    edit = -> { Holding.find(holding.id).update!(value: 150) }
+    _, result = while_app_write(holds: edit) do
+      HoldingChanges.new(holding.investment_account).apply!([ { id: holding.id, seen_value: 100, value: 200 } ])
+    rescue HoldingChanges::Stale
+      :stale
+    end
+    expect([ result, holding.reload.value ]).to eq([ :stale, 150 ])
+  end
+
   it "allows only one writer to open the 50th account" do
     user = create(:user)
     create_list(:investment_account, 49, user:)

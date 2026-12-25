@@ -27,7 +27,7 @@ export function TopBar() {
             <NavLink
               key={page.to}
               to={page.to}
-              end
+              end={page.to !== '/investments'}
               className={`${linkClass} ${page.direct === 'desktop' ? 'max-wide:hidden' : ''}`}
             >
               {page.label}

@@ -48,6 +48,14 @@ const SubscriptionsPage = lazyPage(
   () => import('@/features/subscriptions/SubscriptionsPage'),
   'SubscriptionsPage',
 )
+const InvestmentsPage = lazyPage(
+  () => import('@/features/investments/InvestmentsPage'),
+  'InvestmentsPage',
+)
+const InvestmentAccountPage = lazyPage(
+  () => import('@/features/investments/InvestmentAccountPage'),
+  'InvestmentAccountPage',
+)
 const SettingsPage = lazyPage(
   () => import('@/features/settings/SettingsPage'),
   'SettingsPage',
@@ -128,6 +136,11 @@ export function createAppRouter(
             { path: 'budgets', element: signedIn(BudgetsPage) },
             { path: 'insights', element: signedIn(InsightsPage) },
             { path: 'subscriptions', element: signedIn(SubscriptionsPage) },
+            { path: 'investments', element: signedIn(InvestmentsPage) },
+            {
+              path: 'investments/:id',
+              element: signedIn(InvestmentAccountPage),
+            },
             { path: 'settings', element: signedIn(SettingsPage) },
           ],
         },

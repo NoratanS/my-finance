@@ -111,6 +111,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/investment_accounts/{investment_account_id}/holding_changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                investment_account_id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Applies all changes together. Updates require id and seen_value. Error keys use zero-based changes.index.field. */
+        post: operations["createHoldingChanges"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/investment_accounts/{investment_account_id}/holdings": {
         parameters: {
             query?: never;
@@ -875,6 +894,25 @@ export interface components {
             paid_in_since?: string | null;
             paid_in_regularly?: boolean;
             annual_rate_bps?: number | null;
+        };
+        HoldingChanges: {
+            changes: (components["schemas"]["HoldingInput"] | {
+                name?: string;
+                /** @enum {string} */
+                asset_class?: "cash" | "bonds" | "stocks" | "funds" | "crypto" | "other";
+                value?: number;
+                /** Format: date */
+                valued_on?: string;
+                symbol?: string | null;
+                isin?: string | null;
+                paid_in?: number | null;
+                /** Format: date */
+                paid_in_since?: string | null;
+                paid_in_regularly?: boolean;
+                annual_rate_bps?: number | null;
+                id: number;
+                seen_value: number;
+            })[];
         };
         HoldingUpdate: {
             name?: string;
@@ -1933,6 +1971,86 @@ export interface operations {
                         /** @enum {string} */
                         status: "ok";
                     };
+                };
+            };
+        };
+    };
+    createHoldingChanges: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                investment_account_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["HoldingChanges"];
+            };
+        };
+        responses: {
+            /** @description created and updated, with untouched holdings retained */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestmentAccountDetail"];
+                    "application/problem+json": components["schemas"]["InvestmentAccountDetail"];
+                };
+            };
+            /** @description missing or wrongly typed field */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description holding outside the account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the value changed since the user saw it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description an invalid row rolls back earlier rows */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
