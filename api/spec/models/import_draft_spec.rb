@@ -4,7 +4,7 @@ RSpec.describe ImportDraft do
   before { travel_to Time.zone.local(2026, 6, 12) }
 
   def row(**fields)
-    { name: "Fund", symbol: nil, isin: nil, currency: "PLN", asset_class: "funds", value: "100", profit: nil,
+    { name: "Fund", symbol: nil, isin: nil, currency: "PLN", asset_class: "stocks", value: "100", profit: nil,
       rate: nil }.merge(fields).stringify_keys
   end
 

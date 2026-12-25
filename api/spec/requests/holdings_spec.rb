@@ -23,7 +23,7 @@ RSpec.describe "Holdings", type: :request do
       response "201", "created, using today in the user's time zone" do
         schema "$ref" => "#/components/schemas/Holding"
         let(:holding) do
-          { seen_currency: "PLN", name: "ETF", asset_class: "funds", value: 12_100, valued_on: "2026-06-02", paid_in: 10_000,
+          { seen_currency: "PLN", name: "ETF", asset_class: "stocks", value: 12_100, valued_on: "2026-06-02", paid_in: 10_000,
             paid_in_since: "2024-06-02", paid_in_regularly: true, symbol: "IWDA", isin: "IE00B4L5Y983", investment_account_id: 99 }
         end
 
@@ -37,7 +37,7 @@ RSpec.describe "Holdings", type: :request do
 
       response "409", "the account currency changed before the first holding was saved" do
         schema "$ref" => "#/components/schemas/Problem"
-        let(:holding) { { name: "Fund", asset_class: "funds", value: 10_000, valued_on: "2026-06-01", seen_currency: "PLN" } }
+        let(:holding) { { name: "Fund", asset_class: "stocks", value: 10_000, valued_on: "2026-06-01", seen_currency: "PLN" } }
 
         before { create(:investment_account, id: 31, user: sign_in).edit!(currency: "EUR") }
 
@@ -191,7 +191,7 @@ RSpec.describe "Holdings", type: :request do
 
   it "requires the displayed currency for a new holding" do
     account = create(:investment_account, user: sign_in)
-    fields = { name: "Fund", asset_class: "funds", value: 100, valued_on: "2026-06-01" }
+    fields = { name: "Fund", asset_class: "stocks", value: 100, valued_on: "2026-06-01" }
     post "/api/investment_accounts/#{account.id}/holdings", params: fields, as: :json
     expect([ response.status, Holding.count ]).to eq([ 400, 0 ])
   end

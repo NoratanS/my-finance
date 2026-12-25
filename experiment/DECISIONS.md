@@ -243,3 +243,4 @@ Calls the run made on the owner's behalf. One line each: `<date> · <where> · <
 - 2026-12-25 · N-23 · a value only the database refuses answers 422 "Something here can't be saved" instead of a 500, because the unhandled error logs the whole row.
 - 2026-12-25 · N-23 · a PDF's ten page limit counts pages inside compressed object streams (own bounded reader, no new gem).
 - 2026-12-25 · N-23 · an exchange rate is called stale only when the latest check failed or it's over five days old, so holidays raise no false warning.
+- 2026-12-25 · N-25 · Asset classes say what a holding invests in, so Funds is gone and gold & commodities, property and mixed fund are new (owner feedback). Holdings and backups saved as funds become mixed funds, since nothing says what they hold.

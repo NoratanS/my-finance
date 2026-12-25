@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useFormContext } from 'react-hook-form'
 import { registerAmount } from '@/components/ui/amountField'
 import { Field } from '@/features/investments/InvestmentDialog'
-import { assets } from '@/features/investments/investmentFields'
+import { AssetClassField } from '@/features/investments/AssetClassField'
 import { reason, type ReviewFields } from '@/features/investments/importRows'
 import {
   classes,
@@ -101,23 +101,15 @@ export function ImportRow({
             registration={register(`${prefix}.name`)}
             error={error?.name?.message}
           />
-          <div className="grid grid-cols-2 gap-3">
-            <Field
-              label="Asset class"
-              registration={register(`${prefix}.asset_class`)}
-              options={assets.map((asset) => (
-                <option key={asset} value={asset}>
-                  {classes[asset]}
-                </option>
-              ))}
-              error={error?.asset_class?.message}
-            />
-            <Field
-              label="Symbol (optional)"
-              registration={register(`${prefix}.symbol`)}
-              error={error?.symbol?.message}
-            />
-          </div>
+          <AssetClassField
+            registration={register(`${prefix}.asset_class`)}
+            error={error?.asset_class?.message}
+          />
+          <Field
+            label="Symbol (optional)"
+            registration={register(`${prefix}.symbol`)}
+            error={error?.symbol?.message}
+          />
           <Field
             label="ISIN (optional)"
             registration={register(`${prefix}.isin`)}

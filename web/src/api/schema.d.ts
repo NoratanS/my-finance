@@ -819,7 +819,7 @@ export interface components {
                 value: number;
                 share: number;
                 /** @enum {string} */
-                asset_class: "cash" | "bonds" | "stocks" | "funds" | "crypto" | "other";
+                asset_class: "stocks" | "bonds" | "commodities" | "real_estate" | "crypto" | "cash" | "mixed" | "other";
             }[];
         };
         ExchangeRate: {
@@ -872,7 +872,7 @@ export interface components {
         BackupHolding: {
             name: string;
             /** @enum {string} */
-            asset_class: "cash" | "bonds" | "stocks" | "funds" | "crypto" | "other";
+            asset_class: "stocks" | "bonds" | "commodities" | "real_estate" | "crypto" | "cash" | "mixed" | "other";
             value: number;
             /** Format: date */
             valued_on: string;
@@ -889,7 +889,7 @@ export interface components {
         NestedHoldingInput: {
             name: string;
             /** @enum {string} */
-            asset_class: "cash" | "bonds" | "stocks" | "funds" | "crypto" | "other";
+            asset_class: "stocks" | "bonds" | "commodities" | "real_estate" | "crypto" | "cash" | "mixed" | "other";
             value: number;
             /** Format: date */
             valued_on: string;
@@ -904,7 +904,7 @@ export interface components {
         HoldingInput: {
             name: string;
             /** @enum {string} */
-            asset_class: "cash" | "bonds" | "stocks" | "funds" | "crypto" | "other";
+            asset_class: "stocks" | "bonds" | "commodities" | "real_estate" | "crypto" | "cash" | "mixed" | "other";
             value: number;
             /** Format: date */
             valued_on: string;
@@ -922,7 +922,7 @@ export interface components {
             changes: (components["schemas"]["NestedHoldingInput"] | {
                 name?: string;
                 /** @enum {string} */
-                asset_class?: "cash" | "bonds" | "stocks" | "funds" | "crypto" | "other";
+                asset_class?: "stocks" | "bonds" | "commodities" | "real_estate" | "crypto" | "cash" | "mixed" | "other";
                 value?: number;
                 /** Format: date */
                 valued_on?: string;
@@ -942,7 +942,7 @@ export interface components {
         HoldingUpdate: {
             name?: string;
             /** @enum {string} */
-            asset_class?: "cash" | "bonds" | "stocks" | "funds" | "crypto" | "other";
+            asset_class?: "stocks" | "bonds" | "commodities" | "real_estate" | "crypto" | "cash" | "mixed" | "other";
             value?: number;
             /** Format: date */
             valued_on?: string;
@@ -958,7 +958,7 @@ export interface components {
         Holding: {
             name: string;
             /** @enum {string} */
-            asset_class: "cash" | "bonds" | "stocks" | "funds" | "crypto" | "other";
+            asset_class: "stocks" | "bonds" | "commodities" | "real_estate" | "crypto" | "cash" | "mixed" | "other";
             value: number;
             /** Format: date */
             valued_on: string;

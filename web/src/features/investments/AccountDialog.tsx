@@ -24,7 +24,7 @@ import { formatAmountInput } from '@/lib/money'
 
 const descriptions = {
   savings: 'Earn interest on cash.',
-  broker: 'Stocks and funds.',
+  broker: 'Stocks, ETFs, gold and more.',
   ike: 'No tax on eligible gains if held to 60.',
   ikze: 'Deduct payments from taxable income.',
   oki: 'Tax-free gains allowance from 1 January 2027.',

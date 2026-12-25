@@ -10,6 +10,7 @@ import {
 import { RateDates } from '@/features/investments/AccountFigures'
 import { formatAmount } from '@/lib/money'
 
+// One per asset class, the longer of the two splits.
 const colours = [
   'bg-accent',
   'bg-income',
@@ -17,6 +18,8 @@ const colours = [
   'bg-[#bd9aff]',
   'bg-danger',
   'bg-[#5bd4e6]',
+  'bg-[#f7a8d8]',
+  'bg-[#8b95a7]',
 ]
 const card = 'rounded-3xl bg-surface p-5 md:p-6'
 const figure =

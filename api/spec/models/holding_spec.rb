@@ -4,7 +4,7 @@ RSpec.describe Holding do
   before { travel_to Time.utc(2026, 6, 12, 12) }
 
   it "allows every asset class, a zero value, a 120 character name and both rate endpoints" do
-    holdings = %w[ cash bonds stocks funds crypto other ].map.with_index do |asset_class, i|
+    holdings = %w[ stocks bonds commodities real_estate crypto cash mixed other ].map.with_index do |asset_class, i|
       build(:holding, asset_class:, value: 0, name: "x" * 120, annual_rate_bps: i.even? ? 0 : 10_000)
     end
     expect(holdings).to all(be_valid)

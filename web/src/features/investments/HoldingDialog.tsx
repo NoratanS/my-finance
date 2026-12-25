@@ -16,12 +16,9 @@ import {
   Field,
   type DialogRef,
 } from '@/features/investments/InvestmentDialog'
-import { assets, holdingSchema } from '@/features/investments/investmentFields'
-import {
-  classes,
-  type Account,
-  type Holding,
-} from '@/features/investments/investments'
+import { AssetClassField } from '@/features/investments/AssetClassField'
+import { holdingSchema } from '@/features/investments/investmentFields'
+import type { Account, Holding } from '@/features/investments/investments'
 import { formatAmountInput } from '@/lib/money'
 
 export function HoldingDialog({
@@ -46,7 +43,7 @@ export function HoldingDialog({
     defaultValues: {
       name: holding?.name ?? '',
       symbol: holding?.symbol ?? '',
-      asset_class: holding?.asset_class ?? 'funds',
+      asset_class: holding?.asset_class ?? 'stocks',
       value: holding ? formatAmountInput(holding.value) : '',
       annual_rate_bps:
         holding?.annual_rate_bps == null
@@ -150,23 +147,15 @@ export function HoldingDialog({
         registration={register('name')}
         error={errors.name?.message}
       />
-      <div className="grid grid-cols-2 gap-3">
-        <Field
-          label="Asset class"
-          registration={register('asset_class')}
-          error={errors.asset_class?.message}
-          options={assets.map((asset) => (
-            <option key={asset} value={asset}>
-              {classes[asset]}
-            </option>
-          ))}
-        />
-        <Field
-          label="Symbol (optional)"
-          registration={register('symbol')}
-          error={errors.symbol?.message}
-        />
-      </div>
+      <AssetClassField
+        registration={register('asset_class')}
+        error={errors.asset_class?.message}
+      />
+      <Field
+        label="Symbol (optional)"
+        registration={register('symbol')}
+        error={errors.symbol?.message}
+      />
       <Field
         label="Value"
         currency={currency}

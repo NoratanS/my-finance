@@ -3382,11 +3382,13 @@ components:
               asset_class:
                 type: string
                 enum:
-                - cash
-                - bonds
                 - stocks
-                - funds
+                - bonds
+                - commodities
+                - real_estate
                 - crypto
+                - cash
+                - mixed
                 - other
             required:
             - value
@@ -3566,11 +3568,13 @@ components:
         asset_class:
           type: string
           enum:
-          - cash
-          - bonds
           - stocks
-          - funds
+          - bonds
+          - commodities
+          - real_estate
           - crypto
+          - cash
+          - mixed
           - other
         value:
           type: integer
@@ -3630,11 +3634,13 @@ components:
         asset_class:
           type: string
           enum:
-          - cash
-          - bonds
           - stocks
-          - funds
+          - bonds
+          - commodities
+          - real_estate
           - crypto
+          - cash
+          - mixed
           - other
         value:
           type: integer
@@ -3682,11 +3688,13 @@ components:
         asset_class:
           type: string
           enum:
-          - cash
-          - bonds
           - stocks
-          - funds
+          - bonds
+          - commodities
+          - real_estate
           - crypto
+          - cash
+          - mixed
           - other
         value:
           type: integer
@@ -3748,11 +3756,13 @@ components:
                 asset_class:
                   type: string
                   enum:
-                  - cash
-                  - bonds
                   - stocks
-                  - funds
+                  - bonds
+                  - commodities
+                  - real_estate
                   - crypto
+                  - cash
+                  - mixed
                   - other
                 value:
                   type: integer
@@ -3808,11 +3818,13 @@ components:
         asset_class:
           type: string
           enum:
-          - cash
-          - bonds
           - stocks
-          - funds
+          - bonds
+          - commodities
+          - real_estate
           - crypto
+          - cash
+          - mixed
           - other
         value:
           type: integer
@@ -3860,11 +3872,13 @@ components:
         asset_class:
           type: string
           enum:
-          - cash
-          - bonds
           - stocks
-          - funds
+          - bonds
+          - commodities
+          - real_estate
           - crypto
+          - cash
+          - mixed
           - other
         value:
           type: integer

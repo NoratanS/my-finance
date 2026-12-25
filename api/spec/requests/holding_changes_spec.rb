@@ -12,7 +12,7 @@ RSpec.describe "Holding changes", type: :request do
   end
 
   def fund
-    { name: "Fund", asset_class: "funds", value: 500, valued_on: "2026-06-01", symbol: "IWDA",
+    { name: "Fund", asset_class: "stocks", value: 500, valued_on: "2026-06-01", symbol: "IWDA",
       isin: "IE00B4L5Y983", annual_rate_bps: 250, paid_in: 300, paid_in_since: "2025-01-01", paid_in_regularly: true }
   end
 

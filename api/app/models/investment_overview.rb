@@ -33,8 +33,9 @@ class InvestmentOverview
       ExchangeRate.for_conversion(user.holdings.distinct.pluck("investment_accounts.currency"), @currency)
     end
 
+    # Largest first.
     def split(field, amount)
-      @converted.index_by(&field).sort.map do |key, holding|
+      @converted.index_by(&field).sort_by { |key, holding| [ -holding[amount], key ] }.map do |key, holding|
         value = holding[amount]
         { field => key, value:, share: total.zero? ? 0 : value.fdiv(total) }
       end

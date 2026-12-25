@@ -30,7 +30,7 @@ RSpec.describe "Investments", type: :request do
           bank = create(:investment_account, user:, id: 21, kind: "ike", contributions: 50)
           broker = create(:investment_account, user:, id: 22, kind: "broker", currency: "EUR")
           create(:holding, investment_account: bank, value: 50_000, annual_rate_bps: 500)
-          create(:holding, investment_account: broker, asset_class: "funds", value: 3_025, paid_in: 2_500,
+          create(:holding, investment_account: broker, asset_class: "stocks", value: 3_025, paid_in: 2_500,
                  paid_in_since: "2024-06-02", valued_on: "2026-03-01")
           create(:holding, investment_account: broker, value: 15_525)
           create(:holding, value: 1_000_000)
@@ -66,6 +66,15 @@ RSpec.describe "Investments", type: :request do
     get "/api/investments"
     expect(response.parsed_body).to include("total" => 12, "by_asset_class" => split("asset_class", "bonds", "cash"),
       "by_kind" => split("kind", "oki", "savings"), "rates" => [ include("currency" => "EUR"), include("currency" => "USD") ])
+  end
+
+  it "splits the total with the largest class first" do
+    account = create(:investment_account, user: sign_in(currency: "PLN"))
+    { "bonds" => 200, "commodities" => 100, "stocks" => 700 }.each { |asset_class, value| create(:holding, investment_account: account, asset_class:, value:) }
+
+    get "/api/investments"
+
+    expect(response.parsed_body["by_asset_class"].pluck("asset_class")).to eq(%w[ stocks bonds commodities ])
   end
 
   it "multiplies before division so 6 PLN minor units at 12 per unit round to one" do
@@ -143,7 +152,7 @@ RSpec.describe "Investments", type: :request do
   def seed_holdings(accounts)
     rows = accounts.flat_map do |account|
       Array.new(40) do
-        { investment_account_id: account.id, name: "Fund", value: 100, asset_class: "funds",
+        { investment_account_id: account.id, name: "Fund", value: 100, asset_class: "stocks",
           valued_on: Date.current, paid_in: 90, paid_in_since: Date.current - 730 }
       end
     end

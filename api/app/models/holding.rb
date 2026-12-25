@@ -1,5 +1,6 @@
 class Holding < ApplicationRecord
-  ASSET_CLASSES = %w[ cash bonds stocks funds crypto other ].freeze
+  # GLOSSARY: Asset class. What it holds, never its wrapper, so there is no class for an ETF or a fund.
+  ASSET_CLASSES = %w[ stocks bonds commodities real_estate crypto cash mixed other ].freeze
   MAX_PER_ACCOUNT = 200
 
   belongs_to :investment_account

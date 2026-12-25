@@ -68,6 +68,12 @@ class Backup::Reader
 
       add_empty_investments(file) if file["version"] == 1
       check_collections(file)
+      reclassify_funds(file)
+    end
+
+    # The first version 2 files had a funds class. As in the migration, a fund that says no more is a mixed one.
+    def reclassify_funds(file)
+      file["holdings"].grep(Hash).each { it["asset_class"] = "mixed" if it["asset_class"] == "funds" }
     end
 
     def add_empty_investments(file)

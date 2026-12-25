@@ -56,7 +56,7 @@ const mixed: Overview = {
     { kind: 'savings', value: 10000, share: 0.2 },
   ],
   by_asset_class: [
-    { asset_class: 'funds', value: 40000, share: 0.8 },
+    { asset_class: 'commodities', value: 40000, share: 0.8 },
     { asset_class: 'cash', value: 10000, share: 0.2 },
   ],
 }
@@ -148,13 +148,13 @@ test('mixed portfolio shows stale rates, native balances, contributions and both
   expect(screen.getByText('100,00 EUR')).toBeInTheDocument()
   expect(screen.getByText('Updated 45 days ago')).toHaveClass('text-over')
   expect(screen.getByText(/1 200,00 PLN.*28 260,00 PLN/)).toBeInTheDocument()
-  expect(screen.getByText('Funds').closest('li')).toHaveTextContent(
-    /400,00 PLN.*80,0 %/,
-  )
+  expect(
+    screen.getByText('Gold & commodities').closest('li'),
+  ).toHaveTextContent(/400,00 PLN.*80,0 %/)
   button('Account type').focus()
   await user.keyboard('{Enter}')
   expect(button('Account type')).toHaveAttribute('aria-pressed', 'true')
-  expect(screen.queryByText('Funds')).toBeNull()
+  expect(screen.queryByText('Gold & commodities')).toBeNull()
   expect(screen.getByRole('region', { name: 'Allocation' })).toHaveTextContent(
     /IKE.*80,0 %/,
   )
@@ -220,7 +220,10 @@ test('a new pension leads to its own address and a holding with optional cost in
   expect(router.state.location.pathname).toBe('/investments/2')
   await user.type(dialog().getByLabelText('Holding name'), 'Index fund')
   await user.type(dialog().getByLabelText('Symbol (optional)'), ' VWCE ')
-  await user.selectOptions(dialog().getByLabelText('Asset class'), 'funds')
+  await user.selectOptions(
+    dialog().getByLabelText('Asset class'),
+    'commodities',
+  )
   await user.type(dialog().getByLabelText('Value'), '20')
   await user.click(dialog().getByText('Work out my return'))
   await user.type(dialog().getByLabelText('What you paid in'), '15')
@@ -231,7 +234,7 @@ test('a new pension leads to its own address and a holding with optional cost in
     name: 'Index fund',
     seen_currency: 'EUR',
     symbol: 'VWCE',
-    asset_class: 'funds',
+    asset_class: 'commodities',
     value: 2000,
     paid_in: 1500,
     paid_in_since: '2025-01-01',

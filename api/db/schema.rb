@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_25_020000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_25_110000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -68,7 +68,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_020000) do
     t.index ["investment_account_id"], name: "index_holdings_on_investment_account_id"
     t.check_constraint "(paid_in_since IS NULL OR paid_in IS NOT NULL) AND paid_in >= 1 AND paid_in <= '99999999999'::bigint", name: "holdings_paid_in"
     t.check_constraint "annual_rate_bps >= 0 AND annual_rate_bps <= 10000", name: "holdings_rate"
-    t.check_constraint "asset_class::text = ANY (ARRAY['cash'::character varying::text, 'bonds'::character varying::text, 'stocks'::character varying::text, 'funds'::character varying::text, 'crypto'::character varying::text, 'other'::character varying::text])", name: "holdings_asset_class"
+    t.check_constraint "asset_class::text = ANY (ARRAY['stocks'::character varying, 'bonds'::character varying, 'commodities'::character varying, 'real_estate'::character varying, 'crypto'::character varying, 'cash'::character varying, 'mixed'::character varying, 'other'::character varying]::text[])", name: "holdings_asset_class"
     t.check_constraint "char_length(name::text) >= 1 AND char_length(name::text) <= 120 AND name::text !~ '^[[:space:]]|[[:space:]]$'::text", name: "holdings_name"
     t.check_constraint "isin::text ~ '^[A-Z]{2}[A-Z0-9]{9}[0-9]$'::text", name: "holdings_isin"
     t.check_constraint "value >= 0 AND value <= '99999999999'::bigint", name: "holdings_value"

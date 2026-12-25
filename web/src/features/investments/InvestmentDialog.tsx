@@ -3,7 +3,12 @@ import type { UseFormRegisterReturn } from 'react-hook-form'
 import { AmountInput } from '@/components/ui/AmountInput'
 import { dialogClass, dialogTitleClass } from '@/components/ui/dialogStyles'
 import { DiscardConfirm } from '@/components/ui/DiscardConfirm'
-import { fieldClass, labelClass, errorClass } from '@/components/ui/fieldStyles'
+import {
+  errorClass,
+  fieldClass,
+  hintClass,
+  labelClass,
+} from '@/components/ui/fieldStyles'
 import { SubmitButton } from '@/components/ui/SubmitButton'
 import { useSheetDrag } from '@/components/ui/useSheetDrag'
 import type { Currency } from '@/features/signup/currencies'
@@ -157,6 +162,7 @@ export function Field({
   label,
   registration,
   error,
+  hint,
   currency,
   options,
   type = 'text',
@@ -165,6 +171,7 @@ export function Field({
   label: string
   registration: UseFormRegisterReturn
   error?: string
+  hint?: string
   currency?: Currency
   options?: ReactNode
   type?: 'text' | 'date' | 'rate'
@@ -174,7 +181,10 @@ export function Field({
   const common = {
     id,
     'aria-invalid': Boolean(error),
-    'aria-describedby': error ? id + '-error' : undefined,
+    'aria-describedby':
+      [error && id + '-error', hint && id + '-hint']
+        .filter(Boolean)
+        .join(' ') || undefined,
   }
   return (
     <div className="flex flex-col gap-1.5">
@@ -206,6 +216,11 @@ export function Field({
       {error && (
         <span role="alert" id={id + '-error'} className={errorClass}>
           {error}
+        </span>
+      )}
+      {hint && (
+        <span id={id + '-hint'} className={hintClass}>
+          {hint}
         </span>
       )}
     </div>

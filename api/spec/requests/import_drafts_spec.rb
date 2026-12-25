@@ -125,7 +125,7 @@ RSpec.describe "Import drafts", type: :request do
   end
 
   def etf(name, symbol, value, profit)
-    { name:, symbol:, value:, profit:, asset_class: "funds", currency: nil, isin: nil, rate: nil }
+    { name:, symbol:, value:, profit:, asset_class: "stocks", currency: nil, isin: nil, rate: nil }
   end
 
   def xtb_answer
@@ -155,9 +155,9 @@ RSpec.describe "Import drafts", type: :request do
 
   it "drafts six XTB ETFs without a printed currency or purchase dates", :aggregate_failures do
     broker = account
-    create(:holding, investment_account: broker, id: 41, name: "World", symbol: "IWDA", value: 100_000, asset_class: "funds")
-    create(:holding, investment_account: broker, id: 42, name: "Core S&P 500", value: 250_000, asset_class: "funds")
-    create(:holding, investment_account: broker, id: 43, name: "EM", symbol: "EIMI", value: 290_000, asset_class: "funds")
+    create(:holding, investment_account: broker, id: 41, name: "World", symbol: "IWDA", value: 100_000, asset_class: "stocks")
+    create(:holding, investment_account: broker, id: 42, name: "Core S&P 500", value: 250_000, asset_class: "stocks")
+    create(:holding, investment_account: broker, id: 43, name: "EM", symbol: "EIMI", value: 290_000, asset_class: "stocks")
     serve_screenshot
     post "/api/investment_accounts/#{broker.id}/import_draft", params: screenshot, as: :json
     rows = response.parsed_body.fetch("rows")

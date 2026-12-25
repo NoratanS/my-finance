@@ -15,12 +15,15 @@ export const kinds = {
   oki: 'OKI',
 } satisfies Record<Account['kind'], string>
 
+// GLOSSARY: Asset class. The order a form offers them in.
 export const classes = {
-  cash: 'Cash',
-  bonds: 'Bonds',
   stocks: 'Stocks',
-  funds: 'Funds',
+  bonds: 'Bonds',
+  commodities: 'Gold & commodities',
+  real_estate: 'Property',
   crypto: 'Crypto',
+  cash: 'Cash',
+  mixed: 'Mixed fund',
   other: 'Other',
 } satisfies Record<Holding['asset_class'], string>
 

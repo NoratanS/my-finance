@@ -120,6 +120,16 @@ RSpec.describe "Backup validation", type: :request do
     expect([ response.status, user.investment_accounts.count, user.holdings.group(:investment_account_id).count.values.sort ]).to eq([ 201, 50, [ 1, 200 ] ])
   end
 
+  it "restores a holding the first version 2 files called funds as a mixed fund" do
+    user = signed_in_user
+    file = sample
+    file["holdings"].first["asset_class"] = "funds"
+
+    upload(Zlib.gzip(file.to_json))
+
+    expect([ response.status, user.holdings.sole.asset_class ]).to eq([ 201, "mixed" ])
+  end
+
   it "never attaches a holding to an existing account outside the file" do
     user = signed_in_user
     file = sample

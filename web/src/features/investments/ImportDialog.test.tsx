@@ -20,7 +20,7 @@ const fund: Draft['rows'][number] = {
   status: 'new',
   reason: null,
   name: 'World',
-  asset_class: 'funds',
+  asset_class: 'stocks',
   symbol: 'IWDA',
   isin: 'IE00B4L5Y983',
   currency: 'PLN',
@@ -128,7 +128,7 @@ test('pick a statement, review totals, edit a holding and save only checked rows
       {
         name: 'World fund',
         value: 14205,
-        asset_class: 'funds',
+        asset_class: 'stocks',
         isin: fund.isin,
         symbol: fund.symbol,
         valued_on: fund.valued_on,

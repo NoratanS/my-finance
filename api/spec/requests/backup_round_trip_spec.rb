@@ -76,7 +76,7 @@ RSpec.describe "Backup round trip", type: :request do
                      contributions: 88_555, contributions_year: 2025, self_employed: true)
     bank = create(:investment_account, user:)
     create(:holding, investment_account: bank, value: 0)
-    create(:holding, investment_account: pension, name: "Fund", asset_class: "funds", symbol: "IWDA", isin: "IE00B4L5Y983",
+    create(:holding, investment_account: pension, name: "Fund", asset_class: "stocks", symbol: "IWDA", isin: "IE00B4L5Y983",
            value: 41_225, annual_rate_bps: 345, paid_in: 30_000, paid_in_since: Date.new(1999, 1, 1), paid_in_regularly: true)
   end
 

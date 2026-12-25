@@ -89,7 +89,7 @@ RSpec.describe "Ledger logging", type: :request do
 
   it "hides contributions and the first holding's amounts, identifiers and rate", :aggregate_failures do
     sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery"
-    holding = { name: "Fund", asset_class: "funds", value: 987_654_321, valued_on: "2025-02-01", symbol: "PRIVATE", isin: "IE00B4L5Y983",
+    holding = { name: "Fund", asset_class: "stocks", value: 987_654_321, valued_on: "2025-02-01", symbol: "PRIVATE", isin: "IE00B4L5Y983",
                 paid_in: 876_543_219, paid_in_since: "2024-02-01", annual_rate_bps: 9876 }
     fields = { name: "Pension", kind: "ike", currency: "PLN", contributions: 765_432_198, holding: }
 
