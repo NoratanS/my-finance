@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Copies the database at DATABASE_URL into a scratch Postgres on this machine, which proves the copy restores (ADR 0025).
+# With a file and a certificate it also writes the copy there, encrypted. Only reads DATABASE_URL.
+#
+#   DATABASE_URL=… bin/backup-db [OUT.cms CERT.pem]
+#
+# Prints no names, amounts or counts: the deploy's log is public. The scratch copy stays up for a migration rehearsal at
+# postgres://postgres:scratch@127.0.0.1:5499/copy, until: docker rm -f my-finance-scratch
+set -euo pipefail
+: "${DATABASE_URL:?Set DATABASE_URL to the direct (unpooled) URL}"
+out=${1:-}
+cert=${2:-}
+[[ -z $out || -f $cert ]] || { echo "Usage: bin/backup-db [OUT.cms CERT.pem]" >&2; exit 2; }
+source "$(dirname "${BASH_SOURCE[0]}")/../ops/scratch-db"
+
+work=$(mktemp -d) # 0700, so the unencrypted dump is ours alone
+trap 'rm -rf "$work"' EXIT
+
+scratch_start
+# Its own pg_dump, so the version always fits; the URL goes by environment, never on a command line.
+docker exec -e DATABASE_URL "$SCRATCH" sh -c 'exec pg_dump --format=custom --no-owner --no-acl "$DATABASE_URL"' > "$work/dump"
+scratch_restore "$work/dump"
+echo "Copied, and the copy restores."
+
+if [[ -n $out ]]; then
+  # Anyone with the certificate can encrypt; only the owner's private key opens it.
+  openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$work/dump" -out "$out" "$cert"
+  echo "Encrypted to $(basename "$out")."
+fi

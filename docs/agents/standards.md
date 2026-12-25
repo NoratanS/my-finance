@@ -11,6 +11,10 @@ The reviewers' checklist (`/code-review` Standards axis, `bug-hunter`). Lint enf
 - Every validation that guards integrity has a matching database constraint: `null: false`, a foreign key, a unique index or a check constraint.
 - Money is an integer in minor units plus `kind` (ADR 0006). Formatting happens in `web/`.
 
+**Migrations**
+- Expand, then contract (ADR 0013): the code stops using a column in one release, and the next one drops it. No renames.
+- A migration that changes or removes existing data states it, or the deploy stops (ADR 0025): `# Changes data: table.column`.
+
 **Controllers and routes**
 - Controllers use only `index`, `show`, `create`, `update`, `destroy`. Any other action is its own resource: "merge a tag" → `TagMergesController#create`.
 - Routes are `shallow`. Updates use `PATCH`.

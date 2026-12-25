@@ -1,6 +1,6 @@
 # 0013 — GitHub Actions deploys; migrations run before the deploy
 
-Date: 2026-11-10 · Status: accepted · Amends [0002](0002-hosting-on-vercel.md) and 0008's "Branching and CI"
+Date: 2026-11-10 · Status: accepted, amended by [0025](0025-production-data-safety.md) · Amends [0002](0002-hosting-on-vercel.md) and 0008's "Branching and CI"
 
 **Context.** Vercel's Container Runtime has no release step, and the Rails Docker entrypoint migrates on every boot, which on a scale-to-zero platform means on every cold start and over the pooled URL, where Rails' migration lock doesn't work. Neon Free allows 10 branches; one per preview runs out.
 

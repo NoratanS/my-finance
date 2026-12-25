@@ -250,3 +250,6 @@ Calls the run made on the owner's behalf. One line each: `<date> · <where> · <
 - 2026-12-25 · N-26 · Leading colour has two shades: solid buttons show the colour as picked, links and bars the nearest shade with 4.5:1 contrast. One shared shade would have turned phthalo green into mint.
 - 2026-12-25 · N-26 · The colour belongs to the account, so it follows the user across devices and travels in a backup. Older backups have none, and restoring one keeps the current colour.
 - 2026-12-25 · N-26 · The allocation chart keeps its fixed colours, so a picked colour never matches another slice.
+- 2026-12-25 · N-27 · Neon stays Free (owner). Our own encrypted copies, before each production deploy and every night, stand in for its paid snapshots (ADR 0025).
+- 2026-12-25 · N-27 · Copies go to a private GitHub repo rather than a storage bucket: free without a bank card, and it runs while the owner's computer is off.
+- 2026-12-25 · N-27 · A migration that changes existing data must state it, or the deploy stops. This caught this morning's two dropped columns on a copy of the dev database.

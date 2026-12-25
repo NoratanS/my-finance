@@ -26,6 +26,7 @@ v2 of this project. The first version (Spring Boot + Python, local-only) lives a
 - Design source of truth: the Claude Design canvas (every screen, desktop / tablet / phone)
 - Architecture: [`ARCHITECTURE.md`](ARCHITECTURE.md)
 - Glossary: [`GLOSSARY.md`](GLOSSARY.md)
+- Backups, and what to do when data goes wrong: [`docs/data-safety.md`](docs/data-safety.md)
 - Schema: `api/db/schema.rb` · API: the generated OpenAPI file
 
 ## Running locally

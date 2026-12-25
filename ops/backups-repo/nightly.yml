@@ -1,0 +1,32 @@
+# Lives in the private backups repo as .github/workflows/nightly.yml; bin/setup-backups puts it there (ADR 0025).
+# A private repo keeps the logs private, and GitHub switches schedules off after 60 quiet days only in public ones.
+# When a night fails, GitHub emails the owner.
+name: Nightly
+
+on:
+  schedule:
+    - cron: '23 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: nightly
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: APP_REPO
+          ref: main
+          path: app
+          persist-credentials: false
+      # Copies, restores the copy to prove it works, then encrypts it.
+      - run: mkdir -p nightly && app/bin/backup-db "nightly/$(date -u +%F-%H%M).cms" cert.pem
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_UNPOOLED }}
+      - run: app/ops/push-backup .

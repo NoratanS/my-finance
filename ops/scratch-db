@@ -1,0 +1,28 @@
+# Sourced by bin/backup-db and bin/restore-backup: a throwaway Postgres in Docker, reachable only from this machine.
+SCRATCH=my-finance-scratch
+
+scratch_start() {
+  docker rm -f "$SCRATCH" >/dev/null 2>&1 || true
+  # Data in memory: it is a copy of someone's ledger, and nothing of it should stay on a disk.
+  docker run -d --name "$SCRATCH" -e POSTGRES_PASSWORD=scratch -e POSTGRES_DB=copy \
+    --tmpfs /var/lib/postgresql -p 127.0.0.1:5499:5432 postgres:18-alpine >/dev/null
+  # Over TCP: the image's first start answers on its socket only, then restarts.
+  for _ in $(seq 60); do
+    docker exec "$SCRATCH" pg_isready -q -h 127.0.0.1 -U postgres && return
+    sleep 0.5
+  done
+  echo "The scratch database didn't start" >&2
+  return 1
+}
+
+# Errors stay off the log: Postgres quotes the row it failed on.
+scratch_restore() {
+  if ! docker exec -i "$SCRATCH" pg_restore --exit-on-error --no-owner --no-acl -U postgres -d copy < "$1" 2>"$1.errors"; then
+    echo "The copy doesn't restore. To see why, run this on your own machine with SHOW_ERRORS=1." >&2
+    [[ -z ${SHOW_ERRORS:-} ]] || cat "$1.errors" >&2
+    return 1
+  fi
+  local users
+  users=$(docker exec "$SCRATCH" psql -XqAt -U postgres -d copy -c 'SELECT EXISTS (SELECT FROM users)')
+  [[ $users == t ]] || { echo "The copy has no users: wrong database?" >&2; return 1; }
+}

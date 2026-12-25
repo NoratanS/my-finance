@@ -1,3 +1,4 @@
+# Changes data: holdings.asset_class
 # "Funds" named the wrapper, so a world ETF and a gold ETC had no clear class. A holding saved as funds says only that it
 # is a fund, so it becomes a mixed one until its owner picks.
 class ClassifyHoldingsByWhatTheyHold < ActiveRecord::Migration[8.1]

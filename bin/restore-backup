@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Opens an encrypted backup with the owner's private key and restores it (docs/data-safety.md).
+#
+#   bin/restore-backup FILE.cms KEY.pem              into a scratch Postgres on this machine, to look at
+#   TARGET_URL=… bin/restore-backup FILE.cms KEY.pem  into that database too, which must be empty
+set -euo pipefail
+[[ $# == 2 && -f $1 && -f $2 ]] || { echo "Usage: [TARGET_URL=…] bin/restore-backup FILE.cms KEY.pem" >&2; exit 2; }
+source "$(dirname "${BASH_SOURCE[0]}")/../ops/scratch-db"
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+openssl cms -decrypt -binary -inform DER -in "$1" -inkey "$2" -out "$work/dump"
+scratch_start
+SHOW_ERRORS=1 scratch_restore "$work/dump"
+echo "Restored to postgres://postgres:scratch@127.0.0.1:5499/copy"
+echo "Look:      docker exec -it $SCRATCH psql -U postgres copy"
+echo "Throw out: docker rm -f $SCRATCH"
+
+if [[ -n ${TARGET_URL:-} ]]; then
+  export TARGET_URL
+  tables=$(docker exec -e TARGET_URL "$SCRATCH" sh -c 'psql -XqAt "$TARGET_URL" -c "SELECT count(*) FROM pg_tables WHERE schemaname = '"'public'"'"')
+  [[ $tables == 0 ]] || { echo "The target already has tables. Restore only into an empty database." >&2; exit 1; }
+  docker exec -i -e TARGET_URL "$SCRATCH" sh -c 'exec pg_restore --exit-on-error --single-transaction --no-owner --no-acl -d "$TARGET_URL"' < "$work/dump"
+  echo "Restored to the target."
+fi

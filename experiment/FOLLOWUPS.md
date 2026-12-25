@@ -93,3 +93,4 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - night2 (owner): on Neon, `ALTER ROLE … SET statement_timeout = '15s'` and check pg_trgm is available before the next production deploy
 - night2: the security headers in vercel.json, restore, the PDF download and an import (up to 45 s, Vercel allows 300) are untested on real Vercel and on a real iPhone → check on the first preview deploy
 - night2: rates on a Polish holiday are asked for again hourly when someone looks, as there is no holiday calendar → fine unless NBP complains
+- N-27 (owner): run `bin/setup-backups` before the next production deploy, which refuses to start without it; then open one backup (docs/data-safety.md). The deploy steps and Neon itself are untested until the first preview deploy.
