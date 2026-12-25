@@ -30,3 +30,8 @@ Each lane result: Claude reads the diff, a fresh Codex reviews it, fixes, commit
 - review-night-1 was stopped by OpenAI's safety filter (it asked for security probing). Split: Codex does correctness (review-night-1b), Claude's bug-hunter does security. After lanes finish, make codex-run return Codex's exit code (it returns 0 on failure).
 - N-13 committed in lane f; N-13b makes XTB rows ready to save (paid_in without a date allowed, currency defaults to the account's) and drops a Puma patch. When it meets N-15: Backup validator must allow paid_in without paid_in_since. N-12's form too.
 - N-12 committed in lane b; N-12b (10 screen fixes I found by using it) running there. N-15 done, committed in lane e; merging N-05-investments-api now. Then rebase b and f: git rebase --onto ai-experiment d8ebf6dc.
+- Security review: 4 medium findings -> N-17 in lane a (from 23d86dd5). Clean: restore isolation, CSRF, expiry, CSP.
+- Investments API + backup merged (23d86dd5). Next: N-13b f, N-12b b, rebase both --onto ai-experiment d8ebf6dc.
+- Correctness review (out/review-night-1b.md): 12 proven findings. 1,2,3,4,6,7,9 -> N-18 lane d; 5,8,10,11,12 -> N-19 lane c. Merge order: N-17, N-19, N-18.
+- The owner's api_development has run 20261224150000 but not the investments migrations: at wrap-up make sure bin/dev migrates or tell the owner.
+- N-13 rebased (own migration 011400 for paid_in), 1109 specs green, merging. Then start N-14 when N-12 is merged.
