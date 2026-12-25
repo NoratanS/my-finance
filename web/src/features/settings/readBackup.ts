@@ -27,6 +27,10 @@ const common = z.object({
   account: z.object({
     currency: z.enum(currencies.map(({ code }) => code)),
     time_zone: z.string().min(1).max(100),
+    accent: z
+      .string()
+      .regex(/^#[0-9a-f]{6}$/)
+      .optional(),
   }),
   transactions: count,
   tags: count,

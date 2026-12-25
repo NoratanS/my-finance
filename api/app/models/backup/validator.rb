@@ -22,12 +22,17 @@ class Backup::Validator
       keys!(@file, %w[ format version exported_at amounts account ] + Backup::COLLECTIONS)
       timestamp(@file["exported_at"], "exported_at")
       invalid("amounts", "Expected integer minor units") unless @file["amounts"] == Backup::AMOUNTS
-      account = @file["account"]
-      keys!(account, %w[ email currency time_zone ])
+      settings(@file["account"])
+      invalid("saved_insights", "Too many insights") if @file["saved_insights"].size > SavedInsight::MAX_PER_USER
+    end
+
+    def settings(account)
+      # Files from before the leading colour have none; restoring one keeps the user's.
+      keys!(account, %w[ email currency time_zone ], %w[ accent ])
       text(account["email"], "email")
       choice(account, "currency", User::CURRENCIES)
       choice(account, "time_zone", User::TIME_ZONES)
-      invalid("saved_insights", "Too many insights") if @file["saved_insights"].size > SavedInsight::MAX_PER_USER
+      invalid("accent", "Expected a colour like #7fb0ff") if account.key?("accent") && !User::ACCENT.match?(text(account["accent"], "accent"))
     end
 
     def check_rows(collection)

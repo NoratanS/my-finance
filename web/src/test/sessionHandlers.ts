@@ -13,6 +13,7 @@ export const signedInAs = (session: Partial<Session> = {}) =>
       currency: 'PLN',
       currency_locked: false,
       time_zone: 'Europe/Warsaw',
+      accent: '#7fb0ff',
       ...session,
     }),
   )

@@ -249,7 +249,7 @@ function UsedInvite() {
       </p>
       <Link
         to="/sign-in"
-        className="mt-2 inline-flex min-h-12 items-center justify-center rounded-full bg-accent px-7 font-[650] text-accent-ink no-underline hover:text-accent-ink"
+        className="mt-2 inline-flex min-h-12 items-center justify-center rounded-full bg-accent-fill px-7 font-[650] text-accent-ink no-underline hover:text-accent-ink"
       >
         Go to sign in
       </Link>

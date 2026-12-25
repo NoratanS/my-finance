@@ -2,8 +2,9 @@
 
 - **User** — a person with a login. Owns one private ledger in one currency. If that currency changes while a transaction, budget or subscription amount is being entered, the form keeps the draft and asks the user to confirm the new currency by saving again.
 - **Session** — access lasts 90 days from sign-in. Using the app does not extend it.
-- **Account** — a user's sign-in and own settings (email, password, currency, time zone); `/api/account` changes the settings.
+- **Account** — a user's sign-in and own settings (email, password, currency, time zone, leading colour); `/api/account` changes the settings.
 - **Time zone** — the user's zone (e.g. Europe/Warsaw). Decides what "today" and "this month" mean for their ledger. Set from the browser at signup, changeable in Settings. Changing it never moves a transaction's date.
+- **Leading colour** — the colour of a user's buttons, links, single-series charts and PDF reports: Blue, Phthalo green or any one they pick, chosen in Settings. Stored as picked (`accent`). Solid buttons show it as it is; links and bars use the nearest shade that stays readable (`web/src/lib/accent.ts`). Income, over budget, errors and tags keep their own colours.
 - **Admin** — the one user who can create invites and reset links (the owner). Created by a Rails task, never through the app.
 - **Invite** — the only way for a person to get an account; the smoke user is created by a Rails task. A single-use link the admin creates for one email address, expiring after 7 days, sent by hand.
 - **Smoke user** — a dedicated prod user the post-deploy smoke signs in as. Created by a Rails task, never used by hand; it must stay empty.
@@ -37,7 +38,7 @@
 - **Forecast** — the average of the last three full months before this one, repeated for each of the next three; per split row. Fewer months when the ledger is younger (none before the first transaction's month), none before one full month. Per month only; never part of a total.
 - **Saved insight** — a named insight; can be pinned to the dashboard. Up to 50, up to 4 pinned.
 - **Report** — a PDF of selected saved insights, in their saved ranges or one range chosen for the download. The saved plans stay unchanged.
-- **Backup** — a compact JSON file of everything a user entered (transactions, tags and groups, budgets, subscriptions, saved insights, investment accounts and holdings), including currency and time zone. `GET /api/backup` provides version 2 for both Settings downloads. A file over the restore limits still downloads with a warning.
+- **Backup** — a compact JSON file of everything a user entered (transactions, tags and groups, budgets, subscriptions, saved insights, investment accounts and holdings), including currency, time zone and leading colour. `GET /api/backup` provides version 2 for both Settings downloads. A file over the restore limits still downloads with a warning.
 - **Restore backup** — `POST /api/restore` loads a gzipped backup into an empty ledger, keeping the destination login. Version 2 requires both investment lists, even when empty. Version 1 files restore without investments and give warnings about missing payment history, billing anchors and ordering.
 - **Transactions CSV** — every transaction, one row each, for a spreadsheet; built in the browser from the backup.
 - **Delete account** — removes the user and the whole ledger (and the invites naming their email) after the current password, from Settings; the admin can't. `DELETE /api/account`. The email can be invited again.

@@ -247,3 +247,6 @@ Calls the run made on the owner's behalf. One line each: `<date> · <where> · <
 - 2026-12-25 · N-24 · Deleting a recorded charge leaves the next charge alone: moving it back would record the same charge again.
 - 2026-12-25 · N-24 · A next charge can't be set to a past date, so a typo never adds months of transactions; a paused one keeps the past date it has.
 - 2026-12-25 · N-25 · Asset classes say what a holding invests in, so Funds is gone and gold & commodities, property and mixed fund are new (owner feedback). Holdings and backups saved as funds become mixed funds, since nothing says what they hold.
+- 2026-12-25 · N-26 · Leading colour has two shades: solid buttons show the colour as picked, links and bars the nearest shade with 4.5:1 contrast. One shared shade would have turned phthalo green into mint.
+- 2026-12-25 · N-26 · The colour belongs to the account, so it follows the user across devices and travels in a backup. Older backups have none, and restoring one keeps the current colour.
+- 2026-12-25 · N-26 · The allocation chart keeps its fixed colours, so a picked colour never matches another slice.

@@ -1,6 +1,6 @@
 # The signed-in user's own settings (GLOSSARY: Account).
 class AccountsController < ApplicationController
-  SETTINGS = %i[ currency time_zone ].freeze
+  SETTINGS = %i[ currency time_zone accent ].freeze
 
   limit_attempts only: :destroy
 
@@ -18,7 +18,7 @@ class AccountsController < ApplicationController
   end
 
   private
-    # Either setting or both; each one sent must be a non-empty string, and sending neither is missing.
+    # Any of the settings; each one sent must be a non-empty string, and sending none is missing.
     def settings
       sent = SETTINGS.select { params.key?(it) }
       raise ActionController::ParameterMissing, SETTINGS.join(" or ") if sent.empty?

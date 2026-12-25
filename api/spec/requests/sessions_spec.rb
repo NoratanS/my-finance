@@ -19,7 +19,7 @@ RSpec.describe "Session", type: :request do
 
         run_test! do |response|
           expect(response.parsed_body).to eq(
-            "id" => User.sole.id, "email" => "marta@example.com", "admin" => false, "currency" => "EUR", "currency_locked" => false, "time_zone" => "Pacific/Auckland"
+            "id" => User.sole.id, "email" => "marta@example.com", "admin" => false, "currency" => "EUR", "currency_locked" => false, "time_zone" => "Pacific/Auckland", "accent" => "#7fb0ff"
           )
         end
       end
@@ -55,7 +55,7 @@ RSpec.describe "Session", type: :request do
         before { create(:user, :admin, email: "marta@example.com", password: "correct horse battery") }
 
         run_test! do |response|
-          expect(response.parsed_body).to eq("id" => User.sole.id, "email" => "marta@example.com", "admin" => true, "currency" => "PLN", "currency_locked" => false, "time_zone" => "Europe/Warsaw")
+          expect(response.parsed_body).to eq("id" => User.sole.id, "email" => "marta@example.com", "admin" => true, "currency" => "PLN", "currency_locked" => false, "time_zone" => "Europe/Warsaw", "accent" => "#7fb0ff")
         end
       end
 

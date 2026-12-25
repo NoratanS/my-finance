@@ -113,6 +113,7 @@ function RestoreDialog({
             ...session,
             currency: account.currency,
             time_zone: account.time_zone,
+            accent: account.accent ?? session.accent,
             currency_locked: counts.transactions > 0,
           },
       )

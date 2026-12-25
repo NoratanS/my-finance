@@ -1,4 +1,5 @@
 import type { jsPDF } from 'jspdf'
+import { accentOnPaper, accentShades } from '@/lib/accent'
 
 // Graphite from index.css, with opaque dividers for PDF viewers and a white paper variant.
 const palette = {
@@ -8,7 +9,6 @@ const palette = {
     line: '#35353b',
     text: '#f4f4f6',
     muted: '#a4a4ad',
-    accent: '#7fb0ff',
   },
   paper: {
     page: '#ffffff',
@@ -16,7 +16,6 @@ const palette = {
     line: '#d9dee7',
     text: '#1a1a1d',
     muted: '#555761',
-    accent: '#265da8',
   },
 }
 
@@ -27,8 +26,10 @@ const printable = (s: string) =>
     .replace(/\s+/gu, ' ')
     .replace(/[^\u0020-\u017Fẞ\u2010-\u2027‰€№™−]/gu, '�')
 
-export function drawing(pdf: jsPDF, light: boolean) {
-  const ink = light ? palette.paper : palette.graphite
+export function drawing(pdf: jsPDF, light: boolean, accent: string) {
+  const ink = light
+    ? { ...palette.paper, accent: accentOnPaper(accent) }
+    : { ...palette.graphite, accent: accentShades(accent).text }
   const font = (size: number, bold: boolean) =>
     pdf.setFont('Noto', bold ? 'bold' : 'normal').setFontSize(size)
   const text = (

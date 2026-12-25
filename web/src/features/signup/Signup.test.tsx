@@ -71,6 +71,7 @@ test('creating the account signs you in and opens the dashboard', async () => {
           currency: 'EUR',
           currency_locked: false,
           time_zone: 'Europe/Warsaw',
+          accent: '#7fb0ff',
         },
         { status: 201 },
       )
@@ -116,6 +117,7 @@ test('signing up sends the browser’s time zone, with no field for it', async (
           currency: 'PLN',
           currency_locked: false,
           time_zone: 'Pacific/Auckland',
+          accent: '#7fb0ff',
         },
         { status: 201 },
       )

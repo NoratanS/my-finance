@@ -119,6 +119,29 @@ RSpec.describe "Backup validation", type: :request do
     expect([ response.status, user.investment_accounts.count, user.holdings.group(:investment_account_id).count.values.sort ]).to eq([ 201, 50, [ 1, 200 ] ])
   end
 
+  it "keeps the user's leading colour when the file is from before there was one" do
+    user = signed_in_user
+    user.update!(accent: "#027363")
+    file = sample
+    file["account"].delete("accent")
+
+    upload(Zlib.gzip(file.to_json))
+
+    expect([ response.status, user.reload.accent ]).to eq([ 201, "#027363" ])
+  end
+
+  [ "#027363;", "#ABCDEF", nil, 7 ].each do |accent|
+    it "refuses #{accent.inspect} as a leading colour" do
+      user = signed_in_user
+      file = sample
+      file["account"]["accent"] = accent
+
+      upload(Zlib.gzip(file.to_json))
+
+      expect_refusal(user, 422)
+    end
+  end
+
   it "restores a holding the first version 2 files called funds as a mixed fund" do
     user = signed_in_user
     file = sample

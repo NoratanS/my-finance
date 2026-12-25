@@ -969,12 +969,12 @@ test('the open picker’s button is the accent one: Remove tags while removing, 
     within(toolbar()).getByRole('button', { name: 'Remove tags' })
 
   await openRemovePicker(user)
-  expect(removeTags()).toHaveClass('bg-accent')
-  expect(addTags()).not.toHaveClass('bg-accent')
+  expect(removeTags()).toHaveClass('bg-accent-fill')
+  expect(addTags()).not.toHaveClass('bg-accent-fill')
   await user.keyboard('{Escape}')
 
-  expect(addTags()).toHaveClass('bg-accent')
-  expect(removeTags()).not.toHaveClass('bg-accent')
+  expect(addTags()).toHaveClass('bg-accent-fill')
+  expect(removeTags()).not.toHaveClass('bg-accent-fill')
 })
 
 test('while the tags are on their way, the Add tags picker says they are loading', async () => {

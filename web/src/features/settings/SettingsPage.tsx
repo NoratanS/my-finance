@@ -3,6 +3,7 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { pageHeaderLineClass } from '@/components/ui/textStyles'
 import { sessionQueries } from '@/features/auth/sessionQueries'
 import { AdminSection } from '@/features/settings/AdminSection'
+import { AppearanceSection } from '@/features/settings/AppearanceSection'
 import { DataSection } from '@/features/settings/DataSection'
 import { DeleteAccountSection } from '@/features/settings/DeleteAccountSection'
 import { LedgerSection } from '@/features/settings/LedgerSection'
@@ -24,6 +25,7 @@ export function SettingsPage() {
           locked={session.currency_locked}
           timeZone={session.time_zone}
         />
+        <AppearanceSection accent={session.accent} />
         <PasswordSection email={session.email} />
         <DataSection locked={session.currency_locked} />
         {session.admin ? <AdminSection /> : <DeleteAccountSection />}

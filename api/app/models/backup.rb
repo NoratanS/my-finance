@@ -36,7 +36,7 @@ class Backup
   end
 
   private
-    def account = { email: @user.email, currency: @user.currency, time_zone: @user.time_zone }
+    def account = { email: @user.email, currency: @user.currency, time_zone: @user.time_zone, accent: @user.accent }
 
     def ledger
       COLLECTIONS.index_with do |table|

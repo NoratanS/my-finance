@@ -10,9 +10,9 @@ import {
 import { RateDates } from '@/features/investments/AccountFigures'
 import { formatAmount } from '@/lib/money'
 
-// One per asset class, the longer of the two splits.
+// One per asset class, the longer of the two splits. Blue whatever the leading colour, so none can match another.
 const colours = [
-  'bg-accent',
+  'bg-[#7fb0ff]',
   'bg-income',
   'bg-over',
   'bg-[#bd9aff]',

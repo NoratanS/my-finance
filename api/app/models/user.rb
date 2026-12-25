@@ -18,6 +18,8 @@ class User < ApplicationRecord
   # tzinfo-data's names, a superset of what browsers offer, legacy ones (Europe/Kiev) included.
   TIME_ZONES = TZInfo::Timezone.all_identifiers.to_set.freeze
   DEFAULT_TIME_ZONE = "Europe/Warsaw"
+  # GLOSSARY: Leading colour. As picked; the web finds the shades that read.
+  ACCENT = /\A#[0-9a-f]{6}\z/
 
   has_secure_password reset_token: { expires_in: 24.hours }
   has_many :sessions, dependent: :destroy
@@ -33,6 +35,7 @@ class User < ApplicationRecord
   has_many :holdings, through: :investment_accounts
 
   normalizes :email, with: ->(email) { email.strip.downcase }
+  normalizes :accent, with: ->(accent) { accent.downcase }
 
   validates :email, presence: true, uniqueness: true, format: { with: URI::MailTo::EMAIL_REGEXP }
   # Length only, no composition rules (ADR 0012, NIST SP 800-63B).
@@ -43,6 +46,7 @@ class User < ApplicationRecord
   before_validation(on: :create) { self.time_zone = DEFAULT_TIME_ZONE unless TIME_ZONES.include?(time_zone) }
   # No check constraint: the list changes between tzinfo-data versions, and a migration would pin one.
   validates :time_zone, inclusion: { in: TIME_ZONES }
+  validate { errors.add(:accent, "must be a colour like #7fb0ff") unless ACCENT.match?(accent) }
   # Amounts carry no currency of their own, so a change would relabel them all.
   # The exclusive lock waits for in-flight first transactions before checking, and holds new ones until commit.
   validate(if: :will_save_change_to_currency?) do

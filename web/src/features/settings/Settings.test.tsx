@@ -75,6 +75,7 @@ test('saving another currency changes the ledger’s currency', async () => {
         currency: 'EUR',
         currency_locked: false,
         time_zone: 'Europe/Warsaw',
+        accent: '#7fb0ff',
       })
     }),
   )
@@ -179,6 +180,7 @@ test('saving another time zone changes it, labelled with each zone’s offset', 
         currency: 'PLN',
         currency_locked: false,
         time_zone: 'Pacific/Auckland',
+        accent: '#7fb0ff',
       })
     }),
   )
@@ -270,6 +272,7 @@ test('changing the password says the other devices are signed out, and clears th
         currency: 'PLN',
         currency_locked: false,
         time_zone: 'Europe/Warsaw',
+        accent: '#7fb0ff',
       })
     }),
   )

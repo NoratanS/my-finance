@@ -137,6 +137,7 @@ test.each([false, true])(
         today: '2026-10-31',
         timeZone: 'Europe/Warsaw',
         currency: 'PLN',
+        accent: '#7fb0ff',
         tags: [...tags],
         groups: [],
       }),
@@ -185,6 +186,7 @@ test('long names and notes still leave a complete chart and table above the foot
     today: '2026-10-31',
     timeZone: 'Europe/Warsaw',
     currency: 'PLN',
+    accent: '#7fb0ff',
     tags: long,
     groups: [],
   })

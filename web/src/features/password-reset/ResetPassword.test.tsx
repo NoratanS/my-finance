@@ -62,6 +62,7 @@ test('saving the password signs you in and opens the dashboard', async () => {
         currency: 'PLN',
         currency_locked: false,
         time_zone: 'Europe/Warsaw',
+        accent: '#7fb0ff',
       })
     }),
   )
@@ -322,6 +323,7 @@ test('a reset in a tab that showed another user’s ledger drops their cached da
         currency: 'PLN',
         currency_locked: false,
         time_zone: 'Europe/Warsaw',
+        accent: '#7fb0ff',
       }),
     ),
   )

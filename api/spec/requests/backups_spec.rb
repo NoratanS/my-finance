@@ -29,7 +29,7 @@ RSpec.describe "Backup", type: :request do
           group_id, tag_id = response.parsed_body.values_at("tag_groups", "tags").map { it.sole["id"] }
           expect(response.parsed_body).to include(
             "format" => "my-finance-backup", "version" => 2, "exported_at" => "2026-12-05T23:30:00.000000Z",
-            "account" => { "email" => "marta@example.com", "currency" => "PLN", "time_zone" => "Europe/Warsaw" },
+            "account" => { "email" => "marta@example.com", "currency" => "PLN", "time_zone" => "Europe/Warsaw", "accent" => "#7fb0ff" },
             "tag_groups" => [ { "id" => group_id, "name" => "Bills" } ],
             "tags" => [ { "id" => tag_id, "name" => "Spotify", "colour" => "mint", "tag_group_id" => group_id } ],
             "transactions" => [ include("date" => "2026-10-08", "kind" => "expense", "amount" => 2_399, "description" => "Spotify Premium", "tag_links" => [ { "tag_id" => tag_id, "created_at" => "2026-12-05T23:30:00.000000Z" } ]) ]

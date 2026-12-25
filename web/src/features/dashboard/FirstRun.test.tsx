@@ -52,6 +52,7 @@ test('first run’s Add transaction opens the add dialog, and saving the first o
         currency: 'PLN',
         currency_locked: locked,
         time_zone: 'Europe/Warsaw',
+        accent: '#7fb0ff',
       }),
     ),
     budgetsListed({}),

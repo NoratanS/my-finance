@@ -63,6 +63,6 @@ class Restore
     # Change the revision even for matching settings, so a first write waiting on our lock retries.
     def adopt_settings(account)
       revision = [ Time.current, @user.updated_at + Rational(1, 1_000_000) ].max
-      @user.update!(currency: account["currency"], time_zone: account["time_zone"], updated_at: revision)
+      @user.update!(currency: account["currency"], time_zone: account["time_zone"], accent: account.fetch("accent", @user.accent), updated_at: revision)
     end
 end

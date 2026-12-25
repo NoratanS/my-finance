@@ -72,7 +72,7 @@ RSpec.describe "Backup round trip", type: :request do
   end
 
   def full_ledger
-    user = create(:user, :admin, currency: "USD", time_zone: "America/New_York")
+    user = create(:user, :admin, currency: "USD", time_zone: "America/New_York", accent: "#027363")
     group = create(:tag_group, user:, name: "Bills")
     music = create(:tag, user:, name: "Music", colour: "sky", tag_group: group)
     family = create(:tag, user:, name: "Family")
@@ -121,7 +121,7 @@ RSpec.describe "Backup round trip", type: :request do
     tables = collections.index_with { user.public_send(it).order(:id).to_a }
     ids = number_ids(tables)
     add_links(tables, ids)
-    tables.transform_values { |rows| rows.map { attributes(it, ids) } }.merge("settings" => user.attributes.slice("currency", "time_zone"))
+    tables.transform_values { |rows| rows.map { attributes(it, ids) } }.merge("settings" => user.attributes.slice("currency", "time_zone", "accent"))
   end
 
   def number_ids(tables)

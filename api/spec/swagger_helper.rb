@@ -64,9 +64,10 @@ RSpec.configure do |config|
               currency: { "$ref" => "#/components/schemas/Currency" },
               # True once the ledger has a transaction; the currency can't change then.
               currency_locked: { type: :boolean },
-              time_zone: { "$ref" => "#/components/schemas/TimeZone" }
+              time_zone: { "$ref" => "#/components/schemas/TimeZone" },
+              accent: { "$ref" => "#/components/schemas/Accent" }
             },
-            required: %w[ id email admin currency currency_locked time_zone ],
+            required: %w[ id email admin currency currency_locked time_zone accent ],
             additionalProperties: false
           },
           # The signed-in user's whole ledger in one read; the web builds the downloads from it (GLOSSARY: Backup).
@@ -108,8 +109,8 @@ RSpec.configure do |config|
           },
           BackupAccount: {
             type: :object,
-            properties: { email: { type: :string }, currency: { "$ref" => "#/components/schemas/Currency" }, time_zone: { "$ref" => "#/components/schemas/TimeZone" } },
-            required: %w[ email currency time_zone ],
+            properties: { email: { type: :string }, currency: { "$ref" => "#/components/schemas/Currency" }, time_zone: { "$ref" => "#/components/schemas/TimeZone" }, accent: { "$ref" => "#/components/schemas/Accent" } },
+            required: %w[ email currency time_zone accent ],
             additionalProperties: false
           },
           BackupTagGroup: {
@@ -220,6 +221,8 @@ RSpec.configure do |config|
           Currency: { type: :string, enum: User::CURRENCIES },
           # An IANA zone name, e.g. Europe/Warsaw; it decides the user's today and this month.
           TimeZone: { type: :string },
+          # The leading colour as picked, e.g. #7fb0ff.
+          Accent: { type: :string, pattern: "^#[0-9a-f]{6}$" },
           Kind: { type: :string, enum: Transaction.kinds.keys },
           # A list's period: one month as YYYY-MM, or all.
           Period: { type: :string, pattern: "^(\\d{4}-(0[1-9]|1[0-2])|all)$" },

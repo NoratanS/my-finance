@@ -10,6 +10,7 @@ export const emptyBackup: components['schemas']['Backup'] = {
     email: 'marta@example.com',
     currency: 'PLN',
     time_zone: 'Europe/Warsaw',
+    accent: '#7fb0ff',
   },
   tag_groups: [],
   tags: [],

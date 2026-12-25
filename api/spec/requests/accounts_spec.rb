@@ -5,14 +5,14 @@ require "swagger_helper"
 RSpec.describe "Account", type: :request do
   path "/api/account" do
     # rswag reads request bodies from `let`; each holds only the literal it sends.
-    patch "Changes the signed-in user's own settings: their ledger's currency, their time zone, or both" do
+    patch "Changes the signed-in user's own settings: their ledger's currency, time zone and leading colour, or any of them" do
       tags "Account"
       operationId "updateAccount"
       consumes "application/json"
       produces "application/json", "application/problem+json"
       parameter name: :account, in: :body, schema: {
         type: :object,
-        properties: { currency: { "$ref" => "#/components/schemas/Currency" }, time_zone: { "$ref" => "#/components/schemas/TimeZone" } },
+        properties: { currency: { "$ref" => "#/components/schemas/Currency" }, time_zone: { "$ref" => "#/components/schemas/TimeZone" }, accent: { "$ref" => "#/components/schemas/Accent" } },
         minProperties: 1
       }
 
@@ -30,12 +30,12 @@ RSpec.describe "Account", type: :request do
           get "/api/session"
 
           expect([ changed, response.parsed_body ]).to all(
-            eq("id" => User.sole.id, "email" => "marta@example.com", "admin" => false, "currency" => "EUR", "currency_locked" => false, "time_zone" => "Europe/Warsaw")
+            eq("id" => User.sole.id, "email" => "marta@example.com", "admin" => false, "currency" => "EUR", "currency_locked" => false, "time_zone" => "Europe/Warsaw", "accent" => "#7fb0ff")
           )
         end
       end
 
-      response "422", "a currency the ledger can't use, any currency change once the ledger has a transaction, or an unknown time zone" do
+      response "422", "a currency the ledger can't use, any currency change once the ledger has a transaction, an unknown time zone, or not a colour" do
         schema "$ref" => "#/components/schemas/Problem"
         let(:account) { { currency: "JPY" } }
 
@@ -46,7 +46,7 @@ RSpec.describe "Account", type: :request do
         end
       end
 
-      response "400", "neither setting sent, or one blank or not a string" do
+      response "400", "no setting sent, or one blank or not a string" do
         schema "$ref" => "#/components/schemas/Problem"
         let(:account) { {} }
 
@@ -231,6 +231,24 @@ RSpec.describe "Account", type: :request do
       patch "/api/account", params: { time_zone: "Mars/Olympus" }, as: :json
 
       expect(response).to have_attributes(status: 422, parsed_body: include("errors" => { "time_zone" => [ "is not included in the list" ] }))
+    end
+
+    it "changes the leading colour alone, in lower case" do
+      sign_in_as create(:user, currency: "EUR", password: "correct horse battery"), password: "correct horse battery"
+
+      patch "/api/account", params: { accent: "#02736F" }, as: :json
+
+      expect(response).to have_attributes(status: 200, parsed_body: include("currency" => "EUR", "accent" => "#02736f"))
+    end
+
+    [ "green", "#02736", "#027363; }", "#027363\n", "url(https://example.com)" ].each do |accent|
+      it "refuses #{accent.inspect} as a colour" do
+        sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery"
+
+        patch "/api/account", params: { accent: }, as: :json
+
+        expect([ response.status, response.parsed_body["errors"], User.sole.accent ]).to eq([ 422, { "accent" => [ "must be a colour like #7fb0ff" ] }, "#7fb0ff" ])
+      end
     end
 
     it "refuses a blank currency" do

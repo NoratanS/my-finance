@@ -11,9 +11,11 @@
   --color-text: #f4f4f6;
   --color-text-muted: #a4a4ad;
   --color-divider: rgb(255 255 255 / 0.09);
+  /* The leading colour: lib/accent.ts sets these three from the user's pick. Blue is its own fill. */
   --color-accent: #7fb0ff;
+  --color-accent-fill: #7fb0ff;
   --color-accent-ink: #08172e;
-  --color-accent-tint: rgb(127 176 255 / 0.16);
+  --color-accent-tint: color-mix(in srgb, var(--color-accent) 16%, transparent);
   --color-income: #6fd6ad;
   --color-over: #ffb86b;
   --color-danger: #ff9d8f;
@@ -53,10 +55,16 @@
   /* The root keeps the browser's size, so rem follows the user's setting; body text is the boards' 15px at the default 16. */
   body {
     font-size: 0.9375rem;
+    /* Again here, so it follows an accent set on the body (a preview). */
+    --color-accent-tint: color-mix(
+      in srgb,
+      var(--color-accent) 16%,
+      transparent
+    );
   }
 
   a:hover {
-    color: #a9c9ff;
+    color: color-mix(in srgb, var(--color-accent) 65%, white);
   }
 
   a:focus-visible,

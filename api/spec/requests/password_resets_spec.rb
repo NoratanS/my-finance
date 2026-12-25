@@ -49,7 +49,7 @@ RSpec.describe "Password resets", type: :request do
         run_test! do
           get "/api/session"
 
-          expect(response.parsed_body).to eq("id" => User.sole.id, "email" => "marta@example.com", "admin" => false, "currency" => "PLN", "currency_locked" => false, "time_zone" => "Europe/Warsaw")
+          expect(response.parsed_body).to eq("id" => User.sole.id, "email" => "marta@example.com", "admin" => false, "currency" => "PLN", "currency_locked" => false, "time_zone" => "Europe/Warsaw", "accent" => "#7fb0ff")
         end
       end
 

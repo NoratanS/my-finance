@@ -25,6 +25,7 @@ const backup: Backup = {
     email: 'old@example.com',
     currency: 'EUR',
     time_zone: 'Europe/Paris',
+    accent: '#7fb0ff',
   },
   investment_accounts: [
     {
@@ -152,6 +153,7 @@ test('first run previews locally, sends one raw gzip on confirmation and refresh
       currency_locked: true,
       currency: 'EUR',
       time_zone: 'Europe/Paris',
+      accent: '#7fb0ff',
     }),
   )
   finish(restored())
@@ -414,6 +416,7 @@ test('a failed session reload keeps restored settings and leaves first run', asy
     currency: 'EUR',
     currency_locked: true,
     time_zone: 'Europe/Paris',
+    accent: '#7fb0ff',
   })
   expect(
     await screen.findByRole('region', { name: 'This month' }),

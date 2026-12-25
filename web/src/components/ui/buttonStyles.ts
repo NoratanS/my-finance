@@ -4,7 +4,7 @@ export const ghostButtonClass =
 
 // The boards' primary button: the accent pill; each caller sets its height and padding.
 export const primaryButtonClass =
-  'press cursor-pointer rounded-full border-0 bg-accent font-[650] text-accent-ink'
+  'press cursor-pointer rounded-full border-0 bg-accent-fill font-[650] text-accent-ink'
 
 // One segment of the boards' segmented control (Type, the tag period); pressed, it lifts. Callers set padding and phone height.
 export const segmentButtonClass =

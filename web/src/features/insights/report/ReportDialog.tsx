@@ -168,6 +168,7 @@ function ReportDialog({
         today,
         timeZone: session.time_zone,
         currency: session.currency,
+        accent: session.accent,
         light,
         tags: tags.data.data,
         groups: tags.data.groups,

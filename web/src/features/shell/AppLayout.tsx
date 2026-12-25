@@ -7,11 +7,13 @@ import { useSessionChanges } from '@/features/auth/sessionChanges'
 import { sessionQueries } from '@/features/auth/sessionQueries'
 import { PhoneTabBar } from '@/features/shell/PhoneTabBar'
 import { TopBar } from '@/features/shell/TopBar'
+import { usePaintAccent } from '@/lib/accent'
 import { useToday } from '@/lib/useToday'
 
 export function AppLayout() {
   const { data: session } = useSuspenseQuery(sessionQueries.current())
   useLayoutEffect(() => identifyAccount(session.id), [session.id])
+  usePaintAccent('documentElement', session.accent)
   const { changed, dismiss } = useSessionChanges()
   const today = useToday(session.time_zone)
   return (

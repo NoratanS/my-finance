@@ -64,6 +64,7 @@ const marta: Session = {
   currency: 'PLN',
   currency_locked: false,
   time_zone: 'Europe/Warsaw',
+  accent: '#7fb0ff',
 }
 
 test('Save transaction, clicked twice at once, saves once', async () => {

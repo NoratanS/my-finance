@@ -7,7 +7,7 @@ paths:
   "/api/account":
     patch:
       summary: 'Changes the signed-in user''s own settings: their ledger''s currency,
-        their time zone, or both'
+        time zone and leading colour, or any of them'
       parameters:
       - "$ref": "#/components/parameters/AccountId"
       tags:
@@ -25,7 +25,7 @@ paths:
                 "$ref": "#/components/schemas/Session"
         '422':
           description: a currency the ledger can't use, any currency change once the
-            ledger has a transaction, or an unknown time zone
+            ledger has a transaction, an unknown time zone, or not a colour
           content:
             application/json:
               schema:
@@ -34,7 +34,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Problem"
         '400':
-          description: neither setting sent, or one blank or not a string
+          description: no setting sent, or one blank or not a string
           content:
             application/json:
               schema:
@@ -61,6 +61,8 @@ paths:
                   "$ref": "#/components/schemas/Currency"
                 time_zone:
                   "$ref": "#/components/schemas/TimeZone"
+                accent:
+                  "$ref": "#/components/schemas/Accent"
               minProperties: 1
     delete:
       summary: Deletes the signed-in user's account and everything in their ledger,
@@ -3977,6 +3979,8 @@ components:
           type: boolean
         time_zone:
           "$ref": "#/components/schemas/TimeZone"
+        accent:
+          "$ref": "#/components/schemas/Accent"
       required:
       - id
       - email
@@ -3984,6 +3988,7 @@ components:
       - currency
       - currency_locked
       - time_zone
+      - accent
       additionalProperties: false
     Backup:
       type: object
@@ -4099,10 +4104,13 @@ components:
           "$ref": "#/components/schemas/Currency"
         time_zone:
           "$ref": "#/components/schemas/TimeZone"
+        accent:
+          "$ref": "#/components/schemas/Accent"
       required:
       - email
       - currency
       - time_zone
+      - accent
       additionalProperties: false
     BackupTagGroup:
       type: object
@@ -4324,6 +4332,9 @@ components:
       - CHF
     TimeZone:
       type: string
+    Accent:
+      type: string
+      pattern: "^#[0-9a-f]{6}$"
     Kind:
       type: string
       enum:

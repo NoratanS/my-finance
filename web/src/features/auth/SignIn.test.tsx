@@ -33,6 +33,7 @@ test('signing in opens the dashboard', async () => {
           currency: 'PLN',
           currency_locked: false,
           time_zone: 'Europe/Warsaw',
+          accent: '#7fb0ff',
         },
         { status: 201 },
       )

@@ -133,6 +133,7 @@ test('signing in and out notifies other tabs without sharing the account', async
           currency: 'PLN',
           currency_locked: false,
           time_zone: 'Europe/Warsaw',
+          accent: '#7fb0ff',
         },
         { status: 201 },
       ),
@@ -257,6 +258,7 @@ test('a late settings save cannot bring back the previous account', async () => 
         currency: 'EUR',
         currency_locked: false,
         time_zone: 'Europe/Warsaw',
+        accent: '#7fb0ff',
       })
     }),
   )

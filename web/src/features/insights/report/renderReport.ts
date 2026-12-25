@@ -17,6 +17,7 @@ export type Report = {
   timeZone: string
   currency: components['schemas']['Currency']
   light: boolean
+  accent: string
   tags: Named[]
   groups: Named[]
 }
@@ -88,7 +89,7 @@ export function renderReport(report: Report) {
     pdf.addFont(file, 'Noto', style)
   }
   pdf.setProperties({ title: 'Insights report' })
-  const pen = drawing(pdf, report.light)
+  const pen = drawing(pdf, report.light, report.accent)
   index(pen, report)
   let cursor = 270
   report.entries.forEach((entry, i) => {
