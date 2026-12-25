@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type RefObject, useId, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api, ApiError, call, gzipBody, status } from '@/api/client'
@@ -27,6 +27,7 @@ import {
   tooLarge,
   unreadable,
 } from '@/features/settings/readBackup'
+import { sessionQueries } from '@/features/auth/sessionQueries'
 import { countOf } from '@/lib/countOf'
 import { formatDayMonthYear, formatTime } from '@/lib/dates'
 
@@ -98,11 +99,23 @@ function RestoreDialog({
   const fileId = useId()
   const navigate = useNavigate()
   const refresh = useRefresh('restore')
+  const client = useQueryClient()
   const restore = useMutation({
     gcTime: 0,
-    mutationFn: (gzip: ArrayBuffer) =>
+    mutationFn: ({ gzip }: Preview) =>
       call(api.POST('/api/restore', gzipBody(gzip))),
-    onSuccess: async () => {
+    onSuccess: async ({ counts }, { account }) => {
+      // The confirmed file supplies the settings even when reloading the session fails.
+      client.setQueryData(
+        sessionQueries.current().queryKey,
+        (session) =>
+          session && {
+            ...session,
+            currency: account.currency,
+            time_zone: account.time_zone,
+            currency_locked: counts.transactions > 0,
+          },
+      )
       await refresh()
       ref.current?.close()
       await navigate('/', { state: backupRestoredState })
@@ -195,7 +208,7 @@ function RestoreDialog({
               aria-busy={busy}
               aria-disabled={busy}
               onClick={() => {
-                send(preview.gzip)
+                send(preview)
               }}
             >
               {busy ? 'Restoring…' : restore.isError ? 'Try again' : 'Restore'}

@@ -57,9 +57,11 @@ export type Preview = z.infer<typeof header> & { gzip: ArrayBuffer }
 
 // Backup::Reader's limits apply to the exact bytes we send, including whitespace.
 const compressedLimit = 4_000_000
+const transactionLimit = 50_000
 const jsonLimit = 32 * 1024 * 1024
-export const tooLarge =
-  'This backup is too large. The limits are 4 MB compressed, 32 MiB uncompressed and 50,000 transactions.'
+const limits =
+  'The limits are 4 MB compressed, 32 MiB uncompressed and 50,000 transactions.'
+export const tooLarge = 'This backup is too large. ' + limits
 export const unreadable =
   'Couldn’t read this backup. Choose a my-finance backup (.json or .json.gz), version 1 or 2.'
 
@@ -99,6 +101,23 @@ async function transform(
   return result
 }
 
+function compress(bytes: ArrayBuffer) {
+  return transform(bytes, new CompressionStream('gzip'), compressedLimit)
+}
+
+// Check the exact file Restore will send. Failure to check must never prevent a download.
+export async function downloadWarning(file: Blob, transactions: number) {
+  const warning = 'This file is too large to restore. ' + limits
+  if (file.size > jsonLimit || transactions > transactionLimit) return warning
+  try {
+    await compress(await file.arrayBuffer())
+  } catch (error) {
+    return error instanceof RangeError
+      ? warning
+      : 'Couldn’t check whether this file fits the restore limits.'
+  }
+}
+
 export async function readBackup(file: File) {
   const compressed = /\.json\.gz$/i.test(file.name)
   if (!compressed && !/\.json$/i.test(file.name)) return { failure: unreadable }
@@ -129,11 +148,9 @@ export async function readBackup(file: File) {
       }
     }
     const preview = result.data
-    if (preview.transactions > 50_000) return { failure: tooLarge }
+    if (preview.transactions > transactionLimit) return { failure: tooLarge }
     // Keep the original bytes so duplicate keys and precise numbers reach Rails intact.
-    const gzip = compressed
-      ? bytes
-      : await transform(bytes, new CompressionStream('gzip'), compressedLimit)
+    const gzip = compressed ? bytes : await compress(bytes)
     return { preview: { ...preview, gzip } }
   } catch (error) {
     return { failure: error instanceof RangeError ? tooLarge : unreadable }

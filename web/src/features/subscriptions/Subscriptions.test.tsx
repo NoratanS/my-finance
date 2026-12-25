@@ -337,6 +337,7 @@ test('adding on the card sends the subscription, empties the form and lists the 
     'Disney+BillsActive8 Dec 2026in 3 days37,99 PLN / mo37,99 PLN',
   )
   expect(sent).toEqual({
+    seen_currency: 'PLN',
     name: 'Disney+',
     price: 3_799,
     cadence: 'monthly',
@@ -714,7 +715,9 @@ test('a due row’s ⋯ marks it paid: the charge it showed is sent, a toast say
   expect(await screen.findByRole('status')).toHaveTextContent(
     'Recorded 59,88 PLN for OVH domain on 27 Nov.Next charge 27 Nov 2027.',
   )
-  expect(paying.sent).toEqual([{ charge_on: '2026-11-27', seen_price: 5_988 }])
+  expect(paying.sent).toEqual([
+    { charge_on: '2026-11-27', seen_currency: 'PLN', seen_price: 5_988 },
+  ])
   expect(rowOf('OVH domain')).toHaveTextContent(
     'OVH domainBills · renews automaticallyActive27 Nov 2027in 357 days59,88 PLN / yr4,99 PLN',
   )
@@ -994,7 +997,9 @@ test('on a phone the row’s ⋯ marks it paid the same way', async () => {
   expect(await screen.findByRole('status')).toHaveTextContent(
     'Recorded 59,88 PLN for OVH domain on 27 Nov.',
   )
-  expect(paying.sent).toEqual([{ charge_on: '2026-11-27', seen_price: 5_988 }])
+  expect(paying.sent).toEqual([
+    { charge_on: '2026-11-27', seen_currency: 'PLN', seen_price: 5_988 },
+  ])
 })
 
 test('a stale price reloads for confirmation and only a second press submits the new price', async () => {
@@ -1017,7 +1022,9 @@ test('a stale price reloads for confirmation and only a second press submits the
   expect(await screen.findByRole('status')).toHaveTextContent('65,00 PLN')
   expect(rowOf('Gym')).toHaveTextContent('65,00 PLN')
   expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
-  expect(refused.sent).toEqual([{ charge_on: '2026-12-05', seen_price: 4_500 }])
+  expect(refused.sent).toEqual([
+    { charge_on: '2026-12-05', seen_currency: 'PLN', seen_price: 4_500 },
+  ])
 
   const accepted = subscriptionsPaying([changed], (row) => ({
     ...row,
@@ -1027,7 +1034,7 @@ test('a stale price reloads for confirmation and only a second press submits the
   await openActions(user, 'Gym', 'Mark as paid')
   expect(await screen.findByRole('button', { name: 'Undo' })).toBeVisible()
   expect(accepted.sent).toEqual([
-    { charge_on: '2026-12-05', seen_price: 6_500 },
+    { charge_on: '2026-12-05', seen_currency: 'PLN', seen_price: 6_500 },
   ])
   expect(screen.getByRole('status')).toHaveTextContent(
     'Recorded 65,00 PLN for Gym',
@@ -1182,7 +1189,7 @@ const openActions = async (
   await user.click(screen.getByRole('menuitem', { name: item }))
 }
 
-test('⋯ → Edit opens the dialog prefilled; a new price saves every field and updates the row and the totals', async () => {
+test('⋯ → Edit opens the dialog prefilled; a new price saves only that field and updates the row and the totals', async () => {
   const editing = subscriptionsEditing(board, saveEdit)
   server.use(
     signedInAs(),
@@ -1218,12 +1225,8 @@ test('⋯ → Edit opens the dialog prefilled; a new price saves every field and
   expect(editing.edits).toEqual([
     {
       seen_next_charge_on: '2026-12-09',
-      name: 'Netflix',
+      seen_currency: 'PLN',
       price: 6_700,
-      cadence: 'monthly',
-      next_charge_on: '2026-12-09',
-      notes: 'shared with roommates',
-      tag_ids: [1],
     },
   ])
   expect(rowOf('Netflix')).toHaveTextContent('67,00 PLN / mo67,00 PLN')
@@ -1253,6 +1256,8 @@ test('a field the server refuses on Save lands on its field, and the dialog stay
 
   await openActions(user, 'Netflix', 'Edit')
   const dialog = screen.getByRole('dialog', { name: 'Edit subscription' })
+  await user.clear(within(dialog).getByLabelText('Next charge'))
+  await user.type(within(dialog).getByLabelText('Next charge'), '2026-12-10')
   await user.click(within(dialog).getByRole('button', { name: 'Save' }))
 
   const field = within(dialog).getByLabelText('Next charge')
@@ -1406,9 +1411,9 @@ test('an edit opened before the charge moved is refused; the form reloads the ne
   await waitFor(() => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
-  expect(editing.edits.at(-1)).toMatchObject({
+  expect(editing.edits.at(-1)).toEqual({
     seen_next_charge_on: '2027-01-09',
-    next_charge_on: '2027-01-09',
+    seen_currency: 'PLN',
     price: 6_700,
   })
 })
@@ -1431,12 +1436,13 @@ test('an edit of a subscription deleted elsewhere says so, and its row is gone o
 
   await openActions(user, 'Netflix', 'Edit')
   const dialog = screen.getByRole('dialog', { name: 'Edit subscription' })
+  await user.type(within(dialog).getByLabelText('Service'), ' Family')
   await user.click(within(dialog).getByRole('button', { name: 'Save' }))
 
   expect(
     await within(dialog).findByText('This subscription was deleted elsewhere.'),
   ).toBeInTheDocument()
-  await user.keyboard('{Escape}')
+  await user.click(within(dialog).getByRole('button', { name: 'Close' }))
   expect(screen.queryByText('Netflix')).not.toBeInTheDocument()
 })
 
@@ -1853,4 +1859,62 @@ test('Pause is unavailable on an overdue row: it says to settle the charge first
   expect(
     screen.getByRole('button', { name: 'Pause Netflix' }),
   ).not.toHaveAttribute('aria-disabled', 'true')
+})
+
+test('changing only notes leaves a concurrent price alone and checks the schedule', async () => {
+  const editing = subscriptionsEditing(board, saveEdit)
+  server.use(signedInAs(), ...editing.handlers)
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+  await openActions(user, 'Netflix', 'Edit')
+  const dialog = within(
+    screen.getByRole('dialog', { name: 'Edit subscription' }),
+  )
+  await user.clear(dialog.getByLabelText(/Notes/))
+  await user.type(dialog.getByLabelText(/Notes/), 'Family')
+  await user.click(dialog.getByRole('button', { name: 'Save' }))
+  await waitFor(() => {
+    expect(editing.edits).toHaveLength(1)
+  })
+  expect(editing.edits).toEqual([
+    { notes: 'Family', seen_next_charge_on: '2026-12-09' },
+  ])
+})
+
+test('Mark as paid shows the new currency on the row and blank form before a second press', async () => {
+  const gym = subscription(1, 'Gym')
+  const refused = subscriptionsPaying([gym], (row) => row, {
+    refusal: {
+      type: 'currency-changed',
+      title: 'The ledger currency changed',
+      currency: 'EUR',
+      status: 409,
+    },
+  })
+  server.use(signedInAs(), ...refused.handlers)
+  const { user } = renderApp('/subscriptions')
+  await screen.findByRole('table')
+  await openActions(user, 'Gym', 'Mark as paid')
+
+  expect(await screen.findByRole('status')).toHaveTextContent(
+    /currency changed to EUR/,
+  )
+  expect(rowOf('Gym')).toHaveTextContent('10,00 EUR')
+  expect(card()).toHaveTextContent('EUR')
+  expect(refused.sent).toEqual([
+    { charge_on: '2026-12-05', seen_price: 1_000, seen_currency: 'PLN' },
+  ])
+  const accepted = subscriptionsPaying([gym], (row) => ({
+    ...row,
+    next_charge_on: '2027-01-05',
+  }))
+  server.use(
+    ...accepted.handlers,
+    signedInAs({ currency: 'EUR', currency_locked: true }),
+  )
+  await openActions(user, 'Gym', 'Mark as paid')
+  expect(await screen.findByRole('button', { name: 'Undo' })).toBeVisible()
+  expect(accepted.sent).toEqual([
+    { charge_on: '2026-12-05', seen_price: 1_000, seen_currency: 'EUR' },
+  ])
 })

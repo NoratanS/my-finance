@@ -70,7 +70,7 @@ RSpec.describe "Transactions", type: :request do
 
       response "201", "recorded" do
         schema "$ref" => "#/components/schemas/Transaction"
-        let(:transaction) { { amount: 220_000, kind: "income", date: "2026-10-10", description: "  October salary " } }
+        let(:transaction) { { seen_currency: "PLN", amount: 220_000, kind: "income", date: "2026-10-10", description: "  October salary " } }
 
         before do
           travel_to Time.utc(2026, 10, 10, 12)
@@ -84,9 +84,21 @@ RSpec.describe "Transactions", type: :request do
         end
       end
 
+      response "409", "currency-changed or ledger-changed; nothing is saved" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:transaction) { { seen_currency: "USD", amount: 1500, kind: "expense", date: "2026-01-01" } }
+
+        before do
+          user = create(:user)
+          sign_in_as user, password: "correct horse battery"
+        end
+
+        run_test! { |response| expect(response.parsed_body).to include("type" => "currency-changed", "currency" => "PLN") }
+      end
+
       response "422", "a rule is broken: amount, kind, date or description" do
         schema "$ref" => "#/components/schemas/Problem"
-        let(:transaction) { { amount: 0, kind: "expense", date: "2026-10-11", description: "x" * 201 } }
+        let(:transaction) { { seen_currency: "PLN", amount: 0, kind: "expense", date: "2026-10-11", description: "x" * 201 } }
 
         before do
           travel_to Time.utc(2026, 10, 10, 12)
@@ -101,9 +113,9 @@ RSpec.describe "Transactions", type: :request do
         end
       end
 
-      response "400", "the amount is missing or not a whole number of minor units" do
+      response "400", "missing or invalid field, including the displayed currency" do
         schema "$ref" => "#/components/schemas/Problem"
-        let(:transaction) { { amount: 12.5, kind: "expense", date: "2026-10-10" } }
+        let(:transaction) { { seen_currency: "PLN", amount: 12.5, kind: "expense", date: "2026-10-10" } }
 
         before { sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery" }
 
@@ -112,14 +124,14 @@ RSpec.describe "Transactions", type: :request do
 
       response "401", "no session" do
         schema "$ref" => "#/components/schemas/Problem"
-        let(:transaction) { { amount: 100, kind: "expense", date: "2026-10-10" } }
+        let(:transaction) { { seen_currency: "PLN", amount: 100, kind: "expense", date: "2026-10-10" } }
 
         run_test!
       end
 
       response "404", "a tag that is gone or another user's: type tag-not-found" do
         schema "$ref" => "#/components/schemas/Problem"
-        let(:transaction) { { amount: 100, kind: "expense", date: "2026-10-10", tag_ids: [ 4242 ] } }
+        let(:transaction) { { seen_currency: "PLN", amount: 100, kind: "expense", date: "2026-10-10", tag_ids: [ 4242 ] } }
 
         before do
           travel_to Time.utc(2026, 10, 10, 12)
@@ -137,17 +149,17 @@ RSpec.describe "Transactions", type: :request do
   path "/api/transactions/{id}" do
     parameter name: :id, in: :path, type: :integer
 
-    patch "Replaces every field of one of the signed-in user's transactions" do
+    patch "Changes only the supplied fields of a transaction" do
       tags "Transactions"
       operationId "updateTransaction"
       consumes "application/json"
       produces "application/json", "application/problem+json"
-      parameter name: :transaction, in: :body, schema: { "$ref" => "#/components/schemas/TransactionInput" }
+      parameter name: :transaction, in: :body, schema: { "$ref" => "#/components/schemas/TransactionUpdate" }
 
       response "200", "saved" do
         schema "$ref" => "#/components/schemas/Transaction"
         let(:id) { 4242 }
-        let(:transaction) { { amount: 8_420, kind: "expense", date: "2026-10-09", description: " Groceries " } }
+        let(:transaction) { { seen_currency: "PLN", amount: 8_420, kind: "expense", date: "2026-10-09", description: " Groceries " } }
 
         before do
           travel_to Time.utc(2026, 10, 10, 12)
@@ -163,10 +175,24 @@ RSpec.describe "Transactions", type: :request do
         end
       end
 
+      response "409", "currency-changed or ledger-changed; nothing is saved" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:id) { 41 }
+        let(:transaction) { { seen_currency: "USD", amount: 1500 } }
+
+        before do
+          user = create(:user)
+          create(:transaction, user:, id: 41)
+          sign_in_as user, password: "correct horse battery"
+        end
+
+        run_test! { |response| expect(response.parsed_body).to include("type" => "currency-changed", "currency" => "PLN") }
+      end
+
       response "422", "a rule is broken: amount, kind, date or description" do
         schema "$ref" => "#/components/schemas/Problem"
         let(:id) { 4242 }
-        let(:transaction) { { amount: 0, kind: "expense", date: "2026-10-11", description: "x" * 201 } }
+        let(:transaction) { { seen_currency: "PLN", amount: 0, kind: "expense", date: "2026-10-11", description: "x" * 201 } }
 
         before do
           travel_to Time.utc(2026, 10, 10, 12)
@@ -183,10 +209,10 @@ RSpec.describe "Transactions", type: :request do
         end
       end
 
-      response "400", "the amount is missing or not a whole number of minor units" do
+      response "400", "missing or invalid field, including the displayed currency" do
         schema "$ref" => "#/components/schemas/Problem"
         let(:id) { 4242 }
-        let(:transaction) { { amount: 12.5, kind: "expense", date: "2026-10-10" } }
+        let(:transaction) { { seen_currency: "PLN", amount: 12.5, kind: "expense", date: "2026-10-10" } }
 
         before do
           marta = create(:user, password: "correct horse battery")
@@ -200,7 +226,7 @@ RSpec.describe "Transactions", type: :request do
       response "401", "no session" do
         schema "$ref" => "#/components/schemas/Problem"
         let(:id) { 4242 }
-        let(:transaction) { { amount: 100, kind: "expense", date: "2026-10-10" } }
+        let(:transaction) { { seen_currency: "PLN", amount: 100, kind: "expense", date: "2026-10-10" } }
 
         run_test!
       end
@@ -208,7 +234,7 @@ RSpec.describe "Transactions", type: :request do
       response "404", "no such transaction, or another user's" do
         schema "$ref" => "#/components/schemas/Problem"
         let(:id) { 4242 }
-        let(:transaction) { { amount: 100, kind: "income", date: "2026-10-10", description: "Mine now" } }
+        let(:transaction) { { seen_currency: "PLN", amount: 100, kind: "income", date: "2026-10-10", description: "Mine now" } }
 
         before do
           travel_to Time.utc(2026, 10, 10, 12)
@@ -601,23 +627,23 @@ RSpec.describe "Transactions", type: :request do
       alcohol = create(:tag, user: marta, name: "Alcohol")
       sign_in_as marta, password: "correct horse battery"
 
-      post "/api/transactions", params: { amount: 8_420, kind: "expense", date: Date.current.iso8601, tag_ids: [ party.id, alcohol.id ] }, as: :json
+      post "/api/transactions", params: { seen_currency: "PLN", amount: 8_420, kind: "expense", date: Date.current.iso8601, tag_ids: [ party.id, alcohol.id ] }, as: :json
 
       expect(response).to have_attributes(status: 201, parsed_body: include("tags" => contain_exactly(
         { "id" => party.id, "name" => "Party", "colour" => "lilac" }, { "id" => alcohol.id, "name" => "Alcohol", "colour" => nil }
       )))
     end
 
-    it "replaces the whole set on an edit, and no tag_ids means none" do
+    it "replaces the whole set on an edit, and null tag_ids clears it" do
       travel_to Time.utc(2026, 10, 10, 12)
       marta = create(:user, password: "correct horse battery")
       party, alcohol, lidl = [ "Party", "Alcohol", "Lidl" ].map { create(:tag, user: marta, name: it) }
       transaction = create(:transaction, user: marta, tags: [ party, alcohol ])
       sign_in_as marta, password: "correct horse battery"
 
-      patch "/api/transactions/#{transaction.id}", params: { amount: 100, kind: "expense", date: "2026-10-10", tag_ids: [ lidl.id, party.id, lidl.id ] }, as: :json
+      patch "/api/transactions/#{transaction.id}", params: { seen_currency: "PLN", amount: 100, kind: "expense", date: "2026-10-10", tag_ids: [ lidl.id, party.id, lidl.id ] }, as: :json
       replaced = response.parsed_body["tags"].pluck("name")
-      patch "/api/transactions/#{transaction.id}", params: { amount: 100, kind: "expense", date: "2026-10-10" }, as: :json
+      patch "/api/transactions/#{transaction.id}", params: { seen_currency: "PLN", amount: 100, kind: "expense", date: "2026-10-10", tag_ids: nil }, as: :json
 
       expect([ replaced.sort, response.parsed_body["tags"] ]).to eq([ [ "Lidl", "Party" ], [] ])
     end
@@ -629,7 +655,7 @@ RSpec.describe "Transactions", type: :request do
       transaction = create(:transaction, user: marta, tags: six.first(2))
       sign_in_as marta, password: "correct horse battery"
 
-      patch "/api/transactions/#{transaction.id}", params: { amount: 100, kind: "expense", date: "2026-10-10", tag_ids: six.map(&:id) }, as: :json
+      patch "/api/transactions/#{transaction.id}", params: { seen_currency: "PLN", amount: 100, kind: "expense", date: "2026-10-10", tag_ids: six.map(&:id) }, as: :json
 
       expect([ response.status, response.parsed_body["errors"], transaction.tags.reload ])
         .to eq([ 422, { "tag_ids" => [ "can’t be more than 5" ] }, six.first(2) ])
@@ -641,7 +667,7 @@ RSpec.describe "Transactions", type: :request do
       sign_in_as marta, password: "correct horse battery"
 
       statuses = [ tag.id, "#{tag.id}", [ "#{tag.id}" ], [ tag.id + 0.5 ], { "id" => tag.id }, [ nil ], [ tag.id, nil ] ].map do |tag_ids|
-        post "/api/transactions", params: { amount: 100, kind: "expense", date: Date.current.iso8601, tag_ids: }, as: :json
+        post "/api/transactions", params: { seen_currency: "PLN", amount: 100, kind: "expense", date: Date.current.iso8601, tag_ids: }, as: :json
         response.status
       end
 
@@ -656,7 +682,7 @@ RSpec.describe "Transactions", type: :request do
       transaction = create(:transaction, user: marta, description: "Rent")
       sign_in_as marta, password: "correct horse battery"
 
-      patch "/api/transactions/#{transaction.id}", params: { amount: 100, kind: "expense", date: "2026-10-10", description: "Mine now", tag_ids: [ mine.id, theirs.id ] }, as: :json
+      patch "/api/transactions/#{transaction.id}", params: { seen_currency: "PLN", amount: 100, kind: "expense", date: "2026-10-10", description: "Mine now", tag_ids: [ mine.id, theirs.id ] }, as: :json
 
       expect([ response.status, response.media_type, response.parsed_body["type"], transaction.reload.description, transaction.tags.to_a ])
         .to eq([ 404, "application/problem+json", "tag-not-found", "Rent", [] ])
@@ -680,7 +706,7 @@ RSpec.describe "Transactions", type: :request do
 
     it "refuses amounts of zero and above 999 999 999,99, and accepts the largest" do
       statuses = [ 0, 99_999_999_999, 100_000_000_000, 10**20 ].map do |amount|
-        post "/api/transactions", params: { amount:, kind: "expense", date: Date.current.iso8601 }, as: :json
+        post "/api/transactions", params: { seen_currency: "PLN", amount:, kind: "expense", date: Date.current.iso8601 }, as: :json
         response.status
       end
 
@@ -689,7 +715,7 @@ RSpec.describe "Transactions", type: :request do
 
     it "refuses an amount sent as a fraction or a string, since amounts are minor units" do
       statuses = [ 12.5, "1250", nil ].map do |amount|
-        post "/api/transactions", params: { amount:, kind: "expense", date: Date.current.iso8601 }, as: :json
+        post "/api/transactions", params: { seen_currency: "PLN", amount:, kind: "expense", date: Date.current.iso8601 }, as: :json
         response.status
       end
 
@@ -698,7 +724,7 @@ RSpec.describe "Transactions", type: :request do
 
     it "refuses a date that isn't a YYYY-MM-DD string" do
       statuses = [ 20_261_010, "10/10/2026", "2026-10-10T12:00", nil ].map do |date|
-        post "/api/transactions", params: { amount: 100, kind: "expense", date: }, as: :json
+        post "/api/transactions", params: { seen_currency: "PLN", amount: 100, kind: "expense", date: }, as: :json
         response.status
       end
 
@@ -707,7 +733,7 @@ RSpec.describe "Transactions", type: :request do
 
     it "refuses a date before 2000, which would hide from every list but still lock the currency" do
       statuses = [ "0026-11-13", "1999-12-31", "2000-01-01" ].map do |date|
-        post "/api/transactions", params: { amount: 100, kind: "expense", date: }, as: :json
+        post "/api/transactions", params: { seen_currency: "PLN", amount: 100, kind: "expense", date: }, as: :json
         response.status
       end
 
@@ -716,7 +742,7 @@ RSpec.describe "Transactions", type: :request do
 
     it "refuses a description that isn't a string" do
       statuses = [ { "a" => 1 }, [ "a" ], 12 ].map do |description|
-        post "/api/transactions", params: { amount: 100, kind: "expense", date: Date.current.iso8601, description: }, as: :json
+        post "/api/transactions", params: { seen_currency: "PLN", amount: 100, kind: "expense", date: Date.current.iso8601, description: }, as: :json
         response.status
       end
 
@@ -724,13 +750,13 @@ RSpec.describe "Transactions", type: :request do
     end
 
     it "refuses a NUL in the description as a field error" do
-      post "/api/transactions", params: { amount: 100, kind: "expense", date: Date.current.iso8601, description: "a\u0000b" }, as: :json
+      post "/api/transactions", params: { seen_currency: "PLN", amount: 100, kind: "expense", date: Date.current.iso8601, description: "a\u0000b" }, as: :json
 
       expect(response.parsed_body).to include("status" => 422, "errors" => { "description" => [ "can’t contain a NUL character" ] })
     end
 
     it "refuses a kind other than expense or income" do
-      post "/api/transactions", params: { amount: 100, kind: "transfer", date: Date.current.iso8601 }, as: :json
+      post "/api/transactions", params: { seen_currency: "PLN", amount: 100, kind: "transfer", date: Date.current.iso8601 }, as: :json
 
       expect(response.parsed_body["errors"]).to eq("kind" => [ "is not included in the list" ])
     end
@@ -739,7 +765,7 @@ RSpec.describe "Transactions", type: :request do
       travel_to Time.utc(2026, 10, 31, 23, 30)
 
       statuses = [ "2026-11-02", "2026-11-01" ].map do |date|
-        post "/api/transactions", params: { amount: 100, kind: "expense", date: }, as: :json
+        post "/api/transactions", params: { seen_currency: "PLN", amount: 100, kind: "expense", date: }, as: :json
         response.status
       end
 
@@ -747,13 +773,13 @@ RSpec.describe "Transactions", type: :request do
     end
 
     it "trims the description and counts at most 200 characters after trimming" do
-      post "/api/transactions", params: { amount: 100, kind: "expense", date: Date.current.iso8601, description: " #{"x" * 200} " }, as: :json
+      post "/api/transactions", params: { seen_currency: "PLN", amount: 100, kind: "expense", date: Date.current.iso8601, description: " #{"x" * 200} " }, as: :json
 
       expect(response.parsed_body["description"]).to eq("x" * 200)
     end
 
-    it "keeps no description as an empty one" do
-      post "/api/transactions", params: { amount: 100, kind: "expense", date: Date.current.iso8601 }, as: :json
+    it "clears a description with an empty string" do
+      post "/api/transactions", params: { seen_currency: "PLN", amount: 100, kind: "expense", date: Date.current.iso8601 }, as: :json
 
       expect(response.parsed_body["description"]).to eq("")
     end
@@ -764,18 +790,18 @@ RSpec.describe "Transactions", type: :request do
       theirs = create(:transaction)
       sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery"
 
-      patch "/api/transactions/#{theirs.id}", params: { amount: "x" }, as: :json
+      patch "/api/transactions/#{theirs.id}", params: { seen_currency: "PLN", amount: "x" }, as: :json
 
       expect(response).to have_http_status(:not_found)
     end
 
-    it "keeps no description as an empty one" do
+    it "clears a description with an empty string" do
       travel_to Time.utc(2026, 10, 10, 12)
       marta = create(:user, password: "correct horse battery")
       transaction = create(:transaction, user: marta, description: "Rent")
       sign_in_as marta, password: "correct horse battery"
 
-      patch "/api/transactions/#{transaction.id}", params: { amount: 100, kind: "expense", date: "2026-10-10" }, as: :json
+      patch "/api/transactions/#{transaction.id}", params: { seen_currency: "PLN", amount: 100, kind: "expense", date: "2026-10-10", description: "" }, as: :json
 
       expect(response.parsed_body["description"]).to eq("")
     end
@@ -786,7 +812,7 @@ RSpec.describe "Transactions", type: :request do
       transaction = create(:transaction, user: marta)
       sign_in_as marta, password: "correct horse battery"
 
-      patch "/api/transactions/#{transaction.id}", params: { amount: 0, kind: "expense", date: "2026-10-10" }, as: :json
+      patch "/api/transactions/#{transaction.id}", params: { seen_currency: "PLN", amount: 0, kind: "expense", date: "2026-10-10" }, as: :json
 
       expect(response.parsed_body).to include("status" => 422, "errors" => { "amount" => [ "must be greater than 0" ] })
     end
@@ -797,7 +823,7 @@ RSpec.describe "Transactions", type: :request do
       transaction = create(:transaction, user: marta)
       sign_in_as marta, password: "correct horse battery"
 
-      patch "/api/transactions/#{transaction.id}", params: { amount: 100_000_000_000, kind: "expense", date: "2026-10-10" }, as: :json
+      patch "/api/transactions/#{transaction.id}", params: { seen_currency: "PLN", amount: 100_000_000_000, kind: "expense", date: "2026-10-10" }, as: :json
 
       expect(response.parsed_body).to include("status" => 422, "errors" => { "amount" => [ "must be less than or equal to 99999999999" ] })
     end
@@ -808,7 +834,7 @@ RSpec.describe "Transactions", type: :request do
       transaction = create(:transaction, user: marta)
       sign_in_as marta, password: "correct horse battery"
 
-      patch "/api/transactions/#{transaction.id}", params: { amount: 100, kind: "transfer", date: "2026-10-10" }, as: :json
+      patch "/api/transactions/#{transaction.id}", params: { seen_currency: "PLN", amount: 100, kind: "transfer", date: "2026-10-10" }, as: :json
 
       expect(response.parsed_body).to include("status" => 422, "errors" => { "kind" => [ "is not included in the list" ] })
     end
@@ -819,7 +845,7 @@ RSpec.describe "Transactions", type: :request do
       transaction = create(:transaction, user: marta)
       sign_in_as marta, password: "correct horse battery"
 
-      patch "/api/transactions/#{transaction.id}", params: { amount: 100, kind: "expense", date: "2026-10-11" }, as: :json
+      patch "/api/transactions/#{transaction.id}", params: { seen_currency: "PLN", amount: 100, kind: "expense", date: "2026-10-11" }, as: :json
 
       expect(response.parsed_body).to include("status" => 422, "errors" => { "date" => [ "can’t be after today" ] })
     end
@@ -830,7 +856,7 @@ RSpec.describe "Transactions", type: :request do
       transaction = create(:transaction, user: marta)
       sign_in_as marta, password: "correct horse battery"
 
-      patch "/api/transactions/#{transaction.id}", params: { amount: 100, kind: "expense", date: "1999-12-31" }, as: :json
+      patch "/api/transactions/#{transaction.id}", params: { seen_currency: "PLN", amount: 100, kind: "expense", date: "1999-12-31" }, as: :json
 
       expect(response.parsed_body).to include("status" => 422, "errors" => { "date" => [ "can’t be before 2000" ] })
     end
@@ -841,7 +867,7 @@ RSpec.describe "Transactions", type: :request do
       transaction = create(:transaction, user: marta)
       sign_in_as marta, password: "correct horse battery"
 
-      patch "/api/transactions/#{transaction.id}", params: { amount: 100, kind: "expense", date: "2026-10-10", description: "x" * 201 }, as: :json
+      patch "/api/transactions/#{transaction.id}", params: { seen_currency: "PLN", amount: 100, kind: "expense", date: "2026-10-10", description: "x" * 201 }, as: :json
 
       expect(response.parsed_body).to include("status" => 422, "errors" => { "description" => [ "is too long (maximum is 200 characters)" ] })
     end
@@ -852,7 +878,7 @@ RSpec.describe "Transactions", type: :request do
       transaction = create(:transaction, user: marta)
       sign_in_as marta, password: "correct horse battery"
 
-      patch "/api/transactions/#{transaction.id}", params: { amount: 100, kind: "expense", date: "2026-10-10", description: "a\u0000b" }, as: :json
+      patch "/api/transactions/#{transaction.id}", params: { seen_currency: "PLN", amount: 100, kind: "expense", date: "2026-10-10", description: "a\u0000b" }, as: :json
 
       expect(response.parsed_body).to include("status" => 422, "errors" => { "description" => [ "can’t contain a NUL character" ] })
     end
@@ -883,7 +909,7 @@ RSpec.describe "Transactions", type: :request do
 
   describe "deleting a charge recorded from a subscription" do
     def pay(subscription, charge_on)
-      post "/api/subscriptions/#{subscription.id}/payments", params: { charge_on:, seen_price: subscription.price }, as: :json
+      post "/api/subscriptions/#{subscription.id}/payments", params: { seen_currency: "PLN", charge_on:, seen_price: subscription.price }, as: :json
     end
 
     it "takes the payment back: the next charge returns to the charge's date, and the charge is payable again" do
@@ -907,7 +933,7 @@ RSpec.describe "Transactions", type: :request do
       sign_in_as marta, password: "correct horse battery"
       pay(netflix, "2026-12-22")
       charge = Transaction.sole
-      patch "/api/transactions/#{charge.id}", params: { amount: 1_000, kind: "expense", date: "2026-12-04", description: "Netflix" }, as: :json
+      patch "/api/transactions/#{charge.id}", params: { seen_currency: "PLN", amount: 1_000, kind: "expense", date: "2026-12-04", description: "Netflix" }, as: :json
       said = response.parsed_body.dig("subscription", "next_charge_goes_back_to")
 
       delete "/api/transactions/#{charge.id}"
@@ -922,7 +948,7 @@ RSpec.describe "Transactions", type: :request do
       sign_in_as marta, password: "correct horse battery"
       gym.pay!(Date.new(2026, 11, 5))
       december = gym.pay!(Date.new(2026, 12, 5)).transaction_id
-      patch "/api/transactions/#{december}", params: { amount: 1_000, kind: "expense", date: "2026-10-05" }, as: :json
+      patch "/api/transactions/#{december}", params: { seen_currency: "PLN", amount: 1_000, kind: "expense", date: "2026-10-05" }, as: :json
       offered = response.parsed_body.dig("subscription", "next_charge_goes_back_to")
 
       delete "/api/transactions/#{december}"
@@ -1032,7 +1058,7 @@ RSpec.describe "Transactions", type: :request do
       pay(gym, "2026-12-05")
       delete "/api/transactions/#{Transaction.sole.id}"
 
-      patch "/api/subscriptions/#{gym.id}", params: { seen_next_charge_on: "2027-01-05", price: 1_200 }, as: :json
+      patch "/api/subscriptions/#{gym.id}", params: { seen_currency: "PLN", seen_next_charge_on: "2027-01-05", price: 1_200 }, as: :json
 
       expect([ response.status, response.parsed_body["type"], gym.reload.price ]).to eq([ 409, "subscription-changed", 1_000 ])
     end
@@ -1059,7 +1085,7 @@ RSpec.describe "Transactions", type: :request do
       sign_in_as create(:user, password: "correct horse battery", time_zone: "Pacific/Auckland"), password: "correct horse battery"
 
       statuses = [ "2026-11-02", "2026-11-01" ].map do |date|
-        post "/api/transactions", params: { amount: 100, kind: "expense", date: }, as: :json
+        post "/api/transactions", params: { seen_currency: "PLN", amount: 100, kind: "expense", date: }, as: :json
         response.status
       end
 

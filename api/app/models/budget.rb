@@ -1,5 +1,7 @@
 # GLOSSARY: Budget. The limit is `amount`, in minor units (ADR 0006); the UI calls it Limit.
 class Budget < ApplicationRecord
+  include LedgerAmount
+
   belongs_to :user
   belongs_to :tag
 

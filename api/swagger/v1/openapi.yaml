@@ -214,6 +214,15 @@ paths:
             application/problem+json:
               schema:
                 "$ref": "#/components/schemas/Budget"
+        '409':
+          description: currency-changed or ledger-changed; nothing is saved
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
         '422':
           description: 'a rule is broken: the limit, a date, or the tag already has
             a budget for these dates'
@@ -273,6 +282,15 @@ paths:
             application/problem+json:
               schema:
                 "$ref": "#/components/schemas/Budget"
+        '409':
+          description: currency-changed or ledger-changed; nothing is saved
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
         '422':
           description: the tag already has a budget for exactly these dates
           content:
@@ -1903,8 +1921,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/SubscriptionPayment"
         '409':
-          description: the displayed price is stale or the tags changed during payment
-            (type subscription-changed)
+          description: subscription-changed or currency-changed; nothing is recorded
           content:
             application/json:
               schema:
@@ -2045,6 +2062,15 @@ paths:
             application/problem+json:
               schema:
                 "$ref": "#/components/schemas/Subscription"
+        '409':
+          description: currency-changed or ledger-changed; nothing is saved
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
         '422':
           description: 'a rule is broken: name, price, cadence, next charge, notes
             or more than 5 tags'
@@ -2132,8 +2158,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Problem"
         '409':
-          description: the next charge moved since the form was opened (type subscription-changed);
-            nothing is saved
+          description: subscription-changed or currency-changed; nothing is saved
           content:
             application/json:
               schema:
@@ -2940,6 +2965,15 @@ paths:
             application/problem+json:
               schema:
                 "$ref": "#/components/schemas/Transaction"
+        '409':
+          description: currency-changed or ledger-changed; nothing is saved
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
         '422':
           description: 'a rule is broken: amount, kind, date or description'
           content:
@@ -2950,7 +2984,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Problem"
         '400':
-          description: the amount is missing or not a whole number of minor units
+          description: missing or invalid field, including the displayed currency
           content:
             application/json:
               schema:
@@ -2989,7 +3023,7 @@ paths:
       schema:
         type: integer
     patch:
-      summary: Replaces every field of one of the signed-in user's transactions
+      summary: Changes only the supplied fields of a transaction
       parameters:
       - "$ref": "#/components/parameters/AccountId"
       tags:
@@ -3005,6 +3039,15 @@ paths:
             application/problem+json:
               schema:
                 "$ref": "#/components/schemas/Transaction"
+        '409':
+          description: currency-changed or ledger-changed; nothing is saved
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
         '422':
           description: 'a rule is broken: amount, kind, date or description'
           content:
@@ -3015,7 +3058,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Problem"
         '400':
-          description: the amount is missing or not a whole number of minor units
+          description: missing or invalid field, including the displayed currency
           content:
             application/json:
               schema:
@@ -3045,7 +3088,7 @@ paths:
         content:
           application/json:
             schema:
-              "$ref": "#/components/schemas/TransactionInput"
+              "$ref": "#/components/schemas/TransactionUpdate"
     delete:
       summary: Deletes one of the signed-in user's transactions
       parameters:
@@ -4348,6 +4391,8 @@ components:
         amount:
           type: integer
           description: Minor units (grosze, cents), always positive
+        seen_currency:
+          "$ref": "#/components/schemas/Currency"
         kind:
           "$ref": "#/components/schemas/Kind"
         date:
@@ -4364,6 +4409,31 @@ components:
       - amount
       - kind
       - date
+      - seen_currency
+    TransactionUpdate:
+      type: object
+      description: Only supplied fields change. Include seen_currency with amount.
+        Null tag_ids clears all tags.
+      properties:
+        amount:
+          type: integer
+          description: Minor units (grosze, cents), always positive
+        seen_currency:
+          "$ref": "#/components/schemas/Currency"
+        kind:
+          "$ref": "#/components/schemas/Kind"
+        date:
+          type: string
+          format: date
+        description:
+          type: string
+        tag_ids:
+          type: array
+          items:
+            type: integer
+          nullable: true
+      minProperties: 1
+      additionalProperties: false
     Totals:
       type: object
       properties:
@@ -4814,6 +4884,8 @@ components:
     BudgetInput:
       type: object
       properties:
+        seen_currency:
+          "$ref": "#/components/schemas/Currency"
         tag_id:
           type: integer
         starts_on:
@@ -4829,9 +4901,13 @@ components:
       - starts_on
       - ends_on
       - amount
+      - seen_currency
     BudgetUpdate:
+      description: Include seen_currency with amount.
       type: object
       properties:
+        seen_currency:
+          "$ref": "#/components/schemas/Currency"
         tag_id:
           type: integer
         starts_on:
@@ -5197,6 +5273,8 @@ components:
     SubscriptionInput:
       type: object
       properties:
+        seen_currency:
+          "$ref": "#/components/schemas/Currency"
         name:
           type: string
         price:
@@ -5219,10 +5297,14 @@ components:
       - price
       - cadence
       - next_charge_on
+      - seen_currency
     SubscriptionUpdate:
+      description: Include seen_currency with price.
       oneOf:
       - type: object
         properties:
+          seen_currency:
+            "$ref": "#/components/schemas/Currency"
           name:
             type: string
           price:
@@ -5255,6 +5337,8 @@ components:
         additionalProperties: false
       - type: object
         properties:
+          seen_currency:
+            "$ref": "#/components/schemas/Currency"
           name:
             type: string
           price:
@@ -5281,6 +5365,8 @@ components:
     SubscriptionPaymentInput:
       type: object
       properties:
+        seen_currency:
+          "$ref": "#/components/schemas/Currency"
         charge_on:
           type: string
           format: date
@@ -5290,6 +5376,7 @@ components:
       required:
       - charge_on
       - seen_price
+      - seen_currency
     SubscriptionPayment:
       type: object
       properties:
@@ -5436,6 +5523,8 @@ components:
             type: array
             items:
               type: string
+        currency:
+          "$ref": "#/components/schemas/Currency"
         existing_id:
           type: integer
       required:

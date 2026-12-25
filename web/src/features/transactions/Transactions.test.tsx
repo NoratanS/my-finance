@@ -591,6 +591,7 @@ test('adding a transaction saves it, closes the dialog and shows it in the list'
     await screen.findByRole('cell', descriptionCell('October salary')),
   ).toBeInTheDocument()
   expect(sent).toEqual({
+    seen_currency: 'PLN',
     amount: 820050,
     kind: 'income',
     date: '2026-10-05',
@@ -916,12 +917,12 @@ test('a save that fails keeps what was typed and offers to try again', async () 
 const editable = () => signedInAs({ currency_locked: true })
 
 test('a row’s edit action opens the dialog prefilled, and saving updates the row in place', async () => {
-  let sent: NewTransaction | undefined
+  let sent: RequestBody<'updateTransaction'> | undefined
   server.use(
     editable(),
     listed([salary, rent]),
     http.patch('/api/transactions/:id', async ({ request, params }) => {
-      sent = (await request.json()) as NewTransaction
+      sent = (await request.json()) as RequestBody<'updateTransaction'>
       const saved: Transaction = { ...rent, ...sent, id: Number(params.id) }
       server.use(listed([salary, saved]))
       return HttpResponse.json<Transaction>(saved)
@@ -947,11 +948,7 @@ test('a row’s edit action opens the dialog prefilled, and saving updates the r
     await screen.findByRole('cell', descriptionCell('Rent, October')),
   ).toBeInTheDocument()
   expect(sent).toEqual({
-    amount: 210000,
-    kind: 'expense',
-    date: '2026-10-03',
     description: 'Rent, October',
-    tag_ids: [],
   })
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
@@ -1054,6 +1051,7 @@ test('editing a transaction deleted elsewhere says it is gone, and it leaves the
     await screen.findByRole('button', { name: 'Edit transaction Rent' }),
   )
   const dialog = screen.getByRole('dialog', { name: 'Edit transaction' })
+  await user.type(within(dialog).getByLabelText(/Description/), ' October')
   await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
 
   expect(await within(dialog).findByRole('alert')).toHaveTextContent(
@@ -2165,14 +2163,14 @@ test('an untagged row offers Add tags, which opens the edit dialog on the tag fi
   expect(within(dialog).getByRole('combobox', { name: 'Tags' })).toHaveFocus()
 })
 
-test('editing shows the transaction’s tags and saves them with any change', async () => {
-  let sent: NewTransaction | undefined
+test('a tag edit sends only the updated tag list', async () => {
+  let sent: RequestBody<'updateTransaction'> | undefined
   server.use(
     editable(),
     listed([{ ...rent, tags: [chip(party)] }]),
     tagsListed(someTags),
     http.patch('/api/transactions/:id', async ({ request }) => {
-      sent = (await request.json()) as NewTransaction
+      sent = (await request.json()) as RequestBody<'updateTransaction'>
       return HttpResponse.json<Transaction>(rent)
     }),
   )
@@ -2192,17 +2190,17 @@ test('editing shows the transaction’s tags and saves them with any change', as
   await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
 
   await waitFor(() => {
-    expect(sent?.tag_ids).toEqual([party.id, lidl.id])
+    expect(sent).toEqual({ tag_ids: [party.id, lidl.id] })
   })
 })
 
 test('a tag deleted elsewhere says so, reloads the tags, and the retry saves without it', async () => {
-  const sent: NewTransaction[] = []
+  const sent: RequestBody<'updateTransaction'>[] = []
   let deleted = false
   let reloads = 0
   server.use(
     editable(),
-    listed([{ ...rent, tags: [chip(party), chip(lidl)] }]),
+    listed([{ ...rent, tags: [chip(party), chip(lidl), chip(bills)] }]),
     http.get('/api/tags', () => {
       if (deleted) reloads += 1
       return HttpResponse.json(
@@ -2210,11 +2208,11 @@ test('a tag deleted elsewhere says so, reloads the tags, and the retry saves wit
       )
     }),
     http.patch('/api/transactions/:id', async ({ request }) => {
-      sent.push((await request.json()) as NewTransaction)
+      sent.push((await request.json()) as RequestBody<'updateTransaction'>)
       deleted = true
       server.use(
         http.patch('/api/transactions/:id', async ({ request: retry }) => {
-          sent.push((await retry.json()) as NewTransaction)
+          sent.push((await retry.json()) as RequestBody<'updateTransaction'>)
           return HttpResponse.json<Transaction>(rent)
         }),
       )
@@ -2234,6 +2232,9 @@ test('a tag deleted elsewhere says so, reloads the tags, and the retry saves wit
   )
   const dialog = screen.getByRole('dialog', { name: 'Edit transaction' })
 
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Remove tag Bills' }),
+  )
   await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
 
   expect(await within(dialog).findByRole('alert')).toHaveTextContent(
@@ -2266,7 +2267,7 @@ test('a tag deleted elsewhere reloads the list too, so its filters and Untagged 
         meta: pageMeta({ total_count: 1 }),
       })
     }),
-    tagsListed([party]),
+    tagsListed([party, lidl]),
     http.patch('/api/transactions/:id', () =>
       HttpResponse.json<Problem>(
         {
@@ -2284,6 +2285,10 @@ test('a tag deleted elsewhere reloads the list too, so its filters and Untagged 
   )
   const dialog = screen.getByRole('dialog', { name: 'Edit transaction' })
 
+  await user.type(
+    within(dialog).getByRole('combobox', { name: 'Tags' }),
+    'lidl{Enter}',
+  )
   await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
 
   await waitFor(() => {
@@ -2295,6 +2300,7 @@ test('a refused tag set shows on the tag field', async () => {
   server.use(
     editable(),
     listed([rent]),
+    tagsListed([lidl]),
     http.patch('/api/transactions/:id', () =>
       HttpResponse.json<Problem>(
         {
@@ -2313,6 +2319,10 @@ test('a refused tag set shows on the tag field', async () => {
   )
   const dialog = screen.getByRole('dialog', { name: 'Edit transaction' })
 
+  await user.type(
+    within(dialog).getByRole('combobox', { name: 'Tags' }),
+    'lidl{Enter}',
+  )
   await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
 
   const field = within(dialog).getByRole('combobox', { name: 'Tags' })
@@ -2382,13 +2392,13 @@ test('tags that fail to load show under the tag field with Try again, which fill
 })
 
 test('with the tags failing to load, a transaction’s tags can still be removed and the rest saved', async () => {
-  let sent: NewTransaction | undefined
+  let sent: RequestBody<'updateTransaction'> | undefined
   server.use(
     editable(),
     listed([{ ...rent, tags: [chip(party), chip(lidl)] }]),
     tagsFailing(),
     http.patch('/api/transactions/:id', async ({ request }) => {
-      sent = (await request.json()) as NewTransaction
+      sent = (await request.json()) as RequestBody<'updateTransaction'>
       return HttpResponse.json<Transaction>(rent)
     }),
   )
@@ -2506,4 +2516,52 @@ test('All time distinguishes annual payments in both lists, their actions and th
   const confirm = screen.getByRole('alertdialog')
   expect(confirm).toHaveTextContent('Rent · 3 Oct 2025')
   expect(confirm).toHaveAccessibleDescription(/PLN · 3 Oct 2025\./)
+})
+
+test('a currency change keeps my draft and needs an explicit save in EUR', async () => {
+  const sent: NewTransaction[] = []
+  server.use(
+    signedInAs(),
+    listed([]),
+    http.post('/api/transactions', async ({ request }) => {
+      sent.push((await request.json()) as NewTransaction)
+      if (sent.length === 1)
+        return HttpResponse.json<Problem>(
+          {
+            type: 'currency-changed',
+            title: 'Currency changed',
+            status: 409,
+            currency: 'EUR',
+          },
+          { status: 409 },
+        )
+      server.use(
+        signedInAs({ currency: 'EUR', currency_locked: true }),
+        listed([rent]),
+      )
+      return HttpResponse.json(rent, { status: 201 })
+    }),
+  )
+  const { user } = renderApp('/transactions')
+  const [add] = await screen.findAllByRole('button', {
+    name: 'Add transaction',
+  })
+  if (!add) throw new Error('Missing Add transaction')
+  await user.click(add)
+  const dialog = within(screen.getByRole('dialog', { name: 'Add transaction' }))
+  await user.type(dialog.getByLabelText('Amount'), '15')
+  await user.type(dialog.getByLabelText(/Description/), 'Lunch')
+  const save = dialog.getByRole('button', { name: 'Save transaction' })
+  await user.click(save)
+  expect(await dialog.findByRole('alert')).toHaveTextContent(
+    /currency changed to EUR/i,
+  )
+  expect(dialog.getByLabelText('Amount')).toHaveValue('15,00')
+  expect(dialog.getByLabelText(/Description/)).toHaveValue('Lunch')
+  expect(sent).toHaveLength(1)
+  await user.click(save)
+  await waitFor(() => {
+    expect(sent).toHaveLength(2)
+  })
+  expect(sent.map(({ seen_currency }) => seen_currency)).toEqual(['PLN', 'EUR'])
 })

@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { Alert } from '@/components/ui/Alert'
 import { tintedButtonClass } from '@/components/ui/buttonStyles'
 import { hintClass, labelClass } from '@/components/ui/fieldStyles'
 import { RetryAlert } from '@/components/ui/RetryAlert'
@@ -40,7 +41,7 @@ export function DataSection({ locked }: { locked: boolean }) {
         toFile={(backup, today) => ({
           name: `my-finance-backup-${today}.json`,
           type: 'application/json',
-          content: JSON.stringify(backup, null, 2),
+          content: JSON.stringify(backup),
         })}
       />
       <div className="flex border-t border-divider pt-4 max-md:flex-col">
@@ -92,9 +93,10 @@ function DownloadRow({
       {download.isError && (
         <RetryAlert onRetry={start}>Couldn’t prepare your download.</RetryAlert>
       )}
+      {download.data?.warning && <Alert>{download.data.warning}</Alert>}
       {download.isSuccess && (
         <div role="status" className="text-[13px] font-medium text-income">
-          Download started: {download.data}
+          Download started: {download.data.name}
         </div>
       )}
     </div>

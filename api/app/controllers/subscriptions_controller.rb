@@ -11,7 +11,7 @@ class SubscriptionsController < ApplicationController
   end
 
   def create
-    subscription = Current.user.subscriptions.new.save_with_tags!(fields(FIELDS), tag_ids:)
+    subscription = Current.user.subscriptions.new.save_with_tags!(money_fields(FIELDS), tag_ids:)
     render json: SubscriptionResource.new(subscription).serialize, status: :created
   end
 
@@ -34,7 +34,7 @@ class SubscriptionsController < ApplicationController
 
     # Only the fields sent; none at all, tags included, is a 400.
     def changes
-      changed(EDIT_FIELDS).tap do
+      money_changes(EDIT_FIELDS, :price).tap do
         raise ActionController::ParameterMissing, :subscription if it.empty? && !params.key?(:tag_ids)
       end
     end

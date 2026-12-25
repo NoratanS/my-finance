@@ -122,9 +122,7 @@ test('Edit opens the budget prefilled, and a lower limit shows the card over wit
   expect(card('Groceries')).toHaveTextContent('Over budget')
   expect(patched).toEqual([
     {
-      tag_id: 1,
-      starts_on: '2026-10-01',
-      ends_on: '2026-10-31',
+      seen_currency: 'PLN',
       amount: 100_000,
     },
   ])
@@ -189,11 +187,14 @@ test('Tag shows the budget’s own while my tags load, and keeps it once they do
     expect(within(field('Tag')).getAllByRole('option')).toHaveLength(3)
   })
   expect(field('Tag')).toHaveDisplayValue('Groceries')
+  await user.clear(field('Limit'))
+  await user.type(field('Limit'), '100')
   await user.click(within(editDialog()).getByRole('button', { name: 'Save' }))
   await waitFor(() => {
     expect(patched).toHaveLength(1)
   })
-  expect(patched[0]?.tag_id).toBe(1)
+  expect(patched).toEqual([{ amount: 10_000, seen_currency: 'PLN' }])
+  expect(card('Groceries')).toBeVisible()
 })
 
 test('a budget deleted elsewhere closes the dialog, drops its card and puts focus on New budget', async () => {
@@ -216,6 +217,8 @@ test('a budget deleted elsewhere closes the dialog, drops its card and puts focu
     }),
   )
 
+  await user.clear(field('Limit'))
+  await user.type(field('Limit'), '100')
   await user.click(within(editDialog()).getByRole('button', { name: 'Save' }))
 
   await waitFor(() => {
@@ -250,6 +253,8 @@ test('the last budget deleted elsewhere puts focus on the empty state’s New bu
     }),
   )
 
+  await user.clear(field('Limit'))
+  await user.type(field('Limit'), '100')
   await user.click(within(editDialog()).getByRole('button', { name: 'Save' }))
 
   const empty = await screen.findByRole('region', { name: 'No budgets yet' })
@@ -445,4 +450,20 @@ test('a budget already deleted elsewhere counts as deleted; a failed delete offe
   expect(
     within(deleteDialog()).getByRole('button', { name: 'Try again' }),
   ).toBeInTheDocument()
+})
+
+test('changing only the end date leaves a concurrent start and limit alone', async () => {
+  freezeOnOctober20()
+  const { patched } = stored([budget(11, groceries, 1000)])
+  const { user } = renderApp('/budgets')
+  await user.click(
+    await screen.findByRole('button', { name: /Edit Groceries budget/ }),
+  )
+  await user.clear(field('To'))
+  await user.type(field('To'), '2026-10-30')
+  await user.click(within(editDialog()).getByRole('button', { name: 'Save' }))
+  await waitFor(() => {
+    expect(patched).toHaveLength(1)
+  })
+  expect(patched).toEqual([{ ends_on: '2026-10-30' }])
 })

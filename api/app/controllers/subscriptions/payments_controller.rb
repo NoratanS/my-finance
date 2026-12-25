@@ -3,7 +3,7 @@ module Subscriptions
   class PaymentsController < ApplicationController
     def create
       subscription = Current.user.subscriptions.find(params.expect(:subscription_id))
-      payment = subscription.pay!(charge_on, seen_price: expect_integer(:seen_price))
+      payment = subscription.pay!(charge_on, seen_price: expect_integer(:seen_price), seen_currency: expect_string(:seen_currency))
       render json: SubscriptionPaymentResource.new(payment).serialize, status: :created
     end
 

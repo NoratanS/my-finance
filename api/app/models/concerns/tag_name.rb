@@ -26,6 +26,7 @@ module TagName
     # [[:space:]], not strip: strip keeps a no-break space, which the web form's trim removes.
     # NFC, so Ż typed as Z plus a combining dot is the same name as a composed Ż.
     normalizes :name, with: ->(name) { name.unicode_normalize(:nfc).gsub(/\A[[:space:]]+|[[:space:]]+\z/, "") }
+    before_create { user.hold_ledger! }
     before_validation { self.normalized_name = name&.downcase }
 
     validates :name, presence: true, length: { maximum: 40 }

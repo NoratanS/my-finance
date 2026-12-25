@@ -69,7 +69,7 @@ RSpec.describe "Ledger logging", type: :request do
 
   it "hides the transaction description and amount" do
     sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery"
-    fields = { description: "privatePurchase", amount: 987_654_321, date: "2025-02-01", kind: "expense" }
+    fields = { seen_currency: "PLN", description: "privatePurchase", amount: 987_654_321, date: "2025-02-01", kind: "expense" }
 
     log = capture_log { post "/api/transactions", params: fields, as: :json }
 
@@ -79,7 +79,7 @@ RSpec.describe "Ledger logging", type: :request do
 
   it "hides subscription names, notes and prices" do
     sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery"
-    fields = { name: "privateName", notes: "privateNote", price: 876_543_219, cadence: "monthly", next_charge_on: "2026-02-01" }
+    fields = { seen_currency: "PLN", name: "privateName", notes: "privateNote", price: 876_543_219, cadence: "monthly", next_charge_on: "2026-02-01" }
 
     log = capture_log { post "/api/subscriptions", params: fields, as: :json }
 

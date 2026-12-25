@@ -38,6 +38,7 @@ class Holding < ApplicationRecord
     def holding_limit
       return unless investment_account&.persisted?
 
+      investment_account.user.hold_ledger!
       investment_account.lock!
       errors.add(:base, "Up to #{MAX_PER_ACCOUNT} holdings.") if investment_account.holdings.count >= MAX_PER_ACCOUNT
     end

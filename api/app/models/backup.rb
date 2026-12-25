@@ -53,8 +53,15 @@ class Backup
       scope.pluck(*columns).map do |values|
         row = columns.zip(values).to_h
         %i[ created_at pinned_at ].each { |key| row[key] = row[key].utc.iso8601(6) if row[key] }
+        clear_unknown_history(row) if table == "transactions"
         row
       end
+    end
+
+    def clear_unknown_history(row)
+      return if Transaction.known_payment?(row[:charge_due_on], row[:advanced_next_charge_to])
+
+      row[:charge_due_on] = row[:advanced_next_charge_to] = nil
     end
 
     def add_links(records, scope, table)

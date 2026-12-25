@@ -18,7 +18,17 @@ RSpec.configure do |config|
     operation[:parameters] = [ { "$ref" => "#/components/parameters/AccountId" } ]
   end
 
+  seen_currency = { "$ref" => "#/components/schemas/Currency" }
+  transaction_input = {
+    amount: { type: :integer, description: "Minor units (grosze, cents), always positive" },
+    seen_currency:,
+    kind: { "$ref" => "#/components/schemas/Kind" },
+    date: { type: :string, format: :date },
+    description: { type: :string },
+    tag_ids: { type: :array, items: { type: :integer }, nullable: true }
+  }
   subscription_input = {
+    seen_currency:,
     name: { type: :string },
     price: { type: :integer, description: "Minor units (grosze, cents), above 0" },
     cadence: { "$ref" => "#/components/schemas/Cadence" },
@@ -240,18 +250,17 @@ RSpec.configure do |config|
             required: %w[ id amount kind date description tags subscription ],
             additionalProperties: false
           },
-          # What create and update take: every field, so an edit sends the whole transaction.
           TransactionInput: {
             type: :object,
-            properties: {
-              amount: { type: :integer, description: "Minor units (grosze, cents), always positive" },
-              kind: { "$ref" => "#/components/schemas/Kind" },
-              date: { type: :string, format: :date },
-              description: { type: :string },
-              # The whole set, at most 5 of the user's tags; absent or null is none.
-              tag_ids: { type: :array, items: { type: :integer }, nullable: true }
-            },
-            required: %w[ amount kind date ]
+            properties: transaction_input,
+            required: %w[ amount kind date seen_currency ]
+          },
+          TransactionUpdate: {
+            type: :object,
+            description: "Only supplied fields change. Include seen_currency with amount. Null tag_ids clears all tags.",
+            properties: transaction_input,
+            minProperties: 1,
+            additionalProperties: false
           },
           # Minor units, net (income minus expenses) signed.
           Totals: {
@@ -547,17 +556,20 @@ RSpec.configure do |config|
           BudgetInput: {
             type: :object,
             properties: {
+              seen_currency:,
               tag_id: { type: :integer },
               starts_on: { type: :string, format: :date },
               ends_on: { type: :string, format: :date },
               amount: { type: :integer }
             },
-            required: %w[ tag_id starts_on ends_on amount ]
+            required: %w[ tag_id starts_on ends_on amount seen_currency ]
           },
           # Any of a budget's fields; only those sent change.
           BudgetUpdate: {
+            description: "Include seen_currency with amount.",
             type: :object,
             properties: {
+              seen_currency:,
               tag_id: { type: :integer },
               starts_on: { type: :string, format: :date },
               ends_on: { type: :string, format: :date },
@@ -753,11 +765,12 @@ RSpec.configure do |config|
           SubscriptionInput: {
             type: :object,
             properties: subscription_input,
-            required: %w[ name price cadence next_charge_on ]
+            required: %w[ name price cadence next_charge_on seen_currency ]
           },
           # Only the fields sent change, at least one. A next charge sent as a different date re-anchors the charge day; tag_ids null is none.
           # seen_next_charge_on, the next charge the form was opened with, refuses a stale edit (subscription-changed); it is not a field.
           SubscriptionUpdate: {
+            description: "Include seen_currency with price.",
             oneOf: [
               {
                 type: :object,
@@ -780,8 +793,8 @@ RSpec.configure do |config|
           # The charge the page showed; any other date is already paid (charge-already-paid), so a double press pays once.
           SubscriptionPaymentInput: {
             type: :object,
-            properties: { charge_on: { type: :string, format: :date }, seen_price: subscription_input.fetch(:price) },
-            required: %w[ charge_on seen_price ]
+            properties: { seen_currency:, charge_on: { type: :string, format: :date }, seen_price: subscription_input.fetch(:price) },
+            required: %w[ charge_on seen_price seen_currency ]
           },
           # Mark as paid's answer: the recorded charge, which Undo deletes, and the subscription stepped on.
           SubscriptionPayment: {
@@ -887,6 +900,8 @@ RSpec.configure do |config|
               title: { type: :string },
               status: { type: :integer },
               errors: { type: :object, additionalProperties: { type: :array, items: { type: :string } } },
+              # type currency-changed: the currency under the ledger lock.
+              currency: seen_currency,
               # type tag-name-taken or tag-group-name-taken: the tag or group that already has the name.
               existing_id: { type: :integer }
             },

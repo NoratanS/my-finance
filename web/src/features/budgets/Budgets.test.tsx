@@ -518,6 +518,7 @@ test('a duplicate refused by the API shows on the Tag field', async () => {
       tag_id: 1,
       starts_on: '2026-10-01',
       ends_on: '2026-10-31',
+      seen_currency: 'PLN',
       amount: 120_050,
     },
   ])

@@ -84,6 +84,15 @@ class ApplicationController < ActionController::API
       table.to_h { |name, reader| [ name, send(reader, name) ] }
     end
 
+    def money_fields(table)
+      fields(table.merge(seen_currency: :expect_string))
+    end
+
+    # A PATCH carries the displayed currency only when it writes money.
+    def money_changes(table, amount)
+      changed(table).tap { |attrs| attrs[:seen_currency] = expect_string(:seen_currency) if attrs.key?(amount) }
+    end
+
     # Only the fields of the table that were sent (a PATCH), each read by its reader.
     def changed(table)
       table.filter_map { |name, reader| [ name, send(reader, name) ] if params.key?(name) }.to_h

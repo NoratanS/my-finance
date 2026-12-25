@@ -19,6 +19,7 @@ import { SubmitButton } from '@/components/ui/SubmitButton'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
 import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { useSheetDrag } from '@/components/ui/useSheetDrag'
+import { useLedgerCurrency } from '@/features/auth/useLedgerCurrency'
 import { TagField } from '@/features/tags/TagField'
 import { useDropDeletedTags } from '@/features/tags/useDropDeletedTags'
 import { useSubmitAfterTag } from '@/features/tags/useSubmitAfterTag'
@@ -30,7 +31,10 @@ import { amountMessages, formatAmountInput } from '@/lib/money'
 type Currency = components['schemas']['Currency']
 type Kind = components['schemas']['Kind']
 type Transaction = components['schemas']['Transaction']
-type TransactionInput = components['schemas']['TransactionInput']
+type TransactionInput = Omit<
+  components['schemas']['TransactionInput'],
+  'seen_currency'
+>
 
 const descriptionLimit = 200
 // The API refuses older dates: they'd sit outside every list yet lock the currency.
@@ -81,7 +85,7 @@ const kinds: { kind: Kind; label: string }[] = [
 // With a transaction it edits that one, prefilled from its list row.
 export function TransactionDialog({
   ref,
-  currency,
+  currency: sessionCurrency,
   timeZone,
   transaction,
   tagsRef,
@@ -99,13 +103,12 @@ export function TransactionDialog({
   // Only where an edit can delete; adding never shows Delete.
   onDelete?: (transaction: Transaction) => void
 }) {
-  const saveTransaction = useSaveTransaction(transaction?.id)
   const form = useForm<
     z.input<TransactionSchema>,
     unknown,
     z.output<TransactionSchema>
   >({
-    resolver: zodResolver(transactionSchema(currency, timeZone)),
+    resolver: zodResolver(transactionSchema(sessionCurrency, timeZone)),
     mode: 'onTouched',
     defaultValues: transaction
       ? {
@@ -129,8 +132,13 @@ export function TransactionDialog({
     setValue,
     getValues,
     control,
-    formState: { errors, isSubmitted, isDirty },
+    formState: { errors, isSubmitted, isDirty, dirtyFields },
   } = form
+  const { currency, checkCurrency } = useLedgerCurrency(
+    sessionCurrency,
+    isDirty,
+  )
+  const saveTransaction = useSaveTransaction(transaction?.id, dirtyFields)
   const refusal = useFormRefusal(
     form,
     ['amount', 'kind', 'date', 'description', 'tag_ids'],
@@ -164,22 +172,30 @@ export function TransactionDialog({
   const saving = saveTransaction.isPending
   const saveOnce = useOneAtATime(saveTransaction.mutateAsync)
   const onSubmit = (fields: z.output<TransactionSchema>) => {
-    saveOnce(fields, {
-      onSuccess: () => {
-        close()
-        onSaved()
+    if (transaction && !isDirty) {
+      close()
+      return
+    }
+    saveOnce(
+      { ...fields, seen_currency: currency },
+      {
+        onSuccess: () => {
+          close()
+          onSaved()
+        },
+        onError: (error) => {
+          checkCurrency(error)
+          refusal.onError(error)
+          if (isTagNotFound(error)) void dropDeletedTags()
+        },
       },
-      onError: (error) => {
-        refusal.onError(error)
-        if (isTagNotFound(error)) void dropDeletedTags()
-      },
-    })
+    )
   }
 
   const dropDeletedTags = useDropDeletedTags(
     () => getValues('tag_ids'),
     (tagIds) => {
-      setValue('tag_ids', tagIds)
+      setValue('tag_ids', tagIds, { shouldDirty: true })
     },
   )
   const { create, submit, cancelSubmit } = useSubmitAfterTag(() => {

@@ -336,7 +336,7 @@ RSpec.describe "Tags", type: :request do
       travel_to(Time.utc(2026, 10, 5, 12)) { create(:transaction, user: marta, tags: [ party ]) }
       travel_to Time.utc(2026, 10, 9, 12)
       sign_in_as marta, password: "correct horse battery"
-      patch "/api/transactions/#{rent.id}", params: { amount: 100, kind: "expense", date: "2026-10-01", tag_ids: [ party.id, lidl.id ] }, as: :json
+      patch "/api/transactions/#{rent.id}", params: { seen_currency: "PLN", amount: 100, kind: "expense", date: "2026-10-01", tag_ids: [ party.id, lidl.id ] }, as: :json
 
       get "/api/tags"
 

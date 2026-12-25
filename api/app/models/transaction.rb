@@ -5,6 +5,7 @@ class Transaction < ApplicationRecord
   FIRST_DATE = Date.new(2000, 1, 1)
 
   include Taggable
+  include LedgerAmount
 
   belongs_to :user
   # Set when recorded by Mark as paid; deleting the subscription keeps the transaction.
@@ -50,9 +51,12 @@ class Transaction < ApplicationRecord
   # Postgres text can't hold NUL; refuse it as a field error instead of a 500, as User does for passwords.
   validate { errors.add(:description, "can’t contain a NUL character") if description&.include?("\u0000") }
 
-  # Take the foreign key's own lock early. A restore or currency change that won the lock invalidates this write.
-  # A missing row still reaches the FK, so account deletion gets the usual 401.
-  before_create { user.hold_ledger! }
+  # An older writer can still leave half a pair after the cleanup migration.
+  def self.known_payment?(due, advanced)
+    due && advanced && due < advanced
+  end
+
+  def known_payment? = self.class.known_payment?(charge_due_on, advanced_next_charge_to)
 
   # A charge from Mark as paid may take its payment back (SubscriptionPayment.take_back!). Returns whether it did.
   def remove!
@@ -65,11 +69,8 @@ class Transaction < ApplicationRecord
   # Where deleting it puts its subscription's next charge, nil when it stays. For the delete confirmation; the delete
   # itself decides under its locks.
   def next_charge_goes_back_to
-    due_on if subscription&.takes_back?(self)
+    charge_due_on if subscription&.takes_back?(self)
   end
-
-  # The date Mark as paid paid, whatever date the charge was edited to since.
-  def due_on = charge_due_on || date
 
   # Create and update alike.
   def save_with_tags!(attributes, tag_ids:)

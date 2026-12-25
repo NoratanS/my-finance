@@ -7,6 +7,7 @@ import {
   isUnauthorized,
   isUnreachable,
 } from '@/api/client'
+import { changedCurrency } from '@/features/auth/useLedgerCurrency'
 import { Alert } from '@/components/ui/Alert'
 import { RateLimitNotice } from '@/components/ui/RateLimitNotice'
 
@@ -90,6 +91,14 @@ function bannerFor<T extends FieldValues>(
   const errors = error instanceof ApiError ? error.problem?.errors : undefined
   const bannered = Object.keys(bannerForField).find((field) => errors?.[field])
   if (bannered) return <Alert>{bannerForField[bannered]}</Alert>
+  const currency = changedCurrency(error)
+  if (currency)
+    return (
+      <Alert>
+        Your currency changed to {currency}. Nothing was saved. Check the amount
+        and save again.
+      </Alert>
+    )
   const said = error instanceof ApiError ? says[error.status] : undefined
   if (said) return <Alert>{said}</Alert>
   // An ended session already sent you to sign in.

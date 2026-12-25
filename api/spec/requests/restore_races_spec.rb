@@ -69,7 +69,8 @@ RSpec.describe "Competing ledger writes", type: :request do
 
     _, status = while_app_write(holds: -> { user.update!(currency: "GBP") }) { post_transaction }
 
-    expect([ status, user.reload.currency, user.transactions.count ]).to eq([ 409, "GBP", 0 ])
+    expect([ status, response.parsed_body.values_at("type", "currency"), user.reload.currency, user.transactions.count ])
+      .to eq([ 409, %w[ currency-changed GBP ], "GBP", 0 ])
   end
 
   it "rejects an investment account waiting for a restore with unchanged currency" do
@@ -115,6 +116,32 @@ RSpec.describe "Competing ledger writes", type: :request do
     expect([ status, user.transactions.count ]).to eq([ 404, 0 ])
   end
 
+  {
+    tags: { name: "Books" },
+    tag_groups: { name: "Shops" },
+    subscriptions: { name: "Gym", price: 1000, cadence: "monthly", next_charge_on: "2026-01-01", seen_currency: "EUR" },
+    saved_insights: { name: "Books", query: { metric: "spend" } }
+  }.each do |resource, fields|
+    it "refuses a first write to #{resource} that waited for a restore in the same currency" do
+      user = signed_in_user
+
+      while_app_write(holds: -> { restore(user) }) { post "/api/#{resource}", params: fields, as: :json }
+
+      expect([ response.status, response.parsed_body["type"], user.public_send(resource).count ]).to eq([ 409, "ledger-changed", 1 ])
+    end
+  end
+
+  it "logs a blocked ANALYZE and reports the committed restore promptly", :aggregate_failures do
+    user = signed_in_user
+    allow(Rails.logger).to receive(:warn).and_call_original
+    block_analyze = ->(holder) { holder.execute("LOCK TABLE transactions IN SHARE UPDATE EXCLUSIVE MODE") }
+
+    status = while_held(holds: block_analyze, within: 4) { post_backup }
+
+    expect([ status, user.transactions.count ]).to eq([ 201, 1 ])
+    expect(Rails.logger).to have_received(:warn).with(/ANALYZE/)
+  end
+
   def snapshot
     User.connection.select_rows("SELECT current_setting('transaction_isolation'), current_setting('transaction_read_only')").sole
   end
@@ -140,7 +167,7 @@ RSpec.describe "Competing ledger writes", type: :request do
   end
 
   def post_transaction
-    post "/api/transactions", params: { amount: 100, kind: "expense", date: Date.current.iso8601 }, as: :json
+    post "/api/transactions", params: { seen_currency: "EUR", amount: 100, kind: "expense", date: Date.current.iso8601 }, as: :json
     response.status
   end
 end

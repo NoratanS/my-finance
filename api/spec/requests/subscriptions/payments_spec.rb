@@ -17,7 +17,7 @@ RSpec.describe "Subscription payments", type: :request do
       response "201", "recorded: the transaction id for Undo and the subscription at payment time, including the recorded name and price" do
         schema "$ref" => "#/components/schemas/SubscriptionPayment"
         let(:subscription_id) { 31 }
-        let(:payment) { { charge_on: "2026-12-05", seen_price: 5_988 } }
+        let(:payment) { { seen_currency: "PLN", charge_on: "2026-12-05", seen_price: 5_988 } }
 
         before do
           travel_to Time.utc(2026, 12, 5, 12)
@@ -35,7 +35,7 @@ RSpec.describe "Subscription payments", type: :request do
         end
       end
 
-      response "409", "the displayed price is stale or the tags changed during payment (type subscription-changed)" do
+      response "409", "subscription-changed or currency-changed; nothing is recorded" do
         schema "$ref" => "#/components/schemas/Problem"
         self.use_transactional_tests = false
 
@@ -48,7 +48,7 @@ RSpec.describe "Subscription payments", type: :request do
           sign_in_as marta, password: "correct horse battery"
           editing = -> { Subscription.find(gym.id).edit!({ price: 6_500 }, tag_ids: nil) }
 
-          while_app_write(holds: editing) { post "/api/subscriptions/#{gym.id}/payments", params: { charge_on: "2026-12-05", seen_price: 4_500 }, as: :json }
+          while_app_write(holds: editing) { post "/api/subscriptions/#{gym.id}/payments", params: { seen_currency: "PLN", charge_on: "2026-12-05", seen_price: 4_500 }, as: :json }
 
           assert_response_matches_metadata(example.metadata)
           expect([ response.parsed_body["type"], Transaction.count, gym.reload.next_charge_on ]).to eq([ "subscription-changed", 0, Date.current ])
@@ -62,7 +62,7 @@ RSpec.describe "Subscription payments", type: :request do
           sign_in_as marta, password: "correct horse battery"
           editing = -> { Subscription.find(gym.id).edit!({ price: 1_200 }, tag_ids: [ health.id ]) }
 
-          while_app_write(holds: editing) { post "/api/subscriptions/#{gym.id}/payments", params: { charge_on: "2026-12-05", seen_price: 1_200 }, as: :json }
+          while_app_write(holds: editing) { post "/api/subscriptions/#{gym.id}/payments", params: { seen_currency: "PLN", charge_on: "2026-12-05", seen_price: 1_200 }, as: :json }
 
           assert_response_matches_metadata(example.metadata)
           expect([ response.parsed_body["type"], Transaction.count, gym.reload.next_charge_on ]).to eq([ "subscription-changed", 0, Date.current ])
@@ -72,7 +72,7 @@ RSpec.describe "Subscription payments", type: :request do
       response "422", "already paid (type charge-already-paid), not due yet (charge_on) or not active (status)" do
         schema "$ref" => "#/components/schemas/Problem"
         let(:subscription_id) { 31 }
-        let(:payment) { { charge_on: "2026-12-04", seen_price: 1_000 } }
+        let(:payment) { { seen_currency: "PLN", charge_on: "2026-12-04", seen_price: 1_000 } }
 
         before do
           travel_to Time.utc(2026, 12, 5, 12)
@@ -89,7 +89,7 @@ RSpec.describe "Subscription payments", type: :request do
       response "400", "missing field, invalid charge_on date or non-integer seen_price" do
         schema "$ref" => "#/components/schemas/Problem"
         let(:subscription_id) { 31 }
-        let(:payment) { { charge_on: "2027-02-31", seen_price: 1_000 } }
+        let(:payment) { { seen_currency: "PLN", charge_on: "2027-02-31", seen_price: 1_000 } }
 
         before do
           marta = create(:user, password: "correct horse battery")
@@ -103,7 +103,7 @@ RSpec.describe "Subscription payments", type: :request do
       response "401", "no session" do
         schema "$ref" => "#/components/schemas/Problem"
         let(:subscription_id) { create(:subscription).id }
-        let(:payment) { { charge_on: Date.current.iso8601, seen_price: 1_000 } }
+        let(:payment) { { seen_currency: "PLN", charge_on: Date.current.iso8601, seen_price: 1_000 } }
 
         run_test! { expect(Transaction.count).to eq(0) }
       end
@@ -111,7 +111,7 @@ RSpec.describe "Subscription payments", type: :request do
       response "404", "another user's subscription, or a tag that is gone or another user's (type tag-not-found)" do
         schema "$ref" => "#/components/schemas/Problem"
         let(:subscription_id) { create(:subscription, next_charge_on: "2026-12-05").id }
-        let(:payment) { { charge_on: "2026-12-05", seen_price: 1_000 } }
+        let(:payment) { { seen_currency: "PLN", charge_on: "2026-12-05", seen_price: 1_000 } }
 
         before do
           travel_to Time.utc(2026, 12, 5, 12)
@@ -193,7 +193,7 @@ RSpec.describe "Subscription payments", type: :request do
 
   describe "POST /api/subscriptions/:subscription_id/payments" do
     def pay(subscription, charge_on)
-      post "/api/subscriptions/#{subscription.id}/payments", params: { charge_on:, seen_price: subscription.price }, as: :json
+      post "/api/subscriptions/#{subscription.id}/payments", params: { seen_currency: "PLN", charge_on:, seen_price: subscription.price }, as: :json
     end
 
     def refusal
@@ -206,7 +206,7 @@ RSpec.describe "Subscription payments", type: :request do
       gym = create(:subscription, user: marta, price: 6_500)
       sign_in_as marta, password: "correct horse battery"
 
-      post "/api/subscriptions/#{gym.id}/payments", params: { charge_on: "2026-12-05", seen_price: 4_500 }, as: :json
+      post "/api/subscriptions/#{gym.id}/payments", params: { seen_currency: "PLN", charge_on: "2026-12-05", seen_price: 4_500 }, as: :json
 
       expect([ refusal.first(2), Transaction.count, gym.reload.next_charge_on ]).to eq([ [ 409, "subscription-changed" ], 0, Date.current ])
     end
@@ -218,7 +218,7 @@ RSpec.describe "Subscription payments", type: :request do
         gym = create(:subscription, user: marta, price: 4_500)
         sign_in_as marta, password: "correct horse battery"
 
-        post "/api/subscriptions/#{gym.id}/payments", params: { charge_on: "2026-12-05", **price }, as: :json
+        post "/api/subscriptions/#{gym.id}/payments", params: { seen_currency: "PLN", charge_on: "2026-12-05", **price }, as: :json
 
         expect([ response.status, Transaction.count, gym.reload.next_charge_on ]).to eq([ 400, 0, Date.current ])
       end

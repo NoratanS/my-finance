@@ -19,6 +19,7 @@ class Subscription < ApplicationRecord
   STATUS_MOVES = { "active" => %w[ paused cancelled ], "paused" => %w[ active cancelled ], "cancelled" => %w[ active paused ] }.freeze
 
   include Taggable
+  include LedgerAmount
 
   belongs_to :user
   # The database cascades a deleted subscription or tag to its links.
@@ -70,7 +71,7 @@ class Subscription < ApplicationRecord
   # latest, and the subscription is active (a paused or cancelled one moved back would hold a past charge that resume and
   # restore roll past). A charge recorded before Undo knows no next charge, so it never takes back.
   def takes_back?(charge)
-    active? && charge.advanced_next_charge_to == next_charge_on && latest_charge_id == charge.id
+    active? && charge.known_payment? && charge.advanced_next_charge_to == next_charge_on && latest_charge_id == charge.id
   end
 
   # Selected by with_latest_charge_id, else read now.
@@ -111,8 +112,8 @@ class Subscription < ApplicationRecord
   end
 
   # Mark as paid; returns the payment: the charge recorded and the subscription stepped on.
-  def pay!(charge_on, seen_price: price)
-    SubscriptionPayment.new(self, charge_on, seen_price:).save!
+  def pay!(charge_on, seen_price: price, seen_currency: nil)
+    SubscriptionPayment.new(self, charge_on, seen_price:, seen_currency:).save!
   end
 
   private
@@ -140,8 +141,8 @@ class Subscription < ApplicationRecord
     # to paused keeps its past next charge: Resume is what rolls it.
     def pausing_overdue? = paused? && status_was == "active" && next_charge_on&.before?(Date.current)
 
-    # A next charge moved to another date re-anchors the day; the same date sent back, as the form sends every field,
-    # keeps it (grilling 10). Leaving weekly re-anchors too: weekly steps move the date without the anchor.
+    # Changing the next charge date or leaving weekly billing resets the anchor day.
+    # Weekly steps move the date without using the anchor.
     def assign_edit(attributes)
       assign_attributes(attributes)
       self.charge_day = next_charge_on.day if next_charge_on && (next_charge_on_changed? || (cadence_changed? && cadence_was == "weekly"))

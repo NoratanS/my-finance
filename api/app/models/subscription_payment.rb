@@ -16,7 +16,7 @@ class SubscriptionPayment
       subscription = Subscription.lock.find_by(id: charge.subscription_id)
       going_back = subscription&.takes_back?(charge)
       charge.destroy!
-      subscription.update!(next_charge_on: charge.due_on) if going_back
+      subscription.update!(next_charge_on: charge.charge_due_on) if going_back
       going_back || false
     end
   end
@@ -29,10 +29,11 @@ class SubscriptionPayment
 
   attr_reader :subscription
 
-  def initialize(subscription, charge_on, seen_price:)
+  def initialize(subscription, charge_on, seen_price:, seen_currency:)
     @subscription = subscription
     @charge_on = charge_on
     @seen_price = seen_price
+    @seen_currency = seen_currency
   end
 
   def save!
@@ -81,7 +82,7 @@ class SubscriptionPayment
     # even after the charge's own date is edited.
     def record(tag_ids, next_on)
       attributes = { kind: "expense", amount: @subscription.price, date: @charge_on, description: @subscription.name, subscription: @subscription,
-                     charge_due_on: @charge_on, advanced_next_charge_to: next_on }
+                     seen_currency: @seen_currency, charge_due_on: @charge_on, advanced_next_charge_to: next_on }
       @subscription.user.transactions.new.save_with_tags!(attributes, tag_ids:)
     end
 end

@@ -25,6 +25,7 @@ import {
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
 import { useOneAtATime } from '@/components/ui/useOneAtATime'
+import { useLedgerCurrency } from '@/features/auth/useLedgerCurrency'
 import { TagField } from '@/features/tags/TagField'
 import { useDropDeletedTags } from '@/features/tags/useDropDeletedTags'
 import { useSubmitAfterTag } from '@/features/tags/useSubmitAfterTag'
@@ -39,7 +40,10 @@ import { amountMessages, formatAmountInput } from '@/lib/money'
 type Cadence = components['schemas']['Cadence']
 type Currency = components['schemas']['Currency']
 type Subscription = components['schemas']['Subscription']
-type SubscriptionInput = components['schemas']['SubscriptionInput']
+type SubscriptionInput = Omit<
+  components['schemas']['SubscriptionInput'],
+  'seen_currency'
+>
 
 const nameLimit = 60
 const notesLimit = 200
@@ -111,7 +115,7 @@ const blank = (timeZone: string): z.input<SubscriptionSchema> => ({
   tag_ids: [],
 })
 
-// Every field as the subscription has it, so Save sends them all back.
+// Save compares the edit with these initial values.
 const prefilled = (
   subscription: Subscription,
 ): z.input<SubscriptionSchema> => ({
@@ -127,7 +131,7 @@ const prefilled = (
 // The caller gives its title.
 export function SubscriptionForm({
   subscription,
-  currency,
+  currency: sessionCurrency,
   timeZone,
   titleId,
   header,
@@ -152,7 +156,6 @@ export function SubscriptionForm({
   onDismiss?: (changed: boolean) => void
   className: string
 }) {
-  const saveSubscription = useSaveSubscription(subscription)
   // The next charge this form shows the subscription at; a save says so, and a stale one is refused.
   const [seenNextChargeOn, setSeenNextChargeOn] = useState(
     subscription?.next_charge_on,
@@ -164,7 +167,7 @@ export function SubscriptionForm({
     unknown,
     z.output<SubscriptionSchema>
   >({
-    resolver: zodResolver(subscriptionSchema(currency, timeZone)),
+    resolver: zodResolver(subscriptionSchema(sessionCurrency, timeZone)),
     mode: 'onTouched',
     defaultValues: subscription ? prefilled(subscription) : blank(timeZone),
   })
@@ -175,8 +178,13 @@ export function SubscriptionForm({
     getValues,
     reset,
     control,
-    formState: { errors, isDirty },
+    formState: { errors, isDirty, dirtyFields },
   } = form
+  const { currency, checkCurrency } = useLedgerCurrency(
+    sessionCurrency,
+    isDirty,
+  )
+  const saveSubscription = useSaveSubscription(subscription, dirtyFields)
   // Board order, so focus lands on the first refused field.
   const refusal = useFormRefusal(
     form,
@@ -210,8 +218,9 @@ export function SubscriptionForm({
   const saving = saveSubscription.isPending
   const saveOnce = useOneAtATime(saveSubscription.mutateAsync)
   const onSubmit = (fields: z.output<SubscriptionSchema>) => {
+    if (subscription && !isDirty) return onDismiss?.(false)
     saveOnce(
-      { fields, seenNextChargeOn },
+      { fields: { ...fields, seen_currency: currency }, seenNextChargeOn },
       {
         onSuccess: (saved) => {
           // Fresh defaults, dated today even if the page stayed open past midnight; an edit's dialog just closes.
@@ -219,6 +228,7 @@ export function SubscriptionForm({
           onSaved(saved)
         },
         onError: (error) => {
+          checkCurrency(error)
           refusal.onError(error)
           if (isTagNotFound(error)) void dropDeletedTags()
           if (isSubscriptionChanged(error)) void showLatest()
@@ -241,7 +251,7 @@ export function SubscriptionForm({
   const dropDeletedTags = useDropDeletedTags(
     () => getValues('tag_ids'),
     (tagIds) => {
-      setValue('tag_ids', tagIds)
+      setValue('tag_ids', tagIds, { shouldDirty: true })
     },
   )
   const formRef = useRef<HTMLFormElement>(null)

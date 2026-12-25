@@ -41,7 +41,7 @@ class SavedInsight < ApplicationRecord
   def save_plan!(name:, plan:)
     transaction do
       hold(plan)
-      user.lock!
+      user.hold_ledger!("FOR UPDATE")
       refuse_past_the_cap
       update!(name:, query: plan.to_stored, broken: nil)
     end

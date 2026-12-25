@@ -22,6 +22,7 @@ import { RetryAlert } from '@/components/ui/RetryAlert'
 import { SubmitButton } from '@/components/ui/SubmitButton'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
 import { useOneAtATime } from '@/components/ui/useOneAtATime'
+import { useLedgerCurrency } from '@/features/auth/useLedgerCurrency'
 import { useSaveBudget } from '@/features/budgets/useSaveBudget'
 import { tagQueries } from '@/features/tags/tagQueries'
 import { monthAround, todayIn } from '@/lib/dates'
@@ -34,7 +35,7 @@ import {
 import { aToZ } from '@/lib/tagOrder'
 
 type Budget = components['schemas']['Budget']
-type BudgetInput = components['schemas']['BudgetInput']
+type BudgetInput = Omit<components['schemas']['BudgetInput'], 'seen_currency'>
 type Currency = components['schemas']['Currency']
 
 // The API refuses older starts, as it does transaction dates.
@@ -112,7 +113,7 @@ const copy = {
 export function BudgetDialog({
   ref,
   budget,
-  currency,
+  currency: sessionCurrency,
   timeZone,
   onSaved,
   onGone,
@@ -127,11 +128,10 @@ export function BudgetDialog({
   onGone: () => void
 }) {
   const tags = useQuery(tagQueries.list())
-  const saveBudget = useSaveBudget(budget?.id)
   const says = copy[budget ? 'edit' : 'create']
   const [monthStart, monthEnd] = monthAround(todayIn(timeZone))
   const form = useForm<z.input<BudgetSchema>, unknown, z.output<BudgetSchema>>({
-    resolver: zodResolver(budgetSchema(currency)),
+    resolver: zodResolver(budgetSchema(sessionCurrency)),
     mode: 'onTouched',
     defaultValues: budget
       ? {
@@ -153,8 +153,13 @@ export function BudgetDialog({
     setValue,
     setError,
     setFocus,
-    formState: { errors },
+    formState: { errors, dirtyFields, isDirty },
   } = form
+  const { currency, checkCurrency } = useLedgerCurrency(
+    sessionCurrency,
+    isDirty,
+  )
+  const saveBudget = useSaveBudget(budget?.id, dirtyFields)
   const refusal = useFormRefusal(
     form,
     ['tag_id', 'amount', 'starts_on', 'ends_on'],
@@ -180,27 +185,35 @@ export function BudgetDialog({
   }
   const saving = saveBudget.isPending
   const saveOnce = useOneAtATime(saveBudget.mutateAsync)
-  const onSubmit = (budget: z.output<BudgetSchema>) => {
-    saveOnce(budget, {
-      onSuccess: (saved) => {
-        close()
-        onSaved(saved)
-      },
-      onError: (error) => {
-        if (isNotFound(error) && !isTagNotFound(error)) {
+  const onSubmit = (fields: z.output<BudgetSchema>) => {
+    if (budget && !isDirty) {
+      close()
+      return
+    }
+    saveOnce(
+      { ...fields, seen_currency: currency },
+      {
+        onSuccess: (saved) => {
           close()
-          onGone()
-          return
-        }
-        if (!isTagNotFound(error)) {
-          refusal.onError(error)
-          return
-        }
-        // Back to the placeholder, as the reloaded list no longer offers it.
-        setValue('tag_id', '')
-        setError('tag_id', { message: tagGone })
+          onSaved(saved)
+        },
+        onError: (error) => {
+          if (isNotFound(error) && !isTagNotFound(error)) {
+            close()
+            onGone()
+            return
+          }
+          if (!isTagNotFound(error)) {
+            checkCurrency(error)
+            refusal.onError(error)
+            return
+          }
+          // Back to the placeholder, as the reloaded list no longer offers it.
+          setValue('tag_id', '')
+          setError('tag_id', { message: tagGone })
+        },
       },
-    })
+    )
   }
   // To Tag once the render after the refusal enables it again: disabled while saving, it can't take focus in onError.
   const tagWentAway = isTagNotFound(saveBudget.error)

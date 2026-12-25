@@ -3,8 +3,9 @@ import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import type { components } from '@/api/schema'
+import { sessionQueries } from '@/features/auth/sessionQueries'
 import { transactionQueries } from '@/features/transactions/transactionQueries'
 import { budgetsListed } from '@/test/budgetHandlers'
 import { emptyBackup } from '@/test/emptyBackup'
@@ -385,4 +386,80 @@ test('an expired session during restore goes to sign in', async () => {
   await user.upload(await dialog.findByLabelText('Backup file'), exported())
   await user.click(await dialog.findByRole('button', { name: 'Restore' }))
   expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
+})
+
+test('a failed session reload keeps restored settings and leaves first run', async () => {
+  server.use(
+    signedInAs(),
+    ledger(),
+    budgetsListed({}),
+    http.get('/api/dashboard', () =>
+      HttpResponse.json<components['schemas']['Dashboard']>({
+        totals: { expense: 1000, income: 0, net: -1000 },
+        transaction_count: 1,
+        untagged: { count: 1, amount: 1000 },
+        recent: [row(1, 'Lunch')],
+      }),
+    ),
+    http.post('/api/restore', restored),
+  )
+  const { user, dialog, queryClient } = await open('/')
+  await user.upload(await dialog.findByLabelText('Backup file'), exported())
+  server.use(
+    http.get('/api/session', () => new HttpResponse(null, { status: 404 })),
+  )
+  await user.click(await dialog.findByRole('button', { name: 'Restore' }))
+  expect(await screen.findByText('Backup restored.')).toBeVisible()
+  expect(
+    queryClient.getQueryData(sessionQueries.current().queryKey),
+  ).toMatchObject({
+    email: 'marta@example.com',
+    currency: 'EUR',
+    currency_locked: true,
+    time_zone: 'Europe/Paris',
+  })
+  expect(
+    await screen.findByRole('region', { name: 'This month' }),
+  ).toHaveTextContent('EUR')
+})
+
+test('the download is compact JSON and can be selected for restore unchanged', async () => {
+  const save = vi.spyOn(URL, 'createObjectURL')
+  server.use(signedInAs(), ledger(backup))
+  const { user } = renderApp('/settings')
+  await user.click(
+    await screen.findByRole('button', { name: 'Download backup' }),
+  )
+  await screen.findByText(/Download started/)
+  const blob = save.mock.calls[0]?.[0] as Blob
+  save.mockRestore()
+  expect(await blob.text()).toEqual(JSON.stringify(backup))
+  server.use(ledger())
+  await user.click(screen.getByRole('button', { name: title }))
+  await user.upload(
+    await screen.findByLabelText('Backup file'),
+    new File([blob], 'download.json'),
+  )
+  expect(await screen.findByRole('button', { name: 'Restore' })).toBeVisible()
+})
+
+test('a download beyond the restore limit still saves the file with a warning', async () => {
+  const [entry] = backup.transactions
+  if (!entry) throw new Error('Missing transaction fixture')
+  const oversized = {
+    ...backup,
+    transactions: Array.from({ length: 50_001 }, (_, id) => ({
+      ...entry,
+      id: id + 1,
+    })),
+  }
+  server.use(signedInAs(), ledger(oversized))
+  const { user } = renderApp('/settings')
+  await user.click(
+    await screen.findByRole('button', { name: 'Download backup' }),
+  )
+  expect(await screen.findByText(/Download started/)).toBeVisible()
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    /too large.*restore/i,
+  )
 })

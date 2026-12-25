@@ -32,10 +32,15 @@ class Restore
     # Until autovacuum looks, Postgres plans for the few rows it knew before, and reads of a large restored ledger
     # run into the statement timeout.
     def tell_planner
-      User.connection.execute(<<~SQL.squish)
-        ANALYZE tag_groups, tags, subscriptions, transactions, budgets, saved_insights,
-                subscription_tags, transaction_tags, investment_accounts, holdings
-      SQL
+      User.transaction(requires_new: true) do
+        User.connection.execute("SET LOCAL statement_timeout = '2s'")
+        User.connection.execute(<<~SQL.squish)
+          ANALYZE tag_groups, tags, subscriptions, transactions, budgets, saved_insights,
+                  subscription_tags, transaction_tags, investment_accounts, holdings
+        SQL
+      end
+    rescue StandardError => error
+      Rails.logger.warn("Restore committed but ANALYZE failed (#{error.class})")
     end
 
     # PostgreSQL can fold names and classify whitespace differently from Ruby. The entire write has rolled back.

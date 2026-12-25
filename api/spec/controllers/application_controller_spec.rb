@@ -31,6 +31,7 @@ RSpec.describe ApplicationController, type: :controller do
   def self.domain_errors # rubocop:disable Metrics/AbcSize, Metrics/MethodLength -- a table, one row per error
     filter = [ "Pick a filter the list offers", { "period" => [ "isn’t one the list offers" ] } ]
     {
+      "User::CurrencyChanged" => -> { [ User::CurrencyChanged.new("EUR"), 409, "currency-changed", "The ledger currency changed", nil, { "currency" => "EUR" } ] },
       "User::LedgerChanged" => -> { [ User::LedgerChanged.new, 409, "ledger-changed", "The ledger changed. Reload before saving." ] },
       "Restore::NotEmpty" => -> { [ Restore::NotEmpty.new, 409, "ledger-not-empty", "Restore requires an empty ledger" ] },
       "Backup::Invalid" => -> { [ Backup::Invalid.new("file", "Invalid"), 422, "invalid-backup", "Check the backup file", { "file" => [ "Invalid" ] } ] },

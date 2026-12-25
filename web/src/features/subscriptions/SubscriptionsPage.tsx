@@ -20,6 +20,10 @@ import {
   pageHeaderLineClass,
   sectionTitleClass,
 } from '@/components/ui/textStyles'
+import {
+  changedCurrency,
+  useUpdateCurrency,
+} from '@/features/auth/useLedgerCurrency'
 import { sessionQueries } from '@/features/auth/sessionQueries'
 import { AddSubscriptionCard } from '@/features/subscriptions/AddSubscriptionCard'
 import { DeleteSubscriptionDialog } from '@/features/subscriptions/DeleteSubscriptionDialog'
@@ -77,7 +81,8 @@ export function SubscriptionsPage() {
   const today = useOutletContext<string>()
 
   const titleRef = useRef<HTMLHeadingElement>(null)
-  const pay = useMarkPaid()
+  const pay = useMarkPaid(session.currency)
+  const updateCurrency = useUpdateCurrency()
   const payingIds = usePayingIds()
   const [notice, setNotice] = useState<Notice>()
   // Said when a row leaves the list and focus moves to the title.
@@ -99,6 +104,17 @@ export function SubscriptionsPage() {
         },
       })
     } catch (error) {
+      const currency = changedCurrency(error)
+      if (currency) {
+        updateCurrency(currency)
+        notify({
+          title: `Your currency changed to ${currency}.`,
+          detail:
+            'Nothing recorded. Check the price before marking it paid again.',
+          failed: true,
+        })
+        return
+      }
       if (isSubscriptionChanged(error)) {
         const latest = queryClient
           .getQueryData(subscriptionQueries.list().queryKey)

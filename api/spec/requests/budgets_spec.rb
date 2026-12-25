@@ -59,7 +59,7 @@ RSpec.describe "Budgets", type: :request do
 
       response "201", "created, with what its tag's expenses already spent within its dates" do
         schema "$ref" => "#/components/schemas/Budget"
-        let(:budget) { { tag_id: 7, starts_on: "2026-10-01", ends_on: "2026-10-31", amount: 120_000 } }
+        let(:budget) { { seen_currency: "PLN", tag_id: 7, starts_on: "2026-10-01", ends_on: "2026-10-31", amount: 120_000 } }
 
         before do
           travel_to Time.utc(2026, 10, 20, 12)
@@ -77,9 +77,22 @@ RSpec.describe "Budgets", type: :request do
         end
       end
 
+      response "409", "currency-changed or ledger-changed; nothing is saved" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:budget) { { seen_currency: "USD", amount: 1500, tag_id: 7, starts_on: "2026-01-01", ends_on: "2026-01-31" } }
+
+        before do
+          user = create(:user)
+          create(:tag, user:, id: 7)
+          sign_in_as user, password: "correct horse battery"
+        end
+
+        run_test! { |response| expect(response.parsed_body).to include("type" => "currency-changed", "currency" => "PLN") }
+      end
+
       response "422", "a rule is broken: the limit, a date, or the tag already has a budget for these dates" do
         schema "$ref" => "#/components/schemas/Problem"
-        let(:budget) { { tag_id: 7, starts_on: "1999-12-31", ends_on: "1999-12-01", amount: 0 } }
+        let(:budget) { { seen_currency: "PLN", tag_id: 7, starts_on: "1999-12-31", ends_on: "1999-12-01", amount: 0 } }
 
         before do
           marta = create(:user, password: "correct horse battery")
@@ -97,7 +110,7 @@ RSpec.describe "Budgets", type: :request do
 
       response "400", "a field is missing or the wrong type: the limit a whole number of minor units, the dates YYYY-MM-DD" do
         schema "$ref" => "#/components/schemas/Problem"
-        let(:budget) { { tag_id: 7, starts_on: "2026-10-01", ends_on: "2026-10-31", amount: "1200" } }
+        let(:budget) { { seen_currency: "PLN", tag_id: 7, starts_on: "2026-10-01", ends_on: "2026-10-31", amount: "1200" } }
 
         before do
           marta = create(:user, password: "correct horse battery")
@@ -110,7 +123,7 @@ RSpec.describe "Budgets", type: :request do
 
       response "404", "a tag that is gone or another user's: type tag-not-found" do
         schema "$ref" => "#/components/schemas/Problem"
-        let(:budget) { { tag_id: 4242, starts_on: "2026-10-01", ends_on: "2026-10-31", amount: 120_000 } }
+        let(:budget) { { seen_currency: "PLN", tag_id: 4242, starts_on: "2026-10-01", ends_on: "2026-10-31", amount: 120_000 } }
 
         before do
           create(:tag, id: 4242)
@@ -137,7 +150,7 @@ RSpec.describe "Budgets", type: :request do
       response "200", "changed, with what its tag's expenses spent within its dates" do
         schema "$ref" => "#/components/schemas/Budget"
         let(:id) { 41 }
-        let(:budget) { { tag_id: 8, starts_on: "2026-11-01", ends_on: "2026-11-30", amount: 50_000 } }
+        let(:budget) { { seen_currency: "PLN", tag_id: 8, starts_on: "2026-11-01", ends_on: "2026-11-30", amount: 50_000 } }
 
         before do
           marta = create(:user, password: "correct horse battery")
@@ -154,6 +167,21 @@ RSpec.describe "Budgets", type: :request do
             "starts_on" => "2026-11-01", "ends_on" => "2026-11-30", "amount" => 50_000, "spent" => 4_000
           )
         end
+      end
+
+      response "409", "currency-changed or ledger-changed; nothing is saved" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:id) { 41 }
+        let(:budget) { { seen_currency: "USD", amount: 1500 } }
+
+        before do
+          user = create(:user)
+          tag = create(:tag, user:, id: 7)
+          create(:budget, user:, id: 41, tag:)
+          sign_in_as user, password: "correct horse battery"
+        end
+
+        run_test! { |response| expect(response.parsed_body).to include("type" => "currency-changed", "currency" => "PLN") }
       end
 
       response "422", "the tag already has a budget for exactly these dates" do
@@ -192,7 +220,7 @@ RSpec.describe "Budgets", type: :request do
       response "404", "the budget is another user's" do
         schema "$ref" => "#/components/schemas/Problem"
         let(:id) { 41 }
-        let(:budget) { { amount: 1 } }
+        let(:budget) { { seen_currency: "PLN", amount: 1 } }
 
         before do
           create(:budget, id: 41, amount: 120_000)
@@ -207,7 +235,7 @@ RSpec.describe "Budgets", type: :request do
       response "401", "no session" do
         schema "$ref" => "#/components/schemas/Problem"
         let(:id) { 41 }
-        let(:budget) { { amount: 1 } }
+        let(:budget) { { seen_currency: "PLN", amount: 1 } }
 
         run_test!
       end
@@ -387,7 +415,7 @@ RSpec.describe "Budgets", type: :request do
   describe "POST /api/budgets" do
     # A valid October budget on the tag, with the fields given replacing its own.
     def create_budget(tag, **fields)
-      post "/api/budgets", params: { tag_id: tag.id, starts_on: "2026-10-01", ends_on: "2026-10-31", amount: 120_000, **fields }, as: :json
+      post "/api/budgets", params: { seen_currency: "PLN", tag_id: tag.id, starts_on: "2026-10-01", ends_on: "2026-10-31", amount: 120_000, **fields }, as: :json
     end
 
     it "refuses a limit of zero or below and above 999 999 999,99, and accepts the largest" do
@@ -498,7 +526,7 @@ RSpec.describe "Budgets", type: :request do
       budget = create(:budget, user: marta, tag: groceries, starts_on: "2026-10-01", ends_on: "2026-10-31", amount: 120_000)
       sign_in_as marta, password: "correct horse battery"
 
-      patch "/api/budgets/#{budget.id}", params: { amount: 100_000 }, as: :json
+      patch "/api/budgets/#{budget.id}", params: { seen_currency: "PLN", amount: 100_000 }, as: :json
 
       expect([ response.status, response.parsed_body ])
         .to match([ 200, include("tag" => include("id" => groceries.id), "starts_on" => "2026-10-01", "ends_on" => "2026-10-31", "amount" => 100_000) ])

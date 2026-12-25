@@ -1,4 +1,15 @@
 class User < ApplicationRecord
+  class CurrencyChanged < ApplicationError
+    problem :conflict, "The ledger currency changed", type: "currency-changed"
+
+    def initialize(currency)
+      @currency = currency
+      super()
+    end
+
+    def members = { currency: @currency }
+  end
+
   class LedgerChanged < ApplicationError
     problem :conflict, "The ledger changed. Reload before saving.", type: "ledger-changed"
   end
@@ -98,10 +109,13 @@ class User < ApplicationRecord
   end
 
   # A restore or currency change that won the lock invalidates a waiting create (ADR 0021).
-  def hold_ledger!(lock = "FOR KEY SHARE")
+  def hold_ledger!(lock = "FOR KEY SHARE", seen_currency: nil)
     seen = [ updated_at, currency ]
     current = self.class.where(id:).lock(lock).pick(:updated_at, :currency)
-    raise LedgerChanged if current && current != seen
+    return unless current # A deleted user still reaches the foreign key and the usual 401.
+
+    raise CurrencyChanged, current.last if seen_currency && seen_currency != current.last
+    raise LedgerChanged if current != seen
   end
 
   def currency_locked?

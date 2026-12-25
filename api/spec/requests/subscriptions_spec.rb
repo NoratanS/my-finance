@@ -49,7 +49,7 @@ RSpec.describe "Subscriptions", type: :request do
 
       response "201", "added, with its tags A–Z and monthly equivalent" do
         schema "$ref" => "#/components/schemas/Subscription"
-        let(:subscription) { { name: " Disney+ ", price: 3_799, cadence: "yearly", next_charge_on: "2026-12-08", notes: " family plan ", tag_ids: [ 7 ] } }
+        let(:subscription) { { seen_currency: "PLN", name: " Disney+ ", price: 3_799, cadence: "yearly", next_charge_on: "2026-12-08", notes: " family plan ", tag_ids: [ 7 ] } }
 
         before do
           travel_to Time.utc(2026, 12, 5, 12)
@@ -67,9 +67,21 @@ RSpec.describe "Subscriptions", type: :request do
         end
       end
 
+      response "409", "currency-changed or ledger-changed; nothing is saved" do
+        schema "$ref" => "#/components/schemas/Problem"
+        let(:subscription) { { seen_currency: "USD", price: 1500, name: "Gym", cadence: "monthly", next_charge_on: "2026-01-01" } }
+
+        before do
+          user = create(:user)
+          sign_in_as user, password: "correct horse battery"
+        end
+
+        run_test! { |response| expect(response.parsed_body).to include("type" => "currency-changed", "currency" => "PLN") }
+      end
+
       response "422", "a rule is broken: name, price, cadence, next charge, notes or more than 5 tags" do
         schema "$ref" => "#/components/schemas/Problem"
-        let(:subscription) { { name: "", price: 0, cadence: "daily", next_charge_on: "1999-12-31", notes: "x" * 201 } }
+        let(:subscription) { { seen_currency: "PLN", name: "", price: 0, cadence: "daily", next_charge_on: "1999-12-31", notes: "x" * 201 } }
 
         before { sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery" }
 
@@ -83,7 +95,7 @@ RSpec.describe "Subscriptions", type: :request do
 
       response "400", "a field is missing or the wrong type" do
         schema "$ref" => "#/components/schemas/Problem"
-        let(:subscription) { { name: "Netflix", price: 12.5, cadence: "monthly", next_charge_on: "2026-12-08" } }
+        let(:subscription) { { seen_currency: "PLN", name: "Netflix", price: 12.5, cadence: "monthly", next_charge_on: "2026-12-08" } }
 
         before { sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery" }
 
@@ -92,14 +104,14 @@ RSpec.describe "Subscriptions", type: :request do
 
       response "401", "no session" do
         schema "$ref" => "#/components/schemas/Problem"
-        let(:subscription) { { name: "Netflix", price: 6_000, cadence: "monthly", next_charge_on: "2026-12-08" } }
+        let(:subscription) { { seen_currency: "PLN", name: "Netflix", price: 6_000, cadence: "monthly", next_charge_on: "2026-12-08" } }
 
         run_test!
       end
 
       response "404", "a tag that is gone or another user's: type tag-not-found" do
         schema "$ref" => "#/components/schemas/Problem"
-        let(:subscription) { { name: "Netflix", price: 6_000, cadence: "monthly", next_charge_on: "2026-12-08", tag_ids: [ 4242 ] } }
+        let(:subscription) { { seen_currency: "PLN", name: "Netflix", price: 6_000, cadence: "monthly", next_charge_on: "2026-12-08", tag_ids: [ 4242 ] } }
 
         before do
           create(:tag, id: 4242)
@@ -127,7 +139,7 @@ RSpec.describe "Subscriptions", type: :request do
       response "200", "saved, with its tags A–Z and monthly equivalent" do
         schema "$ref" => "#/components/schemas/Subscription"
         let(:id) { 31 }
-        let(:subscription) { { price: 6_700, notes: " family plan " } }
+        let(:subscription) { { seen_currency: "PLN", price: 6_700, notes: " family plan " } }
 
         before do
           travel_to Time.utc(2026, 12, 5, 12)
@@ -149,7 +161,7 @@ RSpec.describe "Subscriptions", type: :request do
       response "422", "a rule is broken: name, price, cadence, next charge, notes or more than 5 tags" do
         schema "$ref" => "#/components/schemas/Problem"
         let(:id) { 31 }
-        let(:subscription) { { seen_next_charge_on: "2026-12-12", name: "", price: 0, cadence: "daily", next_charge_on: "1999-12-31", notes: "x" * 201 } }
+        let(:subscription) { { seen_currency: "PLN", seen_next_charge_on: "2026-12-12", name: "", price: 0, cadence: "daily", next_charge_on: "1999-12-31", notes: "x" * 201 } }
 
         before do
           marta = create(:user, password: "correct horse battery")
@@ -168,7 +180,7 @@ RSpec.describe "Subscriptions", type: :request do
       response "400", "no field sent, wrong type, or missing observed date or status" do
         schema "$ref" => "#/components/schemas/Problem"
         let(:id) { 31 }
-        let(:subscription) { { price: 12.5 } }
+        let(:subscription) { { seen_currency: "PLN", price: 12.5 } }
 
         before do
           marta = create(:user, password: "correct horse battery")
@@ -179,10 +191,10 @@ RSpec.describe "Subscriptions", type: :request do
         run_test!
       end
 
-      response "409", "the next charge moved since the form was opened (type subscription-changed); nothing is saved" do
+      response "409", "subscription-changed or currency-changed; nothing is saved" do
         schema "$ref" => "#/components/schemas/Problem"
         let(:id) { 31 }
-        let(:subscription) { { seen_next_charge_on: "2026-12-12", price: 6_700, next_charge_on: "2026-12-12" } }
+        let(:subscription) { { seen_currency: "PLN", seen_next_charge_on: "2026-12-12", price: 6_700, next_charge_on: "2026-12-12" } }
 
         before do
           marta = create(:user, password: "correct horse battery")
@@ -198,7 +210,7 @@ RSpec.describe "Subscriptions", type: :request do
       response "401", "no session" do
         schema "$ref" => "#/components/schemas/Problem"
         let(:id) { 31 }
-        let(:subscription) { { price: 6_700 } }
+        let(:subscription) { { seen_currency: "PLN", price: 6_700 } }
 
         run_test!
       end
@@ -206,7 +218,7 @@ RSpec.describe "Subscriptions", type: :request do
       response "404", "missing or another user's subscription, or a tag that is gone or another user's (type tag-not-found)" do
         schema "$ref" => "#/components/schemas/Problem"
         let(:id) { 31 }
-        let(:subscription) { { price: 6_700 } }
+        let(:subscription) { { seen_currency: "PLN", price: 6_700 } }
 
         before do
           create(:subscription, id: 31, price: 6_000)
@@ -263,7 +275,7 @@ RSpec.describe "Subscriptions", type: :request do
 
   describe "POST /api/subscriptions" do
     def add(**fields)
-      post "/api/subscriptions", params: { name: "Netflix", price: 6_000, cadence: "monthly", next_charge_on: Date.current.iso8601, **fields }, as: :json
+      post "/api/subscriptions", params: { seen_currency: "PLN", name: "Netflix", price: 6_000, cadence: "monthly", next_charge_on: Date.current.iso8601, **fields }, as: :json
     end
 
     def refused_fields
@@ -341,7 +353,7 @@ RSpec.describe "Subscriptions", type: :request do
 
     it "refuses a missing field, or one of the wrong type, before reading the rest" do
       sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery"
-      body = { name: "Netflix", price: 6_000, cadence: "monthly", next_charge_on: "2026-12-08" }
+      body = { seen_currency: "PLN", name: "Netflix", price: 6_000, cadence: "monthly", next_charge_on: "2026-12-08" }
       broken = body.keys.map { body.except(it) } + [
         body.merge(name: 5), body.merge(price: "60"), body.merge(price: 60.5), body.merge(cadence: 1), body.merge(next_charge_on: "08.12.2026"),
         body.merge(notes: 5), body.merge(tag_ids: [ "1" ]), body.merge(tag_ids: 1)
@@ -376,11 +388,12 @@ RSpec.describe "Subscriptions", type: :request do
 
   describe "PATCH /api/subscriptions/:id" do
     def edit(subscription, **fields)
+      fields[:seen_currency] = "PLN" if fields.key?(:price)
       patch "/api/subscriptions/#{subscription.id}", params: fields, as: :json
     end
 
     def pay(subscription)
-      post "/api/subscriptions/#{subscription.id}/payments", params: { charge_on: subscription.reload.next_charge_on.iso8601, seen_price: subscription.price }, as: :json
+      post "/api/subscriptions/#{subscription.id}/payments", params: { seen_currency: "PLN", charge_on: subscription.reload.next_charge_on.iso8601, seen_price: subscription.price }, as: :json
       response.parsed_body.dig("subscription", "next_charge_on")
     end
 
@@ -478,7 +491,7 @@ RSpec.describe "Subscriptions", type: :request do
 
       edit(gym, seen_next_charge_on: "2026-12-05", price: 1_200, next_charge_on: "2026-12-05")
       refused = [ response.status, response.parsed_body["type"] ]
-      post "/api/subscriptions/#{gym.id}/payments", params: { charge_on: "2026-12-05", seen_price: gym.price }, as: :json
+      post "/api/subscriptions/#{gym.id}/payments", params: { seen_currency: "PLN", charge_on: "2026-12-05", seen_price: gym.price }, as: :json
 
       expect([ refused, gym.reload.slice(:price, :next_charge_on), Transaction.count ])
         .to eq([ [ 409, "subscription-changed" ], { "price" => 1_000, "next_charge_on" => Date.new(2027, 1, 5) }, 1 ])
@@ -519,6 +532,7 @@ RSpec.describe "Subscriptions", type: :request do
 
   describe "PATCH /api/subscriptions/:id with a status" do
     def edit(subscription, **fields)
+      fields[:seen_currency] = "PLN" if fields.key?(:price)
       patch "/api/subscriptions/#{subscription.id}", params: fields, as: :json
     end
 

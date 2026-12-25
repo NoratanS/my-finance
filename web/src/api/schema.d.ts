@@ -724,7 +724,7 @@ export interface paths {
         delete: operations["deleteTransaction"];
         options?: never;
         head?: never;
-        /** Replaces every field of one of the signed-in user's transactions */
+        /** Changes only the supplied fields of a transaction */
         patch: operations["updateTransaction"];
         trace?: never;
     };
@@ -1133,9 +1133,21 @@ export interface components {
         TransactionInput: {
             /** @description Minor units (grosze, cents), always positive */
             amount: number;
+            seen_currency: components["schemas"]["Currency"];
             kind: components["schemas"]["Kind"];
             /** Format: date */
             date: string;
+            description?: string;
+            tag_ids?: number[] | null;
+        };
+        /** @description Only supplied fields change. Include seen_currency with amount. Null tag_ids clears all tags. */
+        TransactionUpdate: {
+            /** @description Minor units (grosze, cents), always positive */
+            amount?: number;
+            seen_currency?: components["schemas"]["Currency"];
+            kind?: components["schemas"]["Kind"];
+            /** Format: date */
+            date?: string;
             description?: string;
             tag_ids?: number[] | null;
         };
@@ -1283,6 +1295,7 @@ export interface components {
             spent: number;
         };
         BudgetInput: {
+            seen_currency: components["schemas"]["Currency"];
             tag_id: number;
             /** Format: date */
             starts_on: string;
@@ -1290,7 +1303,9 @@ export interface components {
             ends_on: string;
             amount: number;
         };
+        /** @description Include seen_currency with amount. */
         BudgetUpdate: {
+            seen_currency?: components["schemas"]["Currency"];
             tag_id?: number;
             /** Format: date */
             starts_on?: string;
@@ -1410,6 +1425,7 @@ export interface components {
             restores_to: "active" | "paused" | null;
         };
         SubscriptionInput: {
+            seen_currency: components["schemas"]["Currency"];
             name: string;
             /** @description Minor units (grosze, cents), above 0 */
             price: number;
@@ -1419,7 +1435,9 @@ export interface components {
             notes?: string;
             tag_ids?: number[] | null;
         };
+        /** @description Include seen_currency with price. */
         SubscriptionUpdate: {
+            seen_currency?: components["schemas"]["Currency"];
             name?: string;
             /** @description Minor units (grosze, cents), above 0 */
             price?: number;
@@ -1436,6 +1454,7 @@ export interface components {
             seen_next_charge_on: string;
             status?: components["schemas"]["SubscriptionStatus"];
         } | {
+            seen_currency?: components["schemas"]["Currency"];
             name?: string;
             /** @description Minor units (grosze, cents), above 0 */
             price?: number;
@@ -1447,6 +1466,7 @@ export interface components {
             status?: "paused" | "cancelled";
         };
         SubscriptionPaymentInput: {
+            seen_currency: components["schemas"]["Currency"];
             /** Format: date */
             charge_on: string;
             /** @description Minor units (grosze, cents), above 0 */
@@ -1508,6 +1528,7 @@ export interface components {
             errors?: {
                 [key: string]: string[];
             };
+            currency?: components["schemas"]["Currency"];
             existing_id?: number;
         };
     };
@@ -1785,6 +1806,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description currency-changed or ledger-changed; nothing is saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description a rule is broken: the limit, a date, or the tag already has a budget for these dates */
             422: {
                 headers: {
@@ -1888,6 +1919,16 @@ export interface operations {
             };
             /** @description the budget is another user's */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description currency-changed or ledger-changed; nothing is saved */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3635,7 +3676,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description the displayed price is stale or the tags changed during payment (type subscription-changed) */
+            /** @description subscription-changed or currency-changed; nothing is recorded */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3794,6 +3835,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description currency-changed or ledger-changed; nothing is saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description a rule is broken: name, price, cadence, next charge, notes or more than 5 tags */
             422: {
                 headers: {
@@ -3905,7 +3956,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description the next charge moved since the form was opened (type subscription-changed); nothing is saved */
+            /** @description subscription-changed or currency-changed; nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4745,7 +4796,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Transaction"];
                 };
             };
-            /** @description the amount is missing or not a whole number of minor units */
+            /** @description missing or invalid field, including the displayed currency */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4767,6 +4818,16 @@ export interface operations {
             };
             /** @description a tag that is gone or another user's: type tag-not-found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description currency-changed or ledger-changed; nothing is saved */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4842,7 +4903,7 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["TransactionInput"];
+                "application/json": components["schemas"]["TransactionUpdate"];
             };
         };
         responses: {
@@ -4856,7 +4917,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Transaction"];
                 };
             };
-            /** @description the amount is missing or not a whole number of minor units */
+            /** @description missing or invalid field, including the displayed currency */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4878,6 +4939,16 @@ export interface operations {
             };
             /** @description no such transaction, or another user's */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description currency-changed or ledger-changed; nothing is saved */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

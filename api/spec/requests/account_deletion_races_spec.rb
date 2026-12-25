@@ -14,7 +14,7 @@ RSpec.describe "Account deletion races", type: :request do
     sign_in_as marta, password: "correct horse battery"
 
     _, saved = while_app_write(holds: -> { User.find(marta.id).delete_account!(current_password: "correct horse battery") }) do
-      post "/api/transactions", params: { amount: 100, kind: "expense", date: Date.current.iso8601 }, as: :json
+      post "/api/transactions", params: { seen_currency: "PLN", amount: 100, kind: "expense", date: Date.current.iso8601 }, as: :json
       response.status
     end
 

@@ -26,7 +26,7 @@ export function usePayingIds() {
 }
 
 // GLOSSARY: Mark as paid. Sends the charge the row showed, so a second press can't pay the next one.
-export function useMarkPaid() {
+export function useMarkPaid(currency: components['schemas']['Currency']) {
   const refreshPayment = useRefresh('payment')
   const reloadSubscriptions = useRefresh('subscription')
   return useMutation({
@@ -37,6 +37,7 @@ export function useMarkPaid() {
           params: { path: { subscription_id: subscription.id } },
           body: {
             charge_on: subscription.next_charge_on,
+            seen_currency: currency,
             seen_price: subscription.price,
           },
         }),

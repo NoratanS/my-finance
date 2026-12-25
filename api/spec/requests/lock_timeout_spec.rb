@@ -16,7 +16,7 @@ RSpec.describe "A write blocked by a held lock", type: :request do
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
     answer = while_held(holds: ->(holder) { holder.execute("SELECT 1 FROM transactions WHERE id = #{rent.id} FOR UPDATE") }) do
-      patch "/api/transactions/#{rent.id}", params: { amount: 1_200, kind: "expense", date: "2026-10-01", tag_ids: [] }, as: :json
+      patch "/api/transactions/#{rent.id}", params: { seen_currency: "PLN", amount: 1_200, kind: "expense", date: "2026-10-01", tag_ids: [] }, as: :json
       [ response.status, response.parsed_body["type"], (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).between?(4.5, 7) ]
     end
 

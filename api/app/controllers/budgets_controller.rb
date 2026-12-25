@@ -9,7 +9,7 @@ class BudgetsController < ApplicationController
   end
 
   def create
-    budget = Current.user.budgets.new.save_with_tag!(fields(FIELDS))
+    budget = Current.user.budgets.new.save_with_tag!(money_fields(FIELDS))
     render json: BudgetResource.new(budget).serialize, status: :created
   end
 
@@ -28,6 +28,6 @@ class BudgetsController < ApplicationController
   private
     # Only the fields sent; none at all is a 400.
     def changes
-      changed(FIELDS).presence || raise(ActionController::ParameterMissing, :budget)
+      money_changes(FIELDS, :amount).presence || raise(ActionController::ParameterMissing, :budget)
     end
 end

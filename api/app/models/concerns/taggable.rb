@@ -15,10 +15,10 @@ module Taggable
     # tag set saves no field either. Writing the row first would deadlock against a merge, which locks tags, then rows.
     def write_with_tags!(tag_ids)
       transaction do
-        wanted = user.tags.hold!(tag_ids)
+        wanted = user.tags.hold!(tag_ids) unless tag_ids.nil?
         lock! if persisted?
         yield
-        relink!(wanted)
+        relink!(wanted) unless wanted.nil?
       end
     end
 
