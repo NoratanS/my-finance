@@ -1,14 +1,13 @@
 class ImportDraft::Row
   FIELDS = %i[name asset_class value valued_on symbol isin annual_rate_bps paid_in paid_in_since paid_in_regularly].freeze
 
-  def initialize(account, row, existing = nil)
+  def initialize(account, row, existing = nil, decimal:)
     @account = account
     @row = row.transform_values { it&.squish&.presence }
     @existing = existing
     @currency = ImportDraft::Amount.currency(@row[:currency] || account.currency)
-    @value, @value_currency = ImportDraft::Amount.money(@row[:value])
-    @profit, @profit_currency = ImportDraft::Amount.money(@row[:profit])
-    @rate = ImportDraft::Amount.parse(@row[:rate]&.delete_suffix("%"))
+    read_amounts(decimal)
+    @rate = ImportDraft::Amount.rate(@row[:rate])
   end
 
   def build(reason = nil)
@@ -23,6 +22,12 @@ class ImportDraft::Row
   end
 
   private
+    def read_amounts(decimal)
+      @value, @value_currency, value_unclear = ImportDraft::Amount.money(@row[:value], decimal)
+      @profit, @profit_currency, profit_unclear = ImportDraft::Amount.money(@row[:profit], decimal)
+      @ambiguous = value_unclear || profit_unclear
+    end
+
     def action = @existing ? "update" : "new"
 
     def attributes
@@ -38,6 +43,7 @@ class ImportDraft::Row
 
     def review_reason(holding)
       return "currency_differs" if @currency != @account.currency || conflicting_labels?
+      return "ambiguous_amount" if @ambiguous
       return "no_value" unless @value
       number_error || validation_error(holding)
     end

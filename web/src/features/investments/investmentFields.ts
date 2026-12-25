@@ -2,32 +2,50 @@ import { z } from 'zod'
 import { classes, type Holding } from '@/features/investments/investments'
 import { amountField } from '@/components/ui/amountField'
 import type { Currency } from '@/features/signup/currencies'
-import { amountMessages } from '@/lib/money'
+import { amountMessages, parseAmount } from '@/lib/money'
 
-export const balanceField = (currency: Currency) => {
-  const messages = amountMessages(currency)
-  const amount = amountField({
-    ...messages,
-    minus: 'Enter zero or more.',
-    notPositive: 'Enter a value.',
+export const balanceField = (currency: Currency) =>
+  z.string().transform((typed, context) => {
+    if (/^0+([,.]00?)?$/.test(typed.trim())) return 0
+    const parsed = parseAmount(typed)
+    if ('minor' in parsed) return parsed.minor
+    const messages = {
+      ...amountMessages(currency),
+      minus: 'Enter zero or more.',
+      notPositive: 'Enter a value.',
+    }
+    context.addIssue({ code: 'custom', message: messages[parsed.problem] })
+    return z.NEVER
   })
-  // The form shows the first branch’s message when neither matches.
-  return z.union([
-    amount,
-    z
-      .string()
-      .trim()
-      .regex(/^0+([,.]00?)?$/)
-      .transform(() => 0),
-  ])
-}
 
-export const rateField = balanceField('PLN').pipe(
-  z.number().max(10000, 'Enter a rate up to 100 %.'),
-)
+export const capitalField = (currency: Currency) =>
+  z
+    .string()
+    .trim()
+    .transform((typed) => typed || null)
+    .pipe(
+      amountField({
+        ...amountMessages(currency),
+        minus: 'Enter an amount above 0.',
+      }).nullable(),
+    )
+
+export const rateField = z
+  .string()
+  .trim()
+  .transform((typed, context) => {
+    if (!typed) return null
+    if (/^0+([,.]00?)?$/.test(typed)) return 0
+    const parsed = parseAmount(typed)
+    if ('minor' in parsed && parsed.minor <= 10000) return parsed.minor
+    context.addIssue({
+      code: 'custom',
+      message: 'Enter a rate from 0 to 100 with up to 2 decimals.',
+    })
+    return z.NEVER
+  })
 
 export const assets = Object.keys(classes) as Holding['asset_class'][]
-const blank = z.literal('').transform(() => null)
 export const holdingSchema = (currency: Currency, today: string) =>
   z
     .object({
@@ -43,15 +61,17 @@ export const holdingSchema = (currency: Currency, today: string) =>
         .max(32, 'Keep it to 32 characters.')
         .transform((value) => value || null),
       value: balanceField(currency),
-      annual_rate_bps: rateField.or(blank),
-      paid_in: amountField({
-        ...amountMessages(currency),
-        minus: 'Enter an amount above 0.',
-      }).or(blank),
-      paid_in_since: z.iso
-        .date({ error: 'Enter a date.' })
-        .refine((day) => day <= today, 'Choose today or earlier.')
-        .or(blank),
+      annual_rate_bps: rateField,
+      paid_in: capitalField(currency),
+      paid_in_since: z
+        .string()
+        .transform((value) => value || null)
+        .pipe(
+          z.iso
+            .date('Choose a valid date.')
+            .refine((day) => day <= today, 'Choose today or earlier.')
+            .nullable(),
+        ),
       paid_in_regularly: z.boolean(),
     })
     .superRefine(({ paid_in, paid_in_since }, ctx) => {

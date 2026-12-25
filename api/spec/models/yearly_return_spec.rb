@@ -73,4 +73,16 @@ RSpec.describe YearlyReturn do
   it "has no figure for an empty portfolio" do
     expect(described_class.total([])).to have_attributes(rate: nil, coverage: 0)
   end
+
+  it "stops annualizing on the valuation date even a year later" do
+    holding = investment
+    holding.valued_on = Date.current - 365
+    expect(described_class.total([ holding ]).rate).to eq(0.21)
+  end
+
+  it "stays too early until there is a later valuation" do
+    holding = investment
+    holding.valued_on = holding.paid_in_since + 182
+    expect(described_class.for(holding).reason).to eq("too early")
+  end
 end

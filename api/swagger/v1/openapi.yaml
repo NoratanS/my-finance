@@ -3223,8 +3223,8 @@ components:
         reason:
           type: string
           nullable: true
-          description: A holding field or no_value, profit, currency_differs, ambiguous_match
-            or duplicate_row.
+          description: A holding field or no_value, profit, ambiguous_amount, currency_differs,
+            ambiguous_match or duplicate_row.
         id:
           type: integer
         seen_value:
@@ -3417,8 +3417,8 @@ components:
           type: integer
           minimum: 0
           maximum: 99999999999
-          description: PLN minor units paid into IKE or IKZE for the given year, defaulting
-            to this year.
+          description: PLN minor units paid into IKE or IKZE for the current year.
+            Send contributions_year to reject stale forms.
           nullable: true
         contributions_year:
           type: integer
@@ -3428,6 +3428,11 @@ components:
           nullable: true
         id:
           type: integer
+        shared_contributions:
+          type: integer
+          nullable: true
+          description: This year's PLN minor units across all accounts of this kind
+            when more than one.
         limit:
           type: integer
           nullable: true
@@ -3475,6 +3480,7 @@ components:
       - contributions_year
       - self_employed
       - id
+      - shared_contributions
       - limit
       - remaining
       - native_value
@@ -3504,8 +3510,8 @@ components:
           type: integer
           minimum: 0
           maximum: 99999999999
-          description: PLN minor units paid into IKE or IKZE for the given year, defaulting
-            to this year.
+          description: PLN minor units paid into IKE or IKZE for the current year.
+            Send contributions_year to reject stale forms.
           nullable: true
         contributions_year:
           type: integer
@@ -3858,8 +3864,8 @@ components:
           type: integer
           minimum: 0
           maximum: 99999999999
-          description: PLN minor units paid into IKE or IKZE for the given year, defaulting
-            to this year.
+          description: PLN minor units paid into IKE or IKZE for the current year.
+            Send contributions_year to reject stale forms.
         contributions_year:
           type: integer
           minimum: 1
@@ -3895,8 +3901,8 @@ components:
           type: integer
           minimum: 0
           maximum: 99999999999
-          description: PLN minor units paid into IKE or IKZE for the given year, defaulting
-            to this year.
+          description: PLN minor units paid into IKE or IKZE for the current year.
+            Send contributions_year to reject stale forms.
         contributions_year:
           type: integer
           minimum: 1
@@ -3927,8 +3933,8 @@ components:
           type: integer
           minimum: 0
           maximum: 99999999999
-          description: PLN minor units paid into IKE or IKZE for the given year, defaulting
-            to this year.
+          description: PLN minor units paid into IKE or IKZE for the current year.
+            Send contributions_year to reject stale forms.
           nullable: true
         contributions_year:
           type: integer
@@ -3938,6 +3944,11 @@ components:
           nullable: true
         id:
           type: integer
+        shared_contributions:
+          type: integer
+          nullable: true
+          description: This year's PLN minor units across all accounts of this kind
+            when more than one.
         limit:
           type: integer
           nullable: true
@@ -3957,6 +3968,7 @@ components:
       - contributions_year
       - self_employed
       - id
+      - shared_contributions
       - limit
       - remaining
       - holdings

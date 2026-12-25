@@ -206,4 +206,28 @@ RSpec.describe "Investment accounts", type: :request do
     get "/api/investment_accounts/#{account.id}"
     expect(response.parsed_body).to include("limit" => nil, "remaining" => nil)
   end
+
+  it "uses the higher IKZE limit and excludes IKE on the account page" do
+    user = sign_in
+    account = create(:investment_account, user:, kind: "ikze", contributions: 100)
+    create(:investment_account, user:, kind: "ikze", contributions: 200, self_employed: true)
+    create(:investment_account, user:, kind: "ike", contributions: 500)
+    get "/api/investment_accounts/#{account.id}"
+    expect(response.parsed_body).to include("limit" => 1_695_600, "remaining" => 1_695_300, "shared_contributions" => 300,
+      "self_employed" => false, "contributions" => 100)
+  end
+
+  it "refuses last year's form without overwriting January's payments" do
+    travel_to Time.utc(2026, 12, 31, 23, 30)
+    account = create(:investment_account, user: sign_in, kind: "ike", contributions_year: 2027, contributions: 250)
+    patch "/api/investment_accounts/#{account.id}", params: { contributions: 120_000, contributions_year: 2026 }, as: :json
+    expect([ response.status, response.parsed_body["errors"], account.reload.contributions ]).to match([ 422, include("contributions"), 250 ])
+  end
+
+  it "also refuses a stale payment when opening an account" do
+    sign_in
+    post "/api/investment_accounts", params: { name: "Fund", kind: "ike", currency: "PLN", contributions: 200,
+      contributions_year: 2025 }, as: :json
+    expect([ response.status, InvestmentAccount.count ]).to eq([ 422, 0 ])
+  end
 end

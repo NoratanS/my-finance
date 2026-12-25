@@ -111,4 +111,51 @@ RSpec.describe ImportDraft do
     result = draft(account, row(name: injection))
     expect([ result.rows.first[:name], result.warnings, account.holdings.reload.ids ]).to eq([ injection, [ "Check figures" ], [ holding.id ] ])
   end
+
+  it "leaves single separators with three digits for review, including losses" do
+    rows = draft(create(:investment_account), row(value: "0,125"), row(name: "Other", profit: "-1.234")).rows
+    expect(rows.pluck(:status, :reason, :value, :paid_in)).to eq([
+      [ "needs_review", "ambiguous_amount", nil, nil ], [ "needs_review", "ambiguous_amount", 10_000, nil ]
+    ])
+  end
+
+  it "never groups a leading zero or infers money punctuation from a rate" do
+    rows = draft(create(:investment_account), row(value: "0,125", profit: "0.01"),
+      row(name: "Other", value: "01,234"), row(name: "Small", value: "1.234", rate: "5,25%")).rows
+    expect(rows).to all(include(status: "needs_review", reason: "ambiguous_amount", value: nil))
+  end
+
+  it "uses a clear amount on the same row even in a mixed file, otherwise requires agreement" do
+    rows = draft(create(:investment_account), row(value: "1,234 PLN", profit: "10.50"),
+      row(name: "Bond", value: "100,00", profit: "−1.234"), row(name: "Other", value: "1,234")).rows
+    expect(rows.pluck(:status, :paid_in)).to eq([ [ "new", 122_350 ], [ "new", 133_400 ], [ "needs_review", nil ] ])
+  end
+
+  it "accepts thousands only when consistent with the file's decimal mark" do
+    rows = draft(create(:investment_account), row(value: "1.234,56"), row(name: "Other", value: "2.345"),
+      row(name: "Small", value: "1,234")).rows
+    expect(rows.pluck(:value, :reason)).to eq([ [ 123_456, nil ], [ 234_500, nil ], [ nil, "ambiguous_amount" ] ])
+  end
+
+  it "reads exact basis points separately and checks Swiss thousands groups" do
+    rows = draft(create(:investment_account), row(value: "1’234.50", rate: "0.050%"),
+      row(name: "Other", value: "1'234.50", rate: "0,050%"), row(name: "Bad", value: "1'23.50"),
+      row(name: "Tiny", rate: "0.005%")).rows
+    expect(rows.pluck(:value, :annual_rate_bps, :reason)).to eq([
+      [ 123_450, 5, nil ], [ 123_450, 5, nil ], [ nil, nil, "no_value" ], [ 10_000, nil, "annual_rate_bps" ]
+    ])
+  end
+
+  it "flags shared printed symbols before two different holdings can be matched" do
+    account = create(:investment_account)
+    create(:holding, investment_account: account, isin: "IE00B4L5Y983", symbol: "IWDA")
+    create(:holding, investment_account: account, symbol: "ABC")
+    rows = draft(account, row(isin: "IE00B4L5Y983", symbol: "ABC"), row(symbol: " abc ")).rows
+    expect(rows).to all(include(status: "needs_review", reason: "duplicate_row"))
+  end
+
+  it "flags a repeated printed ISIN even with different symbols" do
+    rows = draft(create(:investment_account), row(isin: "IE00B4L5Y983", symbol: "ONE"), row(isin: "ie00b4l5y983", symbol: "TWO")).rows
+    expect(rows).to all(include(status: "needs_review", reason: "duplicate_row"))
+  end
 end

@@ -71,7 +71,11 @@ function reviewReason(row: DraftRow) {
     case 'ambiguous_match':
       return 'Unclear match. Including this adds a new holding.'
     case 'duplicate_row':
-      return 'Possible duplicate. Check which row to include.'
+      return row.id
+        ? 'Possible duplicate. Check which row to include.'
+        : 'Listed twice in the file. Including this adds a new holding.'
+    case 'ambiguous_amount':
+      return 'Couldn’t tell decimals from thousands. Check the value and what you paid in.'
     case 'profit':
       return 'Couldn’t read the profit. Check what you paid in.'
     case 'annual_rate_bps':

@@ -6,6 +6,10 @@ Date: 2026-12-25 · Status: Experiment, awaiting owner
 
 **Decision.** Rails sends one inline file to the OpenAI Responses API with storage off, a strict schema and no tools. The provider receives no existing portfolio or original filename. Ruby parses printed numbers, matches holdings inside the selected account and validates an unsaved draft. The user confirms changes separately with the previous values they reviewed.
 
+Read decimal conventions from unambiguous amounts on the same row first, then from the file if consistent. A single dot or comma before three digits needs review (`ambiguous_amount`) without that evidence. Never group a leading zero as thousands or round away fractional minor units. Accept validated straight and curly apostrophe groups. Rates use decimal percent with exact basis points, independently of money punctuation.
+
+Flag every repeated printed ISIN or symbol before matching. Also check for different rows that lead to the same holding.
+
 A short user lock reserves one attempt and one active slot in Postgres before the provider call. Failed calls count toward the daily limit. The slot expires after a minute if the process dies. Account deletion cascades to the counter.
 
 **Consequences.** The web server may buffer a request in a temporary file. The application must never store or log the upload. `ImportFile` enforces the 3 MB limit. Keep production logging at info because Rails can include malformed JSON bodies at debug. The provider may retain data for abuse monitoring.

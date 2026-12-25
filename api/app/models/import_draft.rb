@@ -24,7 +24,16 @@ class ImportDraft
   private
     def build_rows(rows)
       @warnings << "Used the account currency (#{@account.currency}) where none was shown." if rows.any? { it["currency"].blank? }
-      rows.map { build_row(it.symbolize_keys) }
+      rows = rows.map(&:symbolize_keys)
+      duplicates = repeated_identifiers(rows)
+      rows.zip(Amount.decimals(rows)).map { |row, decimal| build_row(row, duplicates.include?(row), decimal) }
+    end
+
+    def repeated_identifiers(rows)
+      %i[isin symbol].flat_map do |key|
+        groups = rows.group_by { normalize(it[key]) }.except(nil)
+        groups.values.select(&:many?).flatten
+      end.to_set
     end
 
     def missing(holdings)
@@ -42,13 +51,15 @@ class ImportDraft
       []
     end
 
-    def build_row(row)
+    def build_row(row, duplicate, decimal)
+      return Row.new(@account, row, decimal:).build("duplicate_row") if duplicate
+
       candidates = matches(row)
       if candidates.many? || (candidates.one? && !same_position?(row, candidates.first))
-        return Row.new(@account, row).build("ambiguous_match")
+        return Row.new(@account, row, decimal:).build("ambiguous_match")
       end
 
-      Row.new(@account, row, candidates.first).build
+      Row.new(@account, row, candidates.first, decimal:).build
     end
 
     def flag_duplicates

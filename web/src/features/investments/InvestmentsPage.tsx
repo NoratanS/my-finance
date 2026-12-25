@@ -13,16 +13,13 @@ import { useModal } from '@/components/ui/useModal'
 import { sessionQueries } from '@/features/auth/sessionQueries'
 import { AccountDialog } from '@/features/investments/AccountDialog'
 import {
+  AccountReturn,
   Contributions,
   Converted,
   Updated,
 } from '@/features/investments/AccountFigures'
 import { useInvestmentOverview } from '@/features/investments/investmentQueries'
-import {
-  kinds,
-  returnLabel,
-  type Overview,
-} from '@/features/investments/investments'
+import { kinds, type Overview } from '@/features/investments/investments'
 import { Portfolio, portfolioLayout } from '@/features/investments/Portfolio'
 import { ValuesDialog } from '@/features/investments/ValuesDialog'
 import { formatAmount } from '@/lib/money'
@@ -78,6 +75,15 @@ export function InvestmentsPage() {
         <RetryAlert onRetry={() => void overview.refetch()}>
           Couldn’t load investments.
         </RetryAlert>
+      ) : overview.isRefetchError ? (
+        <>
+          <RetryAlert onRetry={() => void overview.refetch()}>
+            Couldn’t refresh investments. Account figures may be out of date.
+          </RetryAlert>
+          {overview.data.accounts.length > 0 && (
+            <Accounts data={overview.data} onUpdate={open} />
+          )}
+        </>
       ) : !overview.data.accounts.length ? (
         <section className="rounded-3xl bg-surface px-6 py-10 text-center">
           <h2 className={sectionTitleClass}>No accounts yet</h2>
@@ -157,7 +163,7 @@ function Accounts({
               <Converted account={account} currency={data.currency} />
             </div>
             <div className="tabular-nums max-md:col-span-2">
-              <div>Yearly return · {returnLabel(account.yearly_return)}</div>
+              <AccountReturn figure={account.yearly_return} />
               <Updated date={account.oldest_valued_on} />
             </div>
             <div className="max-wide:empty:hidden max-md:col-span-2 md:max-wide:col-span-3 md:max-wide:row-start-2">

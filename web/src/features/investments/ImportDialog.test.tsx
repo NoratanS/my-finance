@@ -427,7 +427,7 @@ test('a duplicate in another currency still requires an amount in the account cu
   )
   const user = await pick()
   await screen.findByText('Review holdings')
-  expect(dialog().getByText(/Possible duplicate/)).toBeVisible()
+  expect(dialog().getByText(/Listed twice/)).toBeVisible()
   expect(dialog().getByText(/150,00 EUR.*PLN/)).toBeVisible()
   await user.click(button('Edit World'))
   expect(dialog().getByLabelText('Value')).toHaveValue('')
@@ -455,5 +455,7 @@ test('out-of-range amounts and rates explain how to correct them', async () => {
   await user.click(button('Save 1 holding'))
   await dialog().findByLabelText('What you paid in')
   expect(dialog().getByText('Enter an amount above 0.')).toBeVisible()
-  expect(dialog().getByText('Enter a rate up to 100 %.')).toBeVisible()
+  expect(
+    dialog().getByText('Enter a rate from 0 to 100 with up to 2 decimals.'),
+  ).toBeVisible()
 })

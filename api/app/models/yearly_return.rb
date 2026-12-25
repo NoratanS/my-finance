@@ -3,22 +3,22 @@ class YearlyReturn
   Figure = Data.define(:rate, :reason)
   Summary = Data.define(:rate, :coverage, :reason)
 
-  def self.for(holding, today: Date.current)
+  def self.for(holding)
     bps = holding.annual_rate_bps
     return Figure.new(bps.fdiv(10_000), nil) if bps
     paid_in = holding.paid_in
     return Figure.new(nil, "needs what you paid in") unless paid_in
     return Figure.new(nil, "needs a start date") unless holding.paid_in_since
 
-    years = invested_years(holding, today)
+    years = invested_years(holding)
     return Figure.new(nil, "too early") if years < 0.5
 
     growth = holding.value.fdiv(paid_in)
     Figure.new(growth**(1 / years) - 1, nil)
   end
 
-  def self.invested_years(holding, today)
-    years = (today - holding.paid_in_since).fdiv(365)
+  def self.invested_years(holding)
+    years = (holding.valued_on - holding.paid_in_since).fdiv(365)
     holding.paid_in_regularly ? years / 2 : years
   end
 
@@ -30,11 +30,10 @@ class YearlyReturn
 
   def initialize
     @capital = @weighted = @covered = @value = 0
-    @today = Date.current
   end
 
   def add(holding, value:, capital:)
-    figure = YearlyReturn.for(holding, today: @today)
+    figure = YearlyReturn.for(holding)
     @value += value
     return @reason ||= figure.reason unless figure.rate
 

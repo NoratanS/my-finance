@@ -14,7 +14,10 @@ import {
   InvestmentDialog,
   type DialogRef,
 } from '@/features/investments/InvestmentDialog'
-import { balanceField } from '@/features/investments/investmentFields'
+import {
+  balanceField,
+  capitalField,
+} from '@/features/investments/investmentFields'
 import { investmentQueries } from '@/features/investments/investmentQueries'
 import type { Account } from '@/features/investments/investments'
 import { useHoldingChanges } from '@/features/investments/useHoldingChanges'
@@ -24,6 +27,9 @@ import { formatAmountInput } from '@/lib/money'
 const valuePath = (i: number) =>
   `changes.${String(i)}.value` as `changes.${number}.value`
 
+const paidInPath = (i: number) =>
+  `changes.${String(i)}.paid_in` as `changes.${number}.paid_in`
+
 export function ValuesDialog({ ref, id }: { ref: DialogRef; id: number }) {
   const today = useOutletContext<string>()
   const query = useQuery(investmentQueries.account(id))
@@ -32,9 +38,13 @@ export function ValuesDialog({ ref, id }: { ref: DialogRef; id: number }) {
   if (!seen && query.data) setSeen(query.data)
   const holdings = seen?.holdings ?? []
   const { save, stale } = useHoldingChanges(id)
+  const currency = seen?.currency ?? 'PLN'
   const schema = z.object({
     changes: z.array(
-      z.object({ value: balanceField(seen?.currency ?? 'PLN') }),
+      z.object({
+        value: balanceField(currency),
+        paid_in: capitalField(currency),
+      }),
     ),
   })
   const form = useForm<
@@ -44,23 +54,30 @@ export function ValuesDialog({ ref, id }: { ref: DialogRef; id: number }) {
   >({
     resolver: zodResolver(schema),
     values: {
-      changes: holdings.map((h) => ({ value: formatAmountInput(h.value) })),
+      changes: holdings.map((h) => ({
+        value: formatAmountInput(h.value),
+        paid_in: h.paid_in === null ? '' : formatAmountInput(h.paid_in),
+      })),
     },
   })
   const {
     formState: { errors, isDirty },
   } = form
-  const paths = holdings.map((_, i) => valuePath(i))
+  const paths = holdings.flatMap((_, i) => [valuePath(i), paidInPath(i)])
   const { onError, banner } = useFormRefusal(form, paths, { error: save.error })
   const submit = useOneAtATime(() =>
     form.handleSubmit(({ changes }) =>
       save.mutateAsync(
         {
-          changes: holdings.map(({ id, value }, i) => ({
+          changes: holdings.map(({ id, value, paid_in }, i) => ({
             id,
             seen_value: value,
             value: changes[i]?.value,
             valued_on: today,
+            ...(changes[i]?.paid_in != null &&
+              changes[i].paid_in !== paid_in && {
+                paid_in: changes[i].paid_in,
+              }),
           })),
         },
         { onError, onSuccess: () => ref.current?.close() },
@@ -100,13 +117,31 @@ export function ValuesDialog({ ref, id }: { ref: DialogRef; id: number }) {
           </p>
           {banner}
           {holdings.map((h, i) => (
-            <Field
+            <div
               key={h.id}
-              label={h.symbol ? h.name + ' · ' + h.symbol : h.name}
-              currency={seen.currency}
-              registration={registerAmount(form, valuePath(i))}
-              error={errors.changes?.[i]?.value?.message}
-            />
+              role="group"
+              aria-label={h.name + ' values'}
+              className={
+                h.paid_in === null
+                  ? undefined
+                  : 'grid gap-3 md:grid-cols-2 md:items-end'
+              }
+            >
+              <Field
+                label={h.symbol ? h.name + ' · ' + h.symbol : h.name}
+                currency={seen.currency}
+                registration={registerAmount(form, valuePath(i))}
+                error={errors.changes?.[i]?.value?.message}
+              />
+              {h.paid_in !== null && (
+                <Field
+                  label="Paid in so far"
+                  currency={seen.currency}
+                  registration={registerAmount(form, paidInPath(i))}
+                  error={errors.changes?.[i]?.paid_in?.message}
+                />
+              )}
+            </div>
           ))}
           {stale && (
             <div role="alert" className="grid gap-2 text-over">

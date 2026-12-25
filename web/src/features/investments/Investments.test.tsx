@@ -563,3 +563,266 @@ test('opening a lower account starts at the top and the back link returns focus 
     scroll.mockRestore()
   }
 })
+
+test('quick update distinguishes a regular deposit from growth and skips untouched capital', async () => {
+  const funded = {
+    ...cash,
+    annual_rate_bps: null,
+    paid_in: 10000,
+    paid_in_since: '2025-12-05',
+    paid_in_regularly: true,
+  }
+  const account = {
+    ...bank,
+    holdings: [funded, { ...funded, id: 12, name: 'Reserve' }],
+  }
+  let saved: RequestBody<'createHoldingChanges'> | undefined
+  server.use(
+    detail(account),
+    http.post(
+      '/api/investment_accounts/1/holding_changes',
+      async ({ request }) => {
+        saved = (await request.json()) as typeof saved
+        return HttpResponse.json(account, { status: 201 })
+      },
+    ),
+  )
+  const { user } = renderApp('/investments/1')
+  await user.click(await screen.findByRole('button', { name: 'Update values' }))
+  const value = dialog().getByLabelText('Balance')
+  const capital = within(
+    dialog().getByRole('group', { name: 'Balance values' }),
+  ).getByLabelText('Paid in so far')
+  expect(capital).toHaveValue('100,00')
+  await user.clear(value)
+  await user.type(value, '200')
+  await user.clear(capital)
+  await user.type(capital, '200{Enter}')
+  await waitFor(() => {
+    expect(saved?.changes).toEqual([
+      {
+        id: 11,
+        value: 20000,
+        seen_value: 10000,
+        paid_in: 20000,
+        valued_on: '2026-12-05',
+      },
+      { id: 12, value: 10000, seen_value: 10000, valued_on: '2026-12-05' },
+    ])
+  })
+})
+
+const failedOverview = http.get(
+  '/api/investments',
+  () => new HttpResponse(null, { status: 503 }),
+)
+test('deleting an account cannot leave the old total and allocation after a failed reload', async () => {
+  server.use(
+    listed(mixed),
+    http.delete('/api/investment_accounts/1', () => {
+      server.use(failedOverview)
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const { user } = renderApp('/investments/1')
+  await user.click(
+    await screen.findByRole('button', { name: 'Delete account' }),
+  )
+  await user.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', {
+      name: 'Delete',
+    }),
+  )
+  await screen.findByRole('heading', { name: 'Investments & savings' })
+  await screen.findByRole('alert')
+  expect(screen.queryByText('500,00 PLN')).toBeNull()
+  expect(screen.queryByText('Cash')).toBeNull()
+  server.use(
+    listed({
+      ...mixed,
+      total: 40000,
+      accounts: mixed.accounts.slice(1),
+      by_asset_class: [],
+    }),
+  )
+  await user.click(button('Try again'))
+  await screen.findByText('400,00 PLN', { selector: 'p' })
+  expect(screen.queryByText(bank.name)).toBeNull()
+})
+
+test('a holding update with a failed reload offers retry in place of the old account return', async () => {
+  server.use(
+    http.post('/api/investment_accounts/1/holding_changes', () => {
+      server.use(failedOverview)
+      return HttpResponse.json(bank, { status: 201 })
+    }),
+  )
+  const { user } = renderApp('/investments/1')
+  await user.click(await screen.findByRole('button', { name: 'Update values' }))
+  await user.click(button('Save values'))
+  await screen.findByText('Couldn’t load the summary.')
+  expect(
+    screen.queryByText('Yearly return · 5,3 %', { selector: 'div' }),
+  ).toBeNull()
+  server.use(listed(savings))
+  await user.click(button('Try again'))
+  await screen.findByText('Yearly return · 5,3 %', { selector: 'div' })
+})
+
+test('both views label shared progress and explain partial account coverage', async () => {
+  const shared = { ...pension, shared_contributions: 3000000, remaining: 0 }
+  const listedPension = mixed.accounts.slice(1).map((a) => ({
+    ...a,
+    ...shared,
+    yearly_return: { rate: 0.08, reason: null, coverage: 0.0001 },
+  }))
+  server.use(listed({ ...mixed, accounts: listedPension }), detail(shared))
+  const { user } = renderApp('/investments')
+  await screen.findByText('Future')
+  expect(screen.getByText(/across all IKE accounts/i)).toBeVisible()
+  expect(screen.getByText(/30 000,00 PLN of 28 260,00 PLN/)).toBeVisible()
+  expect(screen.getByText(/Covers .* of this account/)).toBeVisible()
+  await user.click(screen.getByRole('link', { name: 'Future' }))
+  await screen.findByRole('heading', { name: 'Future' })
+  expect(screen.getByText(/across all IKE accounts/i)).toBeVisible()
+  expect(screen.getByText(/Covers .* of this account/)).toBeVisible()
+})
+
+test('an account return distinguishes tiny coverage from zero', async () => {
+  server.use(
+    listed({
+      ...savings,
+      accounts: savings.accounts.map((a) => ({
+        ...a,
+        yearly_return: { ...cash.yearly_return, coverage: 0.0001 },
+      })),
+    }),
+  )
+  renderApp('/investments/1')
+  await screen.findByRole('heading', { name: bank.name })
+  expect(screen.getByText(/Covers <0,1 % of this account/)).toBeVisible()
+})
+
+test.each([true, false])(
+  'an open edit keeps the reviewed year over midnight, payment changed = %s',
+  async (changePayment) => {
+    let patch: RequestBody<'updateInvestmentAccount'> | undefined
+    server.use(
+      detail(pension),
+      http.patch('/api/investment_accounts/2', async ({ request }) => {
+        patch = (await request.json()) as typeof patch
+        return HttpResponse.json(pension)
+      }),
+    )
+    const { user } = renderApp('/investments/2')
+    await user.click(
+      await screen.findByRole('button', { name: 'Edit account' }),
+    )
+    const payment = dialog().getByLabelText('Paid in during 2026')
+    expect(payment).toHaveValue('1 200,00')
+    if (changePayment) {
+      await user.clear(payment)
+      await user.type(payment, '1500')
+    } else await user.type(dialog().getByLabelText('Account name'), ' fund')
+    server.use(
+      detail({ ...pension, contributions: 0, contributions_year: 2027 }),
+    )
+    vi.setSystemTime(new Date('2026-12-31T23:30:00Z'))
+    act(() => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    await screen.findByText('Paid in during 2027', { selector: 'span' })
+    expect(dialog().getByLabelText('Paid in during 2026')).toBe(payment)
+    await user.click(button('Save'))
+    await waitFor(() => {
+      expect(patch).toEqual(
+        changePayment
+          ? { contributions: 150000, contributions_year: 2026 }
+          : { name: 'Future fund' },
+      )
+    })
+  },
+)
+
+test('a savings rate can be unknown and invalid numbers have readable messages', async () => {
+  let body: RequestBody<'createInvestmentAccount'> | undefined
+  server.use(
+    http.post('/api/investment_accounts', async ({ request }) => {
+      body = (await request.json()) as typeof body
+      return HttpResponse.json(bank, { status: 201 })
+    }),
+  )
+  const { user } = renderApp('/investments')
+  await screen.findByText(bank.name)
+  await user.click(button('Add account'))
+  await user.type(dialog().getByLabelText('Account name'), 'Cash')
+  const value = dialog().getByLabelText('Balance')
+  const rate = dialog().getByLabelText(/Interest rate/)
+  await user.type(value, '-1')
+  await user.type(rate, 'oops{Enter}')
+  expect(await dialog().findByText('Enter zero or more.')).toBeVisible()
+  expect(dialog().getByText(/Enter a rate/)).toBeVisible()
+  await user.clear(rate)
+  await user.clear(value)
+  await user.type(value, '10{Enter}')
+  await waitFor(() => {
+    expect(body?.holding).toMatchObject({ value: 1000, annual_rate_bps: null })
+  })
+})
+
+test('an empty interest rate saves as unknown', async () => {
+  let body: RequestBody<'createInvestmentAccount'> | undefined
+  server.use(
+    http.post('/api/investment_accounts', async ({ request }) => {
+      body = (await request.json()) as typeof body
+      return HttpResponse.json(bank, { status: 201 })
+    }),
+  )
+  const { user } = renderApp('/investments')
+  await screen.findByText(bank.name)
+  await user.click(button('Add account'))
+  await user.type(dialog().getByLabelText('Account name'), 'Cash')
+  await user.type(dialog().getByLabelText('Balance'), '100{Enter}')
+  await waitFor(() => {
+    expect(body?.holding?.annual_rate_bps).toBeNull()
+  })
+})
+
+test('invalid holding values, capital and rates give field guidance', async () => {
+  const { user } = renderApp('/investments/1')
+  await user.click(await screen.findByRole('button', { name: 'Add holding' }))
+  await user.type(dialog().getByLabelText('Holding name'), 'Fund')
+  await user.type(dialog().getByLabelText('Value'), '3.456')
+  await user.click(dialog().getByText('Work out my return'))
+  await user.type(dialog().getByLabelText('What you paid in'), '-1')
+  await user.type(dialog().getByLabelText(/Interest rate/), '101{Enter}')
+  expect(await dialog().findByText('Use at most 2 decimals.')).toBeVisible()
+  expect(dialog().getByText('Enter an amount above 0.')).toBeVisible()
+  expect(dialog().getByText(/Enter a rate/)).toBeVisible()
+})
+
+test('quick update explains invalid value and paid-in amounts', async () => {
+  server.use(detail({ ...bank, holdings: [{ ...cash, paid_in: 10000 }] }))
+  const { user } = renderApp('/investments/1')
+  await user.click(await screen.findByRole('button', { name: 'Update values' }))
+  const value = dialog().getByLabelText('Balance')
+  const paid = dialog().getByLabelText(/Paid in so far/)
+  await user.clear(value)
+  await user.type(value, 'bad')
+  await user.clear(paid)
+  await user.type(paid, '0{Enter}')
+  expect(await dialog().findByText('Enter an amount like 84,20.')).toBeVisible()
+  expect(dialog().getByText('Enter an amount above 0.')).toBeVisible()
+})
+
+test('pension contributions explain the limit in PLN', async () => {
+  server.use(detail(pension))
+  const { user } = renderApp('/investments/2')
+  await user.click(await screen.findByRole('button', { name: 'Edit account' }))
+  const paid = dialog().getByLabelText(/Paid in during/)
+  await user.clear(paid)
+  await user.type(paid, '1000000000{Enter}')
+  expect(
+    await dialog().findByText('Amounts go up to 999 999 999,99 PLN.'),
+  ).toBeVisible()
+})

@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
+import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useOutletContext } from 'react-router'
 import { z } from 'zod'
@@ -45,9 +46,35 @@ const schema = (currency: Currency) =>
     annual_rate_bps: rateField.optional(),
   })
 
+function changedFields(
+  account: Account,
+  input: RequestBody<'createInvestmentAccount'>,
+) {
+  const {
+    name,
+    kind,
+    currency,
+    contributions,
+    contributions_year,
+    self_employed,
+  } = input
+  return {
+    ...(name !== account.name && { name }),
+    ...(kind !== account.kind && { kind }),
+    ...(currency !== account.currency && { currency }),
+    ...(self_employed !== undefined &&
+      self_employed !== account.self_employed && { self_employed }),
+    ...(contributions !== undefined &&
+      (kind !== account.kind || contributions !== account.contributions) && {
+        contributions,
+        contributions_year,
+      }),
+  }
+}
+
 export function AccountDialog({
   ref,
-  account,
+  account: current,
   currency,
   onSaved,
 }: {
@@ -57,17 +84,23 @@ export function AccountDialog({
   onSaved?: (account: Account) => void
 }) {
   const today = useOutletContext<string>()
+  const [account] = useState(current)
+  const [year] = useState(
+    account?.contributions_year ?? Number(today.slice(0, 4)),
+  )
   const refresh = useRefresh('investmentAccount')
   const save = useMutation({
-    mutationFn: (body: RequestBody<'createInvestmentAccount'>) =>
-      call(
-        account
-          ? api.PATCH('/api/investment_accounts/{id}', {
-              params: { path: { id: account.id } },
-              body,
-            })
-          : api.POST('/api/investment_accounts', { body }),
-      ),
+    mutationFn: async (body: RequestBody<'createInvestmentAccount'>) => {
+      if (!account) return call(api.POST('/api/investment_accounts', { body }))
+      const changes = changedFields(account, body)
+      if (!Object.keys(changes).length) return account
+      return call(
+        api.PATCH('/api/investment_accounts/{id}', {
+          params: { path: { id: account.id } },
+          body: changes,
+        }),
+      )
+    },
     onSuccess: refresh,
   })
   const form = useForm({
@@ -100,6 +133,9 @@ export function AccountDialog({
       save.mutateAsync(
         {
           ...fields,
+          ...(fields.contributions !== undefined && {
+            contributions_year: year,
+          }),
           ...(value !== undefined && {
             holding: {
               name: 'Balance',
@@ -188,7 +224,7 @@ export function AccountDialog({
       {(kind === 'ike' || kind === 'ikze') && (
         <>
           <Field
-            label={'Paid in during ' + today.slice(0, 4)}
+            label={'Paid in during ' + String(year)}
             currency="PLN"
             registration={register('contributions')}
             error={errors.contributions?.message}

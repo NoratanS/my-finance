@@ -15,6 +15,7 @@ import { sectionTitleClass } from '@/components/ui/textStyles'
 import { useModal } from '@/components/ui/useModal'
 import { AccountDialog } from '@/features/investments/AccountDialog'
 import {
+  AccountReturn,
   Contributions,
   Converted,
   RateDates,
@@ -69,6 +70,11 @@ export function InvestmentAccountPage() {
           {detail.data?.name ?? 'Investment account'}
         </h1>
       </header>
+      {detail.isRefetchError && (
+        <RetryAlert onRetry={() => void detail.refetch()}>
+          Couldn’t refresh this account. Its figures may be out of date.
+        </RetryAlert>
+      )}
       {detail.isPending || overview.isPending ? (
         <div aria-busy="true" className="h-64 rounded-3xl bg-surface">
           <span className="sr-only">Loading account</span>
@@ -81,9 +87,9 @@ export function InvestmentAccountPage() {
         <AccountDetail
           key={id}
           account={detail.data}
-          overview={overview.data}
+          overview={overview.isError ? undefined : overview.data}
           retry={() => void overview.refetch()}
-          failed={overview.isLoadingError}
+          failed={overview.isError}
         />
       )}
     </>
@@ -170,7 +176,7 @@ function AccountDetail({
                   </div>
                 )}
                 <div className="mt-2 text-sm tabular-nums">
-                  Yearly return · {returnLabel(summary.yearly_return)}
+                  <AccountReturn figure={summary.yearly_return} />
                 </div>
               </>
             )}

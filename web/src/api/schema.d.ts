@@ -774,7 +774,7 @@ export interface components {
             annual_rate_bps: number | null;
             /** @enum {string} */
             status: "new" | "update" | "needs_review";
-            /** @description A holding field or no_value, profit, currency_differs, ambiguous_match or duplicate_row. */
+            /** @description A holding field or no_value, profit, ambiguous_amount, currency_differs, ambiguous_match or duplicate_row. */
             reason: string | null;
             id?: number;
             seen_value?: number;
@@ -830,11 +830,13 @@ export interface components {
             /** @enum {string} */
             kind: "savings" | "oki" | "ike" | "ikze" | "broker";
             currency: components["schemas"]["Currency"];
-            /** @description PLN minor units paid into IKE or IKZE for the given year, defaulting to this year. */
+            /** @description PLN minor units paid into IKE or IKZE for the current year. Send contributions_year to reject stale forms. */
             contributions: number | null;
             contributions_year: number | null;
             self_employed: boolean | null;
             id: number;
+            /** @description This year's PLN minor units across all accounts of this kind when more than one. */
+            shared_contributions: number | null;
             /** @description Annual limit in PLN minor units, when published. */
             limit: number | null;
             remaining: number | null;
@@ -857,7 +859,7 @@ export interface components {
             /** @enum {string} */
             kind: "savings" | "oki" | "ike" | "ikze" | "broker";
             currency: components["schemas"]["Currency"];
-            /** @description PLN minor units paid into IKE or IKZE for the given year, defaulting to this year. */
+            /** @description PLN minor units paid into IKE or IKZE for the current year. Send contributions_year to reject stale forms. */
             contributions: number | null;
             contributions_year: number | null;
             self_employed: boolean | null;
@@ -957,7 +959,7 @@ export interface components {
             /** @enum {string} */
             kind: "savings" | "oki" | "ike" | "ikze" | "broker";
             currency: components["schemas"]["Currency"];
-            /** @description PLN minor units paid into IKE or IKZE for the given year, defaulting to this year. */
+            /** @description PLN minor units paid into IKE or IKZE for the current year. Send contributions_year to reject stale forms. */
             contributions?: number;
             contributions_year?: number;
             /** @description IKZE only. */
@@ -969,7 +971,7 @@ export interface components {
             /** @enum {string} */
             kind?: "savings" | "oki" | "ike" | "ikze" | "broker";
             currency?: components["schemas"]["Currency"];
-            /** @description PLN minor units paid into IKE or IKZE for the given year, defaulting to this year. */
+            /** @description PLN minor units paid into IKE or IKZE for the current year. Send contributions_year to reject stale forms. */
             contributions?: number;
             contributions_year?: number;
             /** @description IKZE only. */
@@ -980,11 +982,13 @@ export interface components {
             /** @enum {string} */
             kind: "savings" | "oki" | "ike" | "ikze" | "broker";
             currency: components["schemas"]["Currency"];
-            /** @description PLN minor units paid into IKE or IKZE for the given year, defaulting to this year. */
+            /** @description PLN minor units paid into IKE or IKZE for the current year. Send contributions_year to reject stale forms. */
             contributions: number | null;
             contributions_year: number | null;
             self_employed: boolean | null;
             id: number;
+            /** @description This year's PLN minor units across all accounts of this kind when more than one. */
+            shared_contributions: number | null;
             /** @description Annual limit in PLN minor units, when published. */
             limit: number | null;
             remaining: number | null;

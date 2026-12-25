@@ -152,4 +152,44 @@ RSpec.describe ExchangeRate do
     serve([ broken ])
     expect(described_class.for_conversion([ "EUR" ], "PLN")).to be_empty
   end
+
+  it "uses Monday's table on Tuesday afternoon but tries again on the first visit an hour later", :aggregate_failures do
+    travel_to Time.utc(2026, 6, 16, 11)
+    serve([ table.merge(effectiveDate: "2026-06-15") ])
+    rate = described_class.for_conversion([ "EUR" ], "PLN").fetch("EUR")
+    expect(rate).to have_attributes(pln_per_unit: 4.5, stale?: true)
+    travel 59.minutes
+    described_class.for_conversion([ "USD" ], "PLN")
+    expect(Net::HTTP).to have_received(:start).once
+    travel 1.minute
+    serve([ table.merge(effectiveDate: "2026-06-16") ])
+    expect(described_class.for_conversion([ "EUR" ], "PLN").fetch("EUR")).to have_attributes(effective_on: Date.current, stale?: false)
+  end
+
+  it "does not retry a Friday publication hourly over the weekend" do
+    travel_to Time.utc(2026, 6, 13, 11)
+    serve
+    described_class.for_conversion([ "EUR" ], "PLN")
+    travel 2.hours
+    described_class.for_conversion([ "EUR" ], "PLN")
+    expect(Net::HTTP).to have_received(:start).once
+  end
+
+  it "waits over Saturday morning when Friday was a holiday" do
+    travel_to Time.utc(2026, 6, 13, 6)
+    serve([ table.merge(effectiveDate: "2026-06-11") ])
+    described_class.for_conversion([ "EUR" ], "PLN")
+    travel 2.hours
+    described_class.for_conversion([ "EUR" ], "PLN")
+    expect(Net::HTTP).to have_received(:start).once
+  end
+
+  it "expects Friday's table on a Monday morning" do
+    travel_to Time.utc(2026, 6, 15, 6)
+    serve([ table.merge(effectiveDate: "2026-06-11") ])
+    described_class.for_conversion([ "EUR" ], "PLN")
+    travel 1.hour
+    serve
+    expect(described_class.for_conversion([ "EUR" ], "PLN").fetch("EUR").effective_on).to eq(Date.new(2026, 6, 12))
+  end
 end

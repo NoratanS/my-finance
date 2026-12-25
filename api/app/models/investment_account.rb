@@ -21,12 +21,28 @@ class InvestmentAccount < ApplicationRecord
   validates :self_employed, inclusion: { in: [ nil ] }, unless: -> { kind == "ikze" }
   validate :account_limit, on: :create
 
+  # Keep individual payments editable alongside the owner's totals in one overview read.
+  scope :with_progress, -> {
+    select("*", Arel.sql(<<~SQL.squish, year: Date.current.year))
+      BOOL_OR(self_employed) OVER (PARTITION BY user_id, kind) AS higher_limit,
+      CASE WHEN COUNT(*) OVER (PARTITION BY user_id, kind) > 1 THEN
+        SUM(CASE WHEN contributions_year = :year THEN contributions ELSE 0 END)
+          OVER (PARTITION BY user_id, kind)::bigint END AS shared_payments
+    SQL
+  }
+
   def pension? = %w[ike ikze].include?(kind)
 
-  def limit = InvestmentLimits.for(Date.current.year, self_employed ? "self_employed" : kind)
+  def limit
+    InvestmentLimits.for(Date.current.year, progress[:higher_limit] ? "self_employed" : kind) if pension?
+  end
+
+  def shared_contributions
+    progress[:shared_payments] if pension?
+  end
 
   def remaining
-    [ limit - contributed_this_year, 0 ].max if limit
+    [ limit - (shared_contributions || contributed_this_year), 0 ].max if limit
   end
 
   def contributed_this_year
@@ -37,6 +53,7 @@ class InvestmentAccount < ApplicationRecord
 
   def open!(attributes, holding:)
     transaction do
+      check_year!(attributes)
       update!(attributes)
       holdings.create!(holding) if holding
     end
@@ -45,6 +62,7 @@ class InvestmentAccount < ApplicationRecord
 
   def edit!(attributes)
     with_lock do
+      check_year!(attributes)
       if attributes[:kind] && attributes[:kind] != kind
         self.contributions = self.contributions_year = self.self_employed = nil
       end
@@ -55,6 +73,19 @@ class InvestmentAccount < ApplicationRecord
   end
 
   private
+    def progress
+      return self if has_attribute?(:shared_payments)
+
+      @progress ||= user.investment_accounts.where(kind: kind).with_progress.take!
+    end
+
+    def check_year!(attributes)
+      return if attributes.fetch(:contributions_year, Date.current.year) == Date.current.year
+
+      errors.add(:contributions, "The year changed. Reopen the form to enter this year’s payments.")
+      raise ActiveRecord::RecordInvalid, self
+    end
+
     def apply_contribution_year(attributes)
       if attributes.key?(:contributions)
         self.contributions_year = Date.current.year

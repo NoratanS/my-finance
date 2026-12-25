@@ -25,7 +25,7 @@ module InvestmentSchemas
     paid_in_regularly: BOOLEAN, annual_rate_bps: NULL_INTEGER.merge(minimum: 0, maximum: 10_000)
   }.freeze
   CONTRIBUTIONS = INTEGER.merge(minimum: 0, maximum: Transaction::MAX_AMOUNT,
-    description: "PLN minor units paid into IKE or IKZE for the given year, defaulting to this year.").freeze
+    description: "PLN minor units paid into IKE or IKZE for the current year. Send contributions_year to reject stale forms.").freeze
   ACCOUNT = {
     name: { type: :string, minLength: 1, maxLength: 60 }, kind: KIND, currency: ref("Currency"),
     contributions: CONTRIBUTIONS, contributions_year: INTEGER.merge(minimum: 1, maximum: 9999),
@@ -33,6 +33,7 @@ module InvestmentSchemas
   }.freeze
   READ_ACCOUNT = ACCOUNT.merge(
     id: INTEGER, contributions: CONTRIBUTIONS.merge(nullable: true), contributions_year: NULL_INTEGER, self_employed: BOOLEAN.merge(nullable: true),
+    shared_contributions: NULL_INTEGER.merge(description: "This year's PLN minor units across all accounts of this kind when more than one."),
     limit: NULL_INTEGER.merge(description: "Annual limit in PLN minor units, when published."), remaining: NULL_INTEGER
   ).freeze
 
@@ -46,7 +47,7 @@ module InvestmentSchemas
     name: TEXT, symbol: TEXT, isin: TEXT, asset_class: TEXT, currency: { type: :string }, value: NULL_INTEGER, valued_on: DATE,
     paid_in: NULL_INTEGER, paid_in_since: DATE.merge(nullable: true), paid_in_regularly: BOOLEAN, annual_rate_bps: NULL_INTEGER,
     status: { type: :string, enum: %w[new update needs_review] },
-    reason: TEXT.merge(description: "A holding field or no_value, profit, currency_differs, ambiguous_match or duplicate_row.")
+    reason: TEXT.merge(description: "A holding field or no_value, profit, ambiguous_amount, currency_differs, ambiguous_match or duplicate_row.")
   }.freeze
 
   SCHEMAS = {
@@ -75,7 +76,7 @@ module InvestmentSchemas
       native_value: INTEGER, converted_value: NULL_INTEGER, holding_count: INTEGER,
       oldest_valued_on: DATE.merge(nullable: true), yearly_return: SUMMARY
     )),
-    BackupInvestmentAccount: object(READ_ACCOUNT.except(:limit, :remaining)),
+    BackupInvestmentAccount: object(READ_ACCOUNT.except(:limit, :remaining, :shared_contributions)),
     BackupHolding: object(HOLDING.merge(id: INTEGER, investment_account_id: INTEGER)),
     HoldingInput: object(HOLDING, %i[name asset_class value valued_on]),
     HoldingChanges: object(changes: {

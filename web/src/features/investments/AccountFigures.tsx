@@ -1,4 +1,5 @@
 import { useOutletContext } from 'react-router'
+import { kinds, percent, returnLabel } from '@/features/investments/investments'
 import type {
   Account,
   Summary,
@@ -44,12 +45,37 @@ export function Converted({
   )
 }
 
+export function AccountReturn({
+  figure,
+}: {
+  figure: Summary['yearly_return']
+}) {
+  const { rate, coverage } = figure
+  return (
+    <>
+      <div>Yearly return · {returnLabel(figure)}</div>
+      {rate !== null && coverage < 1 && (
+        <div className="text-sm text-text-muted">
+          Covers{' '}
+          {coverage > 0 && coverage < 0.001 ? '<0,1 %' : percent(coverage)} of
+          this account
+        </div>
+      )}
+    </>
+  )
+}
+
 export function Contributions({ account }: { account: Account | Summary }) {
-  const { contributions, limit, contributions_year: year } = account
+  const { shared_contributions, limit, contributions_year: year } = account
+  const contributions = shared_contributions ?? account.contributions
   if (contributions === null) return null
   return (
     <div className="text-sm text-text-muted">
-      <span>Paid in during {year}</span>
+      <span>
+        Paid in during {year}
+        {shared_contributions != null &&
+          ' across all ' + kinds[account.kind] + ' accounts'}
+      </span>
       <div className="mt-1 font-medium text-text tabular-nums">
         {formatAmount(contributions, 'PLN')}{' '}
         {limit === null

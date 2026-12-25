@@ -25,6 +25,7 @@ export const bank: Detail = {
   currency: 'PLN',
   kind: 'savings',
   contributions: null,
+  shared_contributions: null,
   contributions_year: null,
   self_employed: null,
   limit: null,

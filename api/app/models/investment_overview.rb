@@ -3,8 +3,8 @@ class InvestmentOverview
 
   def initialize(user)
     @currency = user.currency
-    @rates = ExchangeRate.for_conversion(user.holdings.distinct.pluck("investment_accounts.currency"), @currency)
-    @accounts = user.investment_accounts.order(:id).to_a
+    @rates = rates_for(user)
+    @accounts = user.investment_accounts.with_progress.order(:id).to_a
     @positions = InvestmentPositions.new(user, rates).all
     @per_account = @positions.group_by(&:investment_account_id)
     @converted = @positions.reject { it.converted.nil? }
@@ -29,6 +29,10 @@ class InvestmentOverview
   end
 
   private
+    def rates_for(user)
+      ExchangeRate.for_conversion(user.holdings.distinct.pluck("investment_accounts.currency"), @currency)
+    end
+
     def split(field, amount)
       @converted.index_by(&field).sort.map do |key, holding|
         value = holding[amount]

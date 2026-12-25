@@ -40,10 +40,10 @@ RSpec.describe "Investments", type: :request do
         run_test! do |response|
           expect(response.parsed_body).to include(
             "total" => 124_200, "currency" => "PLN", "incomplete" => false,
-            "yearly_return" => { "rate" => 0.0583, "coverage" => 0.5, "reason" => nil },
+            "yearly_return" => { "rate" => 0.0609, "coverage" => 0.5, "reason" => nil },
             "accounts" => [ include("id" => 21, "limit" => 2_826_000, "remaining" => 2_825_950),
               include("id" => 22, "native_value" => 18_550, "converted_value" => 74_200, "holding_count" => 2,
-                "oldest_valued_on" => "2026-03-01", "yearly_return" => include("rate" => 0.1)) ],
+                "oldest_valued_on" => "2026-03-01", "yearly_return" => include("rate" => 0.1154)) ],
             "rates" => [ { "currency" => "EUR", "pln_per_unit" => 4, "effective_on" => "2026-06-02", "stale" => false } ]
           )
         end
@@ -148,5 +148,18 @@ RSpec.describe "Investments", type: :request do
       end
     end
     Holding.insert_all!(rows) # rubocop:disable Rails/SkipsModelValidations -- bulk fixture for the read budget
+  end
+
+  it "counts this year's IKE payments across currencies only for the signed-in user" do
+    user = sign_in
+    create(:investment_account, user:, kind: "ike", contributions: 1_500_000)
+    create(:investment_account, user:, kind: "ike", currency: "EUR", contributions: 1_500_000)
+    create(:investment_account, user:, kind: "ike", contributions: 200, contributions_year: 2025)
+    create(:investment_account, kind: "ike", contributions: 200)
+    get "/api/investments"
+    expect(response.parsed_body["accounts"]).to match([
+      include("contributions" => 1_500_000, "shared_contributions" => 3_000_000, "remaining" => 0),
+      include("contributions" => 1_500_000, "shared_contributions" => 3_000_000, "remaining" => 0),
+      include("contributions" => 0, "shared_contributions" => 3_000_000, "remaining" => 0) ])
   end
 end
