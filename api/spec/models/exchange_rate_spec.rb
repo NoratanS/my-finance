@@ -157,13 +157,20 @@ RSpec.describe ExchangeRate do
     travel_to Time.utc(2026, 6, 16, 11)
     serve([ table.merge(effectiveDate: "2026-06-15") ])
     rate = described_class.for_conversion([ "EUR" ], "PLN").fetch("EUR")
-    expect(rate).to have_attributes(pln_per_unit: 4.5, stale?: true)
+    expect(rate).to have_attributes(pln_per_unit: 4.5, stale?: false)
     travel 59.minutes
     described_class.for_conversion([ "USD" ], "PLN")
     expect(Net::HTTP).to have_received(:start).once
     travel 1.minute
     serve([ table.merge(effectiveDate: "2026-06-16") ])
     expect(described_class.for_conversion([ "EUR" ], "PLN").fetch("EUR")).to have_attributes(effective_on: Date.current, stale?: false)
+  end
+
+  it "calls the last table before Christmas stale only when it is over five days old" do
+    travel_to Time.utc(2026, 12, 25, 11, 30)
+    rate = described_class.new(effective_on: "2026-12-23", fetched_at: Time.current)
+    expect([ rate.stale?(Time.utc(2026, 12, 25, 11, 30)), rate.tap { it.fetched_at = "2026-12-29 11:20" }.stale?(Time.utc(2026, 12, 29, 11, 30)) ])
+      .to eq([ false, true ])
   end
 
   it "does not retry a Friday publication hourly over the weekend" do

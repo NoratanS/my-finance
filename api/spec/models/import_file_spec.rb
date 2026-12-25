@@ -33,6 +33,23 @@ RSpec.describe ImportFile do
     end
   end
 
+  it "counts PDF pages inside compressed object streams", :aggregate_failures do
+    expect(input("me.pdf", compressed_pdf("<</Type/Page/Parent 1 0 R>>" * 10))).to include(type: "input_file")
+    expect { input("me.pdf", compressed_pdf("<</Type /Page>>" * 6, "<</Type/Page>>" * 5)) }.to raise_error(ImportFile::Invalid)
+  end
+
+  it "refuses a PDF whose object streams are broken or expand too far" do
+    broken = "%PDF-1.7\n1 0 obj<</Type/ObjStm>>stream\nnot zlib\nendstream"
+    [ broken, compressed_pdf("0" * 21.megabytes) ].each do |bytes|
+      expect { input("me.pdf", bytes) }.to raise_error(ImportFile::Invalid)
+    end
+  end
+
+  def compressed_pdf(*objects)
+    streams = objects.map { "1 0 obj\n<</Filter/FlateDecode/Type/ObjStm/N 1>>\nstream\r\n".b + Zlib.deflate(it) + "\nendstream\nendobj\n" }
+    "%PDF-1.7\n".b + streams.join
+  end
+
   it "refuses non-base64" do
     expect { described_class.new("me.csv", "!!!") }.to raise_error(ImportFile::Invalid)
   end

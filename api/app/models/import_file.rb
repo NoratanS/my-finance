@@ -35,7 +35,7 @@ class ImportFile
       case @extension
       when "csv" then csv?(data.force_encoding("UTF-8"))
       when "xlsx" then Workbook.new(data).valid?
-      when "pdf" then data.start_with?("%PDF-") && data.exclude?("/Encrypt") && data.scan(%r{/Type\s*/Page\b}).size <= 10
+      when "pdf" then Pdf.new(data).valid?
       else Marcel::MimeType.for(StringIO.new(data)) == @type
       end
     end

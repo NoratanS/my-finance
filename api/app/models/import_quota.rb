@@ -6,6 +6,9 @@ class ImportQuota < ApplicationRecord
     problem :too_many_requests, "Only one import at a time and 20 per day.", type: "import-limit"
   end
 
+  # One day for everyone, in UTC. A user can change their own time zone, which would start a new day.
+  def self.today = Time.now.utc.to_date
+
   # Commit before HTTP. A crashed process leaves at most a minute's wait.
   def self.during(user)
     quota = user.with_lock { find_or_initialize_by(user:).claim! }
@@ -16,10 +19,11 @@ class ImportQuota < ApplicationRecord
   end
 
   def claim!
-    used = day == Date.current ? attempts : 0
+    today = ImportQuota.today
+    used = day == today ? attempts : 0
     raise Limited if busy_until&.future? || used >= 20
 
-    update!(day: Date.current, attempts: used + 1, busy_until: 1.minute.from_now)
+    update!(day: today, attempts: used + 1, busy_until: 1.minute.from_now)
     self
   end
 end

@@ -12,7 +12,7 @@ class ExchangeRate < ApplicationRecord
     needed = (foreign | [ target ]) - [ "PLN" ]
     cached = cached_rates(needed)
     now = Time.current
-    return cached if needed.all? { cached[it] && !cached[it].stale?(now) }
+    return cached if needed.all? { cached[it] && !cached[it].due?(now) }
     return cached unless ExchangeRateRefresh.claim(now)
 
     refresh(now) ? cached_rates(needed) : cached
@@ -49,7 +49,13 @@ class ExchangeRate < ApplicationRecord
     delayed?(now, effective_on) ? now + 1.hour : cutoff(now).tomorrow
   end
 
+  def due?(now) = unchecked?(now) || ExchangeRate.delayed?(now, effective_on)
+
+  # The newest published rate isn't stale over a holiday. The longest break between tables is five days.
   def stale?(now = Time.current)
-    fetched_at < ExchangeRate.cutoff(now) || ExchangeRate.delayed?(now, effective_on)
+    unchecked?(now) || effective_on < now.to_date - 5
   end
+
+  private
+    def unchecked?(now) = fetched_at < ExchangeRate.cutoff(now)
 end

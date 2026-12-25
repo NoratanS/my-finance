@@ -117,7 +117,7 @@ RSpec.describe "Import drafts", type: :request do
 
       response "429", "another import in progress or 20 attempts today" do
         schema "$ref" => "#/components/schemas/Problem"
-        before { ImportQuota.create!(user: account.user, day: Date.current, attempts: 20) }
+        before { ImportQuota.create!(user: account.user, day: ImportQuota.today, attempts: 20) }
 
         run_test!
       end

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { api, call, isNotFound } from '@/api/client'
 import { useRefresh } from '@/api/refresh'
 import { dialogActionClass } from '@/components/ui/dialogStyles'
@@ -46,6 +46,11 @@ export function InvestmentAccountPage() {
   useLayoutEffect(() => {
     window.scrollTo(0, 0)
   }, [id])
+  const title = useRef<HTMLHeadingElement>(null)
+  const created = useLocation().state === 'created'
+  useLayoutEffect(() => {
+    if (created) title.current?.focus({ preventScroll: true })
+  }, [created])
   return (
     <>
       <header>
@@ -66,7 +71,11 @@ export function InvestmentAccountPage() {
             Investments
           </Link>
         </div>
-        <h1 className="text-[32px] leading-[1.1] font-bold tracking-tight wrap-anywhere md:text-[40px]">
+        <h1
+          ref={title}
+          tabIndex={-1}
+          className="text-[32px] leading-[1.1] font-bold tracking-tight wrap-anywhere outline-none md:text-[40px]"
+        >
           {detail.data?.name ?? 'Investment account'}
         </h1>
       </header>

@@ -42,6 +42,12 @@ class ApplicationController < ActionController::API
     render_problem :unauthorized, "Sign in to continue"
   end
 
+  # A value the models let through and the database refused, such as an unusual kind of space around a name. Handled
+  # here because the unhandled error logs the whole row.
+  rescue_from ActiveRecord::CheckViolation, ActiveRecord::NotNullViolation do
+    render_problem :unprocessable_content, "Something here can’t be saved. Check for unusual characters."
+  end
+
   rescue_from ActiveRecord::RecordInvalid do |invalid|
     render_problem :unprocessable_content, "Check the highlighted fields", errors: invalid.record.errors.to_hash
   end

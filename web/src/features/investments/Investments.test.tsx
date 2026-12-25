@@ -116,6 +116,9 @@ test('an empty portfolio opens a savings account with its balance and rate in on
     'href',
     '/investments/1',
   )
+  await waitFor(() => {
+    expect(screen.getByRole('link', { name: bank.name })).toHaveFocus()
+  })
   expect(body).toEqual({
     kind: 'savings',
     name: bank.name,
@@ -211,7 +214,9 @@ test('a new pension leads to its own address and a holding with optional cost in
   await user.type(dialog().getByLabelText('Account name'), 'Future')
   await user.selectOptions(dialog().getByLabelText('Currency'), 'EUR')
   await user.click(dialog().getByRole('button', { name: 'Add account' }))
-  await user.click(await screen.findByRole('button', { name: 'Add holding' }))
+  await screen.findByRole('button', { name: 'Add holding' })
+  expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
+  await user.click(button('Add holding'))
   expect(router.state.location.pathname).toBe('/investments/2')
   await user.type(dialog().getByLabelText('Holding name'), 'Index fund')
   await user.type(dialog().getByLabelText('Symbol (optional)'), ' VWCE ')

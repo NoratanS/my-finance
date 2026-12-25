@@ -113,8 +113,16 @@ export function InvestmentsPage() {
           ref={ref}
           currency={session.currency}
           onSaved={(account) => {
-            if (account.kind !== 'savings')
-              void navigate('/investments/' + String(account.id))
+            // Either way the new account takes the focus, as the button that opened the form can be gone.
+            if (account.kind === 'savings')
+              void navigate('/investments', {
+                state: account.id,
+                replace: true,
+              })
+            else
+              void navigate('/investments/' + String(account.id), {
+                state: 'created',
+              })
           }}
         />
       ) : (

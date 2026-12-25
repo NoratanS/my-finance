@@ -100,6 +100,17 @@ RSpec.describe "Ledger logging", type: :request do
     expect(log).not_to match(/765432198|987654321|876543219|PRIVATE|IE00B4L5Y983|\b9876\b/)
   end
 
+  it "answers a value only the database refuses without logging the row", :aggregate_failures do
+    account = create(:investment_account)
+    sign_in_as account.user, password: "correct horse battery"
+    fields = { name: "\u2003privateFund", asset_class: "cash", value: 7_654_321, valued_on: "2020-01-01", seen_currency: account.currency }
+
+    log = capture_log { post "/api/investment_accounts/#{account.id}/holdings", params: fields, as: :json }
+
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(log).to include("rescue_from handled ActiveRecord::CheckViolation").and not_include("privateFund").and not_include("7654321")
+  end
+
   it "keeps import credentials, statements and positions out of the logs", :aggregate_failures do
     path, upload = import_upload
     log = capture_log(level: Logger::INFO) { post path, params: upload, as: :json }

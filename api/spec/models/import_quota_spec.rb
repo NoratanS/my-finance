@@ -1,9 +1,9 @@
 require "rails_helper"
 
 RSpec.describe ImportQuota do
-  before { travel_to Time.zone.local(2026, 6, 1, 23, 59, 59) }
+  before { travel_to Time.utc(2026, 6, 1, 23, 59, 59) }
 
-  it "counts failed attempts, releases the slot, and resets at local midnight", :aggregate_failures do
+  it "counts failed attempts, releases the slot, and resets at midnight UTC", :aggregate_failures do
     user = create(:user)
     19.times { described_class.during(user) { nil } }
     expect { described_class.during(user) { raise Timeout::Error } }.to raise_error(Timeout::Error)
@@ -22,9 +22,17 @@ RSpec.describe ImportQuota do
     end
   end
 
+  it "keeps counting when the user moves to a time zone with another date" do
+    user = create(:user)
+    described_class.create!(user:, day: described_class.today, attempts: 20)
+    %w[Pacific/Kiritimati Pacific/Pago_Pago].each do |zone|
+      Time.use_zone(zone) { expect { described_class.during(user) { nil } }.to raise_error(ImportQuota::Limited) }
+    end
+  end
+
   it "recovers after a dead process" do
     user = create(:user)
-    described_class.create!(user:, day: Date.current, attempts: 1, busy_until: 1.second.ago)
+    described_class.create!(user:, day: described_class.today, attempts: 1, busy_until: 1.second.ago)
     described_class.during(user) { nil }
     expect(described_class.find_by!(user:).attempts).to eq(2)
   end

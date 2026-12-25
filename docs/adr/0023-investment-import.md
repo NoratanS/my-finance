@@ -12,6 +12,6 @@ Read decimal conventions from unambiguous amounts on the same row first, then fr
 
 Flag every repeated printed ISIN or symbol before matching. Also check for different rows that lead to the same holding.
 
-A short user lock reserves one attempt and one active slot in Postgres before the provider call. Failed calls count toward the daily limit. The slot expires after a minute if the process dies. Account deletion cascades to the counter.
+A short user lock reserves one attempt and one active slot in Postgres before the provider call. Failed calls count toward the daily limit. The day runs in UTC, so a user can’t reset it by changing their time zone. A PDF may hold ten pages, counted inside compressed object streams too. The slot expires after a minute if the process dies. Account deletion cascades to the counter.
 
 **Consequences.** The web server may buffer a request in a temporary file. The application must never store or log the upload. `ImportFile` enforces the 3 MB limit. Keep production logging at info because Rails can include malformed JSON bodies at debug. The provider may retain data for abuse monitoring.
