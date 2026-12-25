@@ -87,3 +87,10 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - X-28: a 16-digit tag total shrinks to ~12px in a 6-across desktop card (fits, but small) → consider fewer cards per row when a group holds a long figure → done X-32
 - X-30: the column chart is a focusable non-interactive element with key handlers (two jsx-a11y eslint-disables, like DiscardConfirm and Toast) → consider role=application or a listbox of columns if screen-reader testing on a device disagrees
 - W4: the Dashboard's untagged nudge sits under the month but shows the all-time figure, without saying so (Transactions' chip now says "all time") → done X-33
+- night2 (owner): put `OPENAI_API_KEY` in the API's environment and run `bin/try-import <screenshot>` → check every figure against XTB; if it misreads, try a bigger model with `OPENAI_MODEL` before touching the code
+- night2 (owner): investments keep no history of values, and past values can't be recovered later → decide whether a value over time chart is wanted; if yes, start storing a value per holding and date soon
+- night2 (owner): the preview database is a copy of production with real data (bin/setup-hosting) → decide: keep it, or give previews an empty or made-up database
+- night2 (owner): on Neon, `ALTER ROLE … SET statement_timeout = '15s'` and check pg_trgm is available before the next production deploy
+- night2: the security headers in vercel.json, restore, the PDF download and an import (up to 45 s, Vercel allows 300) are untested on real Vercel and on a real iPhone → check on the first preview deploy
+- night2: creating an investment account drops keyboard focus to the page body → focus the new account's title
+- night2: rates on a Polish holiday are asked for again hourly when someone looks, as there is no holiday calendar → fine unless NBP complains

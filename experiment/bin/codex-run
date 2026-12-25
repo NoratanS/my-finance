@@ -12,3 +12,4 @@ code=$?
 grep -o '"thread_id":"[^"]*"' "/tmp/codex-$name.jsonl" | head -1
 echo "$name exit $code · $(wc -w < "$root/experiment/night2/out/$name.md" 2>/dev/null || echo 0) words"
 [ $code = 0 ] || tail -5 "/tmp/codex-$name.err"
+exit $code
