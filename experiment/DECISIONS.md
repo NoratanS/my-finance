@@ -239,3 +239,7 @@ Calls the run made on the owner's behalf. One line each: `<date> · <where> · <
 - 2026-12-25 · N review · Payment history that can't be right is cleared rather than guessed: such a payment stays, but deleting it no longer moves the subscription back.
 - 2026-12-25 · N invest · A holding may have what was paid in without since when: a broker's screen shows the gain, not the date. It then shows a gain and no yearly return.
 - 2026-12-25 · N import · A row without a currency takes the account's, with one warning in the draft; a different printed currency needs a look. Twenty imports a day per user, one at a time. The model may name the asset class from the holding's name, never a figure.
+- night2: the daily import limit counts in UTC. A user can change their own time zone, which reset the count and let anyone invited spend the owner's OpenAI money.
+- night2: a value only the database refuses answers 422 "Something here can't be saved" instead of a 500, because the unhandled error logs the whole row.
+- night2: a PDF's ten page limit counts pages inside compressed object streams (own bounded reader, no new gem).
+- night2: an exchange rate is called stale only when the latest check failed or it's over five days old, so holidays raise no false warning.

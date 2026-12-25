@@ -92,5 +92,4 @@ Ideas and judgement calls left for later. One line each: `<slice id>: <what> →
 - night2 (owner): the preview database is a copy of production with real data (bin/setup-hosting) → decide: keep it, or give previews an empty or made-up database
 - night2 (owner): on Neon, `ALTER ROLE … SET statement_timeout = '15s'` and check pg_trgm is available before the next production deploy
 - night2: the security headers in vercel.json, restore, the PDF download and an import (up to 45 s, Vercel allows 300) are untested on real Vercel and on a real iPhone → check on the first preview deploy
-- night2: creating an investment account drops keyboard focus to the page body → focus the new account's title
 - night2: rates on a Polish holiday are asked for again hourly when someone looks, as there is no holiday calendar → fine unless NBP complains
