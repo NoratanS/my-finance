@@ -10,7 +10,7 @@ v2 of this project. The first version (Spring Boot + Python, local-only) lives a
 - Tag groups, merging and bulk tagging
 - Dashboard: the month's net, pinned insights, budgets, recent transactions
 - Budgets per tag over a date range
-- Subscriptions with next-charge tracking; "mark as paid" records the transaction
+- Subscriptions that record each charge as a transaction on its date
 - Insights: a small query builder (metric × tags × split × interval), saved and pinned
 - Export your data as JSON
 
@@ -26,6 +26,7 @@ v2 of this project. The first version (Spring Boot + Python, local-only) lives a
 - Design source of truth: the Claude Design canvas (every screen, desktop / tablet / phone)
 - Architecture: [`ARCHITECTURE.md`](ARCHITECTURE.md)
 - Glossary: [`GLOSSARY.md`](GLOSSARY.md)
+- Backups, and what to do when data goes wrong: [`docs/data-safety.md`](docs/data-safety.md)
 - Schema: `api/db/schema.rb` · API: the generated OpenAPI file
 
 ## Running locally

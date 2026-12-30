@@ -29,12 +29,12 @@ class BulkTagging
   private
     attr_reader :user
 
-    # Locks as Transaction#retag! and Tag#merge_into! take them: tags, then rows, each in id order.
+    # Locks as Taggable#retag! and Tag#merge_into! take them: tags, then rows, each in id order.
     # Only what the locks return goes on, so an id deleted or merged away meanwhile is ignored.
     def write
       ActiveRecord::Base.transaction do
         refuse_others
-        tag_ids = user.tags.where(id: @tag_ids).order(:id).lock("FOR KEY SHARE").ids
+        tag_ids = user.tags.hold(@tag_ids)
         transaction_ids = user.transactions.where(id: @transaction_ids).order(:id).lock.ids
         yield tag_ids, carried_tags(transaction_ids)
       end

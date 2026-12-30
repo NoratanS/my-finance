@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tags field in the Add transaction dialog</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.opt{transition:transform 100ms ease-out}
+.opt:hover{background:rgba(255,255,255,0.06)}
+.opt:active{transform:scale(0.98)}
+.x:hover{background:rgba(255,255,255,0.12)}
+.wrap:focus-within{outline:2px solid #7fb0ff;outline-offset:-1px}
+@media (prefers-reduced-motion: reduce){.opt{transition:none}.opt:active{transform:none}}
+</style>
+</helmet>
+<div style="--surface2: #26262b; --text: #f4f4f6; --text2: #a4a4ad; --sep: rgba(255,255,255,0.1); --accent: #7fb0ff; width: 480px; height: 760px; box-sizing: border-box; padding: 28px; background: #1e1e22; color: var(--text); color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 15px; line-height: 1.47; -webkit-font-smoothing: antialiased; display: flex; flex-direction: column; gap: 16px">
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="tf-description" style="font-size: 13px; font-weight: 600; color: var(--text2)">Description <span style="font-weight: 400">· optional</span></label>
+<input id="tf-description" value="Drinks for Saturday" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: var(--surface2); color: var(--text); font: inherit">
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><label for="tf-tags" style="font-size: 13px; font-weight: 600; color: var(--text2)">Tags</label><span aria-live="polite" style="font-size: 13px; color: var(--text2)">{{counter}}</span></div>
+<div class="wrap" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 52px; box-sizing: border-box; padding: 6px 8px; border-radius: 12px; background: var(--surface2)">
+<sc-for list="{{chips}}" as="chip" hint-placeholder-count="2">
+<span style="display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 4px 0 12px; border-radius: 999px; background: rgba(255,255,255,0.1); font-size: 14px; font-weight: 600"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: {{chip.color}}"></span>{{chip.name}}<button type="button" class="x" aria-label="{{chip.removeLabel}}" onClick="{{chip.remove}}" style="width: 28px; height: 28px; padding: 0; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 2l6 6M8 2 2 8"></path></svg></button></span>
+</sc-for>
+<input id="tf-tags" value="{{query}}" onChange="{{onQuery}}" onKeyDown="{{onKey}}" placeholder="{{placeholder}}" aria-autocomplete="list" autocomplete="off" style="flex: 1 1 80px; min-width: 0; min-height: 36px; border: none; background: transparent; color: var(--text); font: inherit; outline: none">
+</div>
+
+<sc-if value="{{showList}}" hint-placeholder-val="{{true}}">
+<div role="listbox" aria-label="Tags" style="margin-top: 2px; border-radius: 16px; background: #2a2a30; border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 16px 48px rgba(0,0,0,0.55); padding: 8px; display: flex; flex-direction: column">
+<div style="padding: 4px 12px 6px; font-size: 12px; font-weight: 600; color: var(--text2)">{{listLabel}}</div>
+<sc-for list="{{options}}" as="opt" hint-placeholder-count="4">
+<sc-if value="{{opt.active}}" hint-placeholder-val="{{false}}">
+<button type="button" role="option" aria-selected="true" class="opt" onClick="{{opt.pick}}" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: none; border-radius: 10px; background: rgba(127,176,255,0.16); color: var(--text); font: inherit; text-align: left; cursor: pointer"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; flex: none; background: {{opt.color}}"></span><span style="flex: 1 1 auto; font-weight: 600">{{opt.name}}<span style="font-weight: 400; color: var(--text2)">{{opt.group}}</span></span><span style="font-size: 12px; color: var(--text2)">Enter</span></button>
+</sc-if>
+<sc-if value="{{opt.idle}}" hint-placeholder-val="{{true}}">
+<button type="button" role="option" aria-selected="false" class="opt" onClick="{{opt.pick}}" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: none; border-radius: 10px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; flex: none; background: {{opt.color}}"></span><span style="flex: 1 1 auto">{{opt.name}}<span style="color: var(--text2)">{{opt.group}}</span></span></button>
+</sc-if>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{noMatch}}" hint-placeholder-val="{{false}}">
+<div role="status" style="margin-top: 2px; border-radius: 16px; background: #2a2a30; border: 1px solid rgba(255,255,255,0.14); padding: 14px 16px; display: flex; flex-direction: column; gap: 2px">
+<span style="font-weight: 600">No tag named “{{query}}”</span>
+<span style="font-size: 13px; color: var(--text2)">Save without it and create the tag later on the Tags page.</span>
+</div>
+</sc-if>
+
+<sc-if value="{{full}}" hint-placeholder-val="{{false}}">
+<div role="status" style="font-size: 13px; color: var(--text2)">That's the limit of 5 tags. Remove one to add another.</div>
+</sc-if>
+
+<span style="font-size: 13px; color: var(--text2)">Arrow keys move, Enter adds, Backspace removes the last tag.</span>
+</div>
+
+<div style="margin-top: auto; padding-top: 16px; border-top: 1px solid var(--sep); display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 13px; font-weight: 600; color: var(--text2)">How the saved transaction reads in the list</span>
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 16px; background: #1a1a1d">
+<span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 6px"><span style="font-weight: 500">Drinks for Saturday <span style="font-weight: 400; color: var(--text2)">· 9 Oct</span></span><span style="display: flex; flex-wrap: wrap; gap: 6px; min-height: 24px">
+<sc-for list="{{sortedChips}}" as="chip" hint-placeholder-count="2">
+<span style="display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 10px; border-radius: 999px; background: var(--surface2); font-size: 12px; font-weight: 600"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: {{chip.color}}"></span>{{chip.name}}</span>
+</sc-for>
+<sc-if value="{{untagged}}" hint-placeholder-val="{{false}}">
+<span style="font-size: 13px; color: var(--text2)">No tags yet</span>
+</sc-if>
+</span></span>
+<span style="font-variant-numeric: tabular-nums; white-space: nowrap">−84,20 PLN</span>
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":480,"height":760}}'>
+class Component extends DCLogic {
+init() {
+if (this.ready) return;
+this.ready = true;
+this.tags = [
+{ name: 'Groceries', color: '#a4d9c6', group: '' },
+{ name: 'Lidl', color: '#a8cdec', group: 'Shops' },
+{ name: 'Biedronka', color: '#ecdca0', group: 'Shops' },
+{ name: 'Food', color: '#a4d9c6', group: '' },
+{ name: 'Car', color: '#f2c4a0', group: '' },
+{ name: 'Eating out', color: '#b7dccb', group: '' },
+{ name: 'Alcohol', color: '#eeaabc', group: '' },
+{ name: 'Party', color: '#d6b0e4', group: 'Occasions' },
+{ name: 'Home', color: '#c3b3ee', group: '' },
+{ name: 'Bills', color: '#a8cdec', group: '' },
+{ name: 'Health', color: '#eeaabc', group: '' },
+{ name: 'Travel', color: '#ecdca0', group: 'Occasions' },
+{ name: 'Work', color: '#6b6b75', group: 'Occasions' },
+{ name: 'Orlen', color: '#f2c4a0', group: 'Shops' },
+{ name: 'Żabka', color: '#a4d9c6', group: 'Shops' }
+];
+this.onQuery = (e) => this.setState({ query: e.target.value, active: 0 });
+this.onKey = (e) => this.key(e);
+}
+cur() {
+const s = this.state || {};
+return {
+selected: s.selected || ['Alcohol', 'Party'],
+query: s.query || '',
+active: s.active || 0
+};
+}
+matches() {
+const c = this.cur();
+if (c.selected.length >= 5) return [];
+const q = c.query.trim().toLowerCase();
+const free = this.tags.filter((t) => c.selected.indexOf(t.name) === -1);
+if (!q) return free.slice(0, 5);
+return free.filter((t) => t.name.toLowerCase().indexOf(q) !== -1).slice(0, 6);
+}
+add(name) {
+const c = this.cur();
+if (c.selected.length >= 5 || c.selected.indexOf(name) !== -1) return;
+this.setState({ selected: c.selected.concat([name]), query: '', active: 0 });
+}
+remove(name) {
+const c = this.cur();
+this.setState({ selected: c.selected.filter((n) => n !== name), active: 0 });
+}
+key(e) {
+const c = this.cur();
+const list = this.matches();
+if (e.key === 'ArrowDown') {
+e.preventDefault();
+if (list.length) this.setState({ active: (c.active + 1) % list.length });
+} else if (e.key === 'ArrowUp') {
+e.preventDefault();
+if (list.length) this.setState({ active: (c.active - 1 + list.length) % list.length });
+} else if (e.key === 'Enter') {
+e.preventDefault();
+if (list.length) this.add(list[Math.min(c.active, list.length - 1)].name);
+} else if (e.key === 'Backspace' && !c.query && c.selected.length) {
+this.remove(c.selected[c.selected.length - 1]);
+}
+}
+renderVals() {
+this.init();
+const c = this.cur();
+const list = this.matches();
+const full = c.selected.length >= 5;
+const q = c.query.trim();
+const activeIndex = Math.min(c.active, Math.max(0, list.length - 1));
+const byName = {};
+this.tags.forEach((t) => { byName[t.name] = t; });
+const sortedNames = c.selected.slice().sort((a, b) => a.localeCompare(b, 'pl'));
+return {
+sortedChips: sortedNames.map((name) => ({ name: name, color: (byName[name] || {}).color || '#6b6b75' })),
+query: c.query,
+counter: c.selected.length + ' of 5',
+placeholder: full ? '' : (c.selected.length ? 'Add a tag' : 'Type to find a tag'),
+chips: c.selected.map((name) => ({
+name: name,
+color: (byName[name] || {}).color || '#6b6b75',
+removeLabel: 'Remove tag ' + name,
+remove: () => this.remove(name)
+})),
+options: list.map((t, i) => ({
+name: t.name,
+color: t.color,
+group: t.group ? ' · ' + t.group : '',
+active: i === activeIndex,
+idle: i !== activeIndex,
+pick: () => this.add(t.name)
+})),
+listLabel: q ? 'Matching tags' : 'Recently used',
+showList: list.length > 0,
+noMatch: !full && q.length > 0 && list.length === 0,
+full: full,
+untagged: c.selected.length === 0,
+onQuery: this.onQuery,
+onKey: this.onKey
+};
+}
+}
+</script>
+</body>
+</html>

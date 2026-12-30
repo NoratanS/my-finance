@@ -28,12 +28,13 @@ type Picker = 'add' | 'remove'
 const quietButtonClass =
   'cursor-pointer rounded-full border-0 bg-white/10 font-semibold text-text disabled:cursor-not-allowed disabled:opacity-50'
 
-// alreadyTagged: every row showed every picked tag, so an empty result means there was nothing to add.
+// alreadyHad: the rows that showed every picked tag; all of them means an empty result had nothing to add.
 type Added = {
   result: Result
   tagNames: string
+  tagCount: number
   rows: number
-  alreadyTagged: boolean
+  alreadyHad: number
 }
 type Removed = { result: Result; removedLabel: string }
 type Outcome = { key: number } & (
@@ -44,10 +45,12 @@ type Outcome = { key: number } & (
 export function BulkTagging({
   selected,
   onSelect,
+  onMissingRow,
 }: {
   // The selected rows of the page shown, with the tags they carry.
   selected: Transaction[]
   onSelect: (ids: number[]) => void
+  onMissingRow: () => void
 }) {
   const tags = useQuery(tagQueries.list())
   const add = useAddTags()
@@ -56,6 +59,7 @@ export function BulkTagging({
   const [outcome, setOutcome] = useState<Outcome>()
   const addTrigger = useRef<HTMLButtonElement>(null)
   const removeTrigger = useRef<HTMLButtonElement>(null)
+  const resultRef = useRef<HTMLDivElement>(null)
   const pickerId = useId()
   const carriesTags = selected.some((row) => row.tags.length > 0)
 
@@ -81,9 +85,9 @@ export function BulkTagging({
   }
   const addTags = (tagIds: number[]) => {
     const rows = selected.length
-    const alreadyTagged = selected.every((row) =>
+    const alreadyHad = selected.filter((row) =>
       tagIds.every((tagId) => row.tags.some((chip) => chip.id === tagId)),
-    )
+    ).length
     const names = aToZ(
       (tags.data?.data ?? []).filter((tag) => tagIds.includes(tag.id)),
     ).map((tag) => tag.name)
@@ -97,8 +101,9 @@ export function BulkTagging({
             action: 'add',
             result,
             tagNames: and.format(names),
+            tagCount: tagIds.length,
             rows,
-            alreadyTagged,
+            alreadyHad,
           }))
           setPicking(undefined)
           onSelect([])
@@ -132,28 +137,43 @@ export function BulkTagging({
     )
   }
 
+  // Undo and the timeout both remove the focused action. Leave focus alone if the user moved on.
+  const returnFocus = () => {
+    if (!resultRef.current?.contains(document.activeElement)) return
+    const result = outcome?.result
+    const id = result?.changed[0]?.id ?? result?.skipped_ids[0]
+    const row =
+      id === undefined ? null : document.getElementById(selectBoxId(id))
+    if (row) row.focus()
+    else onMissingRow()
+  }
+  const dismiss = () => {
+    returnFocus()
+    setOutcome(undefined)
+  }
+
   return (
     // Bottom centre, over the list; the toast sits above the toolbar when both show.
     <div className="pointer-events-none fixed inset-x-0 bottom-6 z-30 flex flex-col items-center gap-3 px-4 max-lg:hidden">
-      {outcome?.action === 'add' && (
-        <AddResult
-          key={outcome.key}
-          outcome={outcome}
-          onShow={onSelect}
-          onDismiss={() => {
-            setOutcome(undefined)
-          }}
-        />
-      )}
-      {outcome?.action === 'remove' && (
-        <RemoveResult
-          key={outcome.key}
-          outcome={outcome}
-          onDismiss={() => {
-            setOutcome(undefined)
-          }}
-        />
-      )}
+      <div ref={resultRef} className="contents">
+        {outcome?.action === 'add' && (
+          <AddResult
+            key={outcome.key}
+            outcome={outcome}
+            onShow={onSelect}
+            onUndone={returnFocus}
+            onDismiss={dismiss}
+          />
+        )}
+        {outcome?.action === 'remove' && (
+          <RemoveResult
+            key={outcome.key}
+            outcome={outcome}
+            onUndone={returnFocus}
+            onDismiss={dismiss}
+          />
+        )}
+      </div>
       {selected.length > 0 && (
         <div
           role="toolbar"
@@ -172,7 +192,7 @@ export function BulkTagging({
               onClick={() => {
                 togglePicker('add')
               }}
-              className={`${picking === 'remove' ? quietButtonClass : primaryButtonClass} inline-flex min-h-11 items-center gap-2 px-[18px] text-sm`}
+              className={`${picking === 'remove' ? quietButtonClass : primaryButtonClass} inline-flex min-h-11 items-center gap-2 px-4.5 text-sm`}
             >
               <svg
                 aria-hidden="true"
@@ -215,7 +235,7 @@ export function BulkTagging({
               onClick={() => {
                 togglePicker('remove')
               }}
-              className={`${picking === 'remove' ? primaryButtonClass : quietButtonClass} min-h-11 px-[18px] text-sm`}
+              className={`${picking === 'remove' ? primaryButtonClass : quietButtonClass} min-h-11 px-4.5 text-sm`}
             >
               Remove tags
             </button>
@@ -251,19 +271,42 @@ export function BulkTagging({
   )
 }
 
+const skippedMessage = (skipped: number) =>
+  `Skipped ${countOf(skipped, 'transaction')} that would pass ${String(tagLimit)} tags.`
+
+function undoFailure(
+  undo: ReturnType<typeof useUndoBulkTagging>,
+  total: number,
+  action: string,
+) {
+  if (!undo.failure) return
+  const { failed, changed, skipped } = undo.failure
+  return {
+    title:
+      changed > 0
+        ? `Undid changes to ${String(changed)} of ${countOf(total, 'transaction')}`
+        : 'No changes undone',
+    detail: `${skipped > 0 ? skippedMessage(skipped) + ' ' : ''}Couldn’t ${action} ${countOf(failed, 'transaction')}. Try again.`,
+  }
+}
+
 // What an addition did, with Show them for the skipped rows and Undo for the links it made.
 function AddResult({
-  outcome: { result, tagNames, rows, alreadyTagged },
+  outcome: { result, tagNames, tagCount, rows, alreadyHad },
   onShow,
+  onUndone,
   onDismiss,
 }: {
   outcome: Added
   onShow: (ids: number[]) => void
+  onUndone: () => void
   onDismiss: () => void
 }) {
-  const undo = useUndoBulkTagging('add')
+  const undo = useUndoBulkTagging('add', result.changed, onUndone)
   const changed = result.changed.length
   const skipped = result.skipped_ids.length
+  const failure = undoFailure(undo, changed, 'remove tags from')
+  const alreadyTagged = alreadyHad === rows
   const showSkipped = () => {
     onShow(result.skipped_ids)
     // The rows are on the page already; focusing the first scrolls to it, and keyboard users land there.
@@ -274,7 +317,7 @@ function AddResult({
     first?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }
 
-  if (undo.isSuccess)
+  if (undo.completed)
     return (
       // Its own key: a fresh wait, not the one Undo's focus was holding.
       <Toast
@@ -286,25 +329,28 @@ function AddResult({
   return (
     <Toast
       title={
-        changed > 0
+        failure?.title ??
+        (changed > 0
           ? `Added ${tagNames} to ${changed === rows ? countOf(rows, 'transaction') : `${String(changed)} of ${String(rows)}`}`
           : skipped === 0 && alreadyTagged
             ? 'Nothing to add: they already have these tags'
-            : 'No tags added'
+            : 'No tags added')
       }
+      failed={Boolean(failure)}
       detail={
-        undo.isError
-          ? 'Couldn’t undo. Try again.'
-          : skipped > 0
-            ? `Skipped ${countOf(skipped, 'transaction')} that would pass ${String(tagLimit)} tags.`
-            : changed === 0 && !alreadyTagged
-              ? 'The transactions or tags changed elsewhere.'
-              : undefined
+        failure?.detail ??
+        (skipped > 0
+          ? skippedMessage(skipped)
+          : changed === 0 && !alreadyTagged
+            ? 'The transactions or tags changed elsewhere.'
+            : changed > 0 && alreadyHad > 0
+              ? `${String(alreadyHad)} already had ${tagCount === 1 ? 'it' : 'them'}.`
+              : undefined)
       }
       onDismiss={onDismiss}
     >
       {/* The toolbar that had focus is gone, so focus lands on the first action; only a key pressed there holds the toast. */}
-      {skipped > 0 && (
+      {!failure && skipped > 0 && (
         <button
           type="button"
           // eslint-disable-next-line jsx-a11y/no-autofocus
@@ -321,9 +367,7 @@ function AddResult({
           // eslint-disable-next-line jsx-a11y/no-autofocus
           autoFocus={skipped === 0}
           aria-disabled={undo.isPending}
-          onClick={() => {
-            if (!undo.isPending) undo.mutate(result.changed)
-          }}
+          onClick={undo.run}
           className={toastActionClass}
         >
           Undo
@@ -336,17 +380,19 @@ function AddResult({
 // What a removal did, with Undo to put back the links it took.
 function RemoveResult({
   outcome: { result, removedLabel },
+  onUndone,
   onDismiss,
 }: {
   outcome: Removed
+  onUndone: () => void
   onDismiss: () => void
 }) {
-  const undo = useUndoBulkTagging('remove')
+  const undo = useUndoBulkTagging('remove', result.changed, onUndone)
   const changed = result.changed.length
 
-  if (undo.isSuccess) {
-    const cameBack = undo.data.changed.length > 0
-    const skipped = undo.data.skipped_ids.length
+  if (undo.completed) {
+    const cameBack = undo.completed.changed > 0
+    const skipped = undo.completed.skipped
     return (
       // Its own key: a fresh wait, not the one Undo's focus was holding.
       <Toast
@@ -360,7 +406,7 @@ function RemoveResult({
         }
         detail={
           skipped > 0
-            ? `Skipped ${countOf(skipped, 'transaction')} that would pass ${String(tagLimit)} tags.`
+            ? skippedMessage(skipped)
             : cameBack
               ? undefined
               : 'The transactions or tags changed elsewhere.'
@@ -378,10 +424,15 @@ function RemoveResult({
         onDismiss={onDismiss}
       />
     )
+  const failure = undoFailure(undo, changed, 'restore tags to')
   return (
     <Toast
-      title={`Removed ${removedLabel} from ${countOf(changed, 'transaction')}`}
-      detail={undo.isError ? 'Couldn’t undo. Try again.' : undefined}
+      title={
+        failure?.title ??
+        `Removed ${removedLabel} from ${countOf(changed, 'transaction')}`
+      }
+      failed={Boolean(failure)}
+      detail={failure?.detail}
       onDismiss={onDismiss}
     >
       {/* The toolbar that had focus is gone, so focus lands on Undo. */}
@@ -390,9 +441,7 @@ function RemoveResult({
         // eslint-disable-next-line jsx-a11y/no-autofocus
         autoFocus
         aria-disabled={undo.isPending}
-        onClick={() => {
-          if (!undo.isPending) undo.mutate(result.changed)
-        }}
+        onClick={undo.run}
         className={toastActionClass}
       >
         Undo

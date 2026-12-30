@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Commits the new backups in the backups repo at $1 and pushes them. Nothing there is ever rewritten or removed.
+set -euo pipefail
+cd "$1"
+git add -- '*.cms'
+git -c user.name=backup -c user.email=backup@users.noreply.github.com commit -qm "backup: $(date -u +%Y-%m-%dT%H:%MZ)"
+# A nightly copy and a deploy can land together.
+for _ in 1 2 3; do
+  git pull -q --rebase && git push -q && echo "Stored." && exit
+done
+exit 1

@@ -1,5 +1,7 @@
 # The signed-in user's own ledger (GLOSSARY: Transaction).
 class TransactionsController < ApplicationController
+  FIELDS = { amount: :expect_integer, kind: :expect_string, date: :expect_date, description: :optional_text }.freeze
+
   def index
     filter = TransactionFilter.new(Current.user.transactions, filter_query)
     page = TransactionPage.new(filter.transactions, page: params[:page])
@@ -7,12 +9,12 @@ class TransactionsController < ApplicationController
   end
 
   def create
-    transaction = Current.user.transactions.new.save_with_tags!(transaction_params, tag_ids:)
+    transaction = Current.user.transactions.new.save_with_tags!(money_fields(FIELDS), tag_ids:)
     render json: TransactionResource.new(transaction).serialize, status: :created
   end
 
   def update
-    transaction = find_transaction.save_with_tags!(transaction_params, tag_ids:)
+    transaction = find_transaction.save_with_tags!(changes, tag_ids: (tag_ids if params.key?(:tag_ids)))
     render json: TransactionResource.new(transaction).serialize
   end
 
@@ -32,14 +34,10 @@ class TransactionsController < ApplicationController
       Current.user.transactions.find(params.expect(:id))
     end
 
-    # Create and update take the same full body, so they share every 400 and 422.
-    def transaction_params
-      { amount: expect_integer(:amount), kind: params.expect(:kind), date: expect_date(:date), description: }
-    end
-
-    # Optional, so absent or null is "", but a hash, array or number is a 400, not stored as text.
-    def description
-      params[:description].tap { raise ActionController::ParameterMissing, :description unless it.nil? || it.is_a?(String) }.to_s
+    def changes
+      money_changes(FIELDS, :amount).tap do |attrs|
+        raise ActionController::ParameterMissing, :transaction if attrs.empty? && !params.key?(:tag_ids)
+      end
     end
 
     # Absent or null is no tags; anything else is a list of ids.

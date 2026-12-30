@@ -16,6 +16,7 @@ import { RetryAlert } from '@/components/ui/RetryAlert'
 import { SubmitButton } from '@/components/ui/SubmitButton'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
 import { useModal } from '@/components/ui/useModal'
+import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { ColourPicker } from '@/features/tags/ColourPicker'
 import { GroupDialog } from '@/features/tags/GroupDialog'
 import { tagColours, type TagColour } from '@/features/tags/tagColours'
@@ -79,6 +80,7 @@ export function NewTagDialog({
   const colourId = `${fieldId}-colour`
   const groupFieldId = `${fieldId}-group`
   const newGroupRef = useRef<HTMLDialogElement>(null)
+  const groupSelectRef = useRef<HTMLSelectElement>(null)
   // Its own key, so a fresh New group form leaves what's typed here.
   const newGroup = useModal(newGroupRef, 'new-group')
 
@@ -86,9 +88,9 @@ export function NewTagDialog({
     ref.current?.close()
   }
   const saving = createTag.isPending
+  const createOnce = useOneAtATime(createTag.mutateAsync)
   const onSubmit = (tag: z.output<typeof tagSchema>) => {
-    if (saving) return
-    createTag.mutate(tag, {
+    createOnce(tag, {
       onSuccess: close,
       onError: (error) => {
         if (!isNotFound(error)) {
@@ -171,6 +173,7 @@ export function NewTagDialog({
             </label>
             {/* Controlled: picking New group… leaves the last group shown until the new one is created. */}
             <select
+              ref={groupSelectRef}
               id={groupFieldId}
               disabled={saving}
               aria-invalid={errors.group_id ? true : undefined}
@@ -211,7 +214,7 @@ export function NewTagDialog({
             <SubmitButton
               pending={saving}
               pendingLabel="Creating…"
-              className="min-h-11 px-[18px] text-sm"
+              className="min-h-11 px-4.5 text-sm"
             >
               Create tag
             </SubmitButton>
@@ -224,6 +227,7 @@ export function NewTagDialog({
         ref={newGroupRef}
         onSaved={(group) => {
           setValue('group_id', group.id)
+          groupSelectRef.current?.focus()
         }}
       />
     </>

@@ -1,23 +1,16 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, expect, test } from 'vitest'
-import type { components } from '@/api/schema'
 import { server } from '@/test/server'
 import { renderApp } from '@/test/renderApp'
 import { signedInAs } from '@/test/sessionHandlers'
 import { tagsListed } from '@/test/tagHandlers'
+import {
+  row,
+  type Transaction,
+  transactionPage,
+} from '@/test/transactionHandlers'
 
-type Transaction = components['schemas']['Transaction']
-type TransactionPage = components['schemas']['TransactionPage']
-
-const row = (id: number, description: string): Transaction => ({
-  id,
-  amount: 1000,
-  kind: 'expense',
-  date: '2026-10-03',
-  description,
-  tags: [],
-})
 const rent = row(1, 'Rent')
 const lidl = row(2, 'Lidl')
 const cinema = row(3, 'Cinema')
@@ -42,17 +35,15 @@ const stored = (rows: Transaction[]) => {
       const totalPages = Math.max(1, Math.ceil(kept.length / 3))
       const asked = Number(new URL(request.url).searchParams.get('page') ?? 1)
       const page = Math.min(asked, totalPages)
-      return HttpResponse.json<TransactionPage>({
-        data: kept.slice((page - 1) * 3, page * 3),
-        meta: {
+      return HttpResponse.json(
+        transactionPage(kept.slice((page - 1) * 3, page * 3), {
           page,
           total_pages: totalPages,
           total_count: kept.length,
-          period: '2026-10',
           totals: { expense: kept.length * 1000, income: 0, net: 0 },
           untagged_count: kept.length,
-        },
-      })
+        }),
+      )
     }),
     http.delete('/api/transactions/:id', ({ params }) => {
       kept = kept.filter(({ id }) => String(id) !== params.id)
@@ -227,17 +218,7 @@ test('deleting the last transaction the filters show moves focus to the Transact
     http.get('/api/transactions', ({ request }) => {
       // Only Taxi matches q=taxi, until it is deleted.
       if (new URL(request.url).searchParams.get('q') !== 'taxi') return
-      return HttpResponse.json<TransactionPage>({
-        data: deletedTaxi ? [] : [taxi],
-        meta: {
-          page: 1,
-          total_pages: 1,
-          total_count: deletedTaxi ? 0 : 1,
-          period: '2026-10',
-          totals: { expense: 0, income: 0, net: 0 },
-          untagged_count: 0,
-        },
-      })
+      return HttpResponse.json(transactionPage(deletedTaxi ? [] : [taxi]))
     }),
   )
   server.use(
@@ -275,20 +256,19 @@ test('screen readers hear that the transaction was deleted', async () => {
   )
 })
 
-test('when the list can’t reload after a delete, focus goes to the heading and stays put after', async () => {
+test('when the list can’t reload after a delete, the row stays gone, focus goes to the heading and stays put after', async () => {
   stored([rent, lidl, cinema])
   server.use(
     http.delete('/api/transactions/:id', () => {
-      // A refusal, which isn't retried, so the list fails at once.
       server.use(
         http.get('/api/transactions', () =>
-          HttpResponse.json(null, { status: 400 }),
+          HttpResponse.json(null, { status: 500 }),
         ),
       )
       return new HttpResponse(null, { status: 204 })
     }),
   )
-  const { user } = renderApp('/transactions')
+  const { user, queryClient } = renderApp('/transactions')
 
   await user.click(
     await screen.findByRole('button', { name: 'Delete transaction Rent' }),
@@ -300,9 +280,15 @@ test('when the list can’t reload after a delete, focus goes to the heading and
       screen.getByRole('heading', { level: 1, name: 'Transactions' }),
     ).toHaveFocus()
   })
+  expect(
+    screen.queryByRole('button', { name: 'Delete transaction Rent' }),
+  ).not.toBeInTheDocument()
+  expect(
+    screen.getByRole('button', { name: 'Delete transaction Lidl' }),
+  ).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   stored([lidl, cinema])
-  await user.click(screen.getByRole('button', { name: 'Try again' }))
-  await screen.findByRole('button', { name: 'Delete transaction Lidl' })
+  await queryClient.refetchQueries({ queryKey: ['transactions'] })
   const search = screen.getByRole('searchbox', { name: 'Search descriptions' })
   await user.type(search, 'l')
 

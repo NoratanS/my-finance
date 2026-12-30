@@ -6,6 +6,7 @@ import { tintedButtonClass } from '@/components/ui/buttonStyles'
 import { CopyLink } from '@/components/ui/CopyLink'
 import { errorClass, fieldClass, labelClass } from '@/components/ui/fieldStyles'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
+import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { useCreateInvite } from '@/features/settings/useCreateInvite'
 import { formatDayMonthYear } from '@/lib/dates'
 
@@ -33,9 +34,9 @@ export function InviteForm() {
   const emailId = useId()
 
   const creating = createInvite.isPending
+  const createOnce = useOneAtATime(createInvite.mutateAsync)
   const onSubmit = ({ email }: InviteFields) => {
-    if (creating) return
-    createInvite.mutate(email, {
+    createOnce(email, {
       onSuccess: () => {
         reset()
       },
@@ -44,7 +45,7 @@ export function InviteForm() {
   }
 
   return (
-    <div className="flex flex-col gap-4 rounded-3xl bg-surface px-8 py-6">
+    <div className="flex flex-col gap-4 rounded-3xl bg-surface p-5 md:px-8 md:py-6">
       <div className="flex flex-col gap-0.5">
         <h3
           id={titleId}

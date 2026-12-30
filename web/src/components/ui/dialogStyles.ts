@@ -9,4 +9,4 @@ export const dialogWidthClass = 'w-[min(440px,calc(100%-2rem))]'
 export const dialogTitleClass =
   'm-0 text-[22px] leading-[1.2] font-bold tracking-[-0.016em] wrap-anywhere'
 // A dialog's primary action when it isn't a form's submit (Continue, Merge tags).
-export const dialogActionClass = `${primaryButtonClass} min-h-11 px-[18px] text-sm`
+export const dialogActionClass = `${primaryButtonClass} min-h-11 px-4.5 text-sm`

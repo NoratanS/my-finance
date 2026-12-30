@@ -24,6 +24,9 @@ test('the user menu is a menu you move through with the arrow keys', async () =>
     name: 'chris@example.com, account menu',
   })
 
+  // Label in name (WCAG 2.5.3): a voice user says what they see, so every visible letter is in the name.
+  expect('chris@example.com, account menu').toContain(trigger.textContent)
+
   trigger.focus()
   await user.keyboard('{Enter}')
 
@@ -68,7 +71,7 @@ test('a click outside closes the user menu and returns focus to it', async () =>
   const trigger = await screen.findByRole('button', { name: /account menu/ })
   await user.click(trigger)
 
-  await user.click(screen.getByRole('heading', { level: 1 }))
+  await user.click(await screen.findByRole('heading', { level: 1 }))
 
   expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   expect(trigger).toHaveFocus()

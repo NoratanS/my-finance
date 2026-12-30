@@ -11,7 +11,11 @@ import {
 import { PageHeader } from '@/components/ui/PageHeader'
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import { useModal } from '@/components/ui/useModal'
-import { sectionTitleClass } from '@/components/ui/textStyles'
+import {
+  pageHeaderLineClass,
+  sectionTitleClass,
+} from '@/components/ui/textStyles'
+import { PlusIcon } from '@/components/ui/PlusIcon'
 import { sessionQueries } from '@/features/auth/sessionQueries'
 import { NewTagDialog } from '@/features/tags/NewTagDialog'
 import { DeleteGroupDialog } from '@/features/tags/DeleteGroupDialog'
@@ -55,6 +59,13 @@ export function TagsPage() {
   const deleteDialogRef = useRef<HTMLDialogElement>(null)
   const deleteDialog = useModal(deleteDialogRef, 'delete-group')
   const [deleting, setDeleting] = useState<TagGroupSummary>()
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  // What a delete or merge did, said politely; focus moves where the page can still be read from.
+  const [removal, setRemoval] = useState('')
+  const afterRemoval = (says: string, focus?: HTMLElement) => {
+    setRemoval(says)
+    ;(focus?.isConnected ? focus : headingRef.current)?.focus()
+  }
   // Where the list was scrolled before a tag opened, for a phone's Back to return to.
   // A layout effect, so it stops listening before the hidden list's clamped scroll can land.
   const listScrollY = useRef(0)
@@ -77,6 +88,8 @@ export function TagsPage() {
           On a phone a selected tag's details take the page, list and all. */}
       <PageHeader
         title="Tags"
+        titleRef={headingRef}
+        titleTabIndex={-1}
         className={`grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-3 md:grid-cols-[minmax(0,1fr)_auto_auto] lg:grid-cols-[minmax(0,1fr)_auto_auto_auto] ${selected ? 'max-md:hidden' : ''}`}
         actions={
           // The empty state offers New tag itself; loading or failed, it stays up here.
@@ -88,7 +101,7 @@ export function TagsPage() {
               }}
               className={`${tintedButtonClass} inline-flex flex-none items-center justify-center gap-2 max-md:size-11 max-md:p-0 md:col-start-3 md:row-span-2 md:row-start-1 lg:col-start-4`}
             >
-              {plusIcon}
+              <PlusIcon />
               <span className="max-md:sr-only">New tag</span>
             </button>
           )
@@ -120,7 +133,9 @@ export function TagsPage() {
           )
         }
       >
-        <div className="col-start-1 row-start-1 self-center px-1 text-[13px] font-semibold tracking-[0.01em] text-text-muted md:mb-1 md:self-end md:px-0">
+        <div
+          className={`${pageHeaderLineClass} col-start-1 row-start-1 self-center px-1 md:mb-1 md:self-end md:px-0`}
+        >
           {tags && groups
             ? empty
               ? 'No tags yet'
@@ -135,7 +150,7 @@ export function TagsPage() {
       </PageHeader>
       {list.isPending ? (
         <TagsLoading />
-      ) : list.isError ? (
+      ) : list.isLoadingError ? (
         <div className="flex flex-col gap-2.5 rounded-3xl bg-surface p-6">
           <RetryAlert onRetry={() => void list.refetch()}>
             Couldn’t load your tags.
@@ -201,10 +216,14 @@ export function TagsPage() {
               period={period}
               currency={session.currency}
               listScrollY={listScrollY}
+              onRemoved={afterRemoval}
             />
           )}
         </div>
       )}
+      <p role="status" className="sr-only">
+        {removal}
+      </p>
       {dropTag && <Navigate replace to={{ search: tagsPageSearch(period) }} />}
       <NewTagDialog key={newTag.key} ref={newTagRef} groups={groups ?? []} />
       <GroupDialog
@@ -217,6 +236,12 @@ export function TagsPage() {
         ref={deleteDialogRef}
         group={deleting}
         tags={tags?.filter((tag) => tag.group_id === deleting?.id) ?? []}
+        // Its tags remount under No group, so no card keeps its place: the heading takes focus.
+        onDeleted={(group) => {
+          afterRemoval(
+            `Deleted the group “${group.name}”. Its tags are in No group.`,
+          )
+        }}
       />
     </>
   )
@@ -235,7 +260,7 @@ function PeriodSwitch({
     <div
       role="group"
       aria-label="Period for amounts"
-      className="inline-flex rounded-xl bg-surface p-[3px] max-md:grid max-md:w-full max-md:grid-cols-3"
+      className="inline-flex rounded-xl bg-surface p-0.75 max-md:grid max-md:w-full max-md:grid-cols-3"
     >
       {tagPeriods.map(({ period, label }) => (
         <button
@@ -335,7 +360,7 @@ function NoTags({
         onClick={onNewTag}
         className={`${primaryButtonClass} mt-1 inline-flex min-h-11 items-center justify-center gap-2 px-5 text-sm`}
       >
-        {plusIcon}
+        <PlusIcon />
         New tag
       </button>
       {untaggedCount > 0 && (
@@ -370,18 +395,3 @@ function TagsLoading() {
     </section>
   )
 }
-
-const plusIcon = (
-  <svg
-    aria-hidden="true"
-    width="14"
-    height="14"
-    viewBox="0 0 14 14"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-  >
-    <path d="M7 2v10M2 7h10" />
-  </svg>
-)

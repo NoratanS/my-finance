@@ -2,8 +2,12 @@
 class Invite < ApplicationRecord
   VALID_FOR = 7.days
 
-  # Accepting an invite that is no longer pending; the message names its state.
-  class NotPending < StandardError; end
+  # Accepting an invite that is no longer pending; the message names its state, and is the title.
+  class NotPending < ApplicationError
+    problem :unprocessable_content, type: "about:blank"
+
+    def title = message
+  end
 
   belongs_to :created_by, class_name: "User", inverse_of: :invites
 

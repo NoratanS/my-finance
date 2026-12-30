@@ -20,6 +20,7 @@ export function Menu({
   label,
   triggerId: givenTriggerId,
   triggerLabel,
+  current,
   triggerClassName,
   trigger,
   panelClassName,
@@ -30,6 +31,7 @@ export function Menu({
   // For callers that move focus to the trigger themselves.
   triggerId?: string
   triggerLabel: string
+  current?: 'page'
   triggerClassName: string
   trigger: ReactNode
   panelClassName: string
@@ -108,12 +110,13 @@ export function Menu({
   }
 
   return (
-    <div ref={containerRef} className="relative inline-flex">
+    <div ref={containerRef} className="relative inline-flex min-w-0">
       <button
         id={triggerId}
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-current={current}
         aria-controls={open ? menuId : undefined}
         aria-label={triggerLabel}
         onClick={() => {

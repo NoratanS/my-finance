@@ -1,6 +1,6 @@
 ---
 name: bug-hunter
-description: Hunts bugs, performance problems and security holes in a slice's diff. Use in the review step of docs/agents/loop.md, in parallel with /code-review.
+description: Hunts bugs, performance problems and security holes in a slice's diff. Use in the review step of docs/agents/loop.md, in parallel with /mattpocock-skills:code-review.
 tools: Read, Grep, Glob, Bash
 model: opus
 ---
@@ -23,7 +23,7 @@ Judge performance against this app's real load: invite-only, a handful of users,
 
 ## Prove
 
-A finding is **proven** when a command you ran shows the failure: a request with `curl` or `bin/rails runner`, an `EXPLAIN`, a query count, a test run. Record the command and what it printed. Proving it may take a running app (`verify` skill) or a database; if neither is available, say so.
+A finding is **proven** when a command you ran shows the failure: a request with `curl` or `bin/rails runner`, an `EXPLAIN`, a query count, a test run. Record the command and what it printed. Proving it may take a running app (see step 1 of `.claude/skills/verify/SKILL.md`) or a database; if neither is available, say so.
 
 A finding you can't run is **unproven**. Keep it only with a concrete failure scenario (these inputs → this wrong output) and a `file:line`.
 
@@ -34,7 +34,7 @@ Severity:
 - **high**: a signed-in user reads or changes another user's data or gets past a security control, or money comes out wrong.
 - **medium**: a real defect with limited reach: the user's own data only, an uncommon precondition, or slowness at our load.
 
-At most 8 proven and 3 unproven findings, most severe first. Under 300 words.
+List every proven finding, most severe first, then only the unproven ones worth the implementer's time. Keep each to the shape below.
 
 ```
 ## Proven

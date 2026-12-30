@@ -19,6 +19,7 @@ import {
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import { SubmitButton } from '@/components/ui/SubmitButton'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
+import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { tagName } from '@/features/tags/tagName'
 import { useSaveTagGroup } from '@/features/tags/useSaveTagGroup'
 
@@ -55,6 +56,7 @@ export function GroupDialog({
 }: {
   ref: RefObject<HTMLDialogElement | null>
   group?: TagGroup
+  // Given, the group is made for the tag being edited, which goes in it.
   onSaved?: (group: TagGroup) => void
 }) {
   const saveGroup = useSaveTagGroup(group?.id)
@@ -79,14 +81,15 @@ export function GroupDialog({
   const titleId = useId()
   const nameId = useId()
   const copy = group ? copies.rename : copies.create
+  const note = onSaved && !group ? 'This tag goes in it.' : copy.note
 
   const close = () => {
     ref.current?.close()
   }
   const saving = saveGroup.isPending
+  const saveOnce = useOneAtATime(saveGroup.mutateAsync)
   const onSubmit = (input: z.output<typeof groupSchema>) => {
-    if (saving) return
-    saveGroup.mutate(input, {
+    saveOnce(input, {
       onSuccess: (saved) => {
         close()
         onSaved?.(saved)
@@ -143,7 +146,7 @@ export function GroupDialog({
             </span>
           )}
         </div>
-        {copy.note && <p className={`m-0 ${hintClass}`}>{copy.note}</p>}
+        {note && <p className={`m-0 ${hintClass}`}>{note}</p>}
 
         <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
           <button type="button" onClick={close} className={ghostButtonClass}>
@@ -152,7 +155,7 @@ export function GroupDialog({
           <SubmitButton
             pending={saving}
             pendingLabel={copy.pending}
-            className="min-h-11 px-[18px] text-sm"
+            className="min-h-11 px-4.5 text-sm"
           >
             {copy.submit}
           </SubmitButton>

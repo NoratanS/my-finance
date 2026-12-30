@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add transaction sheet, phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+[data-variant="graphite"]{--bg:#0c0c0e;--surface:#1a1a1d;--surface2:#26262b;--sheet:#1e1e22;--text:#f4f4f6;--text2:#a4a4ad;--sep:rgba(255,255,255,0.1);--accent:#7fb0ff;--accent-ink:#08172e;--pos:#6fd6ad;--glass:rgba(12,12,14,0.72);--seg-on:#4a4a52;--seg-on-ink:#f4f4f6;--body:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;--head:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI Variable Display','Segoe UI',system-ui,sans-serif;--head-w:700;--head-track:-0.024em}
+.press{transition:transform 100ms ease-out}
+.press:active{transform:scale(0.97)}
+.seg{color:var(--text2);background:transparent;font-weight:500}
+.seg[aria-pressed="true"]{color:var(--seg-on-ink);background:var(--seg-on);font-weight:600}
+.field:focus{outline:2px solid var(--accent);outline-offset:-2px}
+@media (prefers-reduced-motion: reduce){.press{transition:none}.press:active{transform:none}}
+@media (prefers-reduced-transparency: reduce){.glass{background:var(--bg) !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}}
+</style>
+</helmet>
+<div data-variant="graphite" style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #000; color: var(--text); color-scheme: dark; font-family: var(--body); font-size: 16px; line-height: 1.45; -webkit-font-smoothing: antialiased">
+
+<div data-el="txbg" style="position: absolute; inset: 0; overflow: hidden; background: var(--bg); transform-origin: 50% 0; will-change: transform; display: flex; flex-direction: column">
+<header style="padding: 28px 20px 12px; display: flex; flex-direction: column; gap: 2px">
+<div style="font-size: 13px; font-weight: 600; color: var(--text2)">October 2026</div>
+<h1 style="margin: 0; font-family: var(--head); font-size: 34px; line-height: 1.1; font-weight: var(--head-w); letter-spacing: var(--head-track)">Transactions</h1>
+</header>
+<div style="margin: 0 16px; padding: 16px 20px; border-radius: 20px; background: var(--surface); display: flex; justify-content: space-between; align-items: baseline; gap: 12px">
+<span style="font-size: 13px; font-weight: 600; color: var(--text2)">Net this month</span>
+<span style="font-family: var(--head); font-size: 26px; line-height: 1.1; font-weight: var(--head-w); letter-spacing: -0.015em; font-variant-numeric: tabular-nums">+3 913,60 PLN</span>
+</div>
+<div style="margin: 16px 16px 0; padding: 4px 16px; border-radius: 20px; background: var(--surface); display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 12px; min-height: 60px">
+<span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #6fd6ad; flex: none"></span>
+<span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 500">Weekly groceries</span><span style="font-size: 13px; color: var(--text2)">Biedronka · Groceries · 10 Oct</span></span>
+<span style="font-variant-numeric: tabular-nums; white-space: nowrap">−86,40 PLN</span>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; min-height: 60px; border-top: 1px solid var(--sep)">
+<span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #f0c98a; flex: none"></span>
+<span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 500">Fuel</span><span style="font-size: 13px; color: var(--text2)">Car · Orlen · 9 Oct</span></span>
+<span style="font-variant-numeric: tabular-nums; white-space: nowrap">−240,00 PLN</span>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; min-height: 60px; border-top: 1px solid var(--sep)">
+<span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #8fc0f5; flex: none"></span>
+<span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 500">Spotify</span><span style="font-size: 13px; color: var(--text2)">Bills · 8 Oct</span></span>
+<span style="font-variant-numeric: tabular-nums; white-space: nowrap">−23,99 PLN</span>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; min-height: 60px; border-top: 1px solid var(--sep)">
+<span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #6fd6ad; flex: none"></span>
+<span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 500">Dinner</span><span style="font-size: 13px; color: var(--text2)">Eating out · Party · 7 Oct</span></span>
+<span style="font-variant-numeric: tabular-nums; white-space: nowrap">−64,00 PLN</span>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; min-height: 60px; border-top: 1px solid var(--sep)">
+<span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #c9c9d2; flex: none"></span>
+<span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 500">October salary</span><span style="font-size: 13px; color: var(--text2)">Salary · 5 Oct</span></span>
+<span style="font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--pos); font-weight: 600">+8 200,00 PLN</span>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; min-height: 60px; border-top: 1px solid var(--sep)">
+<span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #b9a8f0; flex: none"></span>
+<span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 500">Rent</span><span style="font-size: 13px; color: var(--text2)">Bills · Home · 3 Oct</span></span>
+<span style="font-variant-numeric: tabular-nums; white-space: nowrap">−2 100,00 PLN</span>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; min-height: 60px; border-top: 1px solid var(--sep)">
+<span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #f2a3b8; flex: none"></span>
+<span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 500">Prescription</span><span style="font-size: 13px; color: var(--text2)">Health · 2 Oct</span></span>
+<span style="font-variant-numeric: tabular-nums; white-space: nowrap">−58,20 PLN</span>
+</div>
+</div>
+<div class="glass" style="position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 16px 24px; background: var(--glass); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); border-top: 1px solid var(--sep)">
+<button type="button" class="press" onClick="{{toggle}}" style="width: 100%; min-height: 52px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; border: none; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: 16px; font-weight: 650; cursor: pointer">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 2.5v11M2.5 8h11"></path></svg>
+Add transaction
+</button>
+</div>
+</div>
+
+<button type="button" data-el="txscrim" aria-label="Close" onClick="{{close}}" style="position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: none; background: #000; opacity: 0; pointer-events: none; cursor: default"></button>
+
+<div data-el="txsheet" role="dialog" aria-label="Add transaction" style="position: absolute; left: 0; right: 0; bottom: -80px; height: 720px; box-sizing: border-box; padding-bottom: 80px; border-radius: 28px 28px 0 0; background: var(--sheet); box-shadow: 0 -12px 48px rgba(0,0,0,0.5); border-top: 1px solid var(--sep); transform: translateY(720px); visibility: hidden; will-change: transform; display: flex; flex-direction: column">
+
+<div onPointerDown="{{grab}}" onPointerMove="{{move}}" onPointerUp="{{release}}" onPointerCancel="{{release}}" style="touch-action: none; cursor: grab; padding: 8px 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; user-select: none; -webkit-user-select: none">
+<span aria-hidden="true" style="width: 36px; height: 5px; border-radius: 3px; background: var(--text2); opacity: 0.5"></span>
+<div style="width: 100%; display: flex; align-items: center; justify-content: space-between">
+<button type="button" data-nodrag="1" class="press" onClick="{{close}}" style="min-width: 76px; min-height: 44px; padding: 0 12px; border: none; background: transparent; color: var(--accent); font: inherit; font-size: 16px; cursor: pointer; text-align: left">Cancel</button>
+<h2 style="margin: 0; font-size: 16px; font-weight: 650; letter-spacing: -0.005em">Add transaction</h2>
+<button type="button" data-nodrag="1" class="press" onClick="{{close}}" style="min-width: 76px; min-height: 44px; padding: 0 12px; border: none; background: transparent; color: var(--accent); font: inherit; font-size: 16px; font-weight: 650; cursor: pointer; text-align: right">Save</button>
+</div>
+</div>
+
+<div style="padding: 8px 16px 0; display: flex; flex-direction: column; gap: 16px">
+
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0 4px">
+<label for="tx-amount" style="font-size: 13px; font-weight: 600; color: var(--text2)">Amount (PLN)</label>
+<input id="tx-amount" class="field" inputmode="decimal" placeholder="0,00" style="width: 100%; min-height: 64px; box-sizing: border-box; border: none; border-radius: 12px; background: transparent; color: var(--text); text-align: center; font-family: var(--head); font-size: 52px; line-height: 1.1; font-weight: var(--head-w); letter-spacing: -0.03em; font-variant-numeric: tabular-nums">
+</div>
+
+<div role="group" aria-label="Type" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 3px; border-radius: 12px; background: var(--surface2)">
+<button type="button" class="seg" aria-pressed="{{expensePressed}}" onClick="{{pickExpense}}" style="min-height: 44px; border: none; border-radius: 9px; font: inherit; font-size: 15px; cursor: pointer">Expense</button>
+<button type="button" class="seg" aria-pressed="{{incomePressed}}" onClick="{{pickIncome}}" style="min-height: 44px; border: none; border-radius: 9px; font: inherit; font-size: 15px; cursor: pointer">Income</button>
+</div>
+
+<div style="border-radius: 20px; background: var(--surface2); padding: 0 16px; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px 0; flex-wrap: wrap">
+<label for="tx-tags" style="flex: none; margin-right: 4px">Tags</label>
+<span style="display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 999px; background: rgba(255,255,255,0.1); font-size: 14px; font-weight: 600"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #a4d9c6"></span>Groceries</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 999px; background: rgba(255,255,255,0.1); font-size: 14px; font-weight: 600"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #a8cdec"></span>Lidl</span>
+<input id="tx-tags" class="field" placeholder="Add a tag" style="flex: 1 1 80px; min-width: 0; min-height: 44px; border: none; border-radius: 8px; background: transparent; color: var(--text); font: inherit">
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-top: 1px solid var(--sep)">
+<label for="tx-date" style="flex: none">Date</label>
+<input id="tx-date" class="field" type="date" value="2026-10-10" max="2026-10-10" style="min-height: 44px; border: none; border-radius: 8px; background: transparent; color: var(--text2); font: inherit; text-align: right">
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-top: 1px solid var(--sep)">
+<label for="tx-description" style="flex: none">Description</label>
+<input id="tx-description" class="field" placeholder="Optional" style="flex: 1 1 auto; min-width: 0; min-height: 44px; border: none; border-radius: 8px; background: transparent; color: var(--text); font: inherit; text-align: right">
+</div>
+</div>
+
+<button type="button" class="press" onClick="{{close}}" style="width: 100%; min-height: 52px; border-radius: 999px; border: none; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: 16px; font-weight: 650; cursor: pointer">Save transaction</button>
+
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"damping":{"editor":"range","min":0.5,"max":1,"step":0.05,"default":0.8,"section":"Flick spring"},"response":{"editor":"range","min":0.2,"max":0.6,"step":0.05,"unit":"s","default":0.35,"section":"Flick spring"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+init() {
+if (this.s) return;
+this.s = { y: 640, v: 0, target: 640, H: 640, dragging: false, raf: 0, last: 0, hist: [], startY: 0, startPos: 0, scale: 1, zeta: 1, ready: false };
+this.onDown = (e) => this.down(e);
+this.onMove = (e) => this.move(e);
+this.onUp = (e) => this.up(e);
+this.onToggle = () => this.toggle();
+this.onClose = () => this.animateTo(this.s.H, this.s.v, 1);
+this.onExpense = () => this.setState({ type: 'EXPENSE' });
+this.onIncome = () => this.setState({ type: 'INCOME' });
+this.tick = (now) => this.step(now);
+}
+q(name) {
+return document.querySelector('[data-el="' + name + '"]');
+}
+componentDidMount() {
+this.init();
+const sheet = this.q('txsheet');
+if (sheet && sheet.offsetHeight > 80) this.s.H = sheet.offsetHeight - 80;
+this.s.y = this.s.H;
+this.s.target = this.s.H;
+this.s.ready = true;
+this.apply();
+}
+componentDidUpdate() {
+if (this.s && this.s.ready) this.apply();
+}
+componentWillUnmount() {
+if (this.s && this.s.raf) cancelAnimationFrame(this.s.raf);
+}
+reduced() {
+return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+apply() {
+const s = this.s;
+const sheet = this.q('txsheet');
+const scrim = this.q('txscrim');
+const bg = this.q('txbg');
+if (!sheet || !scrim || !bg) return;
+const p = Math.max(0, Math.min(1, 1 - s.y / s.H));
+sheet.style.transform = 'translateY(' + s.y.toFixed(2) + 'px)';
+sheet.style.visibility = p <= 0.001 ? 'hidden' : 'visible';
+scrim.style.opacity = (p * 0.5).toFixed(3);
+scrim.style.pointerEvents = p > 0.02 ? 'auto' : 'none';
+bg.style.transform = 'scale(' + (1 - 0.05 * p).toFixed(4) + ')';
+bg.style.borderRadius = (28 * p).toFixed(1) + 'px';
+}
+animateTo(target, v0, zeta) {
+const s = this.s;
+s.target = target;
+s.v = v0;
+s.zeta = zeta;
+if (this.reduced()) {
+s.y = target;
+s.v = 0;
+this.apply();
+return;
+}
+if (s.raf) return;
+s.last = performance.now();
+s.raf = requestAnimationFrame(this.tick);
+}
+step(now) {
+const s = this.s;
+const dt = Math.min(0.032, Math.max(0.001, (now - s.last) / 1000));
+s.last = now;
+const response = this.props.response ?? 0.35;
+const w = (2 * Math.PI) / response;
+const k = w * w;
+const c = 2 * s.zeta * w;
+const h = dt / 4;
+for (let i = 0; i < 4; i++) {
+s.v += (-k * (s.y - s.target) - c * s.v) * h;
+s.y += s.v * h;
+}
+if (Math.abs(s.y - s.target) < 0.4 && Math.abs(s.v) < 4) {
+s.y = s.target;
+s.v = 0;
+s.raf = 0;
+this.apply();
+return;
+}
+this.apply();
+s.raf = requestAnimationFrame(this.tick);
+}
+rubber(over, dim) {
+return (over * dim * 0.55) / (dim + 0.55 * Math.abs(over));
+}
+down(e) {
+if (e.target && e.target.closest && e.target.closest('[data-nodrag]')) return;
+const s = this.s;
+if (s.raf) {
+cancelAnimationFrame(s.raf);
+s.raf = 0;
+}
+const sheet = this.q('txsheet');
+s.scale = sheet && sheet.offsetWidth ? sheet.getBoundingClientRect().width / sheet.offsetWidth || 1 : 1;
+s.dragging = true;
+s.v = 0;
+s.startY = e.clientY;
+s.startPos = s.y;
+s.hist = [{ t: performance.now(), y: s.y }];
+try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
+}
+move(e) {
+const s = this.s;
+if (!s.dragging) return;
+const raw = s.startPos + (e.clientY - s.startY) / s.scale;
+s.y = raw < 0 ? -this.rubber(-raw, s.H) : raw;
+s.hist.push({ t: performance.now(), y: s.y });
+if (s.hist.length > 8) s.hist.shift();
+this.apply();
+}
+up(e) {
+const s = this.s;
+if (!s.dragging) return;
+s.dragging = false;
+const now = performance.now();
+const recent = s.hist.filter((p) => now - p.t <= 100);
+let v = 0;
+if (recent.length >= 2) {
+const a = recent[0];
+const b = recent[recent.length - 1];
+if (b.t > a.t) v = (b.y - a.y) / ((b.t - a.t) / 1000);
+}
+const d = 0.998;
+const projected = s.y + (v / 1000) * d / (1 - d);
+const target = projected > s.H * 0.5 ? s.H : 0;
+const zeta = Math.abs(v) > 300 ? (this.props.damping ?? 0.8) : 1;
+this.animateTo(target, v, zeta);
+}
+toggle() {
+const s = this.s;
+this.animateTo(s.target === 0 ? s.H : 0, s.v, 1);
+}
+renderVals() {
+this.init();
+const type = (this.state && this.state.type) || 'EXPENSE';
+return {
+grab: this.onDown,
+move: this.onMove,
+release: this.onUp,
+toggle: this.onToggle,
+close: this.onClose,
+pickExpense: this.onExpense,
+pickIncome: this.onIncome,
+expensePressed: type === 'EXPENSE' ? 'true' : 'false',
+incomePressed: type === 'INCOME' ? 'true' : 'false'
+};
+}
+}
+</script>
+</body>
+</html>

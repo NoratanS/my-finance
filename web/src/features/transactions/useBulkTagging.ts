@@ -1,25 +1,14 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { api, call } from '@/api/client'
+import { useMutation } from '@tanstack/react-query'
+import { api, call, isUnauthorized } from '@/api/client'
+import { useRefresh } from '@/api/refresh'
 import type { components } from '@/api/schema'
-import { tagQueries } from '@/features/tags/tagQueries'
-import { transactionQueries } from '@/features/transactions/transactionQueries'
 
 type BulkTaggingInput = components['schemas']['BulkTaggingInput']
 export type BulkTagging = components['schemas']['BulkTagging']
 
-// Rows and tags both move: the list shows new chips, the tags new counts and last use.
-const useInvalidate = () => {
-  const queryClient = useQueryClient()
-  return () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: transactionQueries.all() }),
-      queryClient.invalidateQueries({ queryKey: tagQueries.all() }),
-    ])
-}
-
 // GLOSSARY: Bulk tagging. Existing tags stay; a row the tags would take past 5 is skipped.
 export function useAddTags() {
-  const invalidate = useInvalidate()
+  const invalidate = useRefresh('transaction')
   return useMutation({
     mutationFn: bulkTaggingCall.additions,
     onSuccess: invalidate,
@@ -36,7 +25,7 @@ const bulkTaggingCall = {
 
 // GLOSSARY: Bulk tagging. Only the picked tags go; a row that lost nothing is left out of the result.
 export function useRemoveTags() {
-  const invalidate = useInvalidate()
+  const invalidate = useRefresh('transaction')
   return useMutation({
     mutationFn: bulkTaggingCall.removals,
     // Not awaited: the picker is built from the rows, so it must close before they reload without the tags.
@@ -46,25 +35,66 @@ export function useRemoveTags() {
   })
 }
 
-// Reverses exactly the links an action changed: one call per set of tags, so no row gains or
-// loses a tag the action didn't touch. Rows or tags deleted meanwhile are ignored by the API.
-export function useUndoBulkTagging(action: 'add' | 'remove') {
-  const invalidate = useInvalidate()
+type Undo = {
+  remaining: BulkTaggingInput[]
+  changed: number
+  skipped: number
+}
+
+// Only the groups that failed are retried. Keep the counts from earlier attempts.
+export function useUndoBulkTagging(
+  action: 'add' | 'remove',
+  changed: BulkTagging['changed'],
+  onUndone: () => void,
+) {
+  const invalidate = useRefresh('transaction')
   const inverse =
     action === 'add' ? bulkTaggingCall.removals : bulkTaggingCall.additions
-  return useMutation({
-    mutationFn: async (changed: BulkTagging['changed']) => {
-      const results = await Promise.all(
-        [...byTagSet(changed).values()].map(inverse),
-      )
-      return {
-        changed: results.flatMap((result) => result.changed),
-        skipped_ids: results.flatMap((result) => result.skipped_ids),
+  const undo = useMutation({
+    mutationFn: async (previous: Undo) => {
+      const groups = previous.remaining
+      const results = await Promise.allSettled(groups.map(inverse))
+      const next: Undo = { ...previous, remaining: [] }
+      for (const [index, result] of results.entries()) {
+        if (result.status === 'fulfilled') {
+          next.changed += result.value.changed.length
+          next.skipped += result.value.skipped_ids.length
+        } else {
+          // The app handles an ended session through the mutation's error.
+          if (isUnauthorized(result.reason)) throw result.reason
+          const group = groups[index]
+          if (group) next.remaining.push(group)
+        }
       }
+      return next
     },
-    // On failure too: when one of the calls fails, the others may have done their part.
     onSettled: invalidate,
   })
+  const failed =
+    undo.data?.remaining.flatMap((group) => group.transaction_ids).length ?? 0
+  return {
+    isPending: undo.isPending,
+    completed: failed === 0 ? undo.data : undefined,
+    failure:
+      undo.data && failed > 0
+        ? { failed, changed: undo.data.changed, skipped: undo.data.skipped }
+        : undefined,
+    run: () => {
+      if (!undo.isPending)
+        undo.mutate(
+          undo.data ?? {
+            remaining: [...byTagSet(changed).values()],
+            changed: 0,
+            skipped: 0,
+          },
+          {
+            onSuccess: ({ remaining }) => {
+              if (remaining.length === 0) onUndone()
+            },
+          },
+        )
+    },
+  }
 }
 
 const byTagSet = (changed: BulkTagging['changed']) => {

@@ -17,6 +17,7 @@ test('a visit without a session lands on sign in', async () => {
     await screen.findByRole('heading', { name: 'Sign in' }),
   ).toBeInTheDocument()
   expect(router.state.location.pathname).toBe('/sign-in')
+  expect(screen.queryByText(/Your session ended/)).not.toBeInTheDocument()
 })
 
 test('signing in opens the dashboard', async () => {
@@ -26,11 +27,13 @@ test('signing in opens the dashboard', async () => {
       const body = (await request.json()) as Credentials
       return HttpResponse.json<Session>(
         {
+          id: 1,
           email: body.email,
           admin: false,
           currency: 'PLN',
           currency_locked: false,
           time_zone: 'Europe/Warsaw',
+          accent: '#7fb0ff',
         },
         { status: 201 },
       )

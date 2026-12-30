@@ -20,6 +20,7 @@ import {
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import { SubmitButton } from '@/components/ui/SubmitButton'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
+import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { nameLimit, tagName } from '@/features/tags/tagName'
 import { useEditTag } from '@/features/tags/useEditTag'
 import { countOf } from '@/lib/countOf'
@@ -74,9 +75,9 @@ export function RenameTagDialog({
     ref.current?.close()
   }
   const saving = editTag.isPending
+  const saveOnce = useOneAtATime(editTag.mutateAsync)
   const onSubmit = ({ name }: z.output<typeof renameSchema>) => {
-    if (saving) return
-    editTag.mutate(
+    saveOnce(
       { name },
       {
         onSuccess: close,
@@ -163,8 +164,10 @@ export function RenameTagDialog({
         </div>
         {offer && (
           <p className={`m-0 ${hintClass}`}>
-            You can merge {tag.name} into it instead: its{' '}
-            {countOf(transactionCount, 'transaction')} will carry {offer.name}.
+            You can merge {tag.name} into it instead
+            {transactionCount > 0
+              ? `: its ${countOf(transactionCount, 'transaction')} will carry ${offer.name}.`
+              : '.'}
           </p>
         )}
 
@@ -186,7 +189,7 @@ export function RenameTagDialog({
             <SubmitButton
               pending={saving}
               pendingLabel="Saving…"
-              className="min-h-11 px-[18px] text-sm"
+              className="min-h-11 px-4.5 text-sm"
             >
               Save name
             </SubmitButton>

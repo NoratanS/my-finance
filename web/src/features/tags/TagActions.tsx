@@ -1,30 +1,42 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
+import { isNotFound } from '@/api/client'
 import type { components } from '@/api/schema'
 import { Menu, menuItemClass, menuItemProps } from '@/components/ui/Menu'
 import { useModal } from '@/components/ui/useModal'
+import { floatingClass } from '@/components/ui/floatingStyles'
 import { DeleteTagDialog } from '@/features/tags/DeleteTagDialog'
 import {
   MergeConfirmDialog,
   MergePickerDialog,
 } from '@/features/tags/MergeTagDialogs'
 import { RenameTagDialog } from '@/features/tags/RenameTagDialog'
+import { tagCard } from '@/features/tags/TagCard'
 import { TagColourDialog } from '@/features/tags/TagColourDialog'
 import type { TagPeriod } from '@/features/tags/tagPeriods'
+import { tagQueries } from '@/features/tags/tagQueries'
 
 type Tag = components['schemas']['Tag']
+type TagDetail = components['schemas']['TagDetail']
+type Currency = components['schemas']['Currency']
 
 // The details' menu and the dialogs it opens. Merge into… needs another tag to keep.
 export function TagActions({
   tag,
   tags,
-  transactionCount,
+  detail,
+  currency,
   period,
+  onRemoved,
 }: {
   tag: Tag
   tags: Tag[]
-  // Every transaction carrying the tag, all time: what follows a rename, moves in a merge or loses it in a delete.
-  transactionCount: number
+  // What the tag holds, all time: what follows a rename, moves in a merge or goes in a delete.
+  detail: TagDetail
+  currency: Currency
   period: TagPeriod
+  // The tag is gone, deleted or merged: what to say, and where focus goes (the page's heading when none).
+  onRemoved: (says: string, focus: HTMLElement | undefined) => void
 }) {
   const renameRef = useRef<HTMLDialogElement>(null)
   const rename = useModal(renameRef, 'rename-tag')
@@ -42,17 +54,30 @@ export function TagActions({
   const [goneTarget, setGoneTarget] = useState<Tag>()
   const canMerge = tags.some((other) => other.id !== tag.id)
 
-  // From one dialog to the next: the first closes, so only one is open.
+  const queryClient = useQueryClient()
+  const openPicker = (gone?: Tag) => {
+    picker.open(() => {
+      setGoneTarget(gone)
+    })
+  }
+  // A tag to keep that was deleted elsewhere: back to the picker, which says so.
+  const sendBackToPicker = (gone: Tag | undefined) => {
+    mergeConfirmRef.current?.close()
+    openPicker(gone)
+  }
+  // From one dialog to the next: the first closes, so only one is open. The preview is fetched here, in the event, so a
+  // target found gone sends the merge back as Merge does (the confirmation shows the same query).
   const confirmMergeInto = (from: HTMLDialogElement | null, picked: Tag) => {
     from?.close()
     mergeConfirm.open(() => {
       setTarget(picked)
     })
-  }
-  const openPicker = (gone?: Tag) => {
-    picker.open(() => {
-      setGoneTarget(gone)
-    })
+    queryClient
+      .query(tagQueries.mergePreview(tag.id, picked.id))
+      .catch((error: unknown) => {
+        if (isNotFound(error) && mergeConfirmRef.current?.open)
+          sendBackToPicker(picked)
+      })
   }
   const items = [
     { label: 'Rename', open: rename.open },
@@ -85,7 +110,7 @@ export function TagActions({
             <circle cx="13" cy="8" r="1.4" />
           </svg>
         }
-        panelClassName="absolute top-[calc(100%+4px)] right-0 z-20 box-border w-[220px] rounded-2xl border border-white/14 bg-popover p-1.5 shadow-[0_16px_48px_rgba(0,0,0,0.55)]"
+        panelClassName={`absolute top-[calc(100%+4px)] right-0 z-20 box-border w-[220px] rounded-2xl p-1.5 ${floatingClass}`}
       >
         {(close) => (
           <>
@@ -124,7 +149,7 @@ export function TagActions({
         ref={renameRef}
         tag={tag}
         tags={tags}
-        transactionCount={transactionCount}
+        transactionCount={detail.transaction_count}
         onMergeInto={(existing) => {
           confirmMergeInto(renameRef.current, existing)
         }}
@@ -145,18 +170,23 @@ export function TagActions({
         ref={mergeConfirmRef}
         tag={tag}
         target={target}
-        transactionCount={transactionCount}
+        currency={currency}
         period={period}
         onTargetGone={() => {
-          mergeConfirmRef.current?.close()
-          openPicker(target)
+          sendBackToPicker(target)
+        }}
+        onMerged={(kept) => {
+          onRemoved(
+            `Merged “${tag.name}” into “${kept.name}”.`,
+            tagCard(kept.id),
+          )
         }}
       />
       <DeleteTagDialog
         key={deleteDialog.key}
         ref={deleteRef}
         tag={tag}
-        transactionCount={transactionCount}
+        detail={detail}
         period={period}
         onMerge={
           canMerge
@@ -166,6 +196,9 @@ export function TagActions({
               }
             : undefined
         }
+        onDeleted={(nextCard) => {
+          onRemoved(`Deleted the tag “${tag.name}”.`, nextCard)
+        }}
       />
     </>
   )

@@ -72,6 +72,14 @@ export const formatCalendarDay = (date: string) =>
 export const formatCalendarDate = (date: string) =>
   formatWithShortMonth(calendarDate, utcMidnight(date))
 
+// "1 Oct – 31 Oct 2026"; across years each date carries its own; one day is one date.
+export function formatDateRange(start: string, end: string) {
+  if (start === end) return formatCalendarDate(start)
+  const sameYear = start.slice(0, 4) === end.slice(0, 4)
+  const from = sameYear ? formatCalendarDay(start) : formatCalendarDate(start)
+  return `${from} – ${formatCalendarDate(end)}`
+}
+
 const calendarMonth = new Intl.DateTimeFormat('en-GB', {
   month: 'long',
   year: 'numeric',
@@ -94,6 +102,14 @@ export function todayIn(timeZone: string) {
   return `${part('year')}-${part('month')}-${part('day')}`
 }
 
+// The first and last day of the month a calendar date falls in: "2026-02-10" → ["2026-02-01", "2026-02-28"].
+export function monthAround(date: string): [string, string] {
+  const [year, month] = date.split('-').map(Number)
+  // Day 0 of the next month is this month's last.
+  const lastDay = new Date(Date.UTC(year ?? 0, month ?? 0, 0)).getUTCDate()
+  return [`${date.slice(0, 7)}-01`, `${date.slice(0, 7)}-${String(lastDay)}`]
+}
+
 // Undefined for a zone this browser doesn't know: the API's list holds names Intl may lack.
 export function formatterIn(
   timeZone: string,
@@ -110,3 +126,7 @@ export function formatterIn(
 // "2026-09" → "Sep", for chart axes.
 export const formatShortMonth = (month: string) =>
   shortMonths[Number(month.slice(5, 7)) - 1] ?? month
+
+// Whole days from one calendar date to another, read at UTC midnight so no zone shifts a day.
+export const daysBetween = (from: string, to: string) =>
+  (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000

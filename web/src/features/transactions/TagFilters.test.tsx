@@ -1,26 +1,22 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, expect, test } from 'vitest'
-import type { components } from '@/api/schema'
 import { server } from '@/test/server'
 import { renderApp } from '@/test/renderApp'
 import { signedInAs } from '@/test/sessionHandlers'
-import { tag, tagsListed } from '@/test/tagHandlers'
-
-type TransactionPage = components['schemas']['TransactionPage']
+import { tag, tagsFailing, tagsListed } from '@/test/tagHandlers'
+import {
+  row,
+  type TransactionPage,
+  transactionPage,
+} from '@/test/transactionHandlers'
 
 const groceries = tag(3, 'Groceries')
 const biedronka = tag(7, 'Biedronka')
 const food = tag(9, 'Food')
 
-const rent = {
-  id: 1,
-  amount: 210000,
-  kind: 'expense' as const,
-  date: '2026-10-03',
-  description: 'Rent',
-  tags: [],
-}
+const rent = row(1, 'Rent', { amount: 210000 })
 
 // Every list request's raw query string, as the client built it, answered with Rent.
 function listAsked(meta: Partial<TransactionPage['meta']> = {}) {
@@ -28,18 +24,13 @@ function listAsked(meta: Partial<TransactionPage['meta']> = {}) {
   server.use(
     http.get('/api/transactions', ({ request }) => {
       asked.push(decodeURIComponent(new URL(request.url).search))
-      return HttpResponse.json<TransactionPage>({
-        data: [rent],
-        meta: {
-          page: 1,
-          total_pages: 1,
-          total_count: 1,
-          period: '2026-10',
+      return HttpResponse.json(
+        transactionPage([rent], {
           totals: { expense: 210000, income: 0, net: -210000 },
           untagged_count: 3,
           ...meta,
-        },
-      })
+        }),
+      )
     }),
   )
   return asked
@@ -47,17 +38,7 @@ function listAsked(meta: Partial<TransactionPage['meta']> = {}) {
 
 const listedNothing = (period: string) =>
   http.get('/api/transactions', () =>
-    HttpResponse.json<TransactionPage>({
-      data: [],
-      meta: {
-        page: 1,
-        total_pages: 1,
-        total_count: 0,
-        period,
-        totals: { expense: 0, income: 0, net: 0 },
-        untagged_count: 0,
-      },
-    }),
+    HttpResponse.json(transactionPage([], { period })),
   )
 
 beforeEach(() => {
@@ -75,18 +56,15 @@ const totals = () =>
 
 test('picking tags narrows the list to all of them, keeps them in the address and names them in the caption', async () => {
   const asked = listAsked()
-  const { user, router } = renderApp('/transactions')
+  const { router } = renderApp('/transactions')
+  // No pause between actions: the second pick lands before the first one's navigation settles (#92).
+  const user = userEvent.setup({ delay: null })
 
   await user.click(await screen.findByRole('button', { name: 'Filter by tag' }))
   const picker = screen.getByRole('dialog', { name: 'Filter by tag' })
-  await user.click(within(picker).getByRole('option', { name: 'Groceries' }))
-  // Let the first pick show before the next, as a user would; a pick builds on the filters the page last rendered.
-  // This steps around #92 and can go once it is fixed.
-  await waitFor(() => {
-    expect(
-      within(picker).getByRole('option', { name: 'Groceries' }),
-    ).toHaveAttribute('aria-selected', 'true')
-  })
+  await user.click(
+    await within(picker).findByRole('option', { name: 'Groceries' }),
+  )
   await user.click(within(picker).getByRole('option', { name: 'Biedronka' }))
 
   await waitFor(() => {
@@ -106,16 +84,56 @@ test('picking tags narrows the list to all of them, keeps them in the address an
   })
 })
 
-test('Untagged shows the all-time count, narrows the list, and turns the tag filter off while on', async () => {
+test('after Back, a filter change builds on the address Back showed', async () => {
+  listAsked()
+  const { user, router } = renderApp('/transactions')
+
+  await user.click(await screen.findByRole('button', { name: 'Filter by tag' }))
+  await user.click(
+    within(screen.getByRole('dialog', { name: 'Filter by tag' })).getByRole(
+      'option',
+      { name: 'Groceries' },
+    ),
+  )
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('?tag=3')
+  })
+  await act(() => router.navigate(-1))
+  await user.click(
+    within(screen.getByRole('group', { name: 'Type' })).getByRole('button', {
+      name: 'Income',
+    }),
+  )
+
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('?kind=income')
+  })
+})
+
+test('over All time, Untagged’s count needs no scope', async () => {
+  listAsked({ untagged_count: 3 })
+  renderApp('/transactions?period=all')
+
+  expect(
+    await screen.findByRole('button', { name: 'Untagged · 3' }),
+  ).toBeInTheDocument()
+})
+
+test('Untagged shows the all-time count and says so, narrows the list, and turns the tag filter off while on', async () => {
   const asked = listAsked({ untagged_count: 3 })
   const { user, router } = renderApp('/transactions')
 
-  const untagged = await screen.findByRole('button', { name: 'Untagged · 3' })
+  const untagged = await screen.findByRole('button', {
+    name: 'Untagged · 3 all time',
+  })
   await user.click(untagged)
 
   // Query again: the chip can re-render after the click, leaving `untagged` stale.
   expect(
-    await screen.findByRole('button', { name: 'Untagged · 3', pressed: true }),
+    await screen.findByRole('button', {
+      name: 'Untagged · 3 all time',
+      pressed: true,
+    }),
   ).toBeInTheDocument()
   await waitFor(() => {
     expect(router.state.location.search).toBe('?untagged=true')
@@ -207,7 +225,9 @@ test('Clear filters turns tags and Untagged off too', async () => {
   )
   await user.click(within(empty).getByRole('button', { name: 'Clear filters' }))
 
-  expect(router.state.location.search).toBe('')
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('')
+  })
 })
 
 test('with nothing over all time, the page offers other tags too', async () => {
@@ -254,4 +274,58 @@ test('a click inside the picker on something that takes no focus keeps it open',
     screen.getByRole('dialog', { name: 'Filter by tag' }),
   ).toBeInTheDocument()
   expect(router.state.location.search).toBe('?tag=1&tag=2&tag=3&tag=4&tag=5')
+})
+
+test('unavailable tag names stay visible in totals and removable until an inline retry recovers them', async () => {
+  server.use(tagsFailing())
+  const asked = listAsked()
+  const { user, router } = renderApp('/transactions?tag=3&tag=7')
+  await screen.findByRole('region', { name: 'Totals for these filters' })
+  expect(totals()).toHaveTextContent(
+    'October 2026 · all types · Tag #3 + Tag #7',
+  )
+  const remove = screen.getByRole('button', { name: 'Remove filter Tag #7' })
+  expect(remove).toHaveTextContent('Tag #7')
+  await user.click(remove)
+  await waitFor(() => {
+    expect(asked.at(-1)).toBe('?tag_ids[]=3')
+  })
+  expect(router.state.location.search).toBe('?tag=3')
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent('Couldn’t load your tags.')
+  server.use(tagsListed([groceries, biedronka]))
+  await user.click(within(alert).getByRole('button', { name: 'Try again' }))
+  expect(
+    await screen.findByRole('button', { name: 'Remove filter Groceries' }),
+  ).toBeInTheDocument()
+  expect(totals()).toHaveTextContent('October 2026 · all types · Groceries')
+  expect(alert).not.toBeInTheDocument()
+})
+
+test('when months fail, a past month can still be cleared and the other months retried inline', async () => {
+  server.use(http.get('/api/transaction_months', () => HttpResponse.error()))
+  const asked = listAsked()
+  const { user } = renderApp('/transactions?period=2025-10&kind=expense')
+  const period = await screen.findByRole('combobox', { name: 'Time period' })
+  expect(period).toHaveDisplayValue('October 2025')
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent('Couldn’t load transaction months.')
+  await user.selectOptions(period, 'All time')
+  await waitFor(() => {
+    expect(asked.at(-1)).toBe('?period=all&kind=expense')
+  })
+  await user.selectOptions(period, 'This month')
+  await waitFor(() => {
+    expect(asked.at(-1)).toBe('?kind=expense')
+  })
+  server.use(
+    http.get('/api/transaction_months', () =>
+      HttpResponse.json<string[]>(['2026-10', '2026-09']),
+    ),
+  )
+  await user.click(within(alert).getByRole('button', { name: 'Try again' }))
+  expect(
+    await screen.findByRole('option', { name: 'September 2026' }),
+  ).toBeInTheDocument()
+  expect(alert).not.toBeInTheDocument()
 })

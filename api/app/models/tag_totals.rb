@@ -1,7 +1,7 @@
 # A user's tags with what each cost, earned and counted over a tag period: this month, or the last 3 or 12 calendar months.
 class TagTotals
-  # A span the Tags page doesn't offer; the API answers it with a 400.
-  class Unknown < ArgumentError; end
+  # A span the Tags page doesn't offer.
+  class Unknown < TransactionFilter::Unknown; end
 
   # Calendar months, this one included, as the query sends them.
   PERIODS = %w[ 1 3 12 ].freeze

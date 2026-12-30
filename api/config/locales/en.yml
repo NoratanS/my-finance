@@ -36,4 +36,4 @@ en:
           attributes:
             # Shown under the current-password field as written, so a whole sentence.
             password_challenge:
-              invalid: "That isn’t your current password."
+              invalid: "That’s not your current password."

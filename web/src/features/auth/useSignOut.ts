@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 import { api, call, isUnauthorized } from '@/api/client'
+import { announceSessionChange } from '@/features/auth/sessionChanges'
 import { leaveEndedSession } from '@/features/auth/leaveEndedSession'
 
 export function useSignOut() {
@@ -15,6 +16,9 @@ export function useSignOut() {
         if (!isUnauthorized(error)) throw error
       }
     },
-    onSuccess: () => leaveEndedSession(navigate, queryClient),
+    onSuccess: async () => {
+      await leaveEndedSession(navigate, queryClient)
+      announceSessionChange('sign-out')
+    },
   })
 }

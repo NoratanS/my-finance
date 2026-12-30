@@ -1,6 +1,29 @@
 require "rails_helper"
 
 RSpec.describe Transaction, type: :model do
+  describe "#save_with_tags!" do
+    # Two connections only see each other's committed rows, so this group writes for real and cleans up.
+    self.use_transactional_tests = false
+
+    after do
+      [ TransactionTag, described_class, Tag, User ].each(&:delete_all)
+    end
+
+    it "takes its tags before its row on an edit, so a merge of its tag that then locks the row is waited for, not deadlocked" do
+      marta = create(:user)
+      bills, utilities = create_list(:tag, 2, user: marta)
+      rent = create(:transaction, user: marta, amount: 1_000, tags: [ bills ])
+
+      refused = while_another_write(holds: ->(holder) { lock_tags(holder, bills, utilities) }, then_holds: ->(holder) { carry(holder, rent, bills, utilities) }) do
+        described_class.find(rent.id).save_with_tags!({ amount: 1_200 }, tag_ids: [ bills.id ])
+      rescue Tag::NotFound, ActiveRecord::Deadlocked => refused
+        refused.class
+      end
+
+      expect([ refused, rent.reload.amount, rent.tags ]).to eq([ Tag::NotFound, 1_000, [ utilities ] ])
+    end
+  end
+
   describe "#retag!" do
     # Two connections only see each other's committed rows, so this group writes for real and cleans up.
     self.use_transactional_tests = false
@@ -16,7 +39,7 @@ RSpec.describe Transaction, type: :model do
 
       retagged = while_another_write_adds(tags[4], to: transaction) { described_class.find(transaction.id).retag!(tags.values_at(0, 1, 2, 3, 5).map(&:id)) }
 
-      expect([ retagged.tags.count, transaction.tags.reload ]).to eq([ 5, tags.values_at(0, 1, 2, 3, 5) ])
+      expect([ retagged.tags.count, transaction.tags.reload.sort_by(&:id) ]).to eq([ 5, tags.values_at(0, 1, 2, 3, 5) ])
     end
 
     it "says the tag is gone when it is deleted while the write waits for it, rather than failing on the foreign key" do
@@ -26,11 +49,11 @@ RSpec.describe Transaction, type: :model do
 
       outcome = while_another_write(holds: ->(holder) { holder.exec_query("DELETE FROM tags WHERE id = $1", "Delete", [ party.id ]) }) do
         described_class.find(transaction.id).retag!([ party.id ])
-      rescue described_class::TagNotFound, ActiveRecord::InvalidForeignKey => error
+      rescue Tag::NotFound, ActiveRecord::InvalidForeignKey => error
         error.class
       end
 
-      expect([ outcome, transaction.tags.reload ]).to eq([ described_class::TagNotFound, [] ])
+      expect([ outcome, transaction.tags.reload ]).to eq([ Tag::NotFound, [] ])
     end
 
     it "says the tag is gone when a merge folds it away while the write waits for it" do
@@ -40,11 +63,11 @@ RSpec.describe Transaction, type: :model do
 
       outcome = while_another_write(holds: ->(holder) { merge_away(holder, restaurant, into: eating_out) }) do
         described_class.find(transaction.id).retag!([ restaurant.id ])
-      rescue described_class::TagNotFound, ActiveRecord::InvalidForeignKey => error
+      rescue Tag::NotFound, ActiveRecord::InvalidForeignKey => error
         error.class
       end
 
-      expect([ outcome, transaction.tags.reload ]).to eq([ described_class::TagNotFound, [] ])
+      expect([ outcome, transaction.tags.reload ]).to eq([ Tag::NotFound, [] ])
     end
 
     it "refuses a 6th tag once the other write has committed, and keeps that write's 5" do
@@ -58,22 +81,45 @@ RSpec.describe Transaction, type: :model do
         invalid.record.errors.to_hash
       end
 
-      expect([ refused, transaction.tags.reload ]).to eq([ { tag_ids: [ "can’t be more than 5" ] }, tags.first(5) ])
+      expect([ refused, transaction.tags.reload.sort_by(&:id) ]).to eq([ { tag_ids: [ "can’t be more than 5" ] }, tags.first(5) ])
     end
 
     def while_another_write_adds(tag, to:, &)
       while_another_write(holds: ->(holder) { lock_and_add(holder, tag, to) }, &)
     end
+  end
 
-    # As Tag#merge_into! does once it has moved the links.
-    def merge_away(holder, tag, into:)
-      holder.select_values("SELECT id FROM tags WHERE id IN ($1, $2) ORDER BY id FOR UPDATE", "Lock", [ tag.id, into.id ])
-      holder.exec_query("DELETE FROM tags WHERE id = $1", "Delete", [ tag.id ])
+  describe ".matching" do
+    # With sequential scans off, only an index that matches the search's own expression keeps the plan off the table.
+    it "can answer a search from the description index" do
+      marta = create(:user)
+      create(:transaction, user: marta, description: "Netflix")
+      plan = described_class.transaction do
+        described_class.connection.execute("SET LOCAL enable_seqscan = off")
+        described_class.connection.select_values("EXPLAIN #{described_class.matching('netf').to_sql}").join("\n")
+      end
+
+      expect(plan).to include("index_transactions_on_folded_description")
     end
 
-    def lock_and_add(holder, tag, transaction)
-      holder.select_value("SELECT id FROM transactions WHERE id = $1 FOR UPDATE", "Lock", [ transaction.id ])
-      holder.exec_query("INSERT INTO transaction_tags (transaction_id, tag_id, created_at) VALUES ($1, $2, now())", "Link", [ transaction.id, tag.id ])
+    # A trigram index can't serve fewer than three letters in a row, and translate costs more per row than unaccent.
+    it "answers a search too short for trigrams without the index, still folding letters" do
+      marta = create(:user)
+      [ "ŁÓDŹ trip", "Rent" ].each { create(:transaction, user: marta, description: it) }
+
+      found = [ "dz", "ł" ].map { marta.transactions.matching(it).pluck(:description) }
+      plan = described_class.connection.select_values("EXPLAIN #{described_class.matching('dz').to_sql}").join("\n")
+
+      expect([ found, plan.include?("unaccent") ]).to eq([ [ [ "ŁÓDŹ trip" ], [ "ŁÓDŹ trip" ] ], true ])
+    end
+
+    it "folds Western European letters too" do
+      marta = create(:user)
+      [ "Café Müller", "Ørsted", "Rent" ].each { create(:transaction, user: marta, description: it) }
+
+      found = [ "cafe muller", "orsted", "CAFÉ" ].map { marta.transactions.matching(it).pluck(:description) }
+
+      expect(found).to eq([ [ "Café Müller" ], [ "Ørsted" ], [ "Café Müller" ] ])
     end
   end
 end

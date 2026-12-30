@@ -1,17 +1,42 @@
 class User < ApplicationRecord
+  class CurrencyChanged < ApplicationError
+    problem :conflict, "The ledger currency changed", type: "currency-changed"
+
+    def initialize(currency)
+      @currency = currency
+      super()
+    end
+
+    def members = { currency: @currency }
+  end
+
+  class LedgerChanged < ApplicationError
+    problem :conflict, "The ledger changed. Reload before saving.", type: "ledger-changed"
+  end
+
   CURRENCIES = %w[ PLN EUR USD GBP CHF ].freeze
   # tzinfo-data's names, a superset of what browsers offer, legacy ones (Europe/Kiev) included.
   TIME_ZONES = TZInfo::Timezone.all_identifiers.to_set.freeze
   DEFAULT_TIME_ZONE = "Europe/Warsaw"
+  # GLOSSARY: Leading colour. As picked; the web finds the shades that read.
+  ACCENT = /\A#[0-9a-f]{6}\z/
 
   has_secure_password reset_token: { expires_in: 24.hours }
   has_many :sessions, dependent: :destroy
   has_many :invites, foreign_key: :created_by_id, inverse_of: :created_by, dependent: :delete_all
   has_many :transactions, dependent: :delete_all
+  has_many :subscriptions, dependent: :delete_all
+  # Before tags: the budgets reference them.
+  has_many :budgets, dependent: :delete_all
   has_many :tags, dependent: :delete_all
   has_many :tag_groups, dependent: :delete_all
+  has_many :saved_insights, dependent: :delete_all
+  has_many :investment_accounts, dependent: :delete_all
+  has_many :investment_plans, through: :investment_accounts
+  has_many :holdings, through: :investment_accounts
 
   normalizes :email, with: ->(email) { email.strip.downcase }
+  normalizes :accent, with: ->(accent) { accent.downcase }
 
   validates :email, presence: true, uniqueness: true, format: { with: URI::MailTo::EMAIL_REGEXP }
   # Length only, no composition rules (ADR 0012, NIST SP 800-63B).
@@ -22,12 +47,18 @@ class User < ApplicationRecord
   before_validation(on: :create) { self.time_zone = DEFAULT_TIME_ZONE unless TIME_ZONES.include?(time_zone) }
   # No check constraint: the list changes between tzinfo-data versions, and a migration would pin one.
   validates :time_zone, inclusion: { in: TIME_ZONES }
+  validate { errors.add(:accent, "must be a colour like #7fb0ff") unless ACCENT.match?(accent) }
   # Amounts carry no currency of their own, so a change would relabel them all.
-  # A first transaction created while this saves can slip past; no cross-table constraint guards it.
+  # The exclusive lock waits for in-flight first transactions before checking, and holds new ones until commit.
   validate(if: :will_save_change_to_currency?) do
-    errors.add(:currency, "can’t change after your first transaction") if persisted? && currency_locked?
+    if persisted?
+      self.class.where(id:).lock.exists?
+      errors.add(:currency, "can’t change after your first transaction") if currency_locked?
+    end
   end
   validate { errors.add(:password, "can’t contain a NUL character") if @password_has_nul }
+  # The admin is the only inviter (ADR 0012); without them nobody could invite or reset.
+  validate(on: :account_deletion) { errors.add(:base, "The admin account can’t be deleted.") if admin? }
   # has_secure_password skips a blank password, which would keep the old one and leave a reset link alive.
   validates :password, presence: true, on: :password_change, unless: -> { @password_has_nul }
 
@@ -68,6 +99,28 @@ class User < ApplicationRecord
       sessions.excluding(keeping).delete_all
     end
     self
+  end
+
+  # Leaving for good (grilling 36–39): with the current password, every row of the user's goes in one transaction,
+  # and the invites naming their email with it. Locked first, so no row of theirs can be added mid-delete.
+  def delete_account!(current_password:)
+    with_lock do
+      # to_s: a nil challenge would skip the check entirely.
+      self.password_challenge = current_password.to_s
+      validate!(:account_deletion)
+      Invite.where(email:).delete_all
+      destroy!
+    end
+  end
+
+  # A restore or currency change that won the lock invalidates a waiting create (ADR 0021).
+  def hold_ledger!(lock = "FOR KEY SHARE", seen_currency: nil)
+    seen = [ updated_at, currency ]
+    current = self.class.where(id:).lock(lock).pick(:updated_at, :currency)
+    return unless current # A deleted user still reaches the foreign key and the usual 401.
+
+    raise CurrencyChanged, current.last if seen_currency && seen_currency != current.last
+    raise LedgerChanged if current != seen
   end
 
   def currency_locked?

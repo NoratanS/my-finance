@@ -1,15 +1,19 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, call, isNotFound } from '@/api/client'
+import { useRefresh } from '@/api/refresh'
+import { changedFields, type DirtyFields } from '@/components/ui/changedFields'
 import type { components } from '@/api/schema'
 import { sessionQueries } from '@/features/auth/sessionQueries'
-import { tagQueries } from '@/features/tags/tagQueries'
-import { transactionQueries } from '@/features/transactions/transactionQueries'
 
 type TransactionInput = components['schemas']['TransactionInput']
 
-// Adds a transaction, or with an id replaces that one's fields.
-export function useSaveTransaction(id?: number) {
+// Adds a transaction, or with an id patches just the edited fields.
+export function useSaveTransaction(
+  id: number | undefined,
+  dirty: DirtyFields<TransactionInput>,
+) {
   const queryClient = useQueryClient()
+  const refresh = useRefresh('transaction')
   return useMutation({
     mutationFn: (transaction: TransactionInput) =>
       call(
@@ -17,24 +21,28 @@ export function useSaveTransaction(id?: number) {
           ? api.POST('/api/transactions', { body: transaction })
           : api.PATCH('/api/transactions/{id}', {
               params: { path: { id } },
-              body: transaction,
+              body: changedFields(transaction, {
+                ...dirty,
+                seen_currency: dirty.amount,
+              }),
             }),
       ),
-    // The first transaction locks the currency, which the session reports; tags put on move their last use.
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: transactionQueries.all() }),
-        queryClient.invalidateQueries({
-          queryKey: sessionQueries.current().queryKey,
-        }),
-        queryClient.invalidateQueries({ queryKey: tagQueries.all() }),
-      ]),
-    // A transaction or tag deleted elsewhere: the list reloads without it; the tags are the dialog's to reload.
+    onSuccess: () => {
+      // A successful creation proves the ledger is no longer empty even if the session reload fails.
+      if (id === undefined) {
+        queryClient.setQueryData(
+          sessionQueries.current().queryKey,
+          (session) =>
+            session && !session.currency_locked
+              ? { ...session, currency_locked: true }
+              : undefined,
+        )
+      }
+      return refresh()
+    },
+    // A transaction or tag deleted elsewhere: what it touched reloads without it; the dialog drops a gone tag.
     onError: (error) => {
-      if (isNotFound(error))
-        void queryClient.invalidateQueries({
-          queryKey: transactionQueries.all(),
-        })
+      if (isNotFound(error)) void refresh()
     },
   })
 }

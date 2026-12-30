@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Subscriptions</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:#a9c9ff}
+.press{transition:transform 100ms ease-out}
+.press:active{transform:scale(0.97)}
+a:focus-visible,button:focus-visible{outline:2px solid #7fb0ff;outline-offset:2px}
+.row:hover{background:rgba(255,255,255,0.04)}
+.field:focus{outline:2px solid #7fb0ff;outline-offset:-1px}
+@media (prefers-reduced-transparency: reduce){.glass{background:#0c0c0e !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}}
+@media (prefers-reduced-motion: reduce){.press{transition:none}.press:active{transform:none}}
+</style>
+</helmet>
+<div style="--bg: #0c0c0e; --surface: #1a1a1d; --surface2: #26262b; --text: #f4f4f6; --text2: #a4a4ad; --sep: rgba(255,255,255,0.09); --accent: #7fb0ff; --accent-ink: #08172e; --pos: #6fd6ad; --over: #ffb86b; min-height: 1300px; background: var(--bg); color: var(--text); color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 15px; line-height: 1.47; font-optical-sizing: auto; -webkit-font-smoothing: antialiased">
+
+<nav class="glass" aria-label="Main" style="position: sticky; top: 0; z-index: 10; background: rgba(12,12,14,0.72); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); border-bottom: 1px solid var(--sep)">
+<div style="max-width: 1200px; margin: 0 auto; padding: 12px 32px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+<span style="font-size: 15px; font-weight: 650; letter-spacing: -0.01em; margin-right: 8px">my-finance</span>
+<div style="display: flex; gap: 2px; flex-wrap: wrap; flex: 1 1 auto">
+<a href="Main.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; color: var(--text2)">Dashboard</a>
+<a href="Transactions.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; color: var(--text2)">Transactions</a>
+<a href="Tags.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; color: var(--text2)">Tags</a>
+<a href="Budgets.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; color: var(--text2)">Budgets</a>
+<a href="Subscriptions.dc.html" aria-current="page" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 600; text-decoration: none; color: var(--text); background: rgba(255,255,255,0.1)">Subscriptions</a>
+<a href="Insights.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; color: var(--text2)">Insights</a>
+</div>
+<a href="UserMenu.dc.html" class="press" aria-haspopup="menu" aria-expanded="false" aria-label="chris@example.com, account menu" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; max-width: 240px; box-sizing: border-box; padding: 0 14px 0 8px; border-radius: 999px; border: 1px solid var(--sep); background: rgba(255,255,255,0.06); color: var(--text); font-size: 14px; text-decoration: none">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex: none; border-radius: 50%; background: var(--surface2); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 650">C</span>
+<span style="font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">chris@example.com</span>
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M3 4.5 6 7.5 9 4.5"></path></svg>
+</a>
+<button type="button" class="press" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: none; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 2v10M2 7h10"></path></svg>
+Add transaction
+</button>
+</div>
+</nav>
+
+<main style="max-width: 1200px; margin: 0 auto; padding: 40px 32px 64px; display: flex; flex-direction: column; gap: 24px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 13px; font-weight: 600; color: var(--text2); letter-spacing: 0.01em">5 current</div>
+<h1 style="margin: 0; font-size: 40px; line-height: 1.08; font-weight: 700; letter-spacing: -0.024em">Subscriptions</h1>
+</div>
+<div role="group" aria-label="List" style="display: inline-flex; padding: 3px; border-radius: 12px; background: var(--surface)">
+<button type="button" aria-pressed="true" style="min-height: 38px; padding: 0 16px; border: none; border-radius: 9px; background: #4a4a52; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.4); cursor: pointer">Current</button>
+<button type="button" aria-pressed="false" style="min-height: 38px; padding: 0 16px; border: none; border-radius: 9px; background: transparent; color: var(--text2); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Cancelled</button>
+</div>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+
+<div style="flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+
+<section aria-label="Monthly equivalent" style="background: var(--surface); border-radius: 24px; padding: 28px 32px; display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: flex-end">
+<div style="flex: 999 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 13px; font-weight: 600; color: var(--text2)">Monthly equivalent</div>
+<div style="font-size: 56px; line-height: 1.04; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums">101,97 PLN</div>
+<div style="font-size: 13px; color: var(--text2)">Active only · weekly ×52⁄12, quarterly ÷3, yearly ÷12</div>
+</div>
+<div style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 2px; padding-left: 24px; border-left: 1px solid var(--sep)">
+<div style="font-size: 13px; font-weight: 600; color: var(--text2)">Charged this month</div>
+<div style="font-size: 28px; line-height: 1.14; font-weight: 650; letter-spacing: -0.018em; font-variant-numeric: tabular-nums">23,99 PLN</div>
+</div>
+</section>
+
+<section style="background: var(--surface); border-radius: 24px; padding: 8px 16px 16px">
+<div style="overflow-x: auto">
+<table style="width: 100%; min-width: 680px; border-collapse: collapse">
+<thead>
+<tr style="text-align: left; font-size: 13px; color: var(--text2)">
+<th scope="col" style="padding: 14px 12px; font-weight: 600">Service</th>
+<th scope="col" style="padding: 14px 12px; font-weight: 600">Status</th>
+<th scope="col" style="padding: 14px 12px; font-weight: 600">Next charge</th>
+<th scope="col" style="padding: 14px 12px; font-weight: 600; text-align: right">Price</th>
+<th scope="col" style="padding: 14px 12px; font-weight: 600; text-align: right">Per month</th>
+<th scope="col" style="padding: 14px 12px; width: 96px"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Actions</span></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row" style="border-top: 1px solid var(--sep)">
+<td style="padding: 10px 12px"><div style="font-weight: 500">OVH domain</div><div style="font-size: 13px; color: var(--text2)">Bills · renews automatically</div></td>
+<td style="padding: 10px 12px; white-space: nowrap"><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: var(--pos)"></span>Active</span></td>
+<td style="padding: 10px 12px; white-space: nowrap"><div>2 Oct 2026</div><div style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--over)"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 1.75 13 12.25H1L7 1.75Z"></path><path d="M7 5.75v3M7 10.4v.1"></path></svg>Overdue</div></td>
+<td style="padding: 10px 12px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums">59,88 PLN <span style="color: var(--text2)">/ yr</span></td>
+<td style="padding: 10px 12px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums">4,99 PLN</td>
+<td style="padding: 4px; text-align: right; white-space: nowrap"><button type="button" class="press" aria-label="Pause OVH domain" style="width: 44px; height: 44px; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5.5 3.5v9M10.5 3.5v9"></path></svg></button><button type="button" class="press" aria-label="More actions for OVH domain" style="width: 44px; height: 44px; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.4"></circle><circle cx="8" cy="8" r="1.4"></circle><circle cx="13" cy="8" r="1.4"></circle></svg></button></td>
+</tr>
+<tr class="row" style="border-top: 1px solid var(--sep)">
+<td style="padding: 10px 12px"><div style="font-weight: 500">Netflix</div><div style="font-size: 13px; color: var(--text2)">Bills · shared with roommates</div></td>
+<td style="padding: 10px 12px; white-space: nowrap"><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: var(--pos)"></span>Active</span></td>
+<td style="padding: 10px 12px; white-space: nowrap"><div>14 Oct 2026</div><div style="font-size: 13px; color: var(--text2)">in 4 days</div></td>
+<td style="padding: 10px 12px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums">60,00 PLN <span style="color: var(--text2)">/ mo</span></td>
+<td style="padding: 10px 12px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums">60,00 PLN</td>
+<td style="padding: 4px; text-align: right; white-space: nowrap"><button type="button" class="press" aria-label="Pause Netflix" style="width: 44px; height: 44px; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5.5 3.5v9M10.5 3.5v9"></path></svg></button><button type="button" class="press" aria-label="More actions for Netflix" style="width: 44px; height: 44px; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.4"></circle><circle cx="8" cy="8" r="1.4"></circle><circle cx="13" cy="8" r="1.4"></circle></svg></button></td>
+</tr>
+<tr class="row" style="border-top: 1px solid var(--sep)">
+<td style="padding: 10px 12px"><div style="font-weight: 500">iCloud+</div><div style="font-size: 13px; color: var(--text2)">Bills</div></td>
+<td style="padding: 10px 12px; white-space: nowrap"><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: var(--pos)"></span>Active</span></td>
+<td style="padding: 10px 12px; white-space: nowrap"><div>19 Oct 2026</div><div style="font-size: 13px; color: var(--text2)">in 9 days</div></td>
+<td style="padding: 10px 12px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums">12,99 PLN <span style="color: var(--text2)">/ mo</span></td>
+<td style="padding: 10px 12px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums">12,99 PLN</td>
+<td style="padding: 4px; text-align: right; white-space: nowrap"><button type="button" class="press" aria-label="Pause iCloud+" style="width: 44px; height: 44px; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5.5 3.5v9M10.5 3.5v9"></path></svg></button><button type="button" class="press" aria-label="More actions for iCloud+" style="width: 44px; height: 44px; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.4"></circle><circle cx="8" cy="8" r="1.4"></circle><circle cx="13" cy="8" r="1.4"></circle></svg></button></td>
+</tr>
+<tr class="row" style="border-top: 1px solid var(--sep)">
+<td style="padding: 10px 12px"><div style="font-weight: 500">Spotify</div><div style="font-size: 13px; color: var(--text2)">Bills</div></td>
+<td style="padding: 10px 12px; white-space: nowrap"><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: var(--pos)"></span>Active</span></td>
+<td style="padding: 10px 12px; white-space: nowrap"><div>8 Nov 2026</div><div style="font-size: 13px; color: var(--text2)">in 29 days</div></td>
+<td style="padding: 10px 12px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums">23,99 PLN <span style="color: var(--text2)">/ mo</span></td>
+<td style="padding: 10px 12px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums">23,99 PLN</td>
+<td style="padding: 4px; text-align: right; white-space: nowrap"><button type="button" class="press" aria-label="Pause Spotify" style="width: 44px; height: 44px; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5.5 3.5v9M10.5 3.5v9"></path></svg></button><button type="button" class="press" aria-label="More actions for Spotify" style="width: 44px; height: 44px; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.4"></circle><circle cx="8" cy="8" r="1.4"></circle><circle cx="13" cy="8" r="1.4"></circle></svg></button></td>
+</tr>
+<tr class="row" style="border-top: 1px solid var(--sep)">
+<td style="padding: 10px 12px"><div style="font-weight: 500; color: var(--text2)">Zdrofit gym</div><div style="font-size: 13px; color: var(--text2)">Health · on hold until spring</div></td>
+<td style="padding: 10px 12px; white-space: nowrap"><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text2)"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 3v10M11 3v10"></path></svg>Paused</span></td>
+<td style="padding: 10px 12px; white-space: nowrap; color: var(--text2)">1 Nov 2026</td>
+<td style="padding: 10px 12px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--text2)">129,00 PLN / mo</td>
+<td style="padding: 10px 12px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--text2)">129,00 PLN</td>
+<td style="padding: 4px; text-align: right; white-space: nowrap"><button type="button" class="press" aria-label="Resume Zdrofit gym" style="width: 44px; height: 44px; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M5 3.2v9.6a.6.6 0 0 0 .9.5l7.6-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5Z"></path></svg></button><button type="button" class="press" aria-label="More actions for Zdrofit gym" style="width: 44px; height: 44px; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.4"></circle><circle cx="8" cy="8" r="1.4"></circle><circle cx="13" cy="8" r="1.4"></circle></svg></button></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+
+</div>
+
+<div style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+
+<section style="background: var(--surface); border-radius: 24px; padding: 24px 32px">
+<h2 style="margin: 0 0 8px; font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em">Upcoming renewals</h2>
+<div style="display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0"><span style="display: flex; flex-direction: column"><span style="font-weight: 500">OVH domain</span><span style="font-size: 13px; font-weight: 600; color: var(--over)">Overdue · 2 Oct 2026</span></span><span style="font-variant-numeric: tabular-nums; white-space: nowrap">59,88 PLN</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-top: 1px solid var(--sep)"><span style="display: flex; flex-direction: column"><span style="font-weight: 500">Netflix</span><span style="font-size: 13px; color: var(--text2)">In 4 days · 14 Oct 2026</span></span><span style="font-variant-numeric: tabular-nums; white-space: nowrap">60,00 PLN</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-top: 1px solid var(--sep)"><span style="display: flex; flex-direction: column"><span style="font-weight: 500">iCloud+</span><span style="font-size: 13px; color: var(--text2)">In 9 days · 19 Oct 2026</span></span><span style="font-variant-numeric: tabular-nums; white-space: nowrap">12,99 PLN</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-top: 1px solid var(--sep)"><span style="display: flex; flex-direction: column"><span style="font-weight: 500">Spotify</span><span style="font-size: 13px; color: var(--text2)">In 29 days · 8 Nov 2026</span></span><span style="font-variant-numeric: tabular-nums; white-space: nowrap">23,99 PLN</span></div>
+</div>
+</section>
+
+<form aria-label="Add subscription" style="background: var(--surface); border-radius: 24px; padding: 24px 32px; display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em">Add subscription</h2>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="sub-service" style="font-size: 13px; font-weight: 600; color: var(--text2)">Service</label>
+<input id="sub-service" class="field" placeholder="e.g. Spotify" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: var(--surface2); color: var(--text); font: inherit">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="sub-price" style="font-size: 13px; font-weight: 600; color: var(--text2)">Price</label>
+<div style="position: relative">
+<input id="sub-price" class="field" inputmode="decimal" placeholder="0,00" style="width: 100%; min-height: 44px; box-sizing: border-box; padding: 0 56px 0 12px; border: 1px solid transparent; border-radius: 12px; background: var(--surface2); color: var(--text); font: inherit; font-variant-numeric: tabular-nums">
+<span aria-hidden="true" style="position: absolute; right: 14px; top: 11px; color: var(--text2)">PLN</span>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span id="sub-cadence-label" style="font-size: 13px; font-weight: 600; color: var(--text2)">Cadence</span>
+<div role="group" aria-labelledby="sub-cadence-label" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 3px; border-radius: 12px; background: var(--surface2)">
+<button type="button" aria-pressed="false" style="min-height: 38px; border: none; border-radius: 9px; background: transparent; color: var(--text2); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer">Weekly</button>
+<button type="button" aria-pressed="true" style="min-height: 38px; border: none; border-radius: 9px; background: #4a4a52; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.4); cursor: pointer">Monthly</button>
+<button type="button" aria-pressed="false" style="min-height: 38px; border: none; border-radius: 9px; background: transparent; color: var(--text2); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer">Quarterly</button>
+<button type="button" aria-pressed="false" style="min-height: 38px; border: none; border-radius: 9px; background: transparent; color: var(--text2); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer">Yearly</button>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="sub-next" style="font-size: 13px; font-weight: 600; color: var(--text2)">Next charge</label>
+<input id="sub-next" class="field" type="date" value="2026-10-10" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: var(--surface2); color: var(--text); font: inherit">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="sub-tags" style="font-size: 13px; font-weight: 600; color: var(--text2)">Tags</label>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 52px; box-sizing: border-box; padding: 6px 8px; border-radius: 12px; background: var(--surface2)">
+<span style="display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; background: rgba(255,255,255,0.1); font-size: 14px; font-weight: 600"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #a8cdec"></span>Bills</span>
+<input id="sub-tags" placeholder="Add a tag" style="flex: 1 1 80px; min-width: 0; min-height: 36px; border: none; background: transparent; color: var(--text); font: inherit">
+</div>
+<span style="font-size: 13px; color: var(--text2)">Every charge from this subscription gets these tags.</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="sub-notes" style="font-size: 13px; font-weight: 600; color: var(--text2)">Notes <span style="font-weight: 400">· optional</span></label>
+<textarea id="sub-notes" class="field" rows="2" placeholder="e.g. shared with roommates" style="box-sizing: border-box; padding: 10px 12px; border: 1px solid transparent; border-radius: 12px; background: var(--surface2); color: var(--text); font: inherit; resize: vertical"></textarea>
+</div>
+<button type="button" class="press" style="align-self: flex-start; min-height: 44px; padding: 0 20px; border-radius: 999px; border: none; background: rgba(127,176,255,0.16); color: var(--accent); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer">Add subscription</button>
+</form>
+
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1300}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -5,11 +5,12 @@ import {
 } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { useLocation, useSearchParams } from 'react-router'
 import type { components } from '@/api/schema'
 import { primaryButtonClass } from '@/components/ui/buttonStyles'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { RetryAlert } from '@/components/ui/RetryAlert'
+import { pageHeaderLineClass } from '@/components/ui/textStyles'
+import { PlusIcon } from '@/components/ui/PlusIcon'
 import { sessionQueries } from '@/features/auth/sessionQueries'
 import { tagQueries } from '@/features/tags/tagQueries'
 import { BulkTagging } from '@/features/transactions/BulkTagging'
@@ -23,24 +24,35 @@ import {
   TransactionList,
 } from '@/features/transactions/TransactionList'
 import {
-  filterSearch,
   hasFilters,
   filtersCaption,
   formatPeriod,
-  readFilters,
+  unnamedTag,
   type TransactionFilters,
 } from '@/features/transactions/transactionFilters'
 import { transactionQueries } from '@/features/transactions/transactionQueries'
+import {
+  type FiltersChange,
+  useFilterAddress,
+} from '@/features/transactions/useFilterAddress'
 import { useFocusAfterDelete } from '@/features/transactions/useFocusAfterDelete'
 import { useRowSelection } from '@/features/transactions/useRowSelection'
+import {
+  keepSearchBox,
+  useSearchBoxKey,
+} from '@/features/transactions/useSearchBoxKey'
+import { useSearchWrite } from '@/features/transactions/useSearchWrite'
 import { aToZ } from '@/lib/tagOrder'
 
 type Transaction = components['schemas']['Transaction']
 
 export function TransactionsPage() {
-  const { data: session } = useSuspenseQuery(sessionQueries.current())
-  const [searchParams, setSearchParams] = useSearchParams()
-  const filters = readFilters(searchParams)
+  const {
+    data: session,
+    isRefetchError,
+    refetch,
+  } = useSuspenseQuery(sessionQueries.current())
+  const { filters, showFilters } = useFilterAddress()
   const tags = useQuery(tagQueries.list())
   const list = useQuery(transactionQueries.list(filters))
   const months = useQuery(transactionQueries.months())
@@ -56,38 +68,42 @@ export function TransactionsPage() {
   const { titleRef, deleteAnnouncement, startDelete, finishDelete } =
     useFocusAfterDelete(list)
   const emptyTitleId = useId()
-  // The search box keeps what is typed; any other change to the address gives it a new key, so it re-reads q.
-  const location = useLocation()
-  const searchKey =
-    (location.state as { searchKey?: string } | null)?.searchKey ?? location.key
+  const searchKey = useSearchBoxKey()
   // Once the tags load, a tag gone (deleted, or never this user's) drops from the address, which it only empties.
   const tagList = tags.data?.data
   useEffect(() => {
-    if (!tagList) return
-    const shown = readFilters(searchParams)
-    if (!Array.isArray(shown.tags)) return
-    const kept = shown.tags.filter((id) => tagList.some((tag) => tag.id === id))
-    if (kept.length < shown.tags.length)
-      setSearchParams(
-        filterSearch({ ...shown, tags: kept.length > 0 ? kept : undefined }),
-        {
-          replace: true,
-          state: { searchKey },
-        },
-      )
-  }, [tagList, searchParams, setSearchParams, searchKey])
+    if (!tagList || !Array.isArray(filters.tags)) return
+    const known = (id: number) => tagList.some((tag) => tag.id === id)
+    if (filters.tags.every(known)) return
+    // Pruned from the latest tags, so a pick not yet in the address stays.
+    showFilters(
+      (latest) => {
+        if (!Array.isArray(latest.tags)) return latest
+        const kept = latest.tags.filter(known)
+        return { ...latest, tags: kept.length > 0 ? kept : undefined }
+      },
+      { replace: true, ...keepSearchBox },
+    )
+  }, [tagList, filters, showFilters])
   const dialogRef = useRef<HTMLDialogElement>(null)
   // A new key per opening: a fresh form, dated today even if the page stayed open past midnight.
   const [dialogKey, setDialogKey] = useState(0)
   const [editing, setEditing] = useState<Transaction>()
+  // What the dialog was last opened on, for a delete that lands after another was opened.
+  const openedOn = useRef<number>(undefined)
   const tagsRef = useRef<HTMLInputElement>(null)
   // The row control that opened the edit dialog, where focus goes if it deletes the transaction.
   const editOrigin = useRef<RowControl>('edit')
+  // The empty state leaves with the first save, taking its Add with it, so focus goes to the header's Add instead.
+  const addRef = useRef<HTMLButtonElement>(null)
+  const openedOnEmpty = useRef(false)
   const openDialog = (
     transaction?: Transaction,
     control: RowControl = 'edit',
   ) => {
     editOrigin.current = control
+    openedOn.current = transaction?.id
+    openedOnEmpty.current = !session.currency_locked
     flushSync(() => {
       setDialogKey((count) => count + 1)
       setEditing(transaction)
@@ -112,32 +128,36 @@ export function TransactionsPage() {
     deleteRef.current?.showModal()
   }
 
-  const showFilters = (next: TransactionFilters) => {
-    setSearchParams(filterSearch(next))
-  }
   // Any filter change starts again from page 1.
-  const changeFilters = (change: Partial<TransactionFilters>) => {
-    showFilters({ ...filters, ...change, page: 1 })
+  const changeFilters = (change: FiltersChange) => {
+    showFilters(
+      (latest) => ({ ...latest, ...change(latest), page: 1 }),
+      keepSearchBox,
+    )
   }
-  // A keystroke replaces the address entry, so Back skips half-typed words, and keeps the box's key.
-  const changeSearch = (q: string) => {
-    setSearchParams(filterSearch({ ...filters, q, page: 1 }), {
+  // A search replaces the address entry, so Back skips half-typed words.
+  const search = useSearchWrite((q) => {
+    showFilters((latest) => ({ ...latest, q, page: 1 }), {
       replace: true,
-      state: { searchKey },
+      ...keepSearchBox,
     })
-  }
+  })
   const showPage = (page: number) => {
-    showFilters({ ...filters, page })
+    showFilters((latest) => ({ ...latest, page }), keepSearchBox)
   }
+  // Unmarked, so the search box empties with the address.
   const clearFilters = () => {
-    showFilters({ q: '', page: 1 })
+    showFilters(() => ({ q: '', page: 1 }))
   }
-  // The caption names the tags the shown results were filtered by, A–Z, once the tags are known.
+  // The caption names the tags the shown results were filtered by, including ids while their names are unavailable.
   const tagNames = ({ tags: chosen }: TransactionFilters) =>
     Array.isArray(chosen)
-      ? aToZ((tagList ?? []).filter((tag) => chosen.includes(tag.id))).map(
-          (tag) => tag.name,
-        )
+      ? aToZ(
+          chosen.map(
+            (id) =>
+              tagList?.find((tag) => tag.id === id) ?? { name: unnamedTag(id) },
+          ),
+        ).map((tag) => tag.name)
       : []
   // After a save or delete has refetched the list: the API shows the nearest page when this one emptied.
   const keepPageValid = () => {
@@ -157,33 +177,27 @@ export function TransactionsPage() {
         className="max-md:contents md:grid md:grid-cols-[minmax(0,1fr)_auto] md:items-end md:justify-items-start md:gap-x-4 md:gap-y-1"
         actions={
           <button
+            ref={addRef}
             type="button"
             onClick={() => {
               openDialog()
             }}
             className={`${addButtonClass} flex-none max-md:size-11 max-md:p-0 md:col-start-2 md:row-span-2 md:row-start-1`}
           >
-            <svg
-              aria-hidden="true"
-              width="18"
-              height="18"
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              className="md:hidden"
-            >
-              <path d="M8 2.5v11M2.5 8h11" />
-            </svg>
+            <PlusIcon size={18} className="md:hidden" />
             <span className="max-md:sr-only">Add transaction</span>
           </button>
         }
       >
-        <div className="text-[13px] font-semibold tracking-[0.01em] text-text-muted max-md:hidden md:row-start-1">
+        <div className={`${pageHeaderLineClass} max-md:hidden md:row-start-1`}>
           {period && formatPeriod(period)}
         </div>
       </PageHeader>
+      {isRefetchError && (
+        <RetryAlert onRetry={() => void refetch()}>
+          Couldn’t refresh your session.
+        </RetryAlert>
+      )}
       {!session.currency_locked ? (
         <section
           aria-labelledby={emptyTitleId}
@@ -210,15 +224,25 @@ export function TransactionsPage() {
             filters={filters}
             period={period}
             months={months.data ?? []}
-            tags={tagList ?? []}
+            tags={tags.isLoadingError ? undefined : (tagList ?? [])}
             untaggedCount={list.data?.meta.untagged_count}
             searchKey={searchKey}
-            onSearch={changeSearch}
+            search={search}
             onChange={changeFilters}
           />
+          {tags.isLoadingError && (
+            <RetryAlert onRetry={() => void tags.refetch()}>
+              Couldn’t load your tags.
+            </RetryAlert>
+          )}
+          {months.isLoadingError && (
+            <RetryAlert onRetry={() => void months.refetch()}>
+              Couldn’t load transaction months.
+            </RetryAlert>
+          )}
           {list.isPending ? (
             <ListLoading />
-          ) : list.isError ? (
+          ) : list.isLoadingError ? (
             <div className="flex flex-col gap-2.5 rounded-3xl bg-surface p-6">
               <RetryAlert onRetry={() => void list.refetch()}>
                 Couldn’t load transactions.
@@ -264,7 +288,7 @@ export function TransactionsPage() {
                       : undefined
                   }
                   onShowAllTime={() => {
-                    changeFilters({ period: 'all' })
+                    changeFilters(() => ({ period: 'all' }))
                   }}
                 />
               )}
@@ -279,7 +303,10 @@ export function TransactionsPage() {
         timeZone={session.time_zone}
         transaction={editing}
         tagsRef={tagsRef}
-        onSaved={keepPageValid}
+        onSaved={() => {
+          keepPageValid()
+          if (openedOnEmpty.current) addRef.current?.focus()
+        }}
         onDelete={(transaction) => {
           openDelete(transaction, editOrigin.current)
         }}
@@ -289,10 +316,10 @@ export function TransactionsPage() {
         ref={deleteRef}
         currency={session.currency}
         transaction={pendingDelete}
-        onDeleted={() => {
-          dialogRef.current?.close()
+        onDeleted={({ id }) => {
+          if (openedOn.current === id) dialogRef.current?.close()
           keepPageValid()
-          finishDelete()
+          finishDelete(id)
         }}
       />
       <p role="status" className="sr-only">
@@ -303,6 +330,7 @@ export function TransactionsPage() {
           selection.selected.includes(id),
         )}
         onSelect={selection.select}
+        onMissingRow={() => titleRef.current?.focus()}
       />
     </>
   )
@@ -327,7 +355,7 @@ function ListLoading() {
   )
 }
 
-const addButtonClass = `${primaryButtonClass} inline-flex min-h-11 items-center justify-center px-[18px] text-sm`
+const addButtonClass = `${primaryButtonClass} inline-flex min-h-11 items-center justify-center px-4.5 text-sm`
 
 function AddButton({ onClick }: { onClick: () => void }) {
   return (

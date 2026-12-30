@@ -17,6 +17,9 @@ test('a session that ends mid-use returns to sign in and forgets the cached data
     await screen.findByRole('heading', { name: 'Sign in' }),
   ).toBeInTheDocument()
   expect(router.state.location.pathname).toBe('/sign-in')
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Your session ended. Sign in again to continue.',
+  )
   expect(queryClient.getQueryCache().getAll()).toHaveLength(0)
 })
 
@@ -26,7 +29,7 @@ test('a session check that keeps failing offers to try again', async () => {
     vi.useRealTimers()
   })
   server.use(http.get('/api/session', () => HttpResponse.error()))
-  const { user } = renderApp('/')
+  const { user } = renderApp('/', { retries: true })
   // The app retries three times with backoff (1 s, 2 s, 4 s) before giving up.
   await act(() => vi.advanceTimersByTimeAsync(10_000))
 

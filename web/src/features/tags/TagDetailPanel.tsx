@@ -20,7 +20,7 @@ import { TagDot } from '@/features/tags/TagDot'
 import { tagsPageSearch } from '@/features/tags/tagsAddress'
 import { periodPhrase, type TagPeriod } from '@/features/tags/tagPeriods'
 import { tagQueries } from '@/features/tags/tagQueries'
-import { useEditTag } from '@/features/tags/useEditTag'
+import { useMoveTag, useTagMoves } from '@/features/tags/useMoveTag'
 import { filterSearch } from '@/features/transactions/transactionFilters'
 import { countOf } from '@/lib/countOf'
 import {
@@ -28,7 +28,7 @@ import {
   formatCalendarMonth,
   formatShortMonth,
 } from '@/lib/dates'
-import { formatAmount } from '@/lib/money'
+import { formatAmount, wholeUnits } from '@/lib/money'
 import { aToZ } from '@/lib/tagOrder'
 
 type Currency = components['schemas']['Currency']
@@ -36,10 +36,10 @@ type Tag = components['schemas']['Tag']
 type TagGroup = components['schemas']['TagGroup']
 type TagDetail = components['schemas']['TagDetail']
 
-// Beside the list on a desktop; on a tablet, a sheet over it from the right, below the top bar (57px there); on a phone, the page itself.
+// Beside the list on a desktop; on a tablet, a sheet over it from the right, below the top bar (its rem height, as in index.css); on a phone, the page itself.
 const panelClass = [
   'box-border flex min-w-0 flex-[1_1_360px] flex-col gap-5 rounded-3xl bg-surface px-8 py-6 max-md:rounded-none max-md:bg-transparent max-md:p-0',
-  'md:max-lg:fixed md:max-lg:top-[57px] md:max-lg:right-0 md:max-lg:bottom-0 md:max-lg:z-[5] md:max-lg:w-[400px] md:max-lg:overflow-y-auto',
+  'md:max-lg:fixed md:max-lg:top-[calc(3.75rem+1px)] md:max-lg:right-0 md:max-lg:bottom-0 md:max-lg:z-[5] md:max-lg:w-[400px] md:max-lg:overflow-y-auto',
   'md:max-lg:rounded-none md:max-lg:border-l md:max-lg:border-white/10 md:max-lg:bg-dialog md:max-lg:px-7 md:max-lg:pt-5 md:max-lg:pb-8 md:max-lg:shadow-[-24px_0_80px_rgba(0,0,0,0.55)]',
 ].join(' ')
 const captionClass = 'text-[13px] font-semibold text-text-muted'
@@ -55,6 +55,7 @@ export function TagDetailPanel({
   period,
   currency,
   listScrollY,
+  onRemoved,
 }: {
   tag: Tag
   // Every tag in the list, for Merge into… and a rename to a taken name.
@@ -65,6 +66,7 @@ export function TagDetailPanel({
   currency: Currency
   // Where the list was scrolled, for a phone's Back to return to.
   listScrollY: RefObject<number>
+  onRemoved: (says: string, focus: HTMLElement | undefined) => void
 }) {
   const detail = useQuery(tagQueries.detail(tag.id, period))
 
@@ -103,7 +105,7 @@ export function TagDetailPanel({
         />
       </DetailFrame>
     )
-  if (detail.isError)
+  if (detail.isLoadingError)
     return (
       <DetailFrame
         tag={tag}
@@ -126,8 +128,10 @@ export function TagDetailPanel({
         <TagActions
           tag={tag}
           tags={tags}
-          transactionCount={detail.data.transaction_count}
+          detail={detail.data}
+          currency={currency}
           period={period}
+          onRemoved={onRemoved}
         />
       }
     >
@@ -215,7 +219,7 @@ function DetailFrame({
         to={closed}
         aria-hidden="true"
         tabIndex={-1}
-        className="hidden md:max-lg:fixed md:max-lg:inset-x-0 md:max-lg:top-[57px] md:max-lg:bottom-0 md:max-lg:z-[5] md:max-lg:block md:max-lg:bg-black/50"
+        className="hidden md:max-lg:fixed md:max-lg:inset-x-0 md:max-lg:top-[calc(3.75rem+1px)] md:max-lg:bottom-0 md:max-lg:z-[5] md:max-lg:block md:max-lg:bg-black/50"
       />
       <aside
         aria-label={`Tag details: ${tag.name}`}
@@ -249,7 +253,8 @@ function DetailFrame({
           <h2
             ref={headingRef}
             tabIndex={-1}
-            className="m-0 flex flex-auto items-center gap-2.5 text-[28px] leading-[1.14] font-[650] tracking-[-0.018em] wrap-anywhere max-md:hidden"
+            // Focus lands here when the tablet sheet opens: a rounded ring clear of the colour dot.
+            className="m-0 -ml-1.5 flex flex-auto items-center gap-2.5 rounded-xl pl-1.5 text-[28px] leading-[1.14] font-[650] tracking-[-0.018em] wrap-anywhere outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent max-md:hidden"
           >
             <TagDot colour={tag.colour} size="size-3.5" />
             {tag.name}
@@ -321,28 +326,25 @@ const newGroupOption = 'new'
 
 // The board's order: the groups, No group, then New group…, which creates one and moves the tag into it.
 function GroupSelect({ tag, groups }: { tag: Tag; groups: TagGroup[] }) {
-  const editTag = useEditTag(tag.id)
+  const move = useMoveTag(tag)
+  const { groupOf, failureOf } = useTagMoves(groups)
+  const failure = failureOf(tag)
   const selectId = useId()
   const newGroupRef = useRef<HTMLDialogElement>(null)
   const newGroup = useModal(newGroupRef, 'detail-new-group')
-  // The group picked shows while it saves; a group gone from the list is No group.
-  const groupId = editTag.isPending ? editTag.variables.group_id : tag.group_id
-  const shown = groups.some((group) => group.id === groupId) ? groupId : null
-
-  const pickedName = (groupId: number | null | undefined) =>
-    groups.find((group) => group.id === groupId)?.name ?? 'No group'
+  const shown = groupOf(tag)
 
   return (
     <div
       className={`flex flex-col gap-2 ${phoneCardClass} max-md:px-4 max-md:py-1.5`}
     >
-      {editTag.isError && (
+      {failure && (
         <RetryAlert
           onRetry={() => {
-            editTag.mutate(editTag.variables)
+            move(failure.group)
           }}
         >
-          Couldn’t move {tag.name} to {pickedName(editTag.variables.group_id)}.
+          Couldn’t move {tag.name} to {failure.group?.name ?? 'No group'}.
         </RetryAlert>
       )}
       <div className="flex items-center justify-between gap-3">
@@ -358,7 +360,7 @@ function GroupSelect({ tag, groups }: { tag: Tag; groups: TagGroup[] }) {
               newGroup.open()
               return
             }
-            editTag.mutate({ group_id: picked === '' ? null : Number(picked) })
+            move(groups.find((group) => group.id === Number(picked)))
           }}
           className="min-h-11 min-w-0 rounded-xl border border-transparent bg-surface-2 px-3 text-text field max-md:text-base"
         >
@@ -370,13 +372,7 @@ function GroupSelect({ tag, groups }: { tag: Tag; groups: TagGroup[] }) {
           <option value="">No group</option>
           <option value={newGroupOption}>New group…</option>
         </select>
-        <GroupDialog
-          key={newGroup.key}
-          ref={newGroupRef}
-          onSaved={(group) => {
-            editTag.mutate({ group_id: group.id })
-          }}
-        />
+        <GroupDialog key={newGroup.key} ref={newGroupRef} onSaved={move} />
       </div>
     </div>
   )
@@ -429,21 +425,37 @@ function MonthChart({
         aria-label={`Monthly totals tagged ${tag.name}: ${spoken}`}
         className="mt-3 grid h-[120px] grid-cols-6 items-end border-b border-white/22"
       >
-        {months.map(({ month, expense, income }) => (
-          <div
-            key={month}
-            className="flex h-full items-end justify-center gap-1"
-          >
-            <span
-              style={{ height: height(expense) }}
-              className="w-[22%] max-w-4 rounded-t bg-accent"
-            />
-            <span
-              style={{ height: height(income) }}
-              className="w-[22%] max-w-4 rounded-t bg-income"
-            />
-          </div>
-        ))}
+        {months.map(({ month, expense, income }, index) => {
+          // The current month's taller bar carries its value, as the board's "486".
+          const current = index === months.length - 1
+          const label = (amount: number, other: number) =>
+            current &&
+            amount > 0 &&
+            amount >= other && (
+              <span className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 text-xs font-semibold whitespace-nowrap">
+                {wholeUnits(amount)}
+              </span>
+            )
+          return (
+            <div
+              key={month}
+              className="flex h-full items-end justify-center gap-1"
+            >
+              <span
+                style={{ height: height(expense) }}
+                className="relative w-[22%] max-w-4 rounded-t bg-accent"
+              >
+                {label(expense, income)}
+              </span>
+              <span
+                style={{ height: height(income) }}
+                className="relative w-[22%] max-w-4 rounded-t bg-income"
+              >
+                {label(income, expense + 1)}
+              </span>
+            </div>
+          )
+        })}
       </div>
       <div
         aria-hidden="true"

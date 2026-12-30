@@ -4,6 +4,7 @@ import {
   formatCalendarDay,
   formatCalendarMonth,
   formatDayMonth,
+  formatDateRange,
   formatDayMonthYear,
   formatShortMonth,
   formatTime,
@@ -79,4 +80,14 @@ test('a calendar month reads as the boards write it', () => {
   })
 
   expect(formatCalendarMonth('2026-10')).toBe('October 2026')
+})
+
+test('a date range writes the year once, both years across a new year, and one date for one day', () => {
+  expect(formatDateRange('2026-10-01', '2026-10-31')).toBe(
+    '1 Oct – 31 Oct 2026',
+  )
+  expect(formatDateRange('2026-12-15', '2027-01-15')).toBe(
+    '15 Dec 2026 – 15 Jan 2027',
+  )
+  expect(formatDateRange('2026-10-01', '2026-10-01')).toBe('1 Oct 2026')
 })

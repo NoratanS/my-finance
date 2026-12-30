@@ -288,5 +288,20 @@ RSpec.describe "Tag groups", type: :request do
 
       expect([ party.reload.tag_group_id, party.transaction_tags.count, family.reload.tag_group_id ]).to eq([ nil, 1, people.id ])
     end
+
+    it "breaks the saved insights splitting by it, keeping its name and its tags A–Z, and leaves the tags in no group" do
+      marta = create(:user, password: "correct horse battery")
+      shops = create(:tag_group, user: marta, name: "Shops")
+      lidl, orlen, zabka, biedronka = [ "Lidl", "Orlen", "Żabka", "Biedronka" ].map { create(:tag, user: marta, name: it, tag_group: shops) }
+      saved = create(:saved_insight, user: marta, query: Insight.new(split: "group", group_id: shops.id).to_h)
+      untouched = create(:saved_insight, user: marta, query: Insight.new(tag_ids: [ lidl.id ]).to_h)
+      sign_in_as marta, password: "correct horse battery"
+
+      delete "/api/tag_groups/#{shops.id}"
+      get "/api/saved_insights"
+
+      expect([ response.status, saved.reload.query.values_at("split", "group_id"), saved.broken, untouched.reload.broken, lidl.reload.tag_group_id ])
+        .to eq([ 200, [ "group", nil ], { "group" => { "name" => "Shops", "tag_ids" => [ biedronka, lidl, orlen, zabka ].map(&:id) } }, nil, nil ])
+    end
   end
 end

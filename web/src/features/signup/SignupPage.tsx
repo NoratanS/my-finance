@@ -6,7 +6,6 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { z } from 'zod'
 import { isNotFound } from '@/api/client'
 import type { components } from '@/api/schema'
-import { Alert } from '@/components/ui/Alert'
 import { Brand } from '@/components/ui/Brand'
 import {
   errorClass,
@@ -16,9 +15,11 @@ import {
 } from '@/components/ui/fieldStyles'
 import { PageTitle } from '@/components/ui/PageTitle'
 import { PasswordField } from '@/components/ui/PasswordField'
+import { RetryAlert } from '@/components/ui/RetryAlert'
 import { StateCard } from '@/components/ui/StateCard'
 import { SubmitButton } from '@/components/ui/SubmitButton'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
+import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { newPassword } from '@/features/auth/newPassword'
 import { currencies, type Currency } from '@/features/signup/currencies'
 import { signupQueries } from '@/features/signup/signupQueries'
@@ -42,12 +43,13 @@ export function SignupPage() {
     <main className="mx-auto box-border flex max-w-[440px] flex-col gap-8 px-6 pt-24 pb-12">
       {invite.isPending ? (
         <AppLoading />
-      ) : invite.isError ? (
-        isNotFound(invite.error) ? (
-          <InvalidInvite />
-        ) : (
-          <Alert>Couldn’t reach my-finance. Try again.</Alert>
-        )
+      ) : invite.isError && isNotFound(invite.error) ? (
+        <InvalidInvite />
+      ) : invite.isLoadingError ? (
+        // Only a first load: a background check that fails keeps the form and what was typed.
+        <RetryAlert onRetry={() => void invite.refetch()}>
+          Couldn’t reach my-finance.
+        </RetryAlert>
       ) : invite.data.status === 'expired' ? (
         <ExpiredInvite />
       ) : invite.data.status === 'accepted' ? (
@@ -92,9 +94,9 @@ function SignupForm({ token, invite }: { token: string; invite: Invite }) {
   const currencyId = useId()
 
   const creating = signup.isPending
+  const createOnce = useOneAtATime(signup.mutateAsync)
   const onSubmit = (fields: AccountFields) => {
-    if (creating) return
-    signup.mutate(
+    createOnce(
       // The browser's zone, sent silently; the API falls back to Europe/Warsaw for one it doesn't know.
       {
         token,
@@ -247,7 +249,7 @@ function UsedInvite() {
       </p>
       <Link
         to="/sign-in"
-        className="mt-2 inline-flex min-h-12 items-center justify-center rounded-full bg-accent px-7 font-[650] text-accent-ink no-underline hover:text-accent-ink"
+        className="mt-2 inline-flex min-h-12 items-center justify-center rounded-full bg-accent-fill px-7 font-[650] text-accent-ink no-underline hover:text-accent-ink"
       >
         Go to sign in
       </Link>

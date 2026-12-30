@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Foundations, Graphite</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="--bg: #0c0c0e; --surface: #1a1a1d; --surface2: #26262b; --text: #f4f4f6; --text2: #a4a4ad; --sep: rgba(255,255,255,0.09); --accent: #7fb0ff; --accent-ink: #08172e; --pos: #6fd6ad; --over: #ffb86b; --danger: #ff9d8f; width: 1440px; height: 1200px; box-sizing: border-box; padding: 56px; background: var(--bg); color: var(--text); color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 15px; line-height: 1.47; -webkit-font-smoothing: antialiased; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 64px">
+
+<div style="display: flex; flex-direction: column; gap: 36px">
+
+<header style="display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 13px; font-weight: 600; color: var(--text2)">my-finance · foundations</div>
+<h1 style="margin: 0; font-size: 40px; line-height: 1.08; font-weight: 700; letter-spacing: -0.024em">Graphite</h1>
+<div style="color: var(--text2)">System font, neutral surfaces, one accent. Dark only. Category colour appears in dots and charts, never in chrome.</div>
+</header>
+
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="font-size: 13px; font-weight: 600; color: var(--text2)">Type · system-ui, tracking tightens as size grows</div>
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 16px"><span style="font-size: 56px; line-height: 1.04; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums">3 913,60 PLN</span><span style="font-size: 12px; color: var(--text2); white-space: nowrap">Hero 56 / 1.04 / −0.030em / 700</span></div>
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 16px"><span style="font-size: 40px; line-height: 1.08; font-weight: 700; letter-spacing: -0.024em">Dashboard</span><span style="font-size: 12px; color: var(--text2); white-space: nowrap">Title 40 / 1.08 / −0.024em / 700</span></div>
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 16px"><span style="font-size: 28px; line-height: 1.14; font-weight: 650; letter-spacing: -0.018em; font-variant-numeric: tabular-nums">4 286,40 PLN</span><span style="font-size: 12px; color: var(--text2); white-space: nowrap">Figure 28 / 1.14 / −0.018em / 650</span></div>
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 16px"><span style="font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em">Spend by category</span><span style="font-size: 12px; color: var(--text2); white-space: nowrap">Headline 20 / 1.2 / −0.012em / 650</span></div>
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 16px"><span style="font-size: 15px; line-height: 1.47">Food › Groceries · Biedronka</span><span style="font-size: 12px; color: var(--text2); white-space: nowrap">Body 15 / 1.47 / 0 / 400, 500 for row titles</span></div>
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 16px"><span style="font-size: 13px; line-height: 1.4; color: var(--text2); letter-spacing: 0.005em">Income minus expenses · 37 transactions</span><span style="font-size: 12px; color: var(--text2); white-space: nowrap">Caption 13 / 1.4 / +0.005em / 400, 600 for labels</span></div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="font-size: 13px; font-weight: 600; color: var(--text2)">Colour</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 52px; border-radius: 12px; background: #0c0c0e; border: 1px solid var(--sep)"></div><div style="font-size: 12px; line-height: 1.35">--color-bg<br><span style="color: var(--text2)">#0c0c0e</span></div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 52px; border-radius: 12px; background: #1a1a1d; border: 1px solid var(--sep)"></div><div style="font-size: 12px; line-height: 1.35">--color-surface<br><span style="color: var(--text2)">#1a1a1d</span></div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 52px; border-radius: 12px; background: #26262b"></div><div style="font-size: 12px; line-height: 1.35">--color-surface-2<br><span style="color: var(--text2)">#26262b · fields</span></div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 52px; border-radius: 12px; background: #4a4a52"></div><div style="font-size: 12px; line-height: 1.35">--color-seg-on<br><span style="color: var(--text2)">#4a4a52</span></div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 52px; border-radius: 12px; background: #f4f4f6"></div><div style="font-size: 12px; line-height: 1.35">--color-text<br><span style="color: var(--text2)">#f4f4f6</span></div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 52px; border-radius: 12px; background: #a4a4ad"></div><div style="font-size: 12px; line-height: 1.35">--color-text-muted<br><span style="color: var(--text2)">#a4a4ad</span></div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 52px; border-radius: 12px; background: rgba(255,255,255,0.09)"></div><div style="font-size: 12px; line-height: 1.35">--color-divider<br><span style="color: var(--text2)">white 9%</span></div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 52px; border-radius: 12px; background: rgba(255,255,255,0.08); border: 1px solid var(--sep)"></div><div style="font-size: 12px; line-height: 1.35">--color-track<br><span style="color: var(--text2)">white 8% · bars</span></div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 52px; border-radius: 12px; background: #7fb0ff"></div><div style="font-size: 12px; line-height: 1.35">--color-accent<br><span style="color: var(--text2)">#7fb0ff · ink #08172e</span></div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 52px; border-radius: 12px; background: rgba(127,176,255,0.16)"></div><div style="font-size: 12px; line-height: 1.35">--color-accent-tint<br><span style="color: var(--text2)">accent 16%</span></div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 52px; border-radius: 12px; background: #6fd6ad"></div><div style="font-size: 12px; line-height: 1.35">--color-income<br><span style="color: var(--text2)">#6fd6ad</span></div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 52px; border-radius: 12px; background: #ffb86b"></div><div style="font-size: 12px; line-height: 1.35">--color-over<br><span style="color: var(--text2)">#ffb86b · with icon</span></div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 52px; border-radius: 12px; background: #ff9d8f"></div><div style="font-size: 12px; line-height: 1.35">--color-danger<br><span style="color: var(--text2)">#ff9d8f · delete</span></div></div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="font-size: 13px; font-weight: 600; color: var(--text2)">Category colours · owner data, unchanged palette</div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px 20px; font-size: 12px">
+<span style="display: inline-flex; align-items: center; gap: 8px"><span style="width: 20px; height: 20px; border-radius: 50%; background: #c3b3ee"></span>Lavender</span>
+<span style="display: inline-flex; align-items: center; gap: 8px"><span style="width: 20px; height: 20px; border-radius: 50%; background: #a4d9c6"></span>Mint</span>
+<span style="display: inline-flex; align-items: center; gap: 8px"><span style="width: 20px; height: 20px; border-radius: 50%; background: #a8cdec"></span>Sky</span>
+<span style="display: inline-flex; align-items: center; gap: 8px"><span style="width: 20px; height: 20px; border-radius: 50%; background: #f2c4a0"></span>Peach</span>
+<span style="display: inline-flex; align-items: center; gap: 8px"><span style="width: 20px; height: 20px; border-radius: 50%; background: #eeaabc"></span>Rose</span>
+<span style="display: inline-flex; align-items: center; gap: 8px"><span style="width: 20px; height: 20px; border-radius: 50%; background: #ecdca0"></span>Butter</span>
+<span style="display: inline-flex; align-items: center; gap: 8px"><span style="width: 20px; height: 20px; border-radius: 50%; background: #d6b0e4"></span>Lilac</span>
+<span style="display: inline-flex; align-items: center; gap: 8px"><span style="width: 20px; height: 20px; border-radius: 50%; background: #b7dccb"></span>Seafoam</span>
+</div>
+</div>
+
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 36px">
+
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="font-size: 13px; font-weight: 600; color: var(--text2)">Buttons · 44 px targets, one filled primary per screen</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: none; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: 14px; font-weight: 650">Add transaction</button>
+<button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: none; background: rgba(127,176,255,0.16); color: var(--accent); font: inherit; font-size: 14px; font-weight: 650">New budget</button>
+<button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--sep); background: rgba(255,255,255,0.06); color: var(--text); font: inherit; font-size: 14px; font-weight: 600">Cancel</button>
+<button type="button" style="min-height: 44px; padding: 0 12px; border-radius: 999px; border: none; background: transparent; color: var(--accent); font: inherit; font-size: 14px; font-weight: 600">View all</button>
+<button type="button" aria-label="More actions" style="width: 44px; height: 44px; border: none; border-radius: 50%; background: rgba(255,255,255,0.06); color: var(--text2)"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.4"></circle><circle cx="8" cy="8" r="1.4"></circle><circle cx="13" cy="8" r="1.4"></circle></svg></button>
+</div>
+<div style="font-size: 12px; color: var(--text2)">Primary (filled) · Tinted (page actions) · Secondary · Text · Icon</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="font-size: 13px; font-weight: 600; color: var(--text2)">Inputs and status</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<div role="group" aria-label="Type" style="display: inline-flex; padding: 3px; border-radius: 12px; background: var(--surface2)">
+<button type="button" aria-pressed="true" style="min-height: 38px; padding: 0 16px; border-radius: 9px; border: none; background: #4a4a52; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.4)">Expense</button>
+<button type="button" aria-pressed="false" style="min-height: 38px; padding: 0 16px; border-radius: 9px; border: none; background: transparent; color: var(--text2); font: inherit; font-size: 14px; font-weight: 500">Income</button>
+</div>
+<input aria-label="Example field" placeholder="e.g. Lidl" style="width: 180px; min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: var(--surface2); color: var(--text); font: inherit">
+<input aria-label="Focused field" value="Biedronka" style="width: 180px; min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: var(--surface2); color: var(--text); font: inherit; outline: 2px solid var(--accent); outline-offset: -1px">
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 20px">
+<span style="display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: 999px; background: var(--surface2); font-size: 12px; font-weight: 600; color: var(--text2)">Subscription</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: var(--pos)"></span>Active</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--over)"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 1.75 13 12.25H1L7 1.75Z"></path><path d="M7 5.75v3M7 10.4v.1"></path></svg>Over budget</span>
+<span style="font-size: 15px; font-weight: 600; color: var(--pos); font-variant-numeric: tabular-nums">+8 200,00 PLN</span>
+<span style="font-size: 15px; font-weight: 600; color: var(--danger)">Delete</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px; max-width: 420px">
+<div style="display: flex; justify-content: space-between; font-size: 13px; color: var(--text2)"><span>Progress bar · 8 px in cards, 6 px in lists</span><span>84%</span></div>
+<div aria-hidden="true" style="height: 8px; border-radius: 4px; background: rgba(255,255,255,0.08)"><div style="width: 84%; height: 100%; border-radius: 4px; background: var(--accent)"></div></div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="font-size: 13px; font-weight: 600; color: var(--text2)">Materials · heavier and more blurred as the surface gets bigger</div>
+<div style="position: relative; height: 210px; border-radius: 24px; overflow: hidden; background: var(--surface); display: flex; align-items: flex-end; gap: 12px; padding: 16px">
+<div style="flex: 1 1 0; height: 120px; border-radius: 12px; background: #c3b3ee"></div>
+<div style="flex: 1 1 0; height: 70px; border-radius: 12px; background: #a4d9c6"></div>
+<div style="flex: 1 1 0; height: 100px; border-radius: 12px; background: #f2c4a0"></div>
+<div style="flex: 1 1 0; height: 50px; border-radius: 12px; background: #a8cdec"></div>
+<div style="flex: 1 1 0; height: 86px; border-radius: 12px; background: #eeaabc"></div>
+<div style="position: absolute; left: 0; right: 0; top: 0; height: 52px; display: flex; align-items: center; padding: 0 20px; background: rgba(12,12,14,0.72); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); border-bottom: 1px solid var(--sep); font-size: 13px; font-weight: 600">Navigation bar · bg 72% · blur 24</div>
+<div style="position: absolute; right: 20px; top: 68px; width: 220px; padding: 6px; border-radius: 16px; background: rgba(44,44,50,0.78); backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%); border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 16px 48px rgba(0,0,0,0.55); display: flex; flex-direction: column; font-size: 14px">
+<span style="min-height: 40px; display: flex; align-items: center; padding: 0 12px">Menu · #2c2c32 78% · blur 30</span>
+<span style="min-height: 40px; display: flex; align-items: center; padding: 0 12px; border-top: 1px solid var(--sep); color: var(--danger)">Delete</span>
+</div>
+</div>
+<div style="font-size: 12px; color: var(--text2)">Dialog: solid #1e1e22, radius 28, shadow 0 24 80 black 60%, over a 50% black scrim. With reduced transparency every material becomes its solid colour.</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="font-size: 13px; font-weight: 600; color: var(--text2)">Shape and spacing</div>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; font-size: 12px; color: var(--text2)">
+<span style="display: flex; flex-direction: column; gap: 6px"><span style="width: 72px; height: 56px; border-radius: 28px 0 0 0; border-top: 2px solid var(--text); border-left: 2px solid var(--text)"></span>28 dialog</span>
+<span style="display: flex; flex-direction: column; gap: 6px"><span style="width: 72px; height: 56px; border-radius: 24px 0 0 0; border-top: 2px solid var(--text); border-left: 2px solid var(--text)"></span>24 card</span>
+<span style="display: flex; flex-direction: column; gap: 6px"><span style="width: 72px; height: 56px; border-radius: 16px 0 0 0; border-top: 2px solid var(--text); border-left: 2px solid var(--text)"></span>16 menu</span>
+<span style="display: flex; flex-direction: column; gap: 6px"><span style="width: 72px; height: 56px; border-radius: 12px 0 0 0; border-top: 2px solid var(--text); border-left: 2px solid var(--text)"></span>12 field, row</span>
+<span style="display: flex; flex-direction: column; gap: 6px"><span style="width: 72px; height: 44px; border-radius: 999px; border: 2px solid var(--text)"></span>pill button</span>
+</div>
+<div style="display: flex; align-items: flex-end; gap: 12px; font-size: 12px; color: var(--text2)">
+<span style="display: flex; flex-direction: column; align-items: center; gap: 6px"><span style="width: 4px; height: 24px; background: var(--accent)"></span>4</span>
+<span style="display: flex; flex-direction: column; align-items: center; gap: 6px"><span style="width: 8px; height: 24px; background: var(--accent)"></span>8</span>
+<span style="display: flex; flex-direction: column; align-items: center; gap: 6px"><span style="width: 12px; height: 24px; background: var(--accent)"></span>12</span>
+<span style="display: flex; flex-direction: column; align-items: center; gap: 6px"><span style="width: 16px; height: 24px; background: var(--accent)"></span>16</span>
+<span style="display: flex; flex-direction: column; align-items: center; gap: 6px"><span style="width: 24px; height: 24px; background: var(--accent)"></span>24</span>
+<span style="display: flex; flex-direction: column; align-items: center; gap: 6px"><span style="width: 32px; height: 24px; background: var(--accent)"></span>32</span>
+<span style="padding-left: 12px">Card padding 24 × 32 · gap between cards 24 · page gutter 32 · content max 1200</span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 13px; font-weight: 600; color: var(--text2)">Motion</div>
+<div style="display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 6px 16px; font-size: 13px">
+<span style="font-weight: 600">Press</span><span style="color: var(--text2)">Scale 0.97 on pointer-down, 100 ms ease-out</span>
+<span style="font-weight: 600">Dialog, menu</span><span style="color: var(--text2)">Spring, damping 1.0, response 0.32 s; scales from its trigger with blur 8 → 0</span>
+<span style="font-weight: 600">Sheet after a flick</span><span style="color: var(--text2)">Spring, damping 0.8, response 0.35 s; inherits release velocity</span>
+<span style="font-weight: 600">Reduced motion</span><span style="color: var(--text2)">No scale or slide; state changes instantly or cross-fades</span>
+</div>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1200}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,9 +1,12 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import type { RequestBody } from '@/api/client'
 import type { components } from '@/api/schema'
 import { server } from '@/test/server'
+import { insightAnswered } from '@/test/insightHandlers'
+import { savedInsight, savedInsightsListed } from '@/test/savedInsightHandlers'
+import { tagQueries } from '@/features/tags/tagQueries'
 import { renderApp } from '@/test/renderApp'
 import { type Problem, signedInAs } from '@/test/sessionHandlers'
 import {
@@ -11,6 +14,7 @@ import {
   tag,
   tagDetail,
   tagDetailShown,
+  tagDetailsById,
   tagGroup,
   tagList,
   tagsListed,
@@ -318,6 +322,77 @@ test('tags that fail to load offer to try again, and New tag still works', async
   expect(await screen.findByText('Cinema')).toBeInTheDocument()
 })
 
+test('a background refresh that fails keeps the cards already shown, with no alert', async () => {
+  server.use(signedInAs(), tagsListed([cinema, groceries]))
+  const { queryClient } = renderApp('/tags')
+  await screen.findByText('Cinema')
+  server.use(
+    http.get('/api/tags', () =>
+      HttpResponse.json<Problem>(
+        { type: 'about:blank', title: 'Not found', status: 404 },
+        { status: 404 },
+      ),
+    ),
+  )
+
+  await queryClient.refetchQueries({ queryKey: tagQueries.all() })
+  await waitFor(() => {
+    expect(queryClient.getQueryState(tagQueries.list().queryKey)?.status).toBe(
+      'error',
+    )
+  })
+
+  const noGroup = screen.getByRole('region', { name: 'No group' })
+  expect(within(noGroup).getByText('Cinema')).toBeInTheDocument()
+  expect(within(noGroup).getByText('Groceries')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('a deleted tag stays gone when the reload after it fails, and no alert replaces the cards', async () => {
+  server.use(
+    signedInAs(),
+    tagsListed([cinema, groceries]),
+    tagDetailsById({ 1: tagDetail(), 2: tagDetail() }),
+    http.delete('/api/tags/:id', () => {
+      server.use(
+        http.get('/api/tags', () =>
+          HttpResponse.json<Problem>(
+            { type: 'about:blank', title: 'Server error', status: 500 },
+            { status: 500 },
+          ),
+        ),
+      )
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const { user, queryClient } = renderApp('/tags?tag=1')
+  const details = await screen.findByRole('complementary', {
+    name: 'Tag details: Cinema',
+  })
+  await user.click(
+    await within(details).findByRole('button', {
+      name: 'More actions for Cinema: rename, change colour, merge, delete',
+    }),
+  )
+  await user.click(screen.getByRole('menuitem', { name: 'Delete tag' }))
+
+  await user.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', {
+      name: 'Delete tag',
+    }),
+  )
+  await waitFor(() => {
+    expect(queryClient.getQueryState(tagQueries.list().queryKey)?.status).toBe(
+      'error',
+    )
+  })
+
+  const noGroup = screen.getByRole('region', { name: 'No group' })
+  expect(within(noGroup).queryByText('Cinema')).not.toBeInTheDocument()
+  expect(within(noGroup).getByText('Groceries')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
 type NewTag = RequestBody<'createTag'>
 
 test('creating a tag with a colour saves it, closes the dialog and shows its card', async () => {
@@ -518,7 +593,9 @@ test('an empty group says how to fill it', async () => {
   const empty = await screen.findByRole('region', { name: 'People' })
   expect(within(empty).getByText('No tags')).toBeInTheDocument()
   expect(
-    within(empty).getByText('No tags yet. Set a tag’s group in its details.'),
+    within(empty).getByText(
+      'No tags yet. Drag a tag here, or set its group in its details.',
+    ),
   ).toBeInTheDocument()
   expect(screen.getByText('4 tags · 1 group')).toBeInTheDocument()
 })
@@ -768,6 +845,43 @@ test('deleting a group asks first, naming the tags that move, then moves them to
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
 })
 
+test('after a group is deleted, focus moves to the Tags heading and a status says where its tags went', async () => {
+  server.use(
+    signedInAs(),
+    tagsListed(grouped, {}, [occasions, shops]),
+    http.delete('/api/tag_groups/:id', () => {
+      server.use(
+        tagsListed(
+          grouped.map((each) =>
+            each.group_id === occasions.id ? { ...each, group_id: null } : each,
+          ),
+          {},
+          [shops],
+        ),
+      )
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const { user } = renderApp('/tags')
+
+  const menu = await openGroupMenu(user, 'Occasions')
+  await user.click(within(menu).getByRole('menuitem', { name: 'Delete group' }))
+  await user.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', {
+      name: 'Delete group',
+    }),
+  )
+
+  await waitFor(() => {
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Tags' }),
+    ).toHaveFocus()
+  })
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Deleted the group “Occasions”. Its tags are in No group.',
+  )
+})
+
 test('Cancel keeps the group', async () => {
   server.use(signedInAs(), tagsListed(grouped, {}, [people]))
   const { user } = renderApp('/tags')
@@ -782,6 +896,97 @@ test('Cancel keeps the group', async () => {
 
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   expect(screen.getByRole('region', { name: 'People' })).toBeInTheDocument()
+})
+
+test('deleting a group says how many saved insights split by it will need fixing, and nothing at none', async () => {
+  server.use(
+    signedInAs(),
+    tagsListed(grouped, {}, [{ ...occasions, saved_insight_count: 1 }, people]),
+  )
+  const { user } = renderApp('/tags')
+
+  const menu = await openGroupMenu(user, 'Occasions')
+  await user.click(within(menu).getByRole('menuitem', { name: 'Delete group' }))
+  const dialog = screen.getByRole('alertdialog', {
+    name: 'Delete the group “Occasions”?',
+  })
+  expect(dialog).toHaveTextContent(
+    '1 saved insightwill ask you to fix its plan',
+  )
+  await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+
+  const other = await openGroupMenu(user, 'People')
+  await user.click(
+    within(other).getByRole('menuitem', { name: 'Delete group' }),
+  )
+  expect(
+    screen.getByRole('alertdialog', { name: 'Delete the group “People”?' }),
+  ).not.toHaveTextContent('saved insight')
+})
+
+test('after a group is deleted, the saved insight splitting by it opens to the guard, with nothing run in between', async () => {
+  const insight = insightAnswered()
+  const byOccasion = {
+    metric: 'spend' as const,
+    tag_ids: [],
+    untagged: false,
+    split: 'group' as const,
+    group_id: occasions.id,
+    split_tag_ids: [],
+    range: 'last_3_months' as const,
+    interval: 'total' as const,
+    forecast: false,
+  }
+  server.use(
+    signedInAs(),
+    tagsListed(grouped, {}, [{ ...occasions, saved_insight_count: 1 }, people]),
+    insight.handler,
+    savedInsightsListed([
+      savedInsight(5, 'By occasion', { query: byOccasion }),
+    ]),
+    http.delete('/api/tag_groups/:id', () => {
+      server.use(
+        tagsListed(
+          grouped.map((each) => ({ ...each, group_id: null })),
+          {},
+          [people],
+        ),
+        savedInsightsListed([
+          savedInsight(5, 'By occasion', {
+            query: { ...byOccasion, group_id: null },
+            broken: { group: { name: 'Occasions', tag_ids: [2] } },
+          }),
+        ]),
+      )
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  // Leaving out the starters' look at which tags share transactions (split by tags).
+  const runs = () => insight.asked.filter((each) => each.split !== 'tags')
+  const { user, router } = renderApp('/insights?saved=5')
+  await waitFor(() => {
+    expect(runs()).toEqual([byOccasion])
+  })
+  await act(() => router.navigate('/tags'))
+
+  const menu = await openGroupMenu(user, 'Occasions')
+  await user.click(within(menu).getByRole('menuitem', { name: 'Delete group' }))
+  await user.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', {
+      name: 'Delete group',
+    }),
+  )
+  await waitFor(() => {
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+  await act(() => router.navigate('/insights?saved=5'))
+
+  expect(
+    await screen.findByRole('heading', {
+      name: 'The group “Occasions” no longer exists',
+    }),
+  ).toBeInTheDocument()
+  expect(runs()).toEqual([byOccasion])
 })
 
 const groupSelect = (dialog: HTMLElement) =>
@@ -849,6 +1054,36 @@ test('New group… in New tag opens New group, and the group it creates is picke
     screen.queryByRole('dialog', { name: 'New group' }),
   ).not.toBeInTheDocument()
   expect(newTag).toBeVisible()
+})
+
+test('New group from New tag says the tag goes in it, and focus comes back to Group once it is made', async () => {
+  server.use(
+    signedInAs(),
+    tagsListed(grouped, {}, [shops]),
+    http.post('/api/tag_groups', () => {
+      server.use(tagsListed(grouped, {}, [people, shops]))
+      return HttpResponse.json<TagGroup>(
+        { id: people.id, name: 'People' },
+        { status: 201 },
+      )
+    }),
+  )
+  const { user } = renderApp('/tags')
+
+  await user.click(await screen.findByRole('button', { name: 'New tag' }))
+  const newTag = screen.getByRole('dialog', { name: 'New tag' })
+  await user.selectOptions(groupSelect(newTag), 'New group…')
+  const newGroup = screen.getByRole('dialog', { name: 'New group' })
+  expect(newGroup).toHaveTextContent('This tag goes in it.')
+  expect(newGroup).not.toHaveTextContent('Starts empty')
+  await user.type(within(newGroup).getByLabelText('Name'), 'People')
+  await user.click(
+    within(newGroup).getByRole('button', { name: 'Create group' }),
+  )
+
+  await waitFor(() => {
+    expect(groupSelect(newTag)).toHaveFocus()
+  })
 })
 
 test('cancelling New group from New tag keeps the group picked before', async () => {
@@ -960,7 +1195,9 @@ test('the period switch keeps the selected tag', async () => {
 
   await user.click(screen.getByRole('button', { name: '12 months' }))
 
-  expect(router.state.location.search).toBe('?period=12&tag=7')
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('?period=12&tag=7')
+  })
   expect(await detailsOf('Lidl')).toBeInTheDocument()
 })
 
@@ -971,7 +1208,9 @@ test('selecting the selected tag again closes its details', async () => {
 
   await user.click(screen.getByRole('link', { name: /^Lidl/ }))
 
-  expect(router.state.location.search).toBe('')
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('')
+  })
   await waitFor(() => {
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
   })
@@ -1025,7 +1264,9 @@ test('Escape closes the details', async () => {
 
   await user.keyboard('{Escape}')
 
-  expect(router.state.location.search).toBe('?period=3')
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('?period=3')
+  })
   await waitFor(() => {
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
   })
@@ -1060,7 +1301,9 @@ test('Escape in the details’ menu or one of its dialogs closes only that', asy
   await user.click(screen.getByRole('menuitem', { name: 'Rename' }))
   await user.keyboard('{Escape}')
 
-  expect(router.state.location.search).toBe('?tag=7')
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('?tag=7')
+  })
   expect(await detailsOf('Lidl')).toBeInTheDocument()
 })
 
@@ -1075,7 +1318,9 @@ test('on a phone, Tags goes back from the details to the list, keeping the perio
 
   await user.click(within(details).getByRole('link', { name: 'Tags' }))
 
-  expect(router.state.location.search).toBe('?period=12')
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('?period=12')
+  })
   await waitFor(() => {
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
   })
@@ -1202,6 +1447,41 @@ test('the details chart the last 6 months of spending and income, with an Englis
   ).toEqual(['Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'])
 })
 
+test('the current month carries its value over its bar, in whole units as the board draws it', async () => {
+  server.use(
+    signedInAs(),
+    tagsListed([lidl]),
+    tagDetailShown(
+      tagDetail({
+        months: [
+          { month: '2026-06', expense: 31_000, income: 0 },
+          { month: '2026-07', expense: 0, income: 0 },
+          { month: '2026-08', expense: 0, income: 0 },
+          { month: '2026-09', expense: 47_900, income: 0 },
+          { month: '2026-10', expense: 0, income: 0 },
+          { month: '2026-11', expense: 48_620, income: 2_000 },
+        ],
+      }),
+    ),
+  )
+
+  renderApp('/tags?tag=7')
+
+  const chart = await within(await detailsOf('Lidl')).findByRole('img')
+  expect(within(chart).getByText('486')).toBeInTheDocument()
+  // Only the current month: June's 310 stays unlabelled.
+  expect(within(chart).queryByText('310')).not.toBeInTheDocument()
+})
+
+test('a month with nothing in it carries no value', async () => {
+  server.use(signedInAs(), tagsListed([lidl]), tagDetailShown(tagDetail()))
+
+  renderApp('/tags?tag=7')
+
+  const chart = await within(await detailsOf('Lidl')).findByRole('img')
+  expect(within(chart).queryByText('0')).not.toBeInTheDocument()
+})
+
 test('Often with lists the tags it shares transactions with and how often; a chip selects that tag', async () => {
   server.use(
     signedInAs(),
@@ -1230,7 +1510,9 @@ test('Often with lists the tags it shares transactions with and how often; a chi
   expect(chips[0]).toHaveAccessibleName('Party, 5 shared transactions')
   await user.click(chips[0] as HTMLElement)
 
-  expect(router.state.location.search).toBe('?period=3&tag=8')
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('?period=3&tag=8')
+  })
   expect(await detailsOf('Party')).toBeInTheDocument()
 })
 
@@ -1242,6 +1524,7 @@ test('Recent shows the 3 newest transactions with their other tags, and View all
     date: '2026-10-09',
     description: 'Drinks for Saturday',
     tags: [chip(party), chip(lidl), chip(zabka)],
+    subscription: null,
   }
   server.use(
     signedInAs(),
@@ -1467,4 +1750,213 @@ test('a Group change that fails to save says so and offers to try again', async 
   ).toBeInTheDocument()
   expect(within(details).queryByRole('alert')).not.toBeInTheDocument()
   expect(within(details).getByLabelText('Group')).toHaveDisplayValue('Shops')
+})
+
+const section = (name: string) => screen.getByRole('region', { name })
+// jsdom has no DataTransfer, so the drag brings its own.
+const drag = (name: RegExp) => {
+  const dataTransfer = {}
+  const card = screen.getByRole('link', { name })
+  fireEvent.dragStart(card, { dataTransfer })
+  return {
+    over: (target: HTMLElement) =>
+      // False once the target prevented it, which is how it takes a drop.
+      !fireEvent.dragOver(target, { dataTransfer }),
+    drop: (target: HTMLElement) => fireEvent.drop(target, { dataTransfer }),
+    end: () => fireEvent.dragEnd(card, { dataTransfer }),
+  }
+}
+
+test('dragging a tag onto a group moves it there, shown at once while it saves', async () => {
+  const shops = tagGroup(4, 'Shops')
+  const moves: unknown[] = []
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  server.use(
+    signedInAs(),
+    tagsListed([lidl, cinema], {}, [shops]),
+    http.patch('/api/tags/:id', async ({ request, params }) => {
+      moves.push([params.id, await request.json()])
+      await held
+      server.use(tagsListed([{ ...lidl, group_id: 4 }, cinema], {}, [shops]))
+      return HttpResponse.json<Tag>({ ...lidl, group_id: 4 })
+    }),
+  )
+  renderApp('/tags')
+  await screen.findByRole('region', { name: 'Shops' })
+
+  const dragged = drag(/^Lidl/)
+  // Where it is already takes no drop.
+  expect(dragged.over(section('No group'))).toBe(false)
+  expect(dragged.over(section('Shops'))).toBe(true)
+  dragged.drop(section('Shops'))
+
+  expect(
+    await within(section('Shops')).findByRole('link', { name: /^Lidl/ }),
+  ).toBeInTheDocument()
+  await waitFor(() => {
+    expect(moves).toEqual([['7', { group_id: 4 }]])
+  })
+  answer()
+  await waitFor(() => {
+    expect(within(section('Shops')).getByText(/^1 tag/)).toBeInTheDocument()
+  })
+  expect(
+    within(section('No group')).queryByRole('link', { name: /^Lidl/ }),
+  ).not.toBeInTheDocument()
+})
+
+test('with every tag in a group, a drag brings No group to drop on, gone again when the drag ends', async () => {
+  const shops = tagGroup(4, 'Shops')
+  let moved: unknown
+  server.use(
+    signedInAs(),
+    tagsListed([{ ...lidl, group_id: 4 }], {}, [shops]),
+    http.patch('/api/tags/:id', async ({ request }) => {
+      moved = await request.json()
+      server.use(tagsListed([lidl], {}, [shops]))
+      return HttpResponse.json<Tag>(lidl)
+    }),
+  )
+  renderApp('/tags')
+  await screen.findByRole('region', { name: 'Shops' })
+  expect(
+    screen.queryByRole('region', { name: 'No group' }),
+  ).not.toBeInTheDocument()
+
+  drag(/^Lidl/).end()
+  expect(
+    screen.queryByRole('region', { name: 'No group' }),
+  ).not.toBeInTheDocument()
+  const dragged = drag(/^Lidl/)
+  dragged.drop(section('No group'))
+
+  await waitFor(() => {
+    expect(moved).toEqual({ group_id: null })
+  })
+  expect(
+    await within(section('No group')).findByRole('link', { name: /^Lidl/ }),
+  ).toBeInTheDocument()
+})
+
+test('a drop that fails to save puts the tag back, says so and offers to try again', async () => {
+  const shops = tagGroup(4, 'Shops')
+  let saves = 0
+  server.use(
+    signedInAs(),
+    tagsListed([lidl], {}, [shops]),
+    http.patch('/api/tags/:id', () => {
+      saves += 1
+      if (saves === 1) return new HttpResponse(null, { status: 500 })
+      server.use(tagsListed([{ ...lidl, group_id: 4 }], {}, [shops]))
+      return HttpResponse.json<Tag>({ ...lidl, group_id: 4 })
+    }),
+  )
+  const { user } = renderApp('/tags')
+  await screen.findByRole('region', { name: 'Shops' })
+
+  drag(/^Lidl/).drop(section('Shops'))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Couldn’t move Lidl to Shops.',
+  )
+  expect(
+    within(section('No group')).getByRole('link', { name: /^Lidl/ }),
+  ).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(
+    await within(section('Shops')).findByRole('link', { name: /^Lidl/ }),
+  ).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('a move that fails is said even when another tag was dropped after it', async () => {
+  const shops = tagGroup(4, 'Shops')
+  server.use(
+    signedInAs(),
+    tagsListed([lidl, cinema], {}, [shops]),
+    http.patch('/api/tags/:id', async ({ params }) => {
+      await delay(20)
+      if (params.id === '7') return new HttpResponse(null, { status: 500 })
+      server.use(tagsListed([lidl, { ...cinema, group_id: 4 }], {}, [shops]))
+      return HttpResponse.json<Tag>({ ...cinema, group_id: 4 })
+    }),
+  )
+  renderApp('/tags')
+  await screen.findByRole('region', { name: 'Shops' })
+
+  drag(/^Lidl/).drop(section('Shops'))
+  drag(/^Cinema/).drop(section('Shops'))
+
+  await waitFor(() => {
+    expect(within(section('Shops')).getByText(/^1 tag/)).toBeInTheDocument()
+  })
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'Couldn’t move Lidl to Shops.',
+  )
+})
+
+test('a drag while searching brings back the groups the search hides', async () => {
+  server.use(signedInAs(), tagsListed([lidl], {}, [tagGroup(4, 'Shops')]))
+  const { user } = renderApp('/tags')
+  await user.type(
+    await screen.findByRole('searchbox', { name: 'Search tags' }),
+    'Lidl',
+  )
+  expect(screen.queryByRole('region', { name: 'Shops' })).toBeNull()
+
+  const dragged = drag(/^Lidl/)
+
+  expect(dragged.over(section('Shops'))).toBe(true)
+})
+
+test('a Group choice queues behind a drag of the same tag and wins in both views', async () => {
+  const groups = [tagGroup(4, 'Shops'), tagGroup(5, 'Travel')]
+  const moves: (number | null)[] = []
+  let resolve = () => {}
+  const promise = new Promise<void>((release) => {
+    resolve = release
+  })
+  onTestFinished(() => {
+    resolve()
+  })
+  server.use(
+    signedInAs(),
+    tagsListed([lidl], {}, groups),
+    tagDetailShown(),
+    http.patch('/api/tags/:id', async ({ request }) => {
+      const { group_id = null } =
+        (await request.json()) as RequestBody<'updateTag'>
+      moves.push(group_id)
+      if (group_id === 4) await promise
+      const moved = { ...lidl, group_id }
+      server.use(tagsListed([moved], {}, groups))
+      return HttpResponse.json<Tag>(moved)
+    }),
+  )
+  const { user, queryClient } = renderApp('/tags?tag=7')
+  const group = await within(await detailsOf('Lidl')).findByLabelText('Group')
+
+  drag(/^Lidl/).drop(section('Shops'))
+  await waitFor(() => {
+    expect(moves).toEqual([4])
+  })
+  expect(group).toHaveDisplayValue('Shops')
+  await user.selectOptions(group, 'Travel')
+  expect(moves).toEqual([4])
+  expect(group).toHaveDisplayValue('Travel')
+  expect(
+    within(section('Travel')).getByRole('link', { name: /^Lidl/ }),
+  ).toBeInTheDocument()
+  resolve()
+  await waitFor(() => {
+    expect(queryClient.isMutating()).toBe(0)
+  })
+  expect(moves).toEqual([4, 5])
+  expect(group).toHaveDisplayValue('Travel')
+  expect(
+    within(section('Travel')).getByRole('link', { name: /^Lidl/ }),
+  ).toBeInTheDocument()
 })

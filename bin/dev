@@ -6,7 +6,8 @@ cd "$(dirname "$0")/.."
 docker compose up -d --wait db
 
 (cd api && { bundle check >/dev/null || bundle install; } && bin/rails db:prepare)
-[ -d web/node_modules ] || (cd web && npm ci)
+# npm writes the inner lock when it installs, so an older one means the dependencies changed since.
+[ web/node_modules/.package-lock.json -nt web/package-lock.json ] || (cd web && npm ci)
 
 cd api
 exec bundle exec foreman start --procfile ../Procfile.dev --root ..

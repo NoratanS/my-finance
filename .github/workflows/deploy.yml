@@ -50,6 +50,37 @@ jobs:
       - uses: ruby/setup-ruby@f9c4492e86def3e644ab32a0ef185eda5b0c20d0 # v1.342.0
         with:
           bundler-cache: true
+      # Everything until the real migration only reads the database, and any failure stops the deploy (ADR 0025).
+      - if: needs.target.outputs.environment == 'production'
+        env:
+          BACKUPS_REPO: ${{ vars.BACKUPS_REPO }}
+        run: test -n "$BACKUPS_REPO" || { echo "::error::No backups yet. Run bin/setup-backups first."; exit 1; }
+      - if: needs.target.outputs.environment == 'production'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ vars.BACKUPS_REPO }}
+          ssh-key: ${{ secrets.BACKUPS_DEPLOY_KEY }}
+          path: backups
+      - name: Copy the database
+        working-directory: .
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_UNPOOLED }}
+          TARGET: ${{ needs.target.outputs.environment }}
+        run: |
+          if [[ "$TARGET" == production ]]; then
+            mkdir -p backups/deploys
+            bin/backup-db "backups/deploys/$(date -u +%Y-%m-%dT%H%MZ)-${GITHUB_SHA::8}.cms" backups/cert.pem
+            ops/push-backup backups
+          else
+            bin/backup-db
+          fi
+      - name: Rehearse the migrations on the copy
+        run: bin/rails db:rehearse
+        env:
+          DATABASE_URL: postgres://postgres:scratch@127.0.0.1:5499/copy
+          SECRET_KEY_BASE_DUMMY: "1"
+      - run: docker rm -f my-finance-scratch
+        if: always()
       - run: bin/rails db:migrate
         env:
           # Direct URL: Rails' migration advisory lock doesn't survive the pooler.

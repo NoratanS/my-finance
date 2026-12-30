@@ -1,11 +1,9 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { api, call, isNotFound } from '@/api/client'
-import { sessionQueries } from '@/features/auth/sessionQueries'
-import { tagQueries } from '@/features/tags/tagQueries'
-import { transactionQueries } from '@/features/transactions/transactionQueries'
+import { useRefresh } from '@/api/refresh'
 
 export function useDeleteTransaction() {
-  const queryClient = useQueryClient()
+  const refresh = useRefresh('transaction')
   return useMutation({
     mutationFn: async (id: number) => {
       try {
@@ -18,13 +16,6 @@ export function useDeleteTransaction() {
       }
     },
     // Deleting the last transaction unlocks the currency, which the session reports; it also leaves the tag totals.
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: transactionQueries.all() }),
-        queryClient.invalidateQueries({ queryKey: tagQueries.all() }),
-        queryClient.invalidateQueries({
-          queryKey: sessionQueries.current().queryKey,
-        }),
-      ]),
+    onSuccess: (_, id) => refresh.without(id),
   })
 }

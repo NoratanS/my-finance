@@ -1,25 +1,45 @@
 # Glossary
 
-- **User** — a person with a login. Owns one private ledger in one currency.
-- **Account** — a user's sign-in and own settings (email, password, currency, time zone); `/api/account` changes the settings.
+- **User** — a person with a login. Owns one private ledger in one currency. If that currency changes while a transaction, budget or subscription amount is being entered, the form keeps the draft and asks the user to confirm the new currency by saving again.
+- **Session** — access lasts 90 days from sign-in. Using the app does not extend it.
+- **Account** — a user's sign-in and own settings (email, password, currency, time zone, leading colour); `/api/account` changes the settings.
 - **Time zone** — the user's zone (e.g. Europe/Warsaw). Decides what "today" and "this month" mean for their ledger. Set from the browser at signup, changeable in Settings. Changing it never moves a transaction's date.
+- **Leading colour** — the colour of a user's buttons, links, single-series charts and PDF reports: Blue, Phthalo green or any one they pick, chosen in Settings. Stored as picked (`accent`). Solid buttons show it as it is; links and bars use the nearest shade that stays readable (`web/src/lib/accent.ts`). Income, over budget, errors and tags keep their own colours.
 - **Admin** — the one user who can create invites and reset links (the owner). Created by a Rails task, never through the app.
 - **Invite** — the only way for a person to get an account; the smoke user is created by a Rails task. A single-use link the admin creates for one email address, expiring after 7 days, sent by hand.
 - **Smoke user** — a dedicated prod user the post-deploy smoke signs in as. Created by a Rails task, never used by hand; it must stay empty.
+- **Investment account** — a savings account, OKI, IKE, IKZE or brokerage account. Its currency can change while it has no holdings. A holding amount can only be saved in the currency the form showed. IKE and IKZE track each account’s payments in PLN for the year shown. Each kind has one yearly limit per user across all currencies. If IKZE accounts disagree on self-employment, the higher limit applies.
+- **Investment plan** — a named group of holdings in one investment account. Whole-percent shares total 100% when saved. A 0% holding keeps its value and gets no automatic allocation.
+- **Adding money** — a deposit in the investment account’s currency, split across a plan or added to one holding. It increases value and known paid-in capital together, keeps the valuation date and creates no transaction.
+- **Holding** — one named investment or cash balance, with its latest value and valuation date in an investment account. Optional details include a symbol, ISIN, stated rate and how much was paid in. A blank rate means unknown. Paid in so far is cumulative, including deposits made since the last valuation. A paid-in amount can have a start date if known. A start date requires an amount. The gain is the current value minus the amount paid in, with or without a start date. Update values refuses the entire save if any selected holding changed since review.
+- **Asset class** — what a holding invests in, never the wrapper it comes in: stocks, bonds, gold & commodities, property, crypto, cash, a mixed fund (several of these in one) or other. A world ETF is stocks and a gold ETC is gold & commodities.
+- **Yearly return** — the stated annual rate or an estimate from the amount paid in, its start date and the value on the valuation date. Only the estimate needs a start date. Regular payments halve the estimated time invested. The average weights each available return by capital, and coverage shows the share of the account or portfolio value with a return.
+- **Exchange rate** — PLN per unit of a currency from NBP table A. Each holding converts through PLN to the user's currency. A stale rate still counts. A delayed weekday table is checked again on the first visit requiring conversion after an hour. A missing rate leaves the total incomplete.
 - **Transaction** — one expense or income: amount, kind, date (today or earlier, no time), optional description, 0–5 tags shown A–Z.
 - **Kind** — `expense` or `income`. Amounts are always positive; kind carries the sign.
 - **Period** — what span a list covers: one calendar month (`2026-10`, in the user's time zone) or All time. Defaults to the current month.
 - **Filters** — what narrows the transaction list: period, kind, tags (up to 5; a transaction must carry all of them), Untagged, and a description search (case and Polish letters ignored). Tags and Untagged exclude each other. Kept in the page address.
 - **Totals** — Expenses, Income and Net over every transaction the filters let through, not just the page shown. **Net** is income minus expenses, so it can be negative.
+- **Dashboard** — the landing page: this month's net, spent, income and transaction count, the untagged nudge, the 8 most recent transactions, the Budgets card (the active budgets closest to their limit) and up to four pinned insights.
 - **Tag** — a label on transactions. Name is unique per user ignoring case, max 40 chars, kept as first typed. Optional colour (one of 8) and optional group. Tags replace both categories and merchants.
 - **Tag group** — a named set of tags (e.g. "Shops"). Name follows the tag name rules. A tag is in at most one group. Group totals count each transaction once.
 - **Untagged** — a transaction with no tags.
 - **Tag period** — what span the Tags page's amounts cover: this month, or the last 3 or 12 calendar months counting this one, in the user's time zone. Defaults to this month. Not a Period: it has no single past month and no All time.
 - **Merge** — fold one tag into another; transactions, budgets, subscriptions and saved insights move to the target.
 - **Bulk tagging** — add or remove a tag across selected transactions; never replaces tags, skips ones already at 5.
-- **Budget** — a spending limit for one tag over one date range. Overlaps allowed, identical periods not. Does not repeat.
+- **Budget** — a spending limit for one tag over one date range. Overlaps allowed, identical periods not. Does not repeat. Counts the expenses carrying its tag within its dates; active, past or upcoming against today in the user's time zone.
 - **Subscription** — a recurring charge: price, cadence (weekly / monthly / quarterly / yearly), next charge, status (active / paused / cancelled), tags.
-- **Overdue** — a subscription whose next charge date passed without being marked paid.
-- **Mark as paid** — records the subscription's transaction and moves its next charge forward.
-- **Insight** — a question over transactions: metric (spend / income / net) × tags × split × range × interval, optional 3-month forecast.
-- **Saved insight** — a named insight; can be pinned to the dashboard.
+- **Monthly equivalent** — the active subscriptions' cost per month: weekly ×52⁄12, quarterly ÷3, yearly ÷12, each rounded to the minor unit, then summed.
+- **Charged this month** — expense transactions recorded from subscriptions in this month, in the user's time zone.
+- **Recorded charge** — the transaction a subscription adds on each charge date, with its price, name and tags as they are when it is recorded. It happens the first time the app is used on or after that date, one transaction per missed charge, each on its own date. No active subscription is ever left with a charge owed. Editing or deleting a recorded charge changes only that transaction. A next charge can't be set to a past date.
+- **Paused** — a subscription not being charged: nothing is recorded, and it is out of the monthly equivalent. Resuming moves a past next charge to the first one on or after today, so the gap is never charged.
+- **Cancelled** — a subscription in the Cancelled list only; Restore brings it back as Cancel found it: an active one resumes (its next charge rolls on), a paused one stays paused.
+- **Insight** — a question over transactions: metric (spend / income / net) × tags × split × range × interval, optional 3-month forecast. Its total counts each matching transaction once. A split is by one tag group, by up to 8 tags picked, or by all tags (every tag with anything in range, new ones included, then Untagged). Split rows count a transaction in every row whose tag it carries, so they can add up to more than the total.
+- **Plan** — the full description of one insight: metric, tags, split, range, interval, forecast. The Insights page edits a plan and runs it; a saved insight stores its plan in `query`.
+- **Forecast** — the average of the last three full months before this one, repeated for each of the next three; per split row. Fewer months when the ledger is younger (none before the first transaction's month), none before one full month. Per month only; never part of a total.
+- **Saved insight** — a named insight; can be pinned to the dashboard. Up to 50, up to 4 pinned.
+- **Report** — a PDF of selected saved insights, in their saved ranges or one range chosen for the download. The saved plans stay unchanged.
+- **Backup** — a compact JSON file of everything a user entered (transactions, tags and groups, budgets, subscriptions, saved insights, investment accounts, plans and holdings), including currency, time zone and leading colour. `GET /api/backup` provides version 2 for both Settings downloads. A file over the restore limits still downloads with a warning.
+- **Restore backup** — `POST /api/restore` loads a gzipped backup into an empty ledger, keeping the destination login. Version 2 requires investment accounts and holdings, even when empty. Older files without investment plans restore with individual holdings. Version 1 files restore without investments and give warnings about missing payment history, billing anchors and ordering.
+- **Transactions CSV** — every transaction, one row each, for a spreadsheet; built in the browser from the backup.
+- **Delete account** — removes the user and the whole ledger (and the invites naming their email) after the current password, from Settings; the admin can't. `DELETE /api/account`. The email can be invited again.

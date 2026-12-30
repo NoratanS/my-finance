@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Budgets</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:#a9c9ff}
+.press{transition:transform 100ms ease-out}
+.press:active{transform:scale(0.97)}
+a:focus-visible,button:focus-visible{outline:2px solid #7fb0ff;outline-offset:2px}
+@media (prefers-reduced-transparency: reduce){.glass{background:#0c0c0e !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}}
+@media (prefers-reduced-motion: reduce){.press{transition:none}.press:active{transform:none}}
+</style>
+</helmet>
+<div style="--bg: #0c0c0e; --surface: #1a1a1d; --surface2: #26262b; --text: #f4f4f6; --text2: #a4a4ad; --sep: rgba(255,255,255,0.09); --accent: #7fb0ff; --accent-ink: #08172e; --over: #ffb86b; --track: rgba(255,255,255,0.08); min-height: 1080px; background: var(--bg); color: var(--text); color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 15px; line-height: 1.47; font-optical-sizing: auto; -webkit-font-smoothing: antialiased">
+
+<nav class="glass" aria-label="Main" style="position: sticky; top: 0; z-index: 10; background: rgba(12,12,14,0.72); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); border-bottom: 1px solid var(--sep)">
+<div style="max-width: 1200px; margin: 0 auto; padding: 12px 32px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+<span style="font-size: 15px; font-weight: 650; letter-spacing: -0.01em; margin-right: 8px">my-finance</span>
+<div style="display: flex; gap: 2px; flex-wrap: wrap; flex: 1 1 auto">
+<a href="Main.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; color: var(--text2)">Dashboard</a>
+<a href="Transactions.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; color: var(--text2)">Transactions</a>
+<a href="Tags.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; color: var(--text2)">Tags</a>
+<a href="Budgets.dc.html" aria-current="page" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 600; text-decoration: none; color: var(--text); background: rgba(255,255,255,0.1)">Budgets</a>
+<a href="Subscriptions.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; color: var(--text2)">Subscriptions</a>
+<a href="Insights.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; color: var(--text2)">Insights</a>
+</div>
+<a href="UserMenu.dc.html" class="press" aria-haspopup="menu" aria-expanded="false" aria-label="chris@example.com, account menu" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; max-width: 240px; box-sizing: border-box; padding: 0 14px 0 8px; border-radius: 999px; border: 1px solid var(--sep); background: rgba(255,255,255,0.06); color: var(--text); font-size: 14px; text-decoration: none">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex: none; border-radius: 50%; background: var(--surface2); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 650">C</span>
+<span style="font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">chris@example.com</span>
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M3 4.5 6 7.5 9 4.5"></path></svg>
+</a>
+<button type="button" class="press" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: none; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 2v10M2 7h10"></path></svg>
+Add transaction
+</button>
+</div>
+</nav>
+
+<main style="max-width: 1200px; margin: 0 auto; padding: 40px 32px 64px; display: flex; flex-direction: column; gap: 24px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 13px; font-weight: 600; color: var(--text2); letter-spacing: 0.01em">Active today</div>
+<h1 style="margin: 0; font-size: 40px; line-height: 1.08; font-weight: 700; letter-spacing: -0.024em">Budgets</h1>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<div role="group" aria-label="Period" style="display: inline-flex; padding: 3px; border-radius: 12px; background: var(--surface)">
+<button type="button" aria-pressed="true" style="min-height: 38px; padding: 0 16px; border: none; border-radius: 9px; background: #4a4a52; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.4); cursor: pointer">Active</button>
+<button type="button" aria-pressed="false" style="min-height: 38px; padding: 0 16px; border: none; border-radius: 9px; background: transparent; color: var(--text2); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Past</button>
+<button type="button" aria-pressed="false" style="min-height: 38px; padding: 0 16px; border: none; border-radius: 9px; background: transparent; color: var(--text2); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Upcoming</button>
+</div>
+<button type="button" class="press" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: none; background: rgba(127,176,255,0.16); color: var(--accent); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 2v10M2 7h10"></path></svg>
+New budget
+</button>
+</div>
+</header>
+
+<div style="font-size: 13px; color: var(--text2); margin-top: -12px">Each budget counts every expense that carries its tag. A transaction with two budgeted tags counts in both.</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 24px">
+
+<article style="background: var(--surface); border-radius: 24px; padding: 24px 24px 24px 32px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px">
+<div style="min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<h2 style="margin: 0; display: flex; align-items: center; gap: 10px; font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #a4d9c6; flex: none"></span>Groceries</h2>
+<div style="font-size: 13px; color: var(--text2)">1 Oct – 31 Oct 2026</div>
+</div>
+<div style="display: flex; flex: none">
+<button type="button" class="press" aria-label="Edit Groceries budget" style="width: 44px; height: 44px; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2.5 13.5 5 5.5 13H3v-2.5l8-8Z"></path></svg></button>
+<button type="button" class="press" aria-label="Delete Groceries budget" style="width: 44px; height: 44px; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.6 8.5h6.8l.6-8.5"></path></svg></button>
+</div>
+</div>
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-right: 8px">
+<div style="font-size: 28px; line-height: 1.14; font-weight: 650; letter-spacing: -0.018em; font-variant-numeric: tabular-nums">15,70 PLN <span style="font-size: 15px; font-weight: 500; letter-spacing: 0; color: var(--text2)">left</span></div>
+<div style="font-size: 13px; font-weight: 600; color: var(--text2)">99% used</div>
+</div>
+<div aria-hidden="true" style="height: 8px; border-radius: 4px; background: var(--track); margin-right: 8px"><div style="width: 98.7%; height: 100%; border-radius: 4px; background: var(--accent)"></div></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; padding-right: 8px; font-size: 13px; color: var(--text2); font-variant-numeric: tabular-nums"><span>Spent <span style="color: var(--text); font-weight: 600">1 184,30 PLN</span></span><span>Limit 1 200,00 PLN</span></div>
+</article>
+
+<article style="background: var(--surface); border-radius: 24px; padding: 24px 24px 24px 32px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px">
+<div style="min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<h2 style="margin: 0; display: flex; align-items: center; gap: 10px; font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #f2c4a0; flex: none"></span>Car</h2>
+<div style="font-size: 13px; color: var(--text2)">1 Oct – 31 Oct 2026</div>
+</div>
+<div style="display: flex; flex: none">
+<button type="button" class="press" aria-label="Edit Car budget" style="width: 44px; height: 44px; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2.5 13.5 5 5.5 13H3v-2.5l8-8Z"></path></svg></button>
+<button type="button" class="press" aria-label="Delete Car budget" style="width: 44px; height: 44px; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.6 8.5h6.8l.6-8.5"></path></svg></button>
+</div>
+</div>
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-right: 8px">
+<div style="font-size: 28px; line-height: 1.14; font-weight: 650; letter-spacing: -0.018em; font-variant-numeric: tabular-nums">12,60 PLN <span style="font-size: 15px; font-weight: 500; letter-spacing: 0; color: var(--text2)">over</span></div>
+<div style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--over)"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 1.75 13 12.25H1L7 1.75Z"></path><path d="M7 5.75v3M7 10.4v.1"></path></svg>Over budget</div>
+</div>
+<div aria-hidden="true" style="height: 8px; border-radius: 4px; background: var(--track); margin-right: 8px"><div style="width: 100%; height: 100%; border-radius: 4px; background: var(--over)"></div></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; padding-right: 8px; font-size: 13px; color: var(--text2); font-variant-numeric: tabular-nums"><span>Spent <span style="color: var(--text); font-weight: 600">412,60 PLN</span></span><span>Limit 400,00 PLN</span></div>
+</article>
+
+<article style="background: var(--surface); border-radius: 24px; padding: 24px 24px 24px 32px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px">
+<div style="min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<h2 style="margin: 0; display: flex; align-items: center; gap: 10px; font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #eeaabc; flex: none"></span>Health</h2>
+<div style="font-size: 13px; color: var(--text2)">1 Oct – 31 Dec 2026</div>
+</div>
+<div style="display: flex; flex: none">
+<button type="button" class="press" aria-label="Edit Health budget" style="width: 44px; height: 44px; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2.5 13.5 5 5.5 13H3v-2.5l8-8Z"></path></svg></button>
+<button type="button" class="press" aria-label="Delete Health budget" style="width: 44px; height: 44px; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.6 8.5h6.8l.6-8.5"></path></svg></button>
+</div>
+</div>
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-right: 8px">
+<div style="font-size: 28px; line-height: 1.14; font-weight: 650; letter-spacing: -0.018em; font-variant-numeric: tabular-nums">40,00 PLN <span style="font-size: 15px; font-weight: 500; letter-spacing: 0; color: var(--text2)">left</span></div>
+<div style="font-size: 13px; font-weight: 600; color: var(--text2)">84% used</div>
+</div>
+<div aria-hidden="true" style="height: 8px; border-radius: 4px; background: var(--track); margin-right: 8px"><div style="width: 84%; height: 100%; border-radius: 4px; background: var(--accent)"></div></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; padding-right: 8px; font-size: 13px; color: var(--text2); font-variant-numeric: tabular-nums"><span>Spent <span style="color: var(--text); font-weight: 600">210,00 PLN</span></span><span>Limit 250,00 PLN</span></div>
+</article>
+
+<article style="background: var(--surface); border-radius: 24px; padding: 24px 24px 24px 32px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px">
+<div style="min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<h2 style="margin: 0; display: flex; align-items: center; gap: 10px; font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #ecdca0; flex: none"></span>Leisure</h2>
+<div style="font-size: 13px; color: var(--text2)">1 Oct – 31 Oct 2026</div>
+</div>
+<div style="display: flex; flex: none">
+<button type="button" class="press" aria-label="Edit Leisure budget" style="width: 44px; height: 44px; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2.5 13.5 5 5.5 13H3v-2.5l8-8Z"></path></svg></button>
+<button type="button" class="press" aria-label="Delete Leisure budget" style="width: 44px; height: 44px; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.6 8.5h6.8l.6-8.5"></path></svg></button>
+</div>
+</div>
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-right: 8px">
+<div style="font-size: 28px; line-height: 1.14; font-weight: 650; letter-spacing: -0.018em; font-variant-numeric: tabular-nums">150,00 PLN <span style="font-size: 15px; font-weight: 500; letter-spacing: 0; color: var(--text2)">left</span></div>
+<div style="font-size: 13px; font-weight: 600; color: var(--text2)">50% used</div>
+</div>
+<div aria-hidden="true" style="height: 8px; border-radius: 4px; background: var(--track); margin-right: 8px"><div style="width: 50%; height: 100%; border-radius: 4px; background: var(--accent)"></div></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; padding-right: 8px; font-size: 13px; color: var(--text2); font-variant-numeric: tabular-nums"><span>Spent <span style="color: var(--text); font-weight: 600">150,00 PLN</span></span><span>Limit 300,00 PLN</span></div>
+</article>
+
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

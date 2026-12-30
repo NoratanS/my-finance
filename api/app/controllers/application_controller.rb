@@ -10,37 +10,46 @@ class ApplicationController < ActionController::API
     render_problem :bad_request, "The request body isn’t valid JSON"
   end
 
-  # Missing or blank (params.expect), missing, empty or not a string (expect_string), not an integer (expect_integer), or not a YYYY-MM-DD date (expect_date), or not a list of whole numbers (expect_ids).
+  # Missing or blank (params.expect), missing, empty or not a string (expect_string), not an integer (expect_integer), or not a YYYY-MM-DD date (expect_date), or not a YYYY-MM month (expect_month), or not a list of whole numbers (expect_ids).
   rescue_from ActionController::ParameterMissing do
     render_problem :bad_request, "Send every required field"
   end
 
-  rescue_from TransactionFilter::Unknown, TagTotals::Unknown do |unknown|
-    render_problem :bad_request, "Pick a filter the list offers", errors: { unknown.message => [ "isn’t one the list offers" ] }
+  # Each domain error names its own status, type, title and members (ApplicationError).
+  rescue_from ApplicationError do |error|
+    render_problem error.status, error.title, type: error.type, **error.members
   end
 
   rescue_from ActiveRecord::RecordNotFound do
     render_problem :not_found, "Not found"
   end
 
-  # Its own type, so the form can tell a deleted tag from the transaction it was saving.
-  rescue_from Transaction::TagNotFound do
-    render_problem :not_found, "A tag was deleted elsewhere", type: "tag-not-found"
+  # Every multi-row lock takes rows in one order, so a deadlock is a safety net; a lock held past the lock timeout
+  # (TransactionTimeouts) is another write's long hold. Either way nothing was written, and a resend goes through.
+  rescue_from ActiveRecord::Deadlocked, ActiveRecord::LockWaitTimeout do
+    render_problem :conflict, "Another change got in the way. Try again.", type: "try-again"
+  end
+
+  rescue_from ActiveRecord::QueryCanceled do
+    render_problem :service_unavailable, "The request was interrupted. Try again.", type: "try-again"
+  end
+
+  # A write for a user whose account was deleted while it waited on the user row (User#delete_account! holds it FOR
+  # UPDATE): only a gone user fails an FK to users, so it's an ended session, like the next request would find.
+  rescue_from ActiveRecord::InvalidForeignKey do |invalid|
+    raise invalid unless invalid.message.include?('table "users"')
+
+    render_problem :unauthorized, "Sign in to continue"
+  end
+
+  # A value the models let through and the database refused, such as an unusual kind of space around a name. Handled
+  # here because the unhandled error logs the whole row.
+  rescue_from ActiveRecord::CheckViolation, ActiveRecord::NotNullViolation do
+    render_problem :unprocessable_content, "Something here can’t be saved. Check for unusual characters."
   end
 
   rescue_from ActiveRecord::RecordInvalid do |invalid|
     render_problem :unprocessable_content, "Check the highlighted fields", errors: invalid.record.errors.to_hash
-  end
-
-  # tag-name-taken or tag-group-name-taken, carrying the record that has the name so the client can offer it.
-  rescue_from TagName::Taken do |taken|
-    model = taken.existing.model_name
-    render_problem :unprocessable_content, "You already have a #{model.human.downcase} with this name",
-                   type: "#{model.element.dasherize}-name-taken", errors: { name: [ taken.message ] }, existing_id: taken.existing.id
-  end
-
-  rescue_from Invite::NotPending do |not_pending|
-    render_problem :unprocessable_content, not_pending.message
   end
 
   private
@@ -59,9 +68,40 @@ class ApplicationController < ActionController::API
       params[name].tap { raise ActionController::ParameterMissing, name unless it.is_a?(String) && it.match?(/\A\d{4}-\d{2}-\d{2}\z/) }
     end
 
+    # A calendar month as YYYY-MM only: All time, or no month, is not one.
+    def expect_month(name)
+      Month.parse(params[name])
+    rescue ArgumentError
+      raise ActionController::ParameterMissing, name
+    end
+
     # A list of whole numbers, read from the body as sent: Rails' deep munge drops nils from param arrays, which would make [nil] no ids.
     def expect_ids(name)
       sent(name).tap { raise ActionController::ParameterMissing, name unless it.is_a?(Array) && it.all?(Integer) }
+    end
+
+    # Optional, so absent or null is "", but a hash, array or number is a 400, not stored as text.
+    def optional_text(name)
+      params[name].tap { raise ActionController::ParameterMissing, name unless it.nil? || it.is_a?(String) }.to_s
+    end
+
+    # Every field of a FIELDS table ({ name => reader }), each read by its reader.
+    def fields(table)
+      table.to_h { |name, reader| [ name, send(reader, name) ] }
+    end
+
+    def money_fields(table)
+      fields(table.merge(seen_currency: :expect_string))
+    end
+
+    # A PATCH carries the displayed currency only when it writes money.
+    def money_changes(table, amount)
+      changed(table).tap { |attrs| attrs[:seen_currency] = expect_string(:seen_currency) if attrs.key?(amount) }
+    end
+
+    # Only the fields of the table that were sent (a PATCH), each read by its reader.
+    def changed(table)
+      table.filter_map { |name, reader| [ name, send(reader, name) ] if params.key?(name) }.to_h
     end
 
     # Rails parses the body first, so broken JSON is its ParseError, answered as a 400 above.

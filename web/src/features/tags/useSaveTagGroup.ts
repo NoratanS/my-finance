@@ -1,13 +1,13 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { api, call, isNotFound } from '@/api/client'
+import { useRefresh } from '@/api/refresh'
 import type { components } from '@/api/schema'
-import { tagQueries } from '@/features/tags/tagQueries'
 
 type TagGroupInput = components['schemas']['TagGroupInput']
 
 // Creates a tag group, or with an id renames that one.
 export function useSaveTagGroup(id?: number) {
-  const queryClient = useQueryClient()
+  const refresh = useRefresh('group')
   return useMutation({
     mutationFn: (group: TagGroupInput) =>
       call(
@@ -18,13 +18,11 @@ export function useSaveTagGroup(id?: number) {
               body: group,
             }),
       ),
-    // Returned, so a caller's onSuccess runs once the list holds the group.
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: tagQueries.all() }),
+    // Returned, so a caller's onSuccess runs once the list holds the group; a group split's results name it.
+    onSuccess: refresh,
     // Deleted elsewhere: the page reloads without it.
     onError: (error) => {
-      if (isNotFound(error))
-        void queryClient.invalidateQueries({ queryKey: tagQueries.all() })
+      if (isNotFound(error)) void refresh()
     },
   })
 }

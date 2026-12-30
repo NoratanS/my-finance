@@ -1,30 +1,22 @@
 import { type FocusEvent, useId, useRef, useState } from 'react'
 import { CloseIcon } from '@/components/ui/CloseIcon'
+import {
+  activeOptionClass,
+  floatingClass,
+  tagOptionClass,
+} from '@/components/ui/floatingStyles'
+import { PlusIcon } from '@/components/ui/PlusIcon'
+import { useActiveOption } from '@/components/ui/useActiveOption'
 import type { components } from '@/api/schema'
 import { TagDot } from '@/features/tags/TagDot'
-import { tagLimit, tagLimitReached } from '@/features/tags/tagLimit'
+import { limitReached, tagLimit } from '@/features/tags/tagLimit'
 import { matchesSearch } from '@/lib/search'
 import { aToZ } from '@/lib/tagOrder'
 
 type Tag = components['schemas']['Tag']
 
-const plusIcon = (
-  <svg
-    aria-hidden="true"
-    width="12"
-    height="12"
-    viewBox="0 0 14 14"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-  >
-    <path d="M7 2v10M2 7h10" />
-  </svg>
-)
-
 const triggerClass =
-  'press inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-dashed border-white/22 bg-transparent px-3.5 text-sm text-text-muted disabled:cursor-not-allowed disabled:opacity-50'
+  'press inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-dashed border-white/22 bg-transparent text-sm text-text-muted disabled:cursor-not-allowed disabled:opacity-50'
 
 // The board's "Filter by tag": the chosen tags as removable chips, and a popover to pick more; all must match.
 export function TagFilterPicker({
@@ -33,32 +25,63 @@ export function TagFilterPicker({
   onChange,
   disabled,
   describedBy,
+  removeLabel = (name) => `Remove filter ${name}`,
+  addLabel,
+  limit = tagLimit,
+  label = 'Filter by tag',
+  hint = 'Shows transactions that carry all chosen tags.',
+  startOpen = false,
+  pickedOrder = false,
 }: {
   tags: Tag[]
   value: number[]
-  onChange: (tagIds: number[]) => void
+  // Given the latest chosen ids, which a quick second pick may not have rendered yet.
+  onChange: (update: (tagIds: number[]) => number[]) => void
   disabled: boolean
   describedBy?: string
+  // The chip's button name; Insights' board says "Remove tag Food".
+  removeLabel?: (name: string) => string
+  // Given, the trigger is a bare "+" with this name, chips or not (Insights' board).
+  addLabel?: string
+  // How many may be chosen; past it the other options are off and the foot says why (Insights' split takes 8).
+  limit?: number
+  // The popover's name, and the line at its foot below the limit.
+  label?: string
+  hint?: string
+  // Shown at once, its search focused: the picker is what the button that revealed it asked for.
+  startOpen?: boolean
+  // Chips in the order picked rather than A–Z, where the order means something (Insights' "Tags I pick", whose title
+  // and table follow it).
+  pickedOrder?: boolean
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(startOpen)
   const [query, setQuery] = useState('')
   const trigger = useRef<HTMLButtonElement>(null)
   const pickerId = useId()
 
-  const chosen = aToZ(tags.filter((tag) => value.includes(tag.id)))
+  const picked = value.flatMap((id) => tags.filter((tag) => tag.id === id))
+  const chosen = pickedOrder ? picked : aToZ(picked)
   const options = aToZ(tags.filter((tag) => matchesSearch(tag.name, query)))
-  const full = value.length >= tagLimit
+  const full = value.length >= limit
+  const listbox = useActiveOption(options.length)
 
   const toggle = (tagId: number) => {
-    onChange(
-      value.includes(tagId)
-        ? value.filter((kept) => kept !== tagId)
-        : [...value, tagId],
+    onChange((tagIds) =>
+      tagIds.includes(tagId)
+        ? tagIds.filter((kept) => kept !== tagId)
+        : [...tagIds, tagId],
     )
+  }
+  // Picked from the list: the query has done its job, so the next tag is found from the whole list, as TagField does.
+  const pick = (tagId: number) => {
+    toggle(tagId)
+    setQuery('')
+    listbox.reset()
   }
   const close = () => {
     setOpen(false)
     setQuery('')
+    listbox.reset()
   }
   // Focus leaving the trigger and the popover closes it, as a click elsewhere does.
   const onBlur = (event: FocusEvent<HTMLDivElement>) => {
@@ -71,7 +94,7 @@ export function TagFilterPicker({
         <button
           key={tag.id}
           type="button"
-          aria-label={`Remove filter ${tag.name}`}
+          aria-label={removeLabel(tag.name)}
           onClick={() => {
             toggle(tag.id)
           }}
@@ -88,7 +111,10 @@ export function TagFilterPicker({
         <button
           ref={trigger}
           type="button"
-          aria-label={value.length > 0 ? 'Add another tag filter' : undefined}
+          aria-label={
+            addLabel ??
+            (value.length > 0 ? 'Add another tag filter' : undefined)
+          }
           aria-expanded={open}
           aria-controls={open ? pickerId : undefined}
           aria-describedby={describedBy}
@@ -97,10 +123,10 @@ export function TagFilterPicker({
             if (open) close()
             else setOpen(true)
           }}
-          className={triggerClass}
+          className={`${triggerClass} ${addLabel === undefined ? 'px-3.5' : 'size-11 justify-center'}`}
         >
-          {plusIcon}
-          {value.length === 0 && 'Filter by tag'}
+          <PlusIcon size={12} />
+          {value.length === 0 && addLabel === undefined && 'Filter by tag'}
         </button>
         {open && (
           // Escape and presses inside are handled for the whole popover; the keys themselves go to its controls.
@@ -108,7 +134,7 @@ export function TagFilterPicker({
           <div
             id={pickerId}
             role="dialog"
-            aria-label="Filter by tag"
+            aria-label={label}
             onKeyDown={(event) => {
               if (event.key !== 'Escape') return
               event.stopPropagation()
@@ -120,7 +146,7 @@ export function TagFilterPicker({
               if (!(event.target instanceof HTMLInputElement))
                 event.preventDefault()
             }}
-            className="absolute top-full left-0 z-20 mt-2 flex w-72 max-w-full flex-col rounded-[20px] border border-white/14 bg-popover p-2 shadow-[0_16px_48px_rgba(0,0,0,0.55)]"
+            className={`absolute top-full left-0 z-20 mt-2 flex w-72 max-w-full flex-col rounded-[20px] p-2 ${floatingClass}`}
           >
             <div className="relative py-1">
               <svg
@@ -143,33 +169,48 @@ export function TagFilterPicker({
                 autoFocus
                 aria-label="Find a tag"
                 autoComplete="off"
+                aria-controls={listbox.listId}
+                aria-activedescendant={
+                  options.length > 0
+                    ? listbox.optionId(listbox.activeIndex)
+                    : undefined
+                }
                 value={query}
                 onChange={(event) => {
                   setQuery(event.target.value)
+                  listbox.reset()
+                }}
+                onKeyDown={(event) => {
+                  listbox.onKeyDown(event, (index) => {
+                    const tag = options[index]
+                    if (tag && (value.includes(tag.id) || !full)) pick(tag.id)
+                  })
                 }}
                 className="box-border min-h-11 w-full rounded-[10px] border-0 bg-white/6 pr-3 pl-[38px] text-text field max-md:text-base"
               />
             </div>
             <div
+              id={listbox.listId}
               role="listbox"
               aria-multiselectable="true"
               aria-label="Tags"
               className="flex max-h-72 flex-col overflow-y-auto"
             >
-              {options.map((tag) => {
+              {options.map((tag, index) => {
                 const selected = value.includes(tag.id)
                 return (
                   <button
                     key={tag.id}
+                    id={listbox.optionId(index)}
                     type="button"
                     role="option"
                     aria-selected={selected}
                     // aria-disabled, not disabled: a disabled button gets no mousedown, so a press on it would blur and close the popover.
                     aria-disabled={full && !selected}
                     onClick={() => {
-                      if (selected || !full) toggle(tag.id)
+                      if (selected || !full) pick(tag.id)
                     }}
-                    className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[10px] border-0 bg-transparent px-3 text-left text-text hover:bg-white/6 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-selected:bg-accent-tint"
+                    className={`${tagOptionClass} ${index === listbox.activeIndex ? activeOptionClass : ''}`}
                   >
                     <TagDot colour={tag.colour} />
                     <span className="flex-auto wrap-anywhere">{tag.name}</span>
@@ -197,9 +238,11 @@ export function TagFilterPicker({
               role="status"
               className="mt-1 border-t border-divider px-3 pt-2.5 pb-1 text-[13px] text-text-muted"
             >
-              {full
-                ? tagLimitReached
-                : 'Shows transactions that carry all chosen tags.'}
+              {query !== '' && options.length === 0
+                ? `No tag matches “${query}”.`
+                : full
+                  ? limitReached(limit)
+                  : hint}
             </div>
           </div>
         )}

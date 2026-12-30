@@ -12,10 +12,11 @@ import {
 
 export const tagQueries = {
   all: () => ['tags'] as const,
+  lists: () => [...tagQueries.all(), 'list'] as const,
   // This month is sent as no period, as a fresh visit asks; the last totals stay up while the next span loads.
   list: (period: TagPeriod = thisMonth) =>
     queryOptions({
-      queryKey: [...tagQueries.all(), 'list', period],
+      queryKey: [...tagQueries.lists(), period],
       queryFn: ({ signal }) =>
         call(
           api.GET('/api/tags', {
@@ -40,7 +41,7 @@ export const tagQueries = {
         ).catch((error: unknown) => {
           if (isNotFound(error))
             void client.invalidateQueries({
-              queryKey: [...tagQueries.all(), 'list'],
+              queryKey: tagQueries.lists(),
             })
           throw error
         }),
@@ -49,5 +50,24 @@ export const tagQueries = {
         partialMatchKey(previousQuery.queryKey, tagQueries.detailsOf(id))
           ? previous
           : undefined,
+    }),
+  // What merging the tag into another would do; under its details, so forgetting the tag drops it. Either tag deleted
+  // elsewhere is a 404: the lists reload without it.
+  mergePreview: (id: number, into: number) =>
+    queryOptions({
+      queryKey: [...tagQueries.detailsOf(id), 'merge-preview', into],
+      queryFn: ({ signal, client }) =>
+        call(
+          api.GET('/api/tags/{tag_id}/merge_preview', {
+            params: { path: { tag_id: id }, query: { into } },
+            signal,
+          }),
+        ).catch((error: unknown) => {
+          if (isNotFound(error))
+            void client.invalidateQueries({
+              queryKey: tagQueries.lists(),
+            })
+          throw error
+        }),
     }),
 }

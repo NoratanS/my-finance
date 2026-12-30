@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Owner-only, once: the private backups repo, its encryption key, and what CI needs to write there (ADR 0025).
+# Safe to run again: it keeps a key and a repo that exist.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+command -v gh >/dev/null && gh auth status >/dev/null 2>&1 || { echo "Sign in to GitHub first: gh auth login" >&2; exit 1; }
+
+# Over https, GitHub refuses a pushed workflow file unless the token may write workflows.
+if [[ $(gh config get git_protocol) != ssh ]] && ! gh auth status 2>&1 | grep -q "'workflow'"; then
+  echo "Allow GitHub CLI to push workflow files first: gh auth refresh -s workflow" >&2
+  exit 1
+fi
+
+app=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+repo="$app-backups"
+keys="$HOME/.config/my-finance-backups"
+mkdir -p "$keys" && chmod 700 "$keys"
+
+echo "1/4  Encryption key"
+if [[ ! -f $keys/key.pem ]]; then
+  echo "Choose a passphrase. Without it and the key file, no backup can ever be opened."
+  openssl req -x509 -newkey rsa:4096 -sha256 -days 36500 -subj "/CN=my-finance backups" -keyout "$keys/key.pem" -out "$keys/cert.pem" 2>/dev/null
+  chmod 600 "$keys/key.pem"
+fi
+echo "Save $keys/key.pem and its passphrase in your password manager now."
+read -rp "Saved? Press Enter. "
+
+echo "2/4  Private repo $repo"
+gh repo view "$repo" >/dev/null 2>&1 || gh repo create "$repo" --private --description "Encrypted my-finance backups"
+[[ $(gh repo view "$repo" --json isPrivate --jq .isPrivate) == true ]] || { echo "$repo is public. Make it private first." >&2; exit 1; }
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+gh repo clone "$repo" "$work/repo" -- -q
+mkdir -p "$work/repo/.github/workflows"
+sed "s|APP_REPO|$app|" ops/backups-repo/nightly.yml > "$work/repo/.github/workflows/nightly.yml"
+# Replacing the certificate would lock later backups to another key.
+if [[ -f $work/repo/cert.pem ]] && ! cmp -s "$work/repo/cert.pem" "$keys/cert.pem"; then
+  echo "The repo has a certificate from another key. Put that key in $keys, or remove cert.pem there to start a new one." >&2
+  exit 1
+fi
+cp "$keys/cert.pem" "$work/repo/cert.pem"
+echo "Encrypted copies of the my-finance database. How to open one: docs/data-safety.md in $app." > "$work/repo/README.md"
+(
+  cd "$work/repo"
+  git add -A
+  git diff --cached --quiet || git commit -qm "chore: set up nightly backups"
+  git push -q origin HEAD
+)
+
+echo "3/4  Deploys may write to it"
+ssh-keygen -q -t ed25519 -N "" -C "my-finance deploys" -f "$work/deploy"
+gh repo deploy-key add "$work/deploy.pub" --repo "$repo" --title "my-finance deploys $(date +%F)" --allow-write
+gh secret set BACKUPS_DEPLOY_KEY --repo "$app" --env production < "$work/deploy"
+gh variable set BACKUPS_REPO --repo "$app" --body "$repo"
+
+echo "4/4  Nightly copies may read production"
+echo "Paste production's DIRECT URL (Neon → Connect → pooling off). It stays hidden."
+read -rsp "> " url && echo
+[[ $url == postgres*://* && $url != *-pooler* ]] || { echo "That isn't a direct Postgres URL. Run this again." >&2; exit 1; }
+printf '%s' "$url" | gh secret set DATABASE_URL_UNPOOLED --repo "$repo"
+
+echo
+echo "Done. Once main has bin/backup-db, start the first copy: gh workflow run nightly.yml --repo $repo"
+echo "Then open it once, to know that you can: docs/data-safety.md"

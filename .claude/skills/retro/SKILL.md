@@ -20,7 +20,7 @@ A retrospective on this repo's agent loop ([loop.md](../../../docs/agents/loop.m
    3. **Docs**: a rule in `docs/agents/standards.md`, a step in `loop.md`, a skill or agent edit, a `CLAUDE.md` pointer.
    4. **Human review**: the owner watches for it.
 4. **Prune.** Find one line in `CLAUDE.md`, `loop.md`, `standards.md` or a skill that no longer changes behaviour, and propose deleting it. If a rule is now enforced by lint, delete it from the docs.
-5. **Check the autonomy slider.** If the last 5 design notes were approved unchanged and no PR needed a second fix round, propose the next step: design notes go ahead unless they flag something, or a second lane.
+5. **Check the autonomy slider.** Read the current setting in `loop.md` → **Per slice** (ADRs 0014 and 0015). If the last 5 design notes stood unchanged and no PR needed a second fix round, propose one step up from it.
 6. **Present one round** to the owner: at most 3 fixes, most severe first, plus the deletion and the slider proposal. Each gets a recommendation. Format:
 
 ```

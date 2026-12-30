@@ -1,61 +1,49 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useQueryClient } from '@tanstack/react-query'
-import { useId, type RefObject } from 'react'
+import { useId, useRef, type RefObject } from 'react'
 import { useController, useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { isTagNotFound, isUnreachable, status } from '@/api/client'
 import type { components } from '@/api/schema'
 import { Alert } from '@/components/ui/Alert'
+import { amountField, registerAmount } from '@/components/ui/amountField'
+import { AmountInput } from '@/components/ui/AmountInput'
 import {
   ghostButtonClass,
   segmentButtonClass,
 } from '@/components/ui/buttonStyles'
 import { dialogClass } from '@/components/ui/dialogStyles'
+import { DiscardConfirm } from '@/components/ui/DiscardConfirm'
 import { errorClass, fieldClass, labelClass } from '@/components/ui/fieldStyles'
 import { RetryAlert } from '@/components/ui/RetryAlert'
 import { SubmitButton } from '@/components/ui/SubmitButton'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
+import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { useSheetDrag } from '@/components/ui/useSheetDrag'
+import { useLedgerCurrency } from '@/features/auth/useLedgerCurrency'
 import { TagField } from '@/features/tags/TagField'
-import { tagQueries } from '@/features/tags/tagQueries'
+import { useDropDeletedTags } from '@/features/tags/useDropDeletedTags'
+import { useSubmitAfterTag } from '@/features/tags/useSubmitAfterTag'
+import { phoneAmountSize } from '@/features/transactions/phoneAmountSize'
 import { useSaveTransaction } from '@/features/transactions/useSaveTransaction'
 import { formatCalendarDate, todayIn } from '@/lib/dates'
-import {
-  type AmountProblem,
-  formatAmount,
-  formatAmountInput,
-  maxAmount,
-  parseAmount,
-} from '@/lib/money'
+import { amountMessages, formatAmountInput } from '@/lib/money'
 
 type Currency = components['schemas']['Currency']
 type Kind = components['schemas']['Kind']
 type Transaction = components['schemas']['Transaction']
-type TransactionInput = components['schemas']['TransactionInput']
+type TransactionInput = Omit<
+  components['schemas']['TransactionInput'],
+  'seen_currency'
+>
 
 const descriptionLimit = 200
 // The API refuses older dates: they'd sit outside every list yet lock the currency.
 const firstDate = '2000-01-01'
 
-const amountMessages = (currency: Currency): Record<AmountProblem, string> => ({
-  minus: 'Type the amount without a minus. Type carries the sign.',
-  notANumber: 'Enter an amount like 84,20.',
-  notPositive: 'Enter an amount above 0.',
-  tooLarge: `Amounts go up to ${formatAmount(maxAmount, currency)}.`,
-})
-
 // A transaction's rules, checked before saving so each shows on its own field; the API holds the same ones.
 const transactionSchema = (currency: Currency, timeZone: string) =>
   z.object({
-    amount: z.string().transform((typed, context) => {
-      const parsed = parseAmount(typed)
-      if ('minor' in parsed) return parsed.minor
-      context.addIssue({
-        code: 'custom',
-        message: amountMessages(currency)[parsed.problem],
-      })
-      return z.NEVER
-    }),
+    amount: amountField(amountMessages(currency)),
     kind: z.enum(['expense', 'income'] satisfies Kind[]),
     date: z.string().superRefine((date, context) => {
       const today = todayIn(timeZone)
@@ -97,7 +85,7 @@ const kinds: { kind: Kind; label: string }[] = [
 // With a transaction it edits that one, prefilled from its list row.
 export function TransactionDialog({
   ref,
-  currency,
+  currency: sessionCurrency,
   timeZone,
   transaction,
   tagsRef,
@@ -112,16 +100,15 @@ export function TransactionDialog({
   // The tag field, for a page that opens the dialog to add tags.
   tagsRef: RefObject<HTMLInputElement | null>
   onSaved: () => void
-  onDelete: (transaction: Transaction) => void
+  // Only where an edit can delete; adding never shows Delete.
+  onDelete?: (transaction: Transaction) => void
 }) {
-  const saveTransaction = useSaveTransaction(transaction?.id)
-  const queryClient = useQueryClient()
   const form = useForm<
     z.input<TransactionSchema>,
     unknown,
     z.output<TransactionSchema>
   >({
-    resolver: zodResolver(transactionSchema(currency, timeZone)),
+    resolver: zodResolver(transactionSchema(sessionCurrency, timeZone)),
     mode: 'onTouched',
     defaultValues: transaction
       ? {
@@ -145,8 +132,13 @@ export function TransactionDialog({
     setValue,
     getValues,
     control,
-    formState: { errors, isSubmitted },
+    formState: { errors, isSubmitted, isDirty, dirtyFields },
   } = form
+  const { currency, checkCurrency } = useLedgerCurrency(
+    sessionCurrency,
+    isDirty,
+  )
+  const saveTransaction = useSaveTransaction(transaction?.id, dirtyFields)
   const refusal = useFormRefusal(
     form,
     ['amount', 'kind', 'date', 'description', 'tag_ids'],
@@ -162,7 +154,7 @@ export function TransactionDialog({
   const tagIds = useController({ control, name: 'tag_ids' })
   const kind = useWatch({ control, name: 'kind' })
   const description = useWatch({ control, name: 'description' })
-  const { grabberRef, dragHandleProps, backdropProps } = useSheetDrag(ref)
+  const typedAmount = useWatch({ control, name: 'amount' })
   const titleId = useId()
   const fieldId = useId()
   const ids = {
@@ -176,59 +168,96 @@ export function TransactionDialog({
   const close = () => {
     ref.current?.close()
   }
+  const discardRef = useRef<HTMLDialogElement>(null)
   const saving = saveTransaction.isPending
+  const saveOnce = useOneAtATime(saveTransaction.mutateAsync)
   const onSubmit = (fields: z.output<TransactionSchema>) => {
-    if (saving) return
-    saveTransaction.mutate(fields, {
-      onSuccess: () => {
-        close()
-        onSaved()
+    if (transaction && !isDirty) {
+      close()
+      return
+    }
+    saveOnce(
+      { ...fields, seen_currency: currency },
+      {
+        onSuccess: () => {
+          close()
+          onSaved()
+        },
+        onError: (error) => {
+          checkCurrency(error)
+          refusal.onError(error)
+          if (isTagNotFound(error)) void dropDeletedTags()
+        },
       },
-      onError: (error) => {
-        refusal.onError(error)
-        if (isTagNotFound(error)) void dropDeletedTags()
-      },
-    })
+    )
   }
 
-  // One reload says which tag went, so the next save goes without it.
-  const dropDeletedTags = async () => {
-    await queryClient.invalidateQueries({ queryKey: tagQueries.all() })
-    const tags = queryClient.getQueryData(tagQueries.list().queryKey)?.data
-    if (tags)
-      setValue(
-        'tag_ids',
-        getValues('tag_ids').filter((id) => tags.some((tag) => tag.id === id)),
-      )
+  const dropDeletedTags = useDropDeletedTags(
+    () => getValues('tag_ids'),
+    (tagIds) => {
+      setValue('tag_ids', tagIds, { shouldDirty: true })
+    },
+  )
+  const { create, submit, cancelSubmit } = useSubmitAfterTag(() => {
+    if (ref.current?.open) void handleSubmit(onSubmit)()
+  })
+  // Escape, a tap outside and a drag down are easy slips, so a changed form asks first.
+  const dismiss = () => {
+    cancelSubmit()
+    if (!isDirty) close()
+    // On its way already: asked now, the question would outlive the form. Cancel still closes it.
+    else if (!saving) discardRef.current?.showModal()
   }
-  const submit = () => void handleSubmit(onSubmit)()
+  const { grabberRef, dragHandleProps, backdropProps } = useSheetDrag(
+    ref,
+    dismiss,
+  )
   // Nothing typed is wrong, so the dialog stays open with it for another try.
   const saveFailed =
     saveTransaction.error !== null && isUnreachable(saveTransaction.error)
   const invalidCount = Object.keys(errors).length
-  const descriptionLength = description.trim().length
+  // Characters (code points), as the limit counts them.
+  const descriptionLength = Array.from(description.trim()).length
   const describedBy = (field: keyof typeof ids, extra?: string) =>
     [errors[field as keyof typeof errors] && `${ids[field]}-error`, extra]
       .filter(Boolean)
       .join(' ') || undefined
 
   const deleteThis = () => {
-    if (transaction) onDelete(transaction)
+    cancelSubmit()
+    if (transaction) onDelete?.(transaction)
   }
 
   // One dialog at every width, so rotating the phone keeps what was typed.
   return (
+    // Listens for Escape from any field; the keys themselves go to the form's controls.
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <dialog
       ref={ref}
       aria-labelledby={titleId}
       {...backdropProps}
+      // A list inside that closes on Escape has prevented it.
+      onKeyDown={(event) => {
+        if (
+          event.key !== 'Escape' ||
+          event.nativeEvent.defaultPrevented ||
+          event.nativeEvent.isComposing ||
+          !isDirty
+        )
+          return
+        event.preventDefault()
+        dismiss()
+      }}
       className={`${dialogClass} w-[min(480px,calc(100%-2rem))] p-0 max-md:fixed max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:m-0 ${transaction ? 'max-md:h-[calc(100dvh-52px)]' : 'max-md:h-[85dvh]'} max-md:max-h-[calc(100dvh-env(safe-area-inset-top))] max-md:w-full max-md:overflow-y-auto max-md:overscroll-contain max-md:rounded-b-none max-md:border-x-0 max-md:border-b-0 max-md:shadow-[0_-12px_48px_rgba(0,0,0,0.5)] max-md:backdrop:bg-black/50`}
     >
       <form
         aria-labelledby={titleId}
         aria-busy={saving}
         noValidate
-        onSubmit={(event) => void handleSubmit(onSubmit)(event)}
+        onSubmit={(event) => {
+          event.preventDefault()
+          submit()
+        }}
         className="flex flex-col gap-4 p-7 max-md:min-h-full max-md:gap-0 max-md:p-0 max-md:pb-[calc(1rem+env(safe-area-inset-bottom))]"
       >
         <div
@@ -289,31 +318,16 @@ export function TransactionDialog({
                 ({currency})
               </span>
             </span>
-            <div className="relative w-full">
-              <input
-                id={ids.amount}
-                inputMode="decimal"
-                autoComplete="off"
-                placeholder="0,00"
-                readOnly={saving}
-                aria-invalid={errors.amount ? true : undefined}
-                aria-describedby={describedBy('amount')}
-                className={`${fieldClass} min-h-14 pr-[76px] pl-3.5 text-[28px] font-[650] tracking-[-0.018em] tabular-nums max-md:min-h-16 max-md:border-0 max-md:bg-transparent max-md:px-0 max-md:text-center max-md:text-[52px] max-md:leading-[1.1] max-md:font-bold max-md:tracking-[-0.03em]`}
-                {...register('amount', {
-                  onBlur: (event: { target: HTMLInputElement }) => {
-                    const parsed = parseAmount(event.target.value)
-                    if ('minor' in parsed)
-                      setValue('amount', formatAmountInput(parsed.minor))
-                  },
-                })}
-              />
-              <span
-                aria-hidden="true"
-                className="absolute top-3.5 right-4 text-xl font-semibold text-text-muted max-md:hidden"
-              >
-                {currency}
-              </span>
-            </div>
+            <AmountInput
+              registration={registerAmount(form, 'amount')}
+              currency={currency}
+              id={ids.amount}
+              readOnly={saving}
+              aria-invalid={errors.amount ? true : undefined}
+              aria-describedby={describedBy('amount')}
+              className={`${fieldClass} min-h-14 pr-[76px] pl-3.5 text-[28px] font-[650] tracking-[-0.018em] tabular-nums max-md:min-h-16 max-md:border-0 max-md:bg-transparent max-md:px-0 max-md:text-center ${phoneAmountSize(typedAmount)} max-md:leading-[1.1] max-md:font-bold max-md:tracking-[-0.03em]`}
+              suffixClassName="absolute top-3.5 right-4 text-xl font-semibold text-text-muted max-md:hidden"
+            />
             <FieldError
               id={`${ids.amount}-error`}
               message={errors.amount?.message}
@@ -328,7 +342,7 @@ export function TransactionDialog({
               <div
                 role="group"
                 aria-labelledby={ids.type}
-                className="grid grid-cols-2 rounded-xl bg-surface-2 p-[3px]"
+                className="grid grid-cols-2 rounded-xl bg-surface-2 p-0.75"
               >
                 {kinds.map((option) => (
                   <button
@@ -336,7 +350,7 @@ export function TransactionDialog({
                     type="button"
                     aria-pressed={kind === option.kind}
                     onClick={() => {
-                      setValue('kind', option.kind)
+                      setValue('kind', option.kind, { shouldDirty: true })
                     }}
                     className={`${segmentButtonClass} max-md:min-h-11 max-md:text-[15px]`}
                   >
@@ -377,6 +391,7 @@ export function TransactionDialog({
                 <TagField
                   id={ids.tag_ids}
                   value={tagIds.field.value}
+                  create={create}
                   onChange={tagIds.field.onChange}
                   known={transaction?.tags ?? []}
                   inputRef={(element) => {
@@ -388,6 +403,7 @@ export function TransactionDialog({
                   describedBy={describedBy('tag_ids')}
                   className="max-md:min-h-13 max-md:flex-row max-md:flex-wrap max-md:items-center max-md:gap-x-3 max-md:py-1"
                   labelClassName={phoneRowLabelClass}
+                  phoneRow
                 />
                 <div className="empty:hidden max-md:pb-2">
                   <FieldError
@@ -461,7 +477,7 @@ export function TransactionDialog({
             <SubmitButton
               pending={saving}
               pendingLabel="Saving…"
-              className="min-h-11 px-[18px] text-sm max-md:min-h-13 max-md:text-[16px]"
+              className="min-h-11 px-4.5 text-sm max-md:min-h-13 max-md:text-[16px]"
             >
               {transaction ? 'Save changes' : 'Save transaction'}
             </SubmitButton>
@@ -477,6 +493,15 @@ export function TransactionDialog({
           </div>
         </div>
       </form>
+      <DiscardConfirm
+        ref={discardRef}
+        noun="transaction"
+        editing={transaction !== undefined}
+        onDiscard={() => {
+          discardRef.current?.close()
+          close()
+        }}
+      />
     </dialog>
   )
 }

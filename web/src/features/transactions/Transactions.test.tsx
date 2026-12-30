@@ -1,8 +1,8 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import type { RequestBody } from '@/api/client'
-import type { components } from '@/api/schema'
 import { server } from '@/test/server'
 import { renderApp } from '@/test/renderApp'
 import { type Problem, signedInAs } from '@/test/sessionHandlers'
@@ -16,37 +16,19 @@ import {
   tagsListed,
   tagsPending,
 } from '@/test/tagHandlers'
+import {
+  pageMeta,
+  row,
+  type Transaction,
+  type TransactionPage,
+  transactionPage,
+} from '@/test/transactionHandlers'
 
-type Transaction = components['schemas']['Transaction']
-type TransactionPage = components['schemas']['TransactionPage']
-
-const rent: Transaction = {
-  id: 1,
-  amount: 210000,
-  kind: 'expense',
-  date: '2026-10-03',
-  description: 'Rent',
-  tags: [],
-}
-const salary: Transaction = {
-  id: 2,
+const rent = row(1, 'Rent', { amount: 210000 })
+const salary = row(2, 'October salary', {
   amount: 820000,
   kind: 'income',
   date: '2026-10-05',
-  description: 'October salary',
-  tags: [],
-}
-
-const pageMeta = (
-  meta: Partial<TransactionPage['meta']> = {},
-): TransactionPage['meta'] => ({
-  page: 1,
-  total_pages: 1,
-  total_count: 0,
-  period: '2026-10',
-  totals: { expense: 0, income: 0, net: 0 },
-  untagged_count: 0,
-  ...meta,
 })
 
 // A description cell; on a tablet it also holds the row's tags, so its name starts with the description.
@@ -66,10 +48,7 @@ const listed = (
   meta: Partial<TransactionPage['meta']> = {},
 ) =>
   http.get('/api/transactions', () =>
-    HttpResponse.json<TransactionPage>({
-      data,
-      meta: pageMeta({ total_count: data.length, ...meta }),
-    }),
+    HttpResponse.json(transactionPage(data, meta)),
   )
 
 test('the list shows this month’s transactions with date, description and amount', async () => {
@@ -85,6 +64,29 @@ test('the list shows this month’s transactions with date, description and amou
     '3 OctRentAdd tagsAdd tags−2 100,00 PLN',
   ])
   expect(screen.getByText('2 transactions · newest first')).toBeInTheDocument()
+})
+
+test('a row recorded from a subscription says so under its description, and other rows don’t', async () => {
+  const spotify = row(3, 'Spotify', {
+    amount: 2399,
+    subscription: { id: 7, name: 'Spotify' },
+  })
+  server.use(signedInAs({ currency_locked: true }), listed([spotify, rent]))
+
+  renderApp('/transactions')
+
+  const table = await screen.findByRole('table')
+  const [, ...rows] = within(table).getAllByRole('row')
+  expect(rows.map((row) => row.textContent)).toEqual([
+    '3 OctSpotifyFrom a subscriptionAdd tagsAdd tags−23,99 PLN',
+    '3 OctRentAdd tagsAdd tags−2 100,00 PLN',
+  ])
+  const phoneRows = within(
+    screen.getByRole('list', { name: 'Transactions' }),
+  ).getAllByRole('button', { name: /^Spotify / })
+  expect(phoneRows.map((button) => button.textContent)).toEqual([
+    'Spotify · 3 Oct−23,99 PLNFrom a subscriptionNo tags',
+  ])
 })
 
 test('the pager moves between pages and keeps the page in the address', async () => {
@@ -211,24 +213,14 @@ test('choosing a period, a type and a search narrows the list and keeps them in 
   const period = screen.getByRole('combobox', { name: 'Time period' })
   await screen.findByRole('option', { name: 'September 2026' })
 
-  // Each change shows before the next, as a user would; a change builds on the filters the page last rendered.
-  // This steps around #92 and can go once it is fixed.
-  await user.selectOptions(period, 'September 2026')
-  await waitFor(() => {
-    expect(period).toHaveValue('2026-09')
-  })
-  await user.click(
+  // No pause between the two: the type lands before the period's navigation settles (#92).
+  const quick = userEvent.setup({ delay: null })
+  await quick.selectOptions(period, 'September 2026')
+  await quick.click(
     within(screen.getByRole('group', { name: 'Type' })).getByRole('button', {
       name: 'Income',
     }),
   )
-  await waitFor(() => {
-    expect(
-      within(screen.getByRole('group', { name: 'Type' })).getByRole('button', {
-        name: 'Income',
-      }),
-    ).toHaveAttribute('aria-pressed', 'true')
-  })
   const search = screen.getByLabelText('Search descriptions')
   await user.type(search, 'zabka')
 
@@ -303,7 +295,9 @@ test('changing a filter goes back to page 1, and paging keeps the filters', asyn
   const { user, router } = renderApp('/transactions?q=rent&page=2')
 
   await user.click(await screen.findByRole('button', { name: 'Next page' }))
-  expect(router.state.location.search).toBe('?q=rent&page=3')
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('?q=rent&page=3')
+  })
   await user.click(
     within(screen.getByRole('group', { name: 'Type' })).getByRole('button', {
       name: 'Expense',
@@ -423,13 +417,57 @@ test('the search box follows the address when it changes some other way', async 
   expect(screen.getByLabelText('Search descriptions')).toHaveValue('zabka')
 })
 
+test('letters typed right after a type change stay in the search box', async () => {
+  server.use(signedInAs({ currency_locked: true }), listed([rent]))
+  const { router } = renderApp('/transactions')
+  await screen.findByRole('region', { name: 'Totals for these filters' })
+  const search = screen.getByLabelText('Search descriptions')
+
+  // No pause: the letters land while the type's navigation is still rendering.
+  const quick = userEvent.setup({ delay: null })
+  await quick.click(screen.getByRole('button', { name: 'Income' }))
+  await quick.type(search, 'zabka')
+
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('?kind=income&q=zabka')
+  })
+  // The same box, never remounted: it keeps the letters and the focus.
+  expect(search).toBeInTheDocument()
+  expect(search).toHaveValue('zabka')
+  expect(search).toHaveFocus()
+})
+
+test('Back and Forward over a type change bring back the search the address held', async () => {
+  server.use(signedInAs({ currency_locked: true }), listed([rent]))
+  const { user, router } = renderApp('/transactions')
+  await screen.findByRole('region', { name: 'Totals for these filters' })
+  const box = () => screen.getByLabelText('Search descriptions')
+
+  await user.click(screen.getByRole('button', { name: 'Income' }))
+  await user.type(box(), 'zabka{Enter}')
+  await act(() => router.navigate(-1))
+  expect(box()).toHaveValue('')
+  await act(() => router.navigate(1))
+  expect(box()).toHaveValue('zabka')
+
+  // Back to the first entry, a new branch from it, and Back to it again.
+  await act(() => router.navigate(-1))
+  await user.click(screen.getByRole('button', { name: 'Expense' }))
+  await user.type(box(), 'rent{Enter}')
+  await act(() => router.navigate(-1))
+  expect(router.state.location.search).toBe('')
+  expect(box()).toHaveValue('')
+})
+
 test('Show All time keeps the type and search, over every month', async () => {
   server.use(signedInAs({ currency_locked: true }), listed([]))
   const { user, router } = renderApp('/transactions?kind=income&q=zabka')
 
   await user.click(await screen.findByRole('button', { name: 'Show All time' }))
 
-  expect(router.state.location.search).toBe('?period=all&kind=income&q=zabka')
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('?period=all&kind=income&q=zabka')
+  })
 })
 
 test('with no transactions at all, the page invites the first one', async () => {
@@ -553,6 +591,7 @@ test('adding a transaction saves it, closes the dialog and shows it in the list'
     await screen.findByRole('cell', descriptionCell('October salary')),
   ).toBeInTheDocument()
   expect(sent).toEqual({
+    seen_currency: 'PLN',
     amount: 820050,
     kind: 'income',
     date: '2026-10-05',
@@ -789,6 +828,37 @@ test('the first transaction, dated last month, leaves the first-run state for a 
   ).not.toBeInTheDocument()
 })
 
+test('after the first save from the empty state, focus goes to the header’s Add, as its opener is gone', async () => {
+  server.use(
+    signedInAs({ currency_locked: false }),
+    listed([]),
+    http.post('/api/transactions', () => {
+      server.use(signedInAs({ currency_locked: true }), listed([rent]))
+      return HttpResponse.json<Transaction>(rent, { status: 201 })
+    }),
+  )
+  const { user } = renderApp('/transactions')
+
+  await user.click(
+    within(
+      await screen.findByRole('region', {
+        name: 'Record your first transaction',
+      }),
+    ).getByRole('button', { name: 'Add transaction' }),
+  )
+  const dialog = screen.getByRole('dialog', { name: 'Add transaction' })
+  await user.type(within(dialog).getByLabelText('Amount'), '2100')
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Save transaction' }),
+  )
+
+  await screen.findByRole('button', { name: 'Edit transaction Rent' })
+  expect(
+    screen.queryByRole('region', { name: 'Record your first transaction' }),
+  ).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Add transaction' })).toHaveFocus()
+})
+
 test('a date before 2000 shows on the date field', async () => {
   server.use(signedInAs({ currency_locked: true }), listed([rent]))
   const { user } = renderApp('/transactions')
@@ -847,12 +917,12 @@ test('a save that fails keeps what was typed and offers to try again', async () 
 const editable = () => signedInAs({ currency_locked: true })
 
 test('a row’s edit action opens the dialog prefilled, and saving updates the row in place', async () => {
-  let sent: NewTransaction | undefined
+  let sent: RequestBody<'updateTransaction'> | undefined
   server.use(
     editable(),
     listed([salary, rent]),
     http.patch('/api/transactions/:id', async ({ request, params }) => {
-      sent = (await request.json()) as NewTransaction
+      sent = (await request.json()) as RequestBody<'updateTransaction'>
       const saved: Transaction = { ...rent, ...sent, id: Number(params.id) }
       server.use(listed([salary, saved]))
       return HttpResponse.json<Transaction>(saved)
@@ -878,11 +948,7 @@ test('a row’s edit action opens the dialog prefilled, and saving updates the r
     await screen.findByRole('cell', descriptionCell('Rent, October')),
   ).toBeInTheDocument()
   expect(sent).toEqual({
-    amount: 210000,
-    kind: 'expense',
-    date: '2026-10-03',
     description: 'Rent, October',
-    tag_ids: [],
   })
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
@@ -985,6 +1051,7 @@ test('editing a transaction deleted elsewhere says it is gone, and it leaves the
     await screen.findByRole('button', { name: 'Edit transaction Rent' }),
   )
   const dialog = screen.getByRole('dialog', { name: 'Edit transaction' })
+  await user.type(within(dialog).getByLabelText(/Description/), ' October')
   await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
 
   expect(await within(dialog).findByRole('alert')).toHaveTextContent(
@@ -1019,7 +1086,7 @@ test('deleting asks first, shows the row, and confirming removes it', async () =
   expect(confirm).toHaveAccessibleDescription(
     /It leaves your totals and tag amounts\. This can’t be undone\./,
   )
-  expect(confirm).toHaveTextContent('Rent · 3 Oct−2 100,00 PLN')
+  expect(confirm).toHaveTextContent('Rent · 3 Oct 2026−2 100,00 PLN')
   await user.click(
     within(confirm).getByRole('button', { name: 'Delete transaction' }),
   )
@@ -1272,9 +1339,11 @@ test('on a phone, each transaction is a row, and tapping one opens it for editin
       .map((row) => row.textContent),
   ).toEqual([
     'October salary · 5 Oct+8 200,00 PLNNo tags',
-    '3 Oct−2 100,00 PLNNo tags',
+    'No description · 3 Oct−2 100,00 PLNNo tags',
   ])
-  await user.click(within(list).getByRole('button', { name: /^3 Oct/ }))
+  await user.click(
+    within(list).getByRole('button', { name: /^No description · 3 Oct/ }),
+  )
 
   const dialog = screen.getByRole('dialog', { name: 'Edit transaction' })
   expect(within(dialog).getByLabelText('Amount')).toHaveValue('2 100,00')
@@ -1416,7 +1485,7 @@ test('on a phone the confirmation names the transaction, its amount and day', as
 
   const confirm = screen.getByRole('alertdialog', { name: /Delete “Rent”\?/ })
   expect(confirm).toHaveAccessibleDescription(
-    /−2 100,00 PLN · 3 Oct\. This can’t be undone\./,
+    /−2 100,00 PLN · 3 Oct 2026\. This can’t be undone\./,
   )
 })
 
@@ -1495,6 +1564,41 @@ test('a tap outside the sheet closes it', async () => {
 
   // The backdrop belongs to the dialog element itself.
   await user.click(screen.getByRole('dialog', { name: 'Add transaction' }))
+
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
+test('a tap outside or a drag down on a changed form asks before discarding', async () => {
+  server.use(editable(), listed([rent]))
+  const { user } = renderApp('/transactions')
+  await user.click(
+    await screen.findByRole('button', { name: 'Add transaction' }),
+  )
+  const dialog = screen.getByRole('dialog', { name: 'Add transaction' })
+  const description = within(dialog).getByLabelText(/Description/)
+  await user.type(description, 'Groceries')
+  const question = { name: 'Discard this transaction?' }
+
+  await user.click(dialog)
+  await user.click(
+    within(screen.getByRole('alertdialog', question)).getByRole('button', {
+      name: 'Keep editing',
+    }),
+  )
+  expect(description).toHaveValue('Groceries')
+
+  const title = within(dialog).getByRole('heading', { name: 'Add transaction' })
+  await user.pointer([
+    { keys: '[TouchA>]', target: title, coords: { clientY: 100 } },
+    { pointerName: 'TouchA', target: title, coords: { clientY: 500 } },
+    { keys: '[/TouchA]', target: title, coords: { clientY: 500 } },
+  ])
+  expect(dialog.style.transform).toBe('')
+  await user.click(
+    within(screen.getByRole('alertdialog', question)).getByRole('button', {
+      name: 'Discard',
+    }),
+  )
 
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
@@ -1637,7 +1741,7 @@ test('a tag in a group shows the group as a grey suffix, before typing and while
 
   expect(
     optionNames(within(dialog).getByRole('listbox', { name: 'Matching tags' })),
-  ).toEqual(['LidlShops'])
+  ).toEqual(['LidlShops', 'Create “li”'])
 })
 
 test('typing filters tags ignoring case and Polish letters, A–Z', async () => {
@@ -1654,7 +1758,7 @@ test('typing filters tags ignoring case and Polish letters, A–Z', async () => 
 
   expect(
     optionNames(within(dialog).getByRole('listbox', { name: 'Matching tags' })),
-  ).toEqual(['Łódź', 'Zakupy', 'Żabka'])
+  ).toEqual(['Łódź', 'Zakupy', 'Żabka', 'Create “z”'])
 })
 
 test('arrow keys move and wrap, Enter adds without saving, Backspace removes the last tag', async () => {
@@ -1738,6 +1842,23 @@ test('after Escape, an arrow key reopens the tag list where it was, without movi
   ).toBeInTheDocument()
 })
 
+test('after Escape, a click on the still-focused field reopens the tag list', async () => {
+  const { user, dialog, field } = await openTagField()
+  await user.type(field, 'l')
+  expect(
+    await within(dialog).findByRole('listbox', { name: 'Matching tags' }),
+  ).toBeInTheDocument()
+  await user.keyboard('{Escape}')
+  expect(field).toHaveFocus()
+
+  await user.click(field)
+
+  expect(
+    within(dialog).getByRole('listbox', { name: 'Matching tags' }),
+  ).toBeInTheDocument()
+  expect(field).toHaveAttribute('aria-expanded', 'true')
+})
+
 test('a chip’s remove button takes that tag off', async () => {
   const { user, dialog } = await openTagField()
   await user.keyboard('{Enter}{Enter}')
@@ -1762,13 +1883,11 @@ test('an unknown name says so, and saving goes ahead without it, creating no tag
     }),
   )
 
-  await user.type(field, 'Cinema{Enter}')
+  await user.type(field, 'Cinema')
 
   expect(within(dialog).getByRole('status')).toHaveTextContent(
-    'No tag named “Cinema”Save without it and create the tag later on the Tags page.',
+    'No tag named “Cinema”Create it from the list, or save without it.',
   )
-  expect(within(dialog).queryByRole('listbox')).not.toBeInTheDocument()
-  expect(sent()).toBeUndefined()
   await user.type(within(dialog).getByLabelText('Amount'), '12')
   await user.click(
     within(dialog).getByRole('button', { name: 'Save transaction' }),
@@ -1777,6 +1896,166 @@ test('an unknown name says so, and saving goes ahead without it, creating no tag
     expect(sent()?.tag_ids).toEqual([])
   })
   expect(tagsCreated).toBe(0)
+})
+
+// Creating a tag answers 50 and lists it with the others.
+const tagCreated = (name: string) => {
+  const names: string[] = []
+  server.use(
+    http.post('/api/tags', async ({ request }) => {
+      names.push(((await request.json()) as { name: string }).name)
+      await delay(50)
+      server.use(tagsListed([tag(50, name)]))
+      return HttpResponse.json(tag(50, name), { status: 201 })
+    }),
+  )
+  return names
+}
+
+test('Enter on a name no tag has creates the tag and puts it on; a Save pressed meanwhile waits for it', async () => {
+  const { user, dialog, field, sent } = await openTagField()
+  const names = tagCreated('Cinema')
+  await user.type(within(dialog).getByLabelText('Amount'), '12')
+
+  await user.type(field, ' Cinema {Enter}')
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Save transaction' }),
+  )
+
+  await waitFor(() => {
+    expect(sent()?.tag_ids).toEqual([50])
+  })
+  expect(names).toEqual(['Cinema'])
+})
+
+test('Cancel after a held Save saves nothing once the tag arrives', async () => {
+  const { user, dialog, field, sent } = await openTagField()
+  const names = tagCreated('Cinema')
+  await user.type(within(dialog).getByLabelText('Amount'), '12')
+  await user.type(field, 'Cinema{Enter}')
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Save transaction' }),
+  )
+  const [cancel] = within(dialog).getAllByRole('button', { name: 'Cancel' })
+  if (cancel) await user.click(cancel)
+
+  await waitFor(() => {
+    expect(names).toEqual(['Cinema'])
+  })
+  await delay(200)
+  expect(dialog).not.toHaveAttribute('open')
+  expect(sent()).toBeUndefined()
+})
+
+test('Try again on a failed save waits for a tag on its way too', async () => {
+  const { user, dialog, field } = await openTagField()
+  const saves: number[][] = []
+  server.use(
+    http.post('/api/transactions', async ({ request }) => {
+      saves.push(((await request.json()) as NewTransaction).tag_ids ?? [])
+      return saves.length === 1
+        ? new HttpResponse(null, { status: 500 })
+        : HttpResponse.json<Transaction>(rent, { status: 201 })
+    }),
+  )
+  tagCreated('Cinema')
+  await user.type(within(dialog).getByLabelText('Amount'), '12')
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Save transaction' }),
+  )
+  const again = await within(dialog).findByRole('button', { name: 'Try again' })
+
+  await user.type(field, 'Cinema{Enter}')
+  await user.click(again)
+
+  await waitFor(() => {
+    expect(saves).toEqual([[], [50]])
+  })
+})
+
+test('a failed create can’t be tried again past 5 tags', async () => {
+  const { user, dialog, field } = await openTagField()
+  server.use(
+    http.post('/api/tags', () => new HttpResponse(null, { status: 500 })),
+  )
+  await user.keyboard('{Enter}{Enter}{Enter}{Enter}')
+  await user.type(field, 'Cinema{Enter}')
+  await within(dialog).findByRole('alert')
+
+  await user.clear(field)
+  await user.type(field, 'z{Enter}')
+
+  expect(within(dialog).getByText('5 of 5')).toBeInTheDocument()
+  expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('a name I already have, in other letter case, is offered as that tag and never as a new one', async () => {
+  const { user, dialog, field } = await openTagField()
+
+  await user.type(field, 'pARTY')
+
+  expect(
+    within(dialog).getByRole('option', { name: /^Party/ }),
+  ).toBeInTheDocument()
+  expect(
+    within(dialog).queryByRole('option', { name: /^Create/ }),
+  ).not.toBeInTheDocument()
+  await user.clear(field)
+  await user.type(field, 'Par')
+  expect(
+    within(dialog)
+      .getAllByRole('option')
+      .map((option) => option.textContent),
+  ).toEqual([expect.stringMatching(/^Party/), 'Create “Par”'])
+})
+
+test('a name taken since the list loaded puts on the tag that has it', async () => {
+  const { user, dialog, field } = await openTagField()
+  server.use(
+    http.post('/api/tags', () => {
+      server.use(tagsListed([tag(60, 'Cinema')]))
+      return HttpResponse.json(
+        {
+          type: 'tag-name-taken',
+          title: 'You already have a tag with this name',
+          status: 422,
+          errors: { name: ['You already have “Cinema”.'] },
+          existing_id: 60,
+        },
+        { status: 422 },
+      )
+    }),
+  )
+
+  await user.type(field, 'cinema')
+  await user.click(
+    within(dialog).getByRole('option', { name: /^Create “cinema”/ }),
+  )
+
+  expect(
+    await within(dialog).findByRole('button', { name: 'Remove tag Cinema' }),
+  ).toBeInTheDocument()
+  expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('a tag that fails to create says so, keeps what was typed, and Try again puts it on', async () => {
+  const { user, dialog, field } = await openTagField()
+  server.use(
+    http.post('/api/tags', () => new HttpResponse(null, { status: 500 })),
+  )
+
+  await user.type(field, 'Cinema{Enter}')
+
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'Couldn’t create “Cinema”.',
+  )
+  expect(field).toHaveValue('Cinema')
+  tagCreated('Cinema')
+  await user.click(within(dialog).getByRole('button', { name: 'Try again' }))
+  expect(
+    await within(dialog).findByRole('button', { name: 'Remove tag Cinema' }),
+  ).toBeInTheDocument()
+  expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
 })
 
 test('at 5 tags the field says that is the limit and offers no more', async () => {
@@ -1852,14 +2131,14 @@ test('an untagged row offers Add tags, which opens the edit dialog on the tag fi
   expect(within(dialog).getByRole('combobox', { name: 'Tags' })).toHaveFocus()
 })
 
-test('editing shows the transaction’s tags and saves them with any change', async () => {
-  let sent: NewTransaction | undefined
+test('a tag edit sends only the updated tag list', async () => {
+  let sent: RequestBody<'updateTransaction'> | undefined
   server.use(
     editable(),
     listed([{ ...rent, tags: [chip(party)] }]),
     tagsListed(someTags),
     http.patch('/api/transactions/:id', async ({ request }) => {
-      sent = (await request.json()) as NewTransaction
+      sent = (await request.json()) as RequestBody<'updateTransaction'>
       return HttpResponse.json<Transaction>(rent)
     }),
   )
@@ -1879,17 +2158,17 @@ test('editing shows the transaction’s tags and saves them with any change', as
   await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
 
   await waitFor(() => {
-    expect(sent?.tag_ids).toEqual([party.id, lidl.id])
+    expect(sent).toEqual({ tag_ids: [party.id, lidl.id] })
   })
 })
 
 test('a tag deleted elsewhere says so, reloads the tags, and the retry saves without it', async () => {
-  const sent: NewTransaction[] = []
+  const sent: RequestBody<'updateTransaction'>[] = []
   let deleted = false
   let reloads = 0
   server.use(
     editable(),
-    listed([{ ...rent, tags: [chip(party), chip(lidl)] }]),
+    listed([{ ...rent, tags: [chip(party), chip(lidl), chip(bills)] }]),
     http.get('/api/tags', () => {
       if (deleted) reloads += 1
       return HttpResponse.json(
@@ -1897,11 +2176,11 @@ test('a tag deleted elsewhere says so, reloads the tags, and the retry saves wit
       )
     }),
     http.patch('/api/transactions/:id', async ({ request }) => {
-      sent.push((await request.json()) as NewTransaction)
+      sent.push((await request.json()) as RequestBody<'updateTransaction'>)
       deleted = true
       server.use(
         http.patch('/api/transactions/:id', async ({ request: retry }) => {
-          sent.push((await retry.json()) as NewTransaction)
+          sent.push((await retry.json()) as RequestBody<'updateTransaction'>)
           return HttpResponse.json<Transaction>(rent)
         }),
       )
@@ -1921,6 +2200,9 @@ test('a tag deleted elsewhere says so, reloads the tags, and the retry saves wit
   )
   const dialog = screen.getByRole('dialog', { name: 'Edit transaction' })
 
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Remove tag Bills' }),
+  )
   await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
 
   expect(await within(dialog).findByRole('alert')).toHaveTextContent(
@@ -1953,7 +2235,7 @@ test('a tag deleted elsewhere reloads the list too, so its filters and Untagged 
         meta: pageMeta({ total_count: 1 }),
       })
     }),
-    tagsListed([party]),
+    tagsListed([party, lidl]),
     http.patch('/api/transactions/:id', () =>
       HttpResponse.json<Problem>(
         {
@@ -1971,6 +2253,10 @@ test('a tag deleted elsewhere reloads the list too, so its filters and Untagged 
   )
   const dialog = screen.getByRole('dialog', { name: 'Edit transaction' })
 
+  await user.type(
+    within(dialog).getByRole('combobox', { name: 'Tags' }),
+    'lidl{Enter}',
+  )
   await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
 
   await waitFor(() => {
@@ -1982,6 +2268,7 @@ test('a refused tag set shows on the tag field', async () => {
   server.use(
     editable(),
     listed([rent]),
+    tagsListed([lidl]),
     http.patch('/api/transactions/:id', () =>
       HttpResponse.json<Problem>(
         {
@@ -2000,6 +2287,10 @@ test('a refused tag set shows on the tag field', async () => {
   )
   const dialog = screen.getByRole('dialog', { name: 'Edit transaction' })
 
+  await user.type(
+    within(dialog).getByRole('combobox', { name: 'Tags' }),
+    'lidl{Enter}',
+  )
   await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
 
   const field = within(dialog).getByRole('combobox', { name: 'Tags' })
@@ -2069,13 +2360,13 @@ test('tags that fail to load show under the tag field with Try again, which fill
 })
 
 test('with the tags failing to load, a transaction’s tags can still be removed and the rest saved', async () => {
-  let sent: NewTransaction | undefined
+  let sent: RequestBody<'updateTransaction'> | undefined
   server.use(
     editable(),
     listed([{ ...rent, tags: [chip(party), chip(lidl)] }]),
     tagsFailing(),
     http.patch('/api/transactions/:id', async ({ request }) => {
-      sent = (await request.json()) as NewTransaction
+      sent = (await request.json()) as RequestBody<'updateTransaction'>
       return HttpResponse.json<Transaction>(rent)
     }),
   )
@@ -2093,7 +2384,7 @@ test('with the tags failing to load, a transaction’s tags can still be removed
   )
   await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(sent?.tag_ids).toEqual([lidl.id])
   })
 })
@@ -2129,4 +2420,116 @@ test('while Try again reloads the tags, the tag field keeps the alert; once they
     await within(dialog).findByRole('listbox', { name: 'Recently used' }),
   ).toHaveTextContent('Party')
   expect(within(dialog).getByRole('combobox', { name: 'Tags' })).toHaveFocus()
+})
+
+test('a visible list rolls into the next month at midnight in the user’s zone', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+  vi.setSystemTime(new Date('2026-10-31T22:59:30Z'))
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  server.use(signedInAs({ currency_locked: true }), listed([rent]))
+  renderApp('/transactions')
+  expect(await screen.findByRole('table')).toHaveTextContent('Rent')
+  let reads = 0
+  server.use(
+    months(['2026-11', '2026-10']),
+    http.get('/api/transactions', () => {
+      reads++
+      return HttpResponse.json(
+        transactionPage([row(3, 'November ticket', { date: '2026-11-01' })], {
+          period: '2026-11',
+        }),
+      )
+    }),
+  )
+
+  await act(() => vi.advanceTimersByTime(60_000))
+
+  expect(
+    await screen.findByRole('cell', descriptionCell('November ticket')),
+  ).toBeVisible()
+  expect(screen.getByRole('table')).not.toHaveTextContent('Rent')
+  expect(reads).toBe(1)
+})
+
+test('All time distinguishes annual payments in both lists, their actions and the delete confirmation', async () => {
+  server.use(
+    signedInAs({ currency_locked: true }),
+    listed([rent, { ...rent, id: 2, date: '2025-10-03' }], { period: 'all' }),
+  )
+  const { user } = renderApp('/transactions?period=all')
+  const table = within(await screen.findByRole('table'))
+  const phone = within(screen.getByRole('list', { name: 'Transactions' }))
+  for (const date of ['3 Oct 2026', '3 Oct 2025']) {
+    expect(table.getByRole('cell', { name: date })).toBeInTheDocument()
+    expect(phone.getByText('· ' + date)).toBeInTheDocument()
+    const label = 'Rent · ' + date
+    expect(
+      table.getByRole('checkbox', { name: 'Select ' + label }),
+    ).toBeInTheDocument()
+    expect(
+      table.getByRole('button', { name: 'Edit transaction ' + label }),
+    ).toBeInTheDocument()
+    expect(
+      table.getAllByRole('button', { name: 'Add tags to ' + label }),
+    ).toHaveLength(2)
+    expect(
+      phone.getByRole('button', { name: 'Actions for ' + label }),
+    ).toBeInTheDocument()
+  }
+  await user.click(
+    table.getByRole('button', { name: 'Delete transaction Rent · 3 Oct 2025' }),
+  )
+  const confirm = screen.getByRole('alertdialog')
+  expect(confirm).toHaveTextContent('Rent · 3 Oct 2025')
+  expect(confirm).toHaveAccessibleDescription(/PLN · 3 Oct 2025\./)
+})
+
+test('a currency change keeps my draft and needs an explicit save in EUR', async () => {
+  const sent: NewTransaction[] = []
+  server.use(
+    signedInAs(),
+    listed([]),
+    http.post('/api/transactions', async ({ request }) => {
+      sent.push((await request.json()) as NewTransaction)
+      if (sent.length === 1)
+        return HttpResponse.json<Problem>(
+          {
+            type: 'currency-changed',
+            title: 'Currency changed',
+            status: 409,
+            currency: 'EUR',
+          },
+          { status: 409 },
+        )
+      server.use(
+        signedInAs({ currency: 'EUR', currency_locked: true }),
+        listed([rent]),
+      )
+      return HttpResponse.json(rent, { status: 201 })
+    }),
+  )
+  const { user } = renderApp('/transactions')
+  const [add] = await screen.findAllByRole('button', {
+    name: 'Add transaction',
+  })
+  if (!add) throw new Error('Missing Add transaction')
+  await user.click(add)
+  const dialog = within(screen.getByRole('dialog', { name: 'Add transaction' }))
+  await user.type(dialog.getByLabelText('Amount'), '15')
+  await user.type(dialog.getByLabelText(/Description/), 'Lunch')
+  const save = dialog.getByRole('button', { name: 'Save transaction' })
+  await user.click(save)
+  expect(await dialog.findByRole('alert')).toHaveTextContent(
+    /currency changed to EUR/i,
+  )
+  expect(dialog.getByLabelText('Amount')).toHaveValue('15,00')
+  expect(dialog.getByLabelText(/Description/)).toHaveValue('Lunch')
+  expect(sent).toHaveLength(1)
+  await user.click(save)
+  await waitFor(() => {
+    expect(sent).toHaveLength(2)
+  })
+  expect(sent.map(({ seen_currency }) => seen_currency)).toEqual(['PLN', 'EUR'])
 })

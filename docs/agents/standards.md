@@ -11,15 +11,19 @@ The reviewers' checklist (`/code-review` Standards axis, `bug-hunter`). Lint enf
 - Every validation that guards integrity has a matching database constraint: `null: false`, a foreign key, a unique index or a check constraint.
 - Money is an integer in minor units plus `kind` (ADR 0006). Formatting happens in `web/`.
 
+**Migrations**
+- Expand, then contract (ADR 0013): the code stops using a column in one release, and the next one drops it. No renames.
+- A migration that changes or removes existing data states it, or the deploy stops (ADR 0025): `# Changes data: table.column`.
+
 **Controllers and routes**
-- Controllers use only `index`, `show`, `create`, `update`, `destroy`. Any other action is its own resource: "mark as paid" → `Subscriptions::PaymentsController#create`.
+- Controllers use only `index`, `show`, `create`, `update`, `destroy`. Any other action is its own resource: "merge a tag" → `TagMergesController#create`.
 - Routes are `shallow`. Updates use `PATCH`.
 - A controller action parses params, calls one model method, and renders. Logic lives below it.
 - Every record is loaded through `current_user` (`current_user.transactions.find(id)`), so another user's record is a 404.
 
 **Responses**
 - Each resource has one Alba resource class, matching its rswag schema.
-- Errors are `application/problem+json` with `type`, `title`, `status`, and `errors: {field: [messages]}` for validation. One handler in `ApplicationController`.
+- Errors are `application/problem+json` with `type`, `title`, `status`, and `errors: {field: [messages]}` for validation. One handler in `ApplicationController`. A domain error subclasses `ApplicationError` and declares its own status, type and title (ADR 0011, amended).
 - Status codes: 201 create, 204 destroy, 400 a required field is missing or the wrong type, 401 no session, 404 missing or not yours, 422 invalid.
 
 **Specs**

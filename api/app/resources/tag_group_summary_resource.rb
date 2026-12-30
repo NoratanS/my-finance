@@ -2,5 +2,5 @@
 class TagGroupSummaryResource
   include Alba::Resource
 
-  attributes :id, :name, :expense, :income, :transaction_count
+  attributes :id, :name, :expense, :income, :transaction_count, :saved_insight_count
 end

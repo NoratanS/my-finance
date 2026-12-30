@@ -3,20 +3,30 @@
 module TagName
   extend ActiveSupport::Concern
 
-  # Another of the user's records already has this name.
-  class Taken < StandardError
+  # Another of the user's records already has this name: tag-name-taken or tag-group-name-taken, carrying the record
+  # that has it so the client can offer it.
+  class Taken < ApplicationError
+    problem :unprocessable_content
+
     attr_reader :existing
 
     def initialize(existing)
       @existing = existing
       super(existing.taken_message)
     end
+
+    def title = "You already have a #{existing.model_name.human.downcase} with this name"
+
+    def type = "#{existing.model_name.element.dasherize}-name-taken"
+
+    def members = { errors: { name: [ message ] }, existing_id: existing.id }
   end
 
   included do
     # [[:space:]], not strip: strip keeps a no-break space, which the web form's trim removes.
     # NFC, so Ż typed as Z plus a combining dot is the same name as a composed Ż.
     normalizes :name, with: ->(name) { name.unicode_normalize(:nfc).gsub(/\A[[:space:]]+|[[:space:]]+\z/, "") }
+    before_create { user.hold_ledger! }
     before_validation { self.normalized_name = name&.downcase }
 
     validates :name, presence: true, length: { maximum: 40 }

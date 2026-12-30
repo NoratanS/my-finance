@@ -11,8 +11,13 @@ module ChangedSpecs
   def self.for(paths, exists: ->(path) { File.exist?(path) })
     return :all if paths.any?(FULL_SUITE)
 
-    paths.filter_map { |path| spec_for(path.delete_prefix("api/")) if path.start_with?("api/") }
-         .select(&exists).uniq.sort
+    paths.filter_map do |path|
+      next unless path.start_with?("api/")
+
+      spec = spec_for(path.delete_prefix("api/"))
+      next spec if spec && exists.call(spec)
+      return :all if path.start_with?("api/app/")
+    end.uniq.sort
   end
 
   def self.spec_for(path)

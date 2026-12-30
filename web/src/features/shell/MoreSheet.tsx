@@ -2,7 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { useId, type RefObject } from 'react'
 import { Link } from 'react-router'
 import { sessionQueries } from '@/features/auth/sessionQueries'
-import { navItems } from '@/features/shell/navItems'
+import { phoneMore } from '@/features/shell/navItems'
 import { SignedInAs, SignOutButton } from '@/features/shell/Account'
 
 const rowClass =
@@ -40,11 +40,6 @@ export function MoreSheet({
     ref.current?.close()
   }
 
-  const sheetLinks = [
-    ...navItems.filter((item) => item.phoneSlot === 'more'),
-    { to: '/settings', label: 'Settings', icon: settingsIcon },
-  ]
-
   return (
     <dialog
       ref={ref}
@@ -75,7 +70,7 @@ export function MoreSheet({
 
         <nav aria-label="More pages">
           <ul className="m-0 list-none overflow-hidden rounded-2xl bg-white/6 p-0">
-            {sheetLinks.map((page) => (
+            {phoneMore.map((page) => (
               <li
                 key={page.to}
                 className="border-t border-divider first:border-t-0"
@@ -119,21 +114,3 @@ export function MoreSheet({
     </dialog>
   )
 }
-
-const settingsIcon = (
-  <svg
-    aria-hidden="true"
-    width="20"
-    height="20"
-    viewBox="0 0 16 16"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.3"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M2.5 4.5h7M12.5 4.5h1M2.5 11.5h1M6.5 11.5h7" />
-    <circle cx="11" cy="4.5" r="1.5" />
-    <circle cx="5" cy="11.5" r="1.5" />
-  </svg>
-)

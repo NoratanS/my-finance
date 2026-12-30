@@ -15,9 +15,8 @@ import {
   tagsListed,
   tagsPending,
 } from '@/test/tagHandlers'
+import { row, transactionPage } from '@/test/transactionHandlers'
 
-type Transaction = components['schemas']['Transaction']
-type TransactionPage = components['schemas']['TransactionPage']
 type BulkTagging = components['schemas']['BulkTagging']
 type BulkTaggingInput = RequestBody<'addTransactionTags'>
 
@@ -25,14 +24,6 @@ const groceries = tag(3, 'Groceries')
 const biedronka = tag(7, 'Biedronka')
 const food = tag(9, 'Food')
 
-const row = (id: number, description: string): Transaction => ({
-  id,
-  amount: 1000,
-  kind: 'expense',
-  date: '2026-10-03',
-  description,
-  tags: [],
-})
 const rent = row(1, 'Rent')
 const lidl = row(2, 'Lidl')
 const cinema = row(3, 'Cinema')
@@ -41,17 +32,15 @@ const cinema = row(3, 'Cinema')
 const twoPages = (firstPage = [rent, lidl]) =>
   http.get('/api/transactions', ({ request }) => {
     const page = new URL(request.url).searchParams.get('page') ?? '1'
-    return HttpResponse.json<TransactionPage>({
-      data: page === '2' ? [cinema] : firstPage,
-      meta: {
+    return HttpResponse.json(
+      transactionPage(page === '2' ? [cinema] : firstPage, {
         page: Number(page),
         total_pages: 2,
         total_count: 3,
-        period: '2026-10',
         totals: { expense: 3000, income: 0, net: -3000 },
         untagged_count: 3,
-      },
-    })
+      }),
+    )
   })
 
 beforeEach(() => {
@@ -121,7 +110,9 @@ test('the selection clears when a filter changes', async () => {
   const { user } = renderApp('/transactions')
 
   await user.click(await screen.findByRole('checkbox', { name: 'Select Rent' }))
-  await user.click(screen.getByRole('button', { name: 'Untagged · 3' }))
+  await user.click(
+    screen.getByRole('button', { name: 'Untagged · 3 all time' }),
+  )
 
   await waitFor(() => {
     expect(
@@ -252,10 +243,30 @@ test('Undo removes exactly the tags each row got, one call per set of tags', asy
   expect(
     await screen.findByText('Undone: the tags are off again'),
   ).toBeInTheDocument()
+  expect(screen.getByRole('checkbox', { name: 'Select Rent' })).toHaveFocus()
   expect(removed).toEqual([
     { transaction_ids: [1], tag_ids: [3, 7] },
     { transaction_ids: [2], tag_ids: [7] },
   ])
+})
+
+test('Undo returns focus to the title when the changed row is off the page', async () => {
+  server.use(twoPages())
+  bulkAsked('transaction_tag_additions', {
+    changed: [{ id: 1, tag_ids: [3, 7] }],
+    skipped_ids: [],
+  })
+  bulkAsked('transaction_tag_removals', { changed: [], skipped_ids: [] })
+  const { user } = renderApp('/transactions')
+  await addTwoTagsToTwoRows(user)
+  await screen.findByRole('button', { name: 'Undo' })
+  await user.click(screen.getByRole('button', { name: 'Next page' }))
+  await screen.findByRole('checkbox', { name: 'Select Cinema' })
+
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+
+  await screen.findByText('Undone: the tags are off again')
+  expect(screen.getByRole('heading', { name: 'Transactions' })).toHaveFocus()
 })
 
 test('when every row has the tags already, the toast says nothing was added and offers no Undo', async () => {
@@ -274,6 +285,32 @@ test('when every row has the tags already, the toast says nothing was added and 
     await screen.findByText('Nothing to add: they already have these tags'),
   ).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+})
+
+test('when some rows had the tag already, the toast says how many', async () => {
+  const chip = {
+    id: groceries.id,
+    name: groceries.name,
+    colour: groceries.colour,
+  }
+  server.use(twoPages([{ ...rent, tags: [chip] }, lidl]))
+  bulkAsked('transaction_tag_additions', {
+    changed: [{ id: 2, tag_ids: [3] }],
+    skipped_ids: [],
+  })
+  const { user } = renderApp('/transactions')
+
+  await user.click(await screen.findByRole('checkbox', { name: 'Select Rent' }))
+  await user.click(screen.getByRole('checkbox', { name: 'Select Lidl' }))
+  await user.click(within(toolbar()).getByRole('button', { name: 'Add tags' }))
+  const picker = screen.getByRole('dialog', { name: /^Add tags/ })
+  await user.click(within(picker).getByRole('option', { name: 'Groceries' }))
+  await user.click(within(picker).getByRole('button', { name: 'Add 1 tag' }))
+
+  expect(
+    await screen.findByText('Added Groceries to 1 of 2'),
+  ).toBeInTheDocument()
+  expect(screen.getByText('1 already had it.')).toBeInTheDocument()
 })
 
 test('when every row is skipped, the toast says no tags were added and offers Show them', async () => {
@@ -319,8 +356,44 @@ test('the toast leaves on its own, even with focus moved onto it', async () => {
   const undo = await screen.findByRole('button', { name: 'Undo' })
   expect(undo).toHaveFocus()
 
+  // Long enough to reach Undo (WCAG 2.2.1), then gone.
   act(() => {
-    vi.advanceTimersByTime(8_000)
+    vi.advanceTimersByTime(11_900)
+  })
+  expect(undo).toBeInTheDocument()
+  act(() => {
+    vi.advanceTimersByTime(100)
+  })
+
+  expect(undo).not.toBeInTheDocument()
+  expect(screen.getByRole('checkbox', { name: 'Select Rent' })).toHaveFocus()
+})
+
+test('focus the user brings to the toast holds it until focus leaves', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  server.use(twoPages())
+  bulkAsked('transaction_tag_additions', {
+    changed: [{ id: 1, tag_ids: [3, 7] }],
+    skipped_ids: [],
+  })
+  const { user } = renderApp('/transactions')
+  await addTwoTagsToTwoRows(user)
+  const undo = await screen.findByRole('button', { name: 'Undo' })
+
+  // Out of the toast and back in, with no key pressed inside it.
+  await user.tab({ shift: true })
+  await user.tab()
+  expect(undo).toHaveFocus()
+  act(() => {
+    vi.advanceTimersByTime(60_000)
+  })
+  expect(undo).toBeInTheDocument()
+  await user.tab({ shift: true })
+  act(() => {
+    vi.advanceTimersByTime(12_000)
   })
 
   expect(undo).not.toBeInTheDocument()
@@ -348,7 +421,7 @@ test('a key pressed in the toast holds it until focus leaves', async () => {
   expect(undo).toHaveFocus()
   await user.tab()
   act(() => {
-    vi.advanceTimersByTime(8_000)
+    vi.advanceTimersByTime(12_000)
   })
 
   expect(undo).not.toBeInTheDocument()
@@ -371,7 +444,7 @@ test('after Undo, the toast says so and still leaves on its own', async () => {
   await user.click(await screen.findByRole('button', { name: 'Undo' }))
   const undone = await screen.findByText('Undone: the tags are off again')
   act(() => {
-    vi.advanceTimersByTime(8_000)
+    vi.advanceTimersByTime(12_000)
   })
 
   expect(undone).not.toBeInTheDocument()
@@ -423,12 +496,18 @@ test('a picker left open is gone after the page changes and a row is picked ther
 })
 
 test('an Undo that only partly fails still reloads the list, and offers to try again', async () => {
-  let listLoads = 0
+  let finish!: () => void
+  const held = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  let settled = false
+  const loads: boolean[] = []
+  const attempts: BulkTaggingInput[] = []
   server.use(twoPages())
   // Registered last, so it sees each load first, then passes it on.
   server.use(
     http.get('/api/transactions', () => {
-      listLoads += 1
+      loads.push(settled)
       return undefined
     }),
   )
@@ -442,26 +521,49 @@ test('an Undo that only partly fails still reloads the list, and offers to try a
   server.use(
     http.post('/api/transaction_tag_removals', async ({ request }) => {
       const body = (await request.json()) as BulkTaggingInput
-      return body.tag_ids.length === 1
-        ? HttpResponse.json(null, { status: 500 })
-        : HttpResponse.json<BulkTagging>(
-            { changed: [{ id: 1, tag_ids: [3, 7] }], skipped_ids: [] },
-            { status: 201 },
-          )
+      attempts.push(body)
+      if (body.tag_ids.length === 1 && !settled)
+        return HttpResponse.json(null, { status: 500 })
+      await held
+      settled = true
+      return HttpResponse.json<BulkTagging>(
+        {
+          changed: body.transaction_ids.map((id) => ({
+            id,
+            tag_ids: body.tag_ids,
+          })),
+          skipped_ids: [],
+        },
+        { status: 201 },
+      )
     }),
   )
   const { user } = renderApp('/transactions')
   await addTwoTagsToTwoRows(user)
   const undo = await screen.findByRole('button', { name: 'Undo' })
-  const loadsBefore = listLoads
+  loads.length = 0
   await user.click(undo)
+  await waitFor(() => {
+    expect(attempts).toHaveLength(2)
+  })
+  expect(undo).toHaveAttribute('aria-disabled', 'true')
+  expect(loads).toEqual([])
+  finish()
 
   expect(
-    await screen.findByText('Couldn’t undo. Try again.'),
+    await screen.findByText(
+      'Couldn’t remove tags from 1 transaction. Try again.',
+    ),
   ).toBeInTheDocument()
-  await waitFor(() => {
-    expect(listLoads).toBeGreaterThan(loadsBefore)
-  })
+  expect(
+    screen.getByText('Undid changes to 1 of 2 transactions'),
+  ).toBeInTheDocument()
+  expect(loads).toEqual([true])
+  await user.click(undo)
+  expect(
+    await screen.findByText('Undone: the tags are off again'),
+  ).toBeInTheDocument()
+  expect(attempts.slice(2)).toEqual([{ transaction_ids: [2], tag_ids: [7] }])
 })
 
 const chipsOf = (...tags: Tag[]) =>
@@ -605,6 +707,7 @@ test('Undo adds back exactly the tags each row lost, one call per set of tags', 
   expect(
     await screen.findByText('Undone: the tags are back'),
   ).toBeInTheDocument()
+  expect(screen.getByRole('checkbox', { name: 'Select Rent' })).toHaveFocus()
   expect(added).toEqual([
     { transaction_ids: [1], tag_ids: [3, 12] },
     { transaction_ids: [2], tag_ids: [12] },
@@ -675,11 +778,16 @@ test('an Undo of a removal that only partly fails still reloads the list, and of
   await user.click(undo)
 
   expect(
-    await screen.findByText('Couldn’t undo. Try again.'),
+    await screen.findByText(
+      'Couldn’t restore tags to 1 transaction. Try again.',
+    ),
+  ).toBeInTheDocument()
+  expect(
+    screen.getByText('Undid changes to 1 of 2 transactions'),
   ).toBeInTheDocument()
   expect(undo).toBeInTheDocument()
   await waitFor(() => {
-    expect(listLoads).toBeGreaterThan(loadsBefore)
+    expect(listLoads).toBe(loadsBefore + 1)
   })
 })
 
@@ -861,12 +969,12 @@ test('the open picker’s button is the accent one: Remove tags while removing, 
     within(toolbar()).getByRole('button', { name: 'Remove tags' })
 
   await openRemovePicker(user)
-  expect(removeTags()).toHaveClass('bg-accent')
-  expect(addTags()).not.toHaveClass('bg-accent')
+  expect(removeTags()).toHaveClass('bg-accent-fill')
+  expect(addTags()).not.toHaveClass('bg-accent-fill')
   await user.keyboard('{Escape}')
 
-  expect(addTags()).toHaveClass('bg-accent')
-  expect(removeTags()).not.toHaveClass('bg-accent')
+  expect(addTags()).toHaveClass('bg-accent-fill')
+  expect(removeTags()).not.toHaveClass('bg-accent-fill')
 })
 
 test('while the tags are on their way, the Add tags picker says they are loading', async () => {
@@ -939,4 +1047,114 @@ test('Try again by keyboard keeps the picker usable: it stays put while the tags
   expect(
     screen.queryByRole('dialog', { name: /^Add tags/ }),
   ).not.toBeInTheDocument()
+})
+
+test('a name no tag has can be created in the Add tags picker, picked at once and added to the rows', async () => {
+  server.use(twoPages())
+  const bodies = bulkAsked('transaction_tag_additions', {
+    changed: [{ id: 1, tag_ids: [50] }],
+    skipped_ids: [],
+  })
+  const names: string[] = []
+  server.use(
+    http.post('/api/tags', async ({ request }) => {
+      names.push(((await request.json()) as { name: string }).name)
+      server.use(tagsListed([groceries, biedronka, food, tag(50, 'Cinema')]))
+      return HttpResponse.json(tag(50, 'Cinema'), { status: 201 })
+    }),
+  )
+  const { user } = renderApp('/transactions')
+  await user.click(await screen.findByRole('checkbox', { name: 'Select Rent' }))
+  await user.click(within(toolbar()).getByRole('button', { name: 'Add tags' }))
+  const picker = screen.getByRole('dialog', { name: /^Add tags/ })
+  const find = within(picker).getByRole('textbox', { name: 'Find a tag' })
+
+  // One I have, whatever its letter case, is only offered as itself.
+  await user.type(find, 'FOOD')
+  expect(
+    within(picker)
+      .getAllByRole('option')
+      .map((option) => option.textContent),
+  ).toEqual(['Food'])
+  await user.clear(find)
+  await user.type(find, 'Cinema{Enter}')
+
+  expect(
+    await within(picker).findByRole('option', { name: 'Cinema' }),
+  ).toHaveAttribute('aria-selected', 'true')
+  expect(find).toHaveValue('')
+  await user.click(within(picker).getByRole('button', { name: 'Add 1 tag' }))
+  expect(
+    await screen.findByText('Added Cinema to 1 transaction'),
+  ).toBeInTheDocument()
+  expect(names).toEqual(['Cinema'])
+  expect(bodies).toEqual([{ transaction_ids: [1], tag_ids: [50] }])
+})
+
+test('a tag that fails to create in the Add tags picker says so and keeps the name typed', async () => {
+  server.use(
+    twoPages(),
+    http.post('/api/tags', () => new HttpResponse(null, { status: 500 })),
+  )
+  const { user } = renderApp('/transactions')
+  await user.click(await screen.findByRole('checkbox', { name: 'Select Rent' }))
+  await user.click(within(toolbar()).getByRole('button', { name: 'Add tags' }))
+  const picker = screen.getByRole('dialog', { name: /^Add tags/ })
+
+  await user.type(
+    within(picker).getByRole('textbox', { name: 'Find a tag' }),
+    'Cinema',
+  )
+  await user.click(
+    within(picker).getByRole('option', { name: 'Create “Cinema”' }),
+  )
+
+  expect(
+    await within(picker).findByText(/^Couldn’t create the tag\./),
+  ).toBeInTheDocument()
+  expect(
+    within(picker).getByRole('textbox', { name: 'Find a tag' }),
+  ).toHaveValue('Cinema')
+})
+
+test('Undo reports a skipped transaction alongside a failed request and keeps it in the retry summary', async () => {
+  server.use(taggedRows())
+  bulkAsked('transaction_tag_removals', {
+    changed: [
+      { id: 1, tag_ids: [3, 12] },
+      { id: 2, tag_ids: [12] },
+    ],
+    skipped_ids: [],
+  })
+  server.use(
+    http.post('/api/transaction_tag_additions', async ({ request }) => {
+      const body = (await request.json()) as BulkTaggingInput
+      return body.tag_ids.length === 1
+        ? HttpResponse.error()
+        : HttpResponse.json<BulkTagging>(
+            { changed: [], skipped_ids: [1] },
+            { status: 201 },
+          )
+    }),
+  )
+  const { user } = renderApp('/transactions')
+  await removeTwoTagsFromTwoRows(user)
+  const undo = await screen.findByRole('button', { name: 'Undo' })
+  await user.click(undo)
+
+  expect(
+    await screen.findByText(/Couldn’t restore tags to 1 transaction/),
+  ).toHaveTextContent('Skipped 1 transaction that would pass 5 tags.')
+  const retried = bulkAsked('transaction_tag_additions', {
+    changed: [{ id: 2, tag_ids: [12] }],
+    skipped_ids: [],
+  })
+  await user.click(undo)
+  expect(
+    await screen.findByText('Undone: the tags are back'),
+  ).toBeInTheDocument()
+  expect(
+    screen.getByText('Skipped 1 transaction that would pass 5 tags.'),
+  ).toBeInTheDocument()
+  expect(retried).toEqual([{ transaction_ids: [2], tag_ids: [12] }])
 })

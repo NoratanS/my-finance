@@ -12,3 +12,5 @@ Date: 2026-11-26 · Status: accepted · Amends [0010](0010-agent-loop.md) and [0
 - **My merges are the throttle.** A lane waits on my merge, not the other way round.
 
 **Consequences.** More PRs arrive together, and merge conflicts in shared files land on me at merge time. A retro lowers the lane count if output quality drops: a second fix round or a reverted PR, twice.
+
+**Amended by the ai-experiment run (2026-12-06, awaiting owner).** On branch `ai-experiment` the run used four lanes, not three. Each lane had its own databases (`DB_SUFFIX` in `api/config/database.yml`) and its own Rails and Vite ports (`API_PORT`/`VITE_PORT`, set by `experiment/bin/lane-env`). Because of that, slices touching `api/` ran in parallel, and only slices adding a migration ran one at a time. The decision above stands until the owner adopts or rejects this (experiment/DECISIONS.md, infra 2026-12-05).

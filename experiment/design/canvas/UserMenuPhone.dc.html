@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dashboard, phone, account under More</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:#a9c9ff}
+.press{transition:transform 100ms ease-out}
+.press:active{transform:scale(0.97)}
+.tab:active svg{transform:scale(0.92)}
+.tab svg{transition:transform 100ms ease-out}
+a:focus-visible,button:focus-visible{outline:2px solid #7fb0ff;outline-offset:2px}
+.tab:focus-visible{outline-offset:-2px;border-radius:12px}
+@media (prefers-reduced-transparency: reduce){.glass{background:#0c0c0e !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}}
+@media (prefers-reduced-motion: reduce){.press,.tab svg{transition:none}.press:active,.tab:active svg{transform:none}}
+</style>
+</helmet>
+<div style="--bg: #0c0c0e; --surface: #1a1a1d; --surface2: #26262b; --text: #f4f4f6; --text2: #a4a4ad; --sep: rgba(255,255,255,0.09); --accent: #7fb0ff; --accent-ink: #08172e; --danger: #ff9d8f; min-height: 844px; display: flex; flex-direction: column; background: var(--bg); color: var(--text); color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 15px; line-height: 1.47; font-optical-sizing: auto; -webkit-font-smoothing: antialiased">
+
+<header class="glass" style="position: sticky; top: 0; z-index: 10; background: rgba(12,12,14,0.72); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); border-bottom: 1px solid var(--sep)">
+<div style="min-height: 56px; box-sizing: border-box; padding: 6px 12px 6px 16px; display: flex; align-items: center; gap: 8px">
+<h1 style="flex: 1 1 auto; min-width: 0; margin: 0; font-size: 22px; line-height: 1.2; font-weight: 700; letter-spacing: -0.014em">Dashboard</h1>
+<a href="AddTransactionSheet.dc.html" class="press" aria-label="Add transaction" style="flex: none; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--accent); color: var(--accent-ink); text-decoration: none"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 2v10M2 7h10"></path></svg></a>
+</div>
+</header>
+
+<main style="flex: 1 1 auto; padding: 16px 16px 32px; display: flex; flex-direction: column; gap: 16px">
+<div style="padding: 0 4px; font-size: 13px; font-weight: 600; color: var(--text2); letter-spacing: 0.01em">October 2026</div>
+<section aria-label="This month" style="background: var(--surface); border-radius: 24px; padding: 20px; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 13px; font-weight: 600; color: var(--text2)">Net this month</div>
+<div style="font-size: 40px; line-height: 1.06; font-weight: 700; letter-spacing: -0.026em; font-variant-numeric: tabular-nums">+3 913,60 PLN</div>
+<div style="font-size: 13px; color: var(--text2)">Income minus expenses · 37 transactions</div>
+</section>
+<section aria-label="Spent and income" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px">
+<div style="background: var(--surface); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 2px">
+<div style="font-size: 13px; font-weight: 600; color: var(--text2)">Spent</div>
+<div style="font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em; font-variant-numeric: tabular-nums">4 286,40 PLN</div>
+</div>
+<div style="background: var(--surface); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 2px">
+<div style="font-size: 13px; font-weight: 600; color: var(--text2)">Income</div>
+<div style="font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em; font-variant-numeric: tabular-nums">8 200,00 PLN</div>
+</div>
+</section>
+</main>
+
+<nav class="glass" aria-label="Main" style="position: sticky; bottom: 0; z-index: 10; background: rgba(12,12,14,0.72); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); border-top: 1px solid var(--sep)">
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 4px 4px 24px">
+<a href="Main.dc.html" class="tab" aria-current="page" style="min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; line-height: 1.1; font-weight: 650; letter-spacing: 0.01em; text-decoration: none; color: var(--accent)"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.75"></rect><rect x="13.5" y="3.5" width="7" height="7" rx="1.75"></rect><rect x="3.5" y="13.5" width="7" height="7" rx="1.75"></rect><rect x="13.5" y="13.5" width="7" height="7" rx="1.75"></rect></svg>Dashboard</a>
+<a href="Transactions.dc.html" class="tab" style="min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; line-height: 1.1; font-weight: 500; letter-spacing: 0.01em; text-decoration: none; color: var(--text2)"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"></path></svg>Transactions</a>
+<a href="Budgets.dc.html" class="tab" style="min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; line-height: 1.1; font-weight: 500; letter-spacing: 0.01em; text-decoration: none; color: var(--text2)"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16.5a8 8 0 1 1 16 0"></path><path d="M12 16.5l3.5-4.5"></path><path d="M4 20h16"></path></svg>Budgets</a>
+<a href="MoreSheetPhone.dc.html" class="tab" aria-haspopup="dialog" style="min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; line-height: 1.1; font-weight: 500; letter-spacing: 0.01em; text-decoration: none; color: var(--text2)"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5.5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="18.5" cy="12" r="1.6"></circle></svg>More</a>
+</div>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
