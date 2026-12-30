@@ -139,7 +139,7 @@ test('mixed portfolio shows stale rates, native balances, contributions and both
   server.use(listed(mixed))
   const { user } = renderApp('/investments')
   await screen.findByText('500,00 PLN')
-  expect(screen.getByText('5,3 %')).toBeVisible()
+  expect(screen.getByText('5,25 %')).toBeVisible()
   expect(screen.getByRole('heading', { name: 'Allocation' })).toBeVisible()
   expect(screen.getByText(/Covers 20,0 % of your assets/)).toBeInTheDocument()
   await user.click(screen.getByText('How is this worked out?'))
@@ -680,11 +680,11 @@ test('a holding update with a failed reload offers retry in place of the old acc
   await user.click(await dialog().findByRole('button', { name: 'Save values' }))
   await screen.findByText('Couldn’t load the summary.')
   expect(
-    screen.queryByText('Yearly return · 5,3 %', { selector: 'div' }),
+    screen.queryByText('Yearly return · 5,25 %', { selector: 'div' }),
   ).toBeNull()
   server.use(listed(savings))
   await user.click(button('Try again'))
-  await screen.findByText('Yearly return · 5,3 %', { selector: 'div' })
+  await screen.findByText('Yearly return · 5,25 %', { selector: 'div' })
 })
 
 test('both views label shared progress and explain partial account coverage', async () => {

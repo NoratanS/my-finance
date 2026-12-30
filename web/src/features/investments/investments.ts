@@ -25,16 +25,21 @@ export const classes = {
   other: 'Other',
 } satisfies Record<Holding['asset_class'], string>
 
-const percentage = new Intl.NumberFormat('pl-PL', {
-  style: 'percent',
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 1,
-})
-export const percent = (fraction: number) =>
-  percentage.format(fraction).replace('%', ' %').replace('-', '−')
+const percentage = (digits: number) => {
+  const format = new Intl.NumberFormat('pl-PL', {
+    style: 'percent',
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  })
+  return (fraction: number) =>
+    format.format(fraction).replace('%', ' %').replace('-', '−')
+}
+export const percent = percentage(1)
+// Rates are quoted to two decimals, like 5,45 % on a bond.
+export const returnPercent = percentage(2)
 
 export function returnLabel({ rate, reason }: Holding['yearly_return']) {
-  if (rate !== null) return percent(rate)
+  if (rate !== null) return returnPercent(rate)
   return reason === 'too early' ? 'Too early' : 'Not available'
 }
 

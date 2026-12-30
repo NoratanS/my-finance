@@ -5,6 +5,7 @@ import {
   classes,
   kinds,
   percent,
+  returnPercent,
   type Overview,
 } from '@/features/investments/investments'
 import { RateDates } from '@/features/investments/AccountFigures'
@@ -46,7 +47,7 @@ export function Portfolio({ data }: { data: Overview }) {
       <section className={card}>
         <h2 className={pageHeaderLineClass}>Approximate yearly return</h2>
         <p className={figure}>
-          {rate === null ? 'No return yet' : percent(rate)}
+          {rate === null ? 'No return yet' : returnPercent(rate)}
         </p>
         <p className="text-sm text-text-muted">
           {rate !== null ? (
