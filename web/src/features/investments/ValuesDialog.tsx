@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useOutletContext } from 'react-router'
 import { z } from 'zod'
@@ -30,7 +30,16 @@ const valuePath = (i: number) =>
 const paidInPath = (i: number) =>
   `changes.${String(i)}.paid_in` as `changes.${number}.paid_in`
 
-export function ValuesDialog({ ref, id }: { ref: DialogRef; id: number }) {
+export function ValuesDialog({
+  ref,
+  id,
+  run,
+}: {
+  ref: DialogRef
+  id: number
+  // One account of several updated in a row.
+  run?: { position: number; count: number; onNext?: () => void }
+}) {
   const today = useOutletContext<string>()
   const query = useQuery(investmentQueries.account(id))
   // A background reload must never advance the reviewed version while the user is typing.
@@ -60,6 +69,11 @@ export function ValuesDialog({ ref, id }: { ref: DialogRef; id: number }) {
       })),
     },
   })
+  const loaded = Boolean(seen)
+  // The figures can arrive after the dialog opened. The form fills them in first, so the focus selects the figure.
+  useEffect(() => {
+    if (loaded) ref.current?.querySelector<HTMLElement>('[autofocus]')?.focus()
+  }, [loaded, ref])
   const {
     formState: { errors, isDirty },
   } = form
@@ -67,6 +81,10 @@ export function ValuesDialog({ ref, id }: { ref: DialogRef; id: number }) {
   const { onError, banner } = useFormRefusal(form, paths, {
     error: newCurrency ? null : save.error,
   })
+  const leave = () => {
+    ref.current?.close()
+    run?.onNext?.()
+  }
   const submit = useOneAtATime(() =>
     form.handleSubmit(({ changes }) =>
       save.mutateAsync(
@@ -83,7 +101,7 @@ export function ValuesDialog({ ref, id }: { ref: DialogRef; id: number }) {
               }),
           })),
         },
-        { onError, onSuccess: () => ref.current?.close() },
+        { onError, onSuccess: leave },
       ),
     )(),
   )
@@ -101,7 +119,17 @@ export function ValuesDialog({ ref, id }: { ref: DialogRef; id: number }) {
       title="Update values"
       saving={save.isPending}
       dirty={isDirty}
-      submitLabel={holdings.length && !stale ? 'Save values' : undefined}
+      submitLabel={
+        holdings.length && !stale
+          ? run?.onNext
+            ? 'Save and continue'
+            : 'Save values'
+          : undefined
+      }
+      // Off once something is typed, so a stray click can't lose it.
+      secondary={
+        run?.onNext && { label: 'Skip', disabled: isDirty, onClick: leave }
+      }
       onSubmit={stale ? undefined : submit}
     >
       {query.isLoadingError ? (
@@ -117,6 +145,7 @@ export function ValuesDialog({ ref, id }: { ref: DialogRef; id: number }) {
       ) : (
         <>
           <p className="text-sm wrap-anywhere text-text-muted">
+            {run && `${String(run.position)} of ${String(run.count)} · `}
             {seen.name} · All values will be dated {formatCalendarDate(today)}.
           </p>
           {banner}
@@ -134,16 +163,24 @@ export function ValuesDialog({ ref, id }: { ref: DialogRef; id: number }) {
               <Field
                 label={h.symbol ? h.name + ' · ' + h.symbol : h.name}
                 currency={seen.currency}
+                first={i === 0}
+                replace
                 registration={registerAmount(form, valuePath(i))}
                 error={errors.changes?.[i]?.value?.message}
               />
-              <p className="text-sm text-text-muted tabular-nums md:order-last md:col-span-2">
+              <p
+                className={
+                  'text-sm text-text-muted tabular-nums' +
+                  (h.paid_in === null ? '' : ' md:order-last md:col-span-2')
+                }
+              >
                 Previous value · {formatAmount(h.value, currency)}
               </p>
               {h.paid_in !== null && (
                 <Field
                   label="Paid in so far"
                   currency={seen.currency}
+                  replace
                   registration={registerAmount(form, paidInPath(i))}
                   error={errors.changes?.[i]?.paid_in?.message}
                 />

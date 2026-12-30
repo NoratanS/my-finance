@@ -21,6 +21,16 @@ import { holdingSchema } from '@/features/investments/investmentFields'
 import type { Account, Holding } from '@/features/investments/investments'
 import { formatAmountInput } from '@/lib/money'
 
+const blank = {
+  name: '',
+  symbol: '',
+  value: '',
+  annual_rate_bps: '',
+  paid_in: '',
+  paid_in_since: '',
+  paid_in_regularly: false,
+}
+
 export function HoldingDialog({
   ref,
   account,
@@ -34,16 +44,23 @@ export function HoldingDialog({
 }) {
   const today = useOutletContext<string>()
   const refresh = useRefresh('holding')
-  const [returnOpen, setReturnOpen] = useState(
-    Boolean(holding?.paid_in || holding?.annual_rate_bps != null),
+  const [detailsOpen, setDetailsOpen] = useState(
+    Boolean(
+      holding?.symbol || holding?.paid_in || holding?.annual_rate_bps != null,
+    ),
   )
+  const [added, setAdded] = useState<string>()
   const [currency, setCurrency] = useState(account.currency)
   const form = useForm({
     resolver: zodResolver(holdingSchema(currency, today)),
     defaultValues: {
       name: holding?.name ?? '',
       symbol: holding?.symbol ?? '',
-      asset_class: holding?.asset_class ?? 'stocks',
+      asset_class:
+        holding?.asset_class ??
+        // Most accounts hold more of the same.
+        account.holdings.at(-1)?.asset_class ??
+        (account.kind === 'savings' ? 'cash' : 'stocks'),
       value: holding ? formatAmountInput(holding.value) : '',
       annual_rate_bps:
         holding?.annual_rate_bps == null
@@ -119,7 +136,7 @@ export function HoldingDialog({
       },
     },
   )
-  const submit = useOneAtATime(() =>
+  const submit = useOneAtATime((another: boolean) =>
     form.handleSubmit((fields) =>
       save.mutateAsync(
         {
@@ -127,7 +144,22 @@ export function HoldingDialog({
           seen_currency: currency,
           valued_on: today,
         },
-        { onError, onSuccess: () => ref.current?.close() },
+        {
+          onError,
+          onSuccess: () => {
+            if (!another) {
+              ref.current?.close()
+              return
+            }
+            // Before the reset, which forgets the fields until the next render.
+            form.setFocus('name')
+            form.reset({
+              ...blank,
+              asset_class: fields.asset_class,
+            })
+            setAdded(fields.name)
+          },
+        },
       ),
     )(),
   )
@@ -139,44 +171,65 @@ export function HoldingDialog({
       dirty={isDirty}
       onDelete={onDelete}
       submitLabel={holding ? 'Save' : 'Add holding'}
-      onSubmit={submit}
+      onSubmit={() => {
+        submit(false)
+      }}
+      secondary={
+        holding
+          ? undefined
+          : {
+              label: 'Save and add another',
+              onClick: () => {
+                submit(true)
+              },
+            }
+      }
     >
       {banner}
+      <p
+        role="status"
+        className="text-sm wrap-anywhere text-income empty:hidden"
+      >
+        {added && !save.isPending && `${added} added. Enter the next one.`}
+      </p>
       <Field
         label="Holding name"
+        first={!holding}
         registration={register('name')}
         error={errors.name?.message}
+      />
+      <Field
+        label="Value"
+        currency={currency}
+        replace
+        registration={registerAmount(form, 'value')}
+        error={errors.value?.message}
       />
       <AssetClassField
         registration={register('asset_class')}
         error={errors.asset_class?.message}
       />
-      <Field
-        label="Symbol (optional)"
-        registration={register('symbol')}
-        error={errors.symbol?.message}
-      />
-      <Field
-        label="Value"
-        currency={currency}
-        registration={registerAmount(form, 'value')}
-        error={errors.value?.message}
-      />
       <details
         open={Boolean(
-          returnOpen ||
+          detailsOpen ||
+          errors.symbol ||
           errors.paid_in ||
           errors.paid_in_since ||
           errors.annual_rate_bps,
         )}
         onToggle={(event) => {
-          setReturnOpen(event.currentTarget.open)
+          setDetailsOpen(event.currentTarget.open)
         }}
       >
         <summary className="cursor-pointer font-semibold text-accent">
-          Work out my return
+          Symbol and return (optional)
         </summary>
         <div className="mt-3 grid gap-3">
+          <Field
+            label="Symbol"
+            registration={register('symbol')}
+            error={errors.symbol?.message}
+          />
           <p className={hintClass}>
             Enter what you paid in to see your gain. Add a start date to
             estimate your yearly return. A stated interest rate takes priority.

@@ -219,13 +219,13 @@ test('a new pension leads to its own address and a holding with optional cost in
   await user.click(button('Add holding'))
   expect(router.state.location.pathname).toBe('/investments/2')
   await user.type(dialog().getByLabelText('Holding name'), 'Index fund')
-  await user.type(dialog().getByLabelText('Symbol (optional)'), ' VWCE ')
   await user.selectOptions(
     dialog().getByLabelText('Asset class'),
     'commodities',
   )
   await user.type(dialog().getByLabelText('Value'), '20')
-  await user.click(dialog().getByText('Work out my return'))
+  await user.click(dialog().getByText('Symbol and return (optional)'))
+  await user.type(dialog().getByLabelText('Symbol'), ' VWCE ')
   await user.type(dialog().getByLabelText('What you paid in'), '15')
   await user.type(dialog().getByLabelText('Since when'), '2025-01-01')
   await user.click(dialog().getByRole('button', { name: 'Add holding' }))
@@ -549,7 +549,7 @@ test('a payment alone shows the gain, but a start date still requires a payment'
   await user.click(await screen.findByRole('button', { name: 'Add holding' }))
   await user.type(dialog().getByLabelText('Holding name'), 'Fund')
   await user.type(dialog().getByLabelText('Value'), '150')
-  await user.click(dialog().getByText('Work out my return'))
+  await user.click(dialog().getByText('Symbol and return (optional)'))
   expect(dialog().getByText(/start date.*yearly return/i)).toBeVisible()
   const date = dialog().getByLabelText('Since when')
   await user.type(date, '2025-01-01')
@@ -811,7 +811,7 @@ test('invalid holding values, capital and rates give field guidance', async () =
   await user.click(await screen.findByRole('button', { name: 'Add holding' }))
   await user.type(dialog().getByLabelText('Holding name'), 'Fund')
   await user.type(dialog().getByLabelText('Value'), '3.456')
-  await user.click(dialog().getByText('Work out my return'))
+  await user.click(dialog().getByText('Symbol and return (optional)'))
   await user.type(dialog().getByLabelText('What you paid in'), '-1')
   await user.type(dialog().getByLabelText(/Interest rate/), '101{Enter}')
   expect(await dialog().findByText('Use at most 2 decimals.')).toBeVisible()
@@ -926,4 +926,93 @@ test('reloading after a rename replaces edits even when the previous amount is u
   await user.type(field, '75{Enter}')
   await user.click(await screen.findByRole('button', { name: 'Reload values' }))
   expect(await dialog().findByLabelText('Renamed')).toHaveValue('100,00')
+})
+
+test('several holdings go in from one form, keeping the asset class', async () => {
+  const saved: RequestBody<'createHolding'>[] = []
+  server.use(
+    detail(pension),
+    http.post('/api/investment_accounts/2/holdings', async ({ request }) => {
+      const body = (await request.json()) as RequestBody<'createHolding'>
+      saved.push(body)
+      return HttpResponse.json(
+        { ...cash, ...body, id: 20 + saved.length },
+        { status: 201 },
+      )
+    }),
+  )
+  const { user } = renderApp('/investments/2')
+  await user.click(await screen.findByRole('button', { name: 'Add holding' }))
+  await user.type(dialog().getByLabelText('Holding name'), 'World ETF')
+  await user.type(dialog().getByLabelText('Value'), '20')
+  await user.selectOptions(dialog().getByLabelText('Asset class'), 'bonds')
+  await user.click(
+    dialog().getByRole('button', { name: 'Save and add another' }),
+  )
+  expect(await dialog().findByRole('status')).toHaveTextContent(
+    'World ETF added.',
+  )
+  expect(dialog().getByLabelText('Holding name')).toHaveFocus()
+  expect(dialog().getByLabelText('Holding name')).toHaveValue('')
+  expect(dialog().getByLabelText('Value')).toHaveValue('')
+  await user.keyboard('Gold{Tab}30{Enter}')
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+  expect(saved).toMatchObject([
+    { name: 'World ETF', value: 2000, asset_class: 'bonds' },
+    { name: 'Gold', value: 3000, asset_class: 'bonds' },
+  ])
+})
+
+test('a new holding starts with the asset class of the last one', async () => {
+  const { user } = renderApp('/investments/1')
+  await user.click(await screen.findByRole('button', { name: 'Add holding' }))
+  expect(dialog().getByLabelText('Asset class')).toHaveValue('cash')
+})
+
+test('update all values walks the accounts, typing over each figure, and can skip one', async () => {
+  const third = { ...bank, id: 3, name: 'Broker' }
+  const accounts = [bank, { ...pension, holdings: [cash] }, third]
+  const saved: string[] = []
+  server.use(
+    listed({
+      ...mixed,
+      accounts: [
+        ...mixed.accounts,
+        ...savings.accounts.map((row) => ({ ...row, id: 3, name: 'Broker' })),
+      ],
+    }),
+    http.get('/api/investment_accounts/:id', ({ params }) =>
+      HttpResponse.json(accounts.find(({ id }) => id === Number(params.id))),
+    ),
+    http.post(
+      '/api/investment_accounts/:id/holding_changes',
+      async ({ params, request }) => {
+        const body =
+          (await request.json()) as RequestBody<'createHoldingChanges'>
+        saved.push(`${String(params.id)}: ${String(body.changes[0]?.value)}`)
+        return HttpResponse.json(bank, { status: 201 })
+      },
+    ),
+  )
+  const { user } = renderApp('/investments')
+  await user.click(
+    await screen.findByRole('button', { name: 'Update all values' }),
+  )
+  expect(await dialog().findByText(/1 of 3 · Rainy day/)).toBeVisible()
+  expect(dialog().getByLabelText('Balance')).toHaveFocus()
+  await user.keyboard('250')
+  expect(dialog().getByRole('button', { name: 'Skip' })).toBeDisabled()
+  await user.keyboard('{Enter}')
+  expect(await dialog().findByText(/2 of 3 · Future/)).toBeVisible()
+  await user.click(dialog().getByRole('button', { name: 'Skip' }))
+  expect(await dialog().findByText(/3 of 3 · Broker/)).toBeVisible()
+  expect(dialog().queryByRole('button', { name: 'Skip' })).toBeNull()
+  await user.keyboard('300')
+  await user.click(dialog().getByRole('button', { name: 'Save values' }))
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+  expect(saved).toEqual(['1: 25000', '3: 30000'])
 })

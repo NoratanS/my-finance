@@ -253,3 +253,6 @@ Calls the run made on the owner's behalf. One line each: `<date> · <where> · <
 - 2026-12-25 · N-27 · Neon stays Free (owner). Our own encrypted copies, before each production deploy and every night, stand in for its paid snapshots (ADR 0025).
 - 2026-12-25 · N-27 · Copies go to a private GitHub repo rather than a storage bucket: free without a bank card, and it runs while the owner's computer is off.
 - 2026-12-25 · N-27 · A migration that changes existing data must state it, or the deploy stops. This caught this morning's two dropped columns on a copy of the dev database.
+- 2026-12-30 · O-01 · The AI import of holdings is gone (owner). ADR 0023 is rejected. Batch holding changes only update now, since only the import created holdings through them.
+- 2026-12-30 · O-02 · Adding a holding asks for name, value and asset class; symbol and return details are folded. Save and add another keeps the form open and the class. A new holding starts with the last one's class.
+- 2026-12-30 · O-02 · Update all values walks the accounts one at a time, each saved on its own, rather than one long form: a conflict in one account can't block the others.

@@ -2,6 +2,7 @@ import { type ReactNode, type RefObject, useId, useRef } from 'react'
 import type { UseFormRegisterReturn } from 'react-hook-form'
 import { AmountInput } from '@/components/ui/AmountInput'
 import { dialogClass, dialogTitleClass } from '@/components/ui/dialogStyles'
+import { ghostButtonClass } from '@/components/ui/buttonStyles'
 import { DiscardConfirm } from '@/components/ui/DiscardConfirm'
 import {
   errorClass,
@@ -23,6 +24,7 @@ export function InvestmentDialog({
   children,
   submitLabel,
   onSubmit,
+  secondary,
   onDelete,
 }: {
   ref: DialogRef
@@ -32,6 +34,7 @@ export function InvestmentDialog({
   children: ReactNode
   submitLabel?: string
   onSubmit?: () => void
+  secondary?: { label: string; disabled?: boolean; onClick: () => void }
   onDelete?: () => void
 }) {
   return (
@@ -47,8 +50,13 @@ export function InvestmentDialog({
         <div className="flex flex-col gap-4 overflow-y-auto overscroll-contain px-5 py-4 md:px-7">
           {children}
         </div>
-        {submitLabel && (
-          <div className="flex justify-end gap-3 px-5 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))] md:px-7 md:pb-6">
+        {(submitLabel ?? secondary) && (
+          <div
+            className={
+              'flex justify-end gap-3 px-5 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))] md:px-7 md:pb-6' +
+              (secondary ? ' max-md:flex-wrap' : '')
+            }
+          >
             {onDelete && (
               <button
                 type="button"
@@ -59,13 +67,28 @@ export function InvestmentDialog({
                 Delete holding
               </button>
             )}
-            <SubmitButton
-              pending={Boolean(saving)}
-              pendingLabel="Saving…"
-              className="px-6 max-md:w-full"
-            >
-              {submitLabel}
-            </SubmitButton>
+            {secondary && (
+              <button
+                type="button"
+                disabled={Boolean(saving) || secondary.disabled}
+                onClick={secondary.onClick}
+                className={
+                  ghostButtonClass +
+                  ' min-h-12 disabled:cursor-not-allowed disabled:text-text-muted max-md:order-last max-md:w-full'
+                }
+              >
+                {secondary.label}
+              </button>
+            )}
+            {submitLabel && (
+              <SubmitButton
+                pending={Boolean(saving)}
+                pendingLabel="Saving…"
+                className="px-6 max-md:w-full"
+              >
+                {submitLabel}
+              </SubmitButton>
+            )}
           </div>
         )}
       </form>
@@ -160,6 +183,8 @@ export function Field({
   options,
   type = 'text',
   max,
+  first = false,
+  replace = false,
 }: {
   label: string
   registration: UseFormRegisterReturn
@@ -169,8 +194,20 @@ export function Field({
   options?: ReactNode
   type?: 'text' | 'date' | 'rate'
   max?: string
+  // The dialog opens with this field in focus.
+  first?: boolean
+  // Focus selects the old figure, so typing replaces it.
+  replace?: boolean
 }) {
   const id = useId()
+  const input = {
+    ...registration,
+    ref: (field: HTMLInputElement | null) => {
+      registration.ref(field)
+      // showModal() reads the attribute.
+      if (first) field?.setAttribute('autofocus', '')
+    },
+  }
   const common = {
     id,
     'aria-invalid': Boolean(error),
@@ -189,7 +226,10 @@ export function Field({
           {...common}
           currency={currency}
           className={fieldClass + ' pr-14 tabular-nums'}
-          registration={registration}
+          registration={input}
+          onFocus={(event) => {
+            if (replace) event.target.select()
+          }}
           suffixClassName="pointer-events-none absolute top-3 right-3 text-sm text-text-muted"
         />
       ) : options ? (
@@ -203,7 +243,7 @@ export function Field({
           inputMode={type === 'rate' ? 'decimal' : undefined}
           max={max}
           className={fieldClass}
-          {...registration}
+          {...input}
         />
       )}
       {error && (

@@ -30,12 +30,13 @@ export function InvestmentsPage() {
   const navigate = useNavigate()
   const ref = useRef<HTMLDialogElement>(null)
   const modal = useModal(ref, 'investment')
-  const [updating, setUpdating] = useState<number>()
-  const open = (id?: number) => {
+  const [updating, setUpdating] = useState<{ ids: number[]; at: number }>()
+  const open = (ids?: number[], at = 0) => {
     modal.open(() => {
-      setUpdating(id)
+      setUpdating(ids && { ids, at })
     })
   }
+  const updatingId = updating?.ids[updating.at]
   return (
     <>
       <PageHeader
@@ -107,7 +108,7 @@ export function InvestmentsPage() {
           <Accounts data={overview.data} onUpdate={open} />
         </>
       )}
-      {updating === undefined ? (
+      {!updating || updatingId === undefined ? (
         <AccountDialog
           key={modal.key}
           ref={ref}
@@ -126,7 +127,25 @@ export function InvestmentsPage() {
           }}
         />
       ) : (
-        <ValuesDialog key={modal.key} ref={ref} id={updating} />
+        <ValuesDialog
+          key={modal.key}
+          ref={ref}
+          id={updatingId}
+          run={
+            updating.ids.length > 1
+              ? {
+                  position: updating.at + 1,
+                  count: updating.ids.length,
+                  onNext:
+                    updating.at + 1 < updating.ids.length
+                      ? () => {
+                          open(updating.ids, updating.at + 1)
+                        }
+                      : undefined,
+                }
+              : undefined
+          }
+        />
       )}
     </>
   )
@@ -142,12 +161,26 @@ function Accounts({
   onUpdate,
 }: {
   data: Overview
-  onUpdate: (id: number) => void
+  onUpdate: (ids: number[]) => void
 }) {
   const returningTo: unknown = useLocation().state
+  const held = data.accounts.filter((account) => account.holding_count > 0)
   return (
     <section className="flex flex-col gap-3">
-      <h2 className={sectionTitleClass}>Accounts</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className={sectionTitleClass}>Accounts</h2>
+        {held.length > 1 && (
+          <button
+            type="button"
+            className={tintedButtonClass}
+            onClick={() => {
+              onUpdate(held.map((account) => account.id))
+            }}
+          >
+            Update all values
+          </button>
+        )}
+      </div>
       <ul className="grid gap-3 md:gap-0 md:divide-y md:divide-divider md:rounded-3xl md:bg-surface">
         {data.accounts.map((account) => (
           <li
@@ -182,7 +215,7 @@ function Accounts({
                 type="button"
                 className={tintedButtonClass + ' max-md:col-span-2'}
                 onClick={() => {
-                  onUpdate(account.id)
+                  onUpdate([account.id])
                 }}
               >
                 Update values
