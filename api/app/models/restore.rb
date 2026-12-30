@@ -36,7 +36,7 @@ class Restore
         User.connection.execute("SET LOCAL statement_timeout = '2s'")
         User.connection.execute(<<~SQL.squish)
           ANALYZE tag_groups, tags, subscriptions, transactions, budgets, saved_insights,
-                  subscription_tags, transaction_tags, investment_accounts, holdings
+                  subscription_tags, transaction_tags, investment_accounts, investment_plans, holdings
         SQL
       end
     rescue StandardError => error
@@ -49,7 +49,7 @@ class Restore
       case constraint
       when "index_saved_insights_on_user_id_and_lower_name"
         raise Backup::Invalid.new("saved_insights", "Duplicate name")
-      when "investment_accounts_name", "holdings_name"
+      when "investment_accounts_name", "investment_plans_name", "holdings_name"
         raise Backup::Invalid.new(constraint.delete_suffix("_name"), "Name cannot start or end with whitespace")
       else
         raise error

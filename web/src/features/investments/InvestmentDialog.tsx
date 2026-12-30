@@ -42,6 +42,7 @@ export function InvestmentDialog({
   onSubmit,
   secondary,
   onDelete,
+  deleteLabel = 'Delete holding',
 }: {
   ref: DialogRef
   title: string
@@ -53,6 +54,7 @@ export function InvestmentDialog({
   onSubmit?: () => void
   secondary?: { label: string; onClick: () => void; discardChanges?: boolean }
   onDelete?: () => void
+  deleteLabel?: string
 }) {
   const submittedFrom = useRef<Element>(null)
   // Disabling the fields during a save drops their focus. After a failed one, Enter must still try again.
@@ -88,12 +90,14 @@ export function InvestmentDialog({
         }}
         className="flex min-h-0 flex-col"
       >
-        <fieldset
-          disabled={saving}
-          className="flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto overscroll-contain px-5 py-4 md:px-7"
-        >
-          {children}
-        </fieldset>
+        <div className="min-h-0 overflow-y-auto overscroll-contain">
+          <fieldset
+            disabled={saving}
+            className="flex min-w-0 flex-col gap-4 px-5 py-4 md:px-7"
+          >
+            {children}
+          </fieldset>
+        </div>
         {(submitLabel ?? secondary) && (
           <div
             onMouseDownCapture={ignoreRepeatedClick}
@@ -110,7 +114,7 @@ export function InvestmentDialog({
                 onClick={onDelete}
                 className="mr-auto min-h-11 shrink-0 cursor-pointer text-sm font-semibold text-danger"
               >
-                Delete holding
+                {deleteLabel}
               </button>
             )}
             {secondary && (
@@ -237,7 +241,7 @@ export function Field({
   hint?: string
   currency?: Currency
   options?: ReactNode
-  type?: 'text' | 'date' | 'rate'
+  type?: 'text' | 'date' | 'rate' | 'percent'
   max?: string
   // The dialog opens with this field in focus.
   first?: boolean
@@ -262,7 +266,7 @@ export function Field({
         .join(' ') || undefined,
   }
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-1.5">
       <label htmlFor={id} className={labelClass + ' wrap-anywhere'}>
         {label}
       </label>
@@ -284,8 +288,14 @@ export function Field({
       ) : (
         <input
           {...common}
-          type={type === 'rate' ? 'text' : type}
-          inputMode={type === 'rate' ? 'decimal' : undefined}
+          type={type === 'rate' || type === 'percent' ? 'text' : type}
+          inputMode={
+            type === 'percent'
+              ? 'numeric'
+              : type === 'rate'
+                ? 'decimal'
+                : undefined
+          }
           max={max}
           className={fieldClass}
           {...input}

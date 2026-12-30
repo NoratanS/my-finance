@@ -90,6 +90,7 @@ RSpec.configure do |config|
               subscriptions: { type: :array, items: { "$ref" => "#/components/schemas/BackupSubscription" } },
               saved_insights: { type: :array, items: { "$ref" => "#/components/schemas/BackupSavedInsight" } },
               investment_accounts: { type: :array, items: { "$ref" => "#/components/schemas/BackupInvestmentAccount" } },
+              investment_plans: { type: :array, items: { "$ref" => "#/components/schemas/BackupInvestmentPlan" } },
               holdings: { type: :array, items: { "$ref" => "#/components/schemas/BackupHolding" } }
             },
             required: %w[ format version exported_at amounts account ] + Backup::COLLECTIONS,

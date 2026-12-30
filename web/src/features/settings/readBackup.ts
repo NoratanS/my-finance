@@ -12,6 +12,7 @@ export const collections = {
   subscriptions: 'subscription',
   saved_insights: 'saved insight',
   investment_accounts: 'investment account',
+  investment_plans: 'investment plan',
   holdings: 'holding',
 } satisfies Record<keyof Counts, string>
 
@@ -48,11 +49,13 @@ const header = z.discriminatedUnion('version', [
   common.extend({
     version: z.literal(1),
     investment_accounts: absent,
+    investment_plans: absent,
     holdings: absent,
   }),
   common.extend({
     version: z.literal(2),
     investment_accounts: count,
+    investment_plans: count.default(0),
     holdings: count,
   }),
 ])

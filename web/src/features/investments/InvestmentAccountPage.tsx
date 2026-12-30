@@ -21,6 +21,8 @@ import {
   RateDates,
   Updated,
 } from '@/features/investments/AccountFigures'
+import { PlanDialog } from '@/features/investments/PlanDialog'
+import { DepositDialog } from '@/features/investments/DepositDialog'
 import { HoldingDialog } from '@/features/investments/HoldingDialog'
 import {
   investmentQueries,
@@ -28,6 +30,9 @@ import {
 } from '@/features/investments/investmentQueries'
 import {
   classes,
+  plansFor,
+  individualHoldings,
+  type Plan,
   kinds,
   returnLabel,
   percent,
@@ -104,7 +109,7 @@ export function InvestmentAccountPage() {
   )
 }
 
-type Action = 'account' | 'holding' | 'values'
+type Action = 'account' | 'holding' | 'values' | 'plan' | 'deposit'
 function AccountDetail({
   account,
   overview,
@@ -125,10 +130,12 @@ function AccountDetail({
   const modal = useModal(ref, 'account')
   const [action, setAction] = useState<Action>()
   const [holding, setHolding] = useState<Holding>()
-  const open = (action: Action, holding?: Holding) => {
+  const [plan, setPlan] = useState<Plan>()
+  const open = (action: Action, target?: Holding | Plan) => {
     modal.open(() => {
       setAction(action)
-      setHolding(holding)
+      setHolding(target && 'asset_class' in target ? target : undefined)
+      setPlan(target && 'shares' in target ? target : undefined)
     })
   }
   const navigate = useNavigate()
@@ -138,7 +145,10 @@ function AccountDetail({
     await navigate('/investments', { replace: true, flushSync: true })
     client.removeQueries({ queryKey: investmentQueries.account(id).queryKey })
   }
-  const refresh = useRefresh(holding ? 'holding' : 'deletedInvestmentAccount')
+  const deletingPlan = action === 'plan' ? plan : undefined
+  const refresh = useRefresh(
+    holding || deletingPlan ? 'holding' : 'deletedInvestmentAccount',
+  )
   const remove = useMutation({
     mutationFn: async () => {
       try {
@@ -147,15 +157,33 @@ function AccountDetail({
             ? api.DELETE('/api/holdings/{id}', {
                 params: { path: { id: holding.id } },
               })
-            : api.DELETE('/api/investment_accounts/{id}', {
-                params: { path: { id } },
-              }),
+            : deletingPlan
+              ? api.DELETE('/api/investment_plans/{id}', {
+                  params: { path: { id: deletingPlan.id } },
+                })
+              : api.DELETE('/api/investment_accounts/{id}', {
+                  params: { path: { id } },
+                }),
         )
       } catch (error) {
         if (!isNotFound(error)) throw error
       }
     },
-    onSuccess: () => refresh.without(holding?.id ?? id),
+    onSuccess: () => {
+      if (!deletingPlan) return refresh.without(holding?.id ?? id)
+      client.setQueryData(
+        investmentQueries.account(id).queryKey,
+        (data) =>
+          data && {
+            ...data,
+            plans: data.plans.filter((p) => p.id !== deletingPlan.id),
+            holdings: data.holdings.filter(
+              (h) => h.investment_plan_id !== deletingPlan.id,
+            ),
+          },
+      )
+      return refresh()
+    },
   })
   return (
     <>
@@ -195,6 +223,17 @@ function AccountDetail({
             )}
           </div>
           <Contributions account={account} />
+          {holdings.length > 0 && (
+            <button
+              type="button"
+              className={dialogActionClass}
+              onClick={() => {
+                open('deposit')
+              }}
+            >
+              Add money
+            </button>
+          )}
           <div className="flex flex-wrap gap-3">
             <button
               type="button"
@@ -224,11 +263,11 @@ function AccountDetail({
             <h2 ref={titleRef} tabIndex={-1} className={sectionTitleClass}>
               Holdings
             </h2>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 max-md:grid max-md:w-full max-md:grid-cols-2">
               {holdings.length > 0 && (
                 <button
                   type="button"
-                  className={tintedButtonClass}
+                  className={tintedButtonClass + ' max-md:col-span-2'}
                   onClick={() => {
                     open('values')
                   }}
@@ -236,6 +275,15 @@ function AccountDetail({
                   Update values
                 </button>
               )}
+              <button
+                type="button"
+                className={ghostButtonClass}
+                onClick={() => {
+                  open('plan')
+                }}
+              >
+                Add plan
+              </button>
               <button
                 type="button"
                 className={dialogActionClass}
@@ -247,52 +295,81 @@ function AccountDetail({
               </button>
             </div>
           </div>
-          {!holdings.length ? (
+          {!holdings.length && !account.plans.length && (
             <p className="mt-6 text-text-muted">
-              No holdings yet. Add a holding with its value in {currency}.
+              No holdings yet. Add a plan or a holding in {currency}.
             </p>
-          ) : (
-            <ul className="mt-4 divide-y divide-divider">
-              {holdings.map((h) => (
-                <li key={h.id}>
-                  <button
-                    type="button"
-                    className="grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2 gap-y-1 py-3 text-left text-sm wrap-anywhere tabular-nums md:grid-cols-[1fr_auto_12rem] md:gap-x-6"
-                    onClick={() => {
-                      open('holding', h)
-                    }}
-                  >
-                    <span
-                      title={h.name}
-                      className="text-base font-semibold text-accent max-md:truncate"
-                    >
-                      <span className="sr-only">Edit</span> {h.name}
+          )}
+          {plansFor(account).map((group) => (
+            <section
+              key={group.id}
+              aria-label={group.name}
+              className="mt-5 border-t border-divider pt-4 wrap-anywhere"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-bold">{group.name}</h3>
+                  <div className="flex flex-wrap items-baseline gap-x-3 text-sm tabular-nums">
+                    <span className="text-lg font-semibold">
+                      {formatAmount(group.value, currency)}
                     </span>
-                    <span className="col-start-1 row-start-2 text-text-muted max-md:text-[13px]">
-                      {classes[h.asset_class]}
-                      {h.symbol && ' · ' + h.symbol}
-                    </span>
-                    <span className="col-start-2 row-start-1 text-right text-base font-semibold">
-                      {formatAmount(h.value, currency)}
-                    </span>
-                    {h.paid_in !== null && (
+                    {group.paidIn !== null && (
                       <Gain
-                        amount={h.value - h.paid_in}
-                        paidIn={h.paid_in}
+                        amount={group.value - group.paidIn}
+                        paidIn={group.paidIn}
                         currency={currency}
                       />
                     )}
-                    <span className="col-span-full flex flex-wrap justify-between gap-x-1 max-md:text-[13px] md:col-span-1 md:col-start-3 md:row-span-2 md:row-start-1 md:flex-col md:gap-y-1 md:text-right">
-                      <span>
-                        Yearly return · {returnLabel(h.yearly_return)}
-                      </span>
-                      <Updated date={h.valued_on} />
-                    </span>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {group.holdings.length > 0 && (
+                    <button
+                      type="button"
+                      className={tintedButtonClass}
+                      onClick={() => {
+                        open('deposit', group)
+                      }}
+                    >
+                      Add money
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className={ghostButtonClass}
+                    onClick={() => {
+                      open('plan', group)
+                    }}
+                  >
+                    Edit plan
                   </button>
-                </li>
-              ))}
-            </ul>
-          )}
+                </div>
+              </div>
+              {group.warning && (
+                <p className="mt-2 text-sm text-over">{group.warning}</p>
+              )}
+              <HoldingList
+                holdings={group.holdings}
+                currency={currency}
+                edit={(h) => {
+                  open('holding', h)
+                }}
+              />
+            </section>
+          ))}
+          {account.plans.length > 0 &&
+            individualHoldings(account).length > 0 && (
+              <h3 className="mt-5 border-t border-divider pt-4 text-lg font-bold">
+                Individual holdings
+              </h3>
+            )}
+          <HoldingList
+            holdings={individualHoldings(account)}
+            currency={currency}
+            edit={(h) => {
+              open('holding', h)
+            }}
+          />
         </section>
       </div>
       {action === 'account' && (
@@ -318,6 +395,24 @@ function AccountDetail({
           }
         />
       )}
+      {action === 'plan' && (
+        <PlanDialog
+          ref={ref}
+          key={modal.key}
+          account={account}
+          plan={plan}
+          onDelete={
+            plan
+              ? () => {
+                  confirm.open()
+                }
+              : undefined
+          }
+        />
+      )}
+      {action === 'deposit' && (
+        <DepositDialog ref={ref} key={modal.key} id={id} planId={plan?.id} />
+      )}
       {action === 'values' && (
         <ValuesDialog key={modal.key} ref={ref} id={id} />
       )}
@@ -325,17 +420,19 @@ function AccountDetail({
         key={confirm.key}
         ref={confirmRef}
         layout="sheet"
-        title={'Delete ' + (holding ?? account).name + '?'}
+        title={'Delete ' + (holding ?? deletingPlan ?? account).name + '?'}
         description={
           holding
             ? 'This removes the holding from this account.'
-            : 'This also deletes every holding in this account.'
+            : deletingPlan
+              ? 'This deletes the plan and all its holdings.'
+              : 'This also deletes every plan and holding in this account.'
         }
         confirmLabel="Delete"
         failure="Couldn’t delete. Try again."
         onConfirm={() => remove.mutateAsync()}
         onDone={() => {
-          if (holding) {
+          if (holding || deletingPlan) {
             ref.current?.close()
             titleRef.current?.focus()
           } else void leaveDeletedAccount()
@@ -365,5 +462,58 @@ function Gain({
       {formatNet(amount, currency)} ({amount > 0 ? '+' : ''}
       {percent(amount / paidIn)})
     </span>
+  )
+}
+
+function HoldingList({
+  holdings,
+  currency,
+  edit,
+}: {
+  holdings: Holding[]
+  currency: Account['currency']
+  edit: (h: Holding) => void
+}) {
+  if (!holdings.length) return null
+  return (
+    <ul className="mt-4 divide-y divide-divider">
+      {holdings.map((h) => (
+        <li key={h.id}>
+          <button
+            type="button"
+            className="grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2 gap-y-1 py-3 text-left text-sm wrap-anywhere tabular-nums md:grid-cols-[1fr_auto_12rem] md:gap-x-6"
+            onClick={() => {
+              edit(h)
+            }}
+          >
+            <span
+              title={h.name}
+              className="text-base font-semibold text-accent max-md:truncate"
+            >
+              <span className="sr-only">Edit</span> {h.name}
+            </span>
+            <span className="col-start-1 row-start-2 text-text-muted max-md:text-[13px]">
+              {h.share !== null && String(h.share) + '% · '}
+              {classes[h.asset_class]}
+              {h.symbol && ' · ' + h.symbol}
+            </span>
+            <span className="col-start-2 row-start-1 text-right text-base font-semibold">
+              {formatAmount(h.value, currency)}
+            </span>
+            {h.paid_in !== null && (
+              <Gain
+                amount={h.value - h.paid_in}
+                paidIn={h.paid_in}
+                currency={currency}
+              />
+            )}
+            <span className="col-span-full flex flex-wrap justify-between gap-x-1 max-md:text-[13px] md:col-span-1 md:col-start-3 md:row-span-2 md:row-start-1 md:flex-col md:gap-y-1 md:text-right">
+              <span>Yearly return · {returnLabel(h.yearly_return)}</span>
+              <Updated date={h.valued_on} />
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
   )
 }

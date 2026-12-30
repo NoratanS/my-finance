@@ -5,6 +5,20 @@ module InvestmentFields
                paid_in_regularly: [ true, false ] }.freeze
 
   private
+    def holding_rows(name)
+      rows = sent(name)
+      unless rows.is_a?(Array) && rows.size.between?(1, Holding::MAX_PER_ACCOUNT) && rows.all?(Hash)
+        raise ActionController::ParameterMissing, name
+      end
+
+      rows.map.with_index do |fields, index|
+        row = ActionController::Parameters.new(fields)
+        yield(row).merge(id: typed_field(row, :id, Integer), seen_version: typed_field(row, :seen_version, String))
+      rescue ActionController::ParameterMissing => error
+        raise HoldingChanges::Malformed, "#{name}.#{index}.#{error.param}"
+      end
+    end
+
     def holding_fields(source, partial: false)
       raise ActionController::ParameterMissing, :holding unless source.is_a?(ActionController::Parameters)
 

@@ -7,6 +7,7 @@ class InvestmentAccount < ApplicationRecord
   MAX_PER_USER = 50
 
   belongs_to :user
+  has_many :investment_plans, dependent: :delete_all
   has_many :holdings, dependent: :delete_all
 
   normalizes :name, with: ->(name) { name.strip }

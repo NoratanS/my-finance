@@ -92,6 +92,16 @@ RSpec.describe "Ledger logging", type: :request do
     expect(log).not_to match(/765432198|987654321|876543219|PRIVATE|IE00B4L5Y983|\b9876\b/)
   end
 
+  it "keeps plan shares out of the request log" do
+    account = create(:investment_account)
+    sign_in_as account.user, password: "correct horse battery"
+    fields = { name: "privatePlan", seen_currency: "PLN", holdings: [ { name: "privateFund", asset_class: "cash", share: 100 } ] }
+
+    log = capture_log { post "/api/investment_accounts/#{account.id}/investment_plans", params: fields, as: :json }
+
+    expect(log).to include('"share" => "[FILTERED]"').and not_include("privatePlan").and not_include("privateFund")
+  end
+
   it "answers a value only the database refuses without logging the row", :aggregate_failures do
     account = create(:investment_account)
     sign_in_as account.user, password: "correct horse battery"

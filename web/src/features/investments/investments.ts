@@ -37,3 +37,31 @@ export function returnLabel({ rate, reason }: Holding['yearly_return']) {
   if (rate !== null) return percent(rate)
   return reason === 'too early' ? 'Too early' : 'Not available'
 }
+
+export function plansFor(account: Account) {
+  return account.plans.map((plan) => {
+    const holdings = account.holdings.filter(
+      (h) => h.investment_plan_id === plan.id,
+    )
+    const shares = holdings.map((h) => h.share ?? 0)
+    const total = shares.reduce((a, b) => a + b, 0)
+    const value = holdings.reduce((n, h) => n + h.value, 0)
+    // An empty holding has nothing paid in yet, so it can't hide the others' gain.
+    const known = holdings.every((h) => h.paid_in !== null || h.value === 0)
+    const paidIn = holdings.reduce((sum, h) => sum + (h.paid_in ?? 0), 0)
+    return {
+      ...plan,
+      holdings,
+      shares,
+      value,
+      paidIn: known && paidIn > 0 ? paidIn : null,
+      warning:
+        total === 100
+          ? null
+          : `This plan adds up to ${String(total)}%. Check the shares in Edit plan.`,
+    }
+  })
+}
+export type Plan = ReturnType<typeof plansFor>[number]
+export const individualHoldings = (account: Account) =>
+  account.holdings.filter((h) => h.investment_plan_id === null)

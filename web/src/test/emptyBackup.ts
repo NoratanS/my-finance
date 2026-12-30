@@ -19,5 +19,6 @@ export const emptyBackup: components['schemas']['Backup'] = {
   subscriptions: [],
   saved_insights: [],
   investment_accounts: [],
+  investment_plans: [],
   holdings: [],
 }

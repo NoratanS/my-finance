@@ -4,6 +4,7 @@ class Holding < ApplicationRecord
   MAX_PER_ACCOUNT = 200
 
   belongs_to :investment_account
+  belongs_to :investment_plan, optional: true
   attr_accessor :seen_currency
   normalizes :name, with: ->(name) { name.strip }
   normalizes :symbol, :isin, with: ->(text) { text.strip.presence }
@@ -15,6 +16,8 @@ class Holding < ApplicationRecord
   validate { errors.add(:isin, :invalid) if isin && !Holding.valid_isin?(isin) }
   validates :asset_class, inclusion: { in: ASSET_CLASSES }
   validates :value, numericality: { only_integer: true, in: 0..Transaction::MAX_AMOUNT }
+  validates :share, numericality: { only_integer: true, in: 0..100 }, if: :investment_plan_id
+  validates :share, inclusion: { in: [ nil ] }, unless: :investment_plan_id
   validates :annual_rate_bps, numericality: { only_integer: true, in: 0..10_000 }, allow_nil: true
   validates :paid_in, numericality: { only_integer: true, in: 1..Transaction::MAX_AMOUNT }, allow_nil: true
   validates :paid_in_regularly, inclusion: { in: [ true, false ] }

@@ -21,8 +21,11 @@ export const amountField = (messages: Record<AmountProblem, string>) =>
 export function registerAmount<Values extends FieldValues>(
   form: Pick<UseFormReturn<Values>, 'register' | 'setValue'>,
   name: FieldPathByValue<Values, string>,
+  onChange?: (typed: string) => void,
 ) {
   return form.register(name, {
+    onChange: (event: { target: HTMLInputElement }) =>
+      onChange?.(event.target.value),
     onBlur: (event: { target: HTMLInputElement }) => {
       const parsed = parseAmount(event.target.value)
       if ('minor' in parsed)

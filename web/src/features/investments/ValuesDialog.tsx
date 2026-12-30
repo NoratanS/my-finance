@@ -1,10 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useOutletContext } from 'react-router'
 import { z } from 'zod'
-import { isNotFound } from '@/api/client'
 import { Alert } from '@/components/ui/Alert'
 import { registerAmount } from '@/components/ui/amountField'
 import { tintedButtonClass } from '@/components/ui/buttonStyles'
@@ -20,8 +18,13 @@ import {
   balanceField,
   capitalField,
 } from '@/features/investments/investmentFields'
-import { investmentQueries } from '@/features/investments/investmentQueries'
-import type { Account } from '@/features/investments/investments'
+import {
+  plansFor,
+  individualHoldings,
+  type Holding,
+  type Plan,
+} from '@/features/investments/investments'
+import { splitAmount } from '@/features/investments/splitAmount'
 import { useHoldingChanges } from '@/features/investments/useHoldingChanges'
 import { formatCalendarDate } from '@/lib/dates'
 import { formatAmount, formatAmountInput } from '@/lib/money'
@@ -43,27 +46,50 @@ export function ValuesDialog({
   run?: { name: string; position: number; count: number; onNext?: () => void }
 }) {
   const today = useOutletContext<string>()
-  const query = useQuery({
-    ...investmentQueries.account(id),
-    refetchOnMount: 'always',
-  })
-  // A background reload must never advance the reviewed version while the user is typing.
-  const [seen, setSeen] = useState<Account>()
-  if (!seen && query.isFetchedAfterMount && query.isSuccess) setSeen(query.data)
+  const {
+    query,
+    seen,
+    save,
+    needsReload,
+    newCurrency,
+    missing,
+    accountGone,
+    reload: refresh,
+  } = useHoldingChanges(id)
   const holdings = seen?.holdings ?? []
-  const { save, stale, newCurrency } = useHoldingChanges(id)
-  const missing = isNotFound(save.error)
-  const accountGone = isNotFound(query.error)
-  const needsReload = stale || missing || accountGone
+  const plans = seen
+    ? plansFor(seen).filter((plan) => plan.holdings.length)
+    : []
+  const [estimated, setEstimated] = useState<number[]>([])
   const currency = seen?.currency ?? 'PLN'
-  const schema = z.object({
-    changes: z.array(
-      z.object({
-        value: balanceField(currency),
-        paid_in: capitalField(currency),
-      }),
-    ),
-  })
+  const schema = z
+    .object({
+      totals: z.array(z.string()),
+      changes: z.array(
+        z.object({
+          value: balanceField(currency),
+          paid_in: capitalField(currency),
+        }),
+      ),
+    })
+    .superRefine(({ totals, changes }, ctx) => {
+      plans.forEach((plan, i) => {
+        const sum = plan.holdings.reduce(
+          (n, h) => n + (changes[holdings.indexOf(h)]?.value ?? 0),
+          0,
+        )
+        if (totals[i] === formatAmountInput(sum)) return
+        const result = balanceField(currency).safeParse(totals[i])
+        if (!result.success || result.data !== sum)
+          ctx.addIssue({
+            code: 'custom',
+            path: ['totals', i],
+            message:
+              result.error?.issues[0]?.message ??
+              'Enter the holding values individually.',
+          })
+      })
+    })
   const form = useForm<
     z.input<typeof schema>,
     unknown,
@@ -71,6 +97,7 @@ export function ValuesDialog({
   >({
     resolver: zodResolver(schema),
     values: {
+      totals: plans.map((plan) => formatAmountInput(plan.value)),
       changes: holdings.map((h) => ({
         value: formatAmountInput(h.value),
         paid_in: h.paid_in === null ? '' : formatAmountInput(h.paid_in),
@@ -114,11 +141,9 @@ export function ValuesDialog({
     )(),
   )
   const reload = async () => {
-    const result = await query.refetch()
-    if (result.isSuccess) {
-      form.reset() // A rename alone leaves the default amounts unchanged.
-      setSeen(result.data)
-      save.reset()
+    if (await refresh()) {
+      form.reset()
+      setEstimated([])
     }
   }
   const reloadMessage = () => {
@@ -129,6 +154,85 @@ export function ValuesDialog({
     if (newCurrency)
       return `The account currency changed to ${newCurrency}. Nothing was saved. Reload to review the latest holdings.`
     return 'A holding changed elsewhere. Reload to replace your edits with the latest values.'
+  }
+  const totalPath = (i: number) => `totals.${String(i)}` as `totals.${number}`
+  const spread = (plan: Plan, typed: string) => {
+    const total = balanceField(currency).safeParse(typed)
+    if (!total.success) return
+    const weights = plan.value ? plan.holdings.map((h) => h.value) : plan.shares
+    const parts = splitAmount(total.data, weights)
+    plan.holdings.forEach((h, i) => {
+      form.setValue(
+        valuePath(holdings.indexOf(h)),
+        formatAmountInput(parts[i] ?? 0),
+        { shouldDirty: true },
+      )
+    })
+    setEstimated((previous) => [
+      ...previous.filter((id) => id !== plan.id),
+      plan.id,
+    ])
+  }
+  const sumValues = (
+    plan: Plan,
+    changed: Holding,
+    index: number,
+    typed: string,
+  ) => {
+    const sum = plan.holdings.reduce((n, h) => {
+      const value =
+        h === changed ? typed : form.getValues(valuePath(holdings.indexOf(h)))
+      return n + (balanceField(currency).safeParse(value).data ?? 0)
+    }, 0)
+    form.setValue(totalPath(index), formatAmountInput(sum), {
+      shouldDirty: true,
+    })
+    setEstimated((previous) => previous.filter((id) => id !== plan.id))
+  }
+  const holdingFields = (
+    h: Holding,
+    first: boolean,
+    onChange?: (typed: string) => void,
+  ) => {
+    const i = holdings.indexOf(h)
+    return (
+      <div
+        key={h.id}
+        role="group"
+        aria-label={h.name + ' values'}
+        className={
+          h.paid_in === null
+            ? 'grid gap-1'
+            : 'grid gap-3 md:grid-cols-2 md:items-end'
+        }
+      >
+        <Field
+          label={h.symbol ? h.name + ' · ' + h.symbol : h.name}
+          currency={currency}
+          first={first}
+          replace
+          registration={registerAmount(form, valuePath(i), onChange)}
+          error={errors.changes?.[i]?.value?.message}
+        />
+        <p
+          className={
+            'text-sm text-text-muted tabular-nums' +
+            (h.paid_in === null ? '' : ' md:order-last md:col-span-2')
+          }
+        >
+          Previous value · {formatAmount(h.value, currency)}
+        </p>
+        {h.paid_in !== null && (
+          <Field
+            label="Paid in so far"
+            currency={currency}
+            replace
+            registration={registerAmount(form, paidInPath(i))}
+            error={errors.changes?.[i]?.paid_in?.message}
+          />
+        )}
+      </div>
+    )
   }
   return (
     <InvestmentDialog
@@ -176,44 +280,51 @@ export function ValuesDialog({
               Couldn’t refresh this account. Its figures may be out of date.
             </Alert>
           )}
-          {holdings.map((h, i) => (
-            <div
-              key={h.id}
-              role="group"
-              aria-label={h.name + ' values'}
-              className={
-                h.paid_in === null
-                  ? 'grid gap-1'
-                  : 'grid gap-3 md:grid-cols-2 md:items-end'
-              }
-            >
-              <Field
-                label={h.symbol ? h.name + ' · ' + h.symbol : h.name}
-                currency={seen.currency}
-                first={i === 0}
-                replace
-                registration={registerAmount(form, valuePath(i))}
-                error={errors.changes?.[i]?.value?.message}
-              />
-              <p
-                className={
-                  'text-sm text-text-muted tabular-nums' +
-                  (h.paid_in === null ? '' : ' md:order-last md:col-span-2')
-                }
-              >
-                Previous value · {formatAmount(h.value, currency)}
-              </p>
-              {h.paid_in !== null && (
+          {plans.map((plan, index) => {
+            const path = totalPath(index)
+            const hasError = plan.holdings.some(
+              (h) => errors.changes?.[holdings.indexOf(h)],
+            )
+            return (
+              <div key={plan.id} className="grid gap-2">
                 <Field
-                  label="Paid in so far"
-                  currency={seen.currency}
+                  label={plan.name}
+                  currency={currency}
+                  first={index === 0}
                   replace
-                  registration={registerAmount(form, paidInPath(i))}
-                  error={errors.changes?.[i]?.paid_in?.message}
+                  registration={registerAmount(form, path, (typed) => {
+                    spread(plan, typed)
+                  })}
+                  error={errors.totals?.[index]?.message}
                 />
-              )}
-            </div>
-          ))}
+                <p
+                  role="status"
+                  className="text-sm text-text-muted empty:sr-only"
+                >
+                  {estimated.includes(plan.id) &&
+                    'The holding values are estimates. Open them to make changes.'}
+                </p>
+                {plan.warning && (
+                  <p className="text-sm text-over">{plan.warning}</p>
+                )}
+                <details open={hasError || undefined}>
+                  <summary className="cursor-pointer font-semibold text-accent">
+                    Holdings
+                  </summary>
+                  <div className="mt-3 grid gap-4">
+                    {plan.holdings.map((h) =>
+                      holdingFields(h, false, (typed) => {
+                        sumValues(plan, h, index, typed)
+                      }),
+                    )}
+                  </div>
+                </details>
+              </div>
+            )
+          })}
+          {individualHoldings(seen).map((h, i) =>
+            holdingFields(h, !plans.length && i === 0),
+          )}
           {needsReload && (
             <div role="alert" className="grid gap-2 text-over">
               {reloadMessage()}

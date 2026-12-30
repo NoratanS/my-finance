@@ -14,8 +14,8 @@ class HoldingChanges
   class Invalid < ApplicationError
     problem :unprocessable_content, "Check the highlighted fields", type: "about:blank"
 
-    def initialize(index, errors)
-      @errors = errors.transform_keys { |field| "changes.#{index}.#{field}" }
+    def initialize(path, errors)
+      @errors = errors.transform_keys { |field| "#{path}.#{field}" }
       super()
     end
 
@@ -29,21 +29,59 @@ class HoldingChanges
   def apply!(changes, seen_currency:)
     @account.transaction do
       @account.hold_currency!(seen_currency)
-      ids = changes.pluck(:id)
-      holdings = @account.holdings.where(id: ids).order(:id).lock.index_by(&:id)
-      raise ActiveRecord::RecordNotFound unless holdings.size == ids.uniq.size
+      each_holding(changes, :changes, :value) do |holding, row, path|
+        holding.update!(row.except(:id, :seen_version))
+      rescue ActiveRecord::RecordInvalid => error
+        raise Invalid.new(path, error.record.errors.to_hash)
+      end
+    end
+  end
 
-      changes.each_with_index { |row, index| update(holdings.delete(row[:id]), row, index) }
+  def deposit!(parts, seen_currency:)
+    @account.transaction do
+      @account.hold_currency!(seen_currency)
+      total = 0
+      each_holding(parts, :parts, :amount) do |holding, row, path|
+        total += row[:amount]
+        raise Invalid.new(path, amount: [ "The deposit is too large." ]) if total > Transaction::MAX_AMOUNT
+        add_money(holding, row[:amount], path)
+      end
+      record_contributions(total)
     end
   end
 
   private
-    def update(holding, row, index)
-      raise Invalid.new(index, id: [ "appears twice" ]) unless holding
-      raise Stale, "changes.#{index}.value" unless holding.version == row[:seen_version]
+    def locked_holdings(ids)
+      holdings = @account.holdings.where(id: ids).order(:id).lock.index_by(&:id)
+      raise ActiveRecord::RecordNotFound unless holdings.size == ids.uniq.size
 
-      holding.update!(row.except(:id, :seen_version))
-    rescue ActiveRecord::RecordInvalid => error
-      raise Invalid.new(index, error.record.errors.to_hash)
+      holdings
+    end
+
+    def each_holding(rows, name, field)
+      holdings = locked_holdings(rows.pluck(:id))
+      rows.each_with_index do |row, index|
+        path = "#{name}.#{index}"
+        holding = holdings.delete(row[:id])
+        raise Invalid.new(path, id: [ "appears twice" ]) unless holding
+        raise Stale, "#{path}.#{field}" unless holding.version == row[:seen_version]
+        yield holding, row, path
+      end
+    end
+
+    def add_money(holding, amount, path)
+      raise Invalid.new(path, amount: [ "Enter an amount above 0." ]) unless amount.positive?
+
+      paid_in = holding.paid_in
+      paid_in = 0 if paid_in.nil? && holding.value.zero?
+      holding.update!(value: holding.value + amount, paid_in: paid_in && paid_in + amount)
+    rescue ActiveRecord::RecordInvalid
+      raise Invalid.new(path, amount: [ "This would put the holding over the maximum amount." ])
+    end
+
+    def record_contributions(total)
+      return unless @account.pension? && @account.currency == "PLN"
+
+      @account.update!(contributions: @account.contributed_this_year + total, contributions_year: Date.current.year)
     end
 end

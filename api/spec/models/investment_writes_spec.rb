@@ -33,6 +33,14 @@ RSpec.describe "Concurrent investment writes", type: :model do
     expect([ result, user.investment_accounts.count ]).to eq([ [ :base ], 50 ])
   end
 
+  it "allows only one writer to add the tenth plan" do
+    account = create(:investment_account)
+    9.times { account.investment_plans.create!(name: "Savings") }
+    add = -> { InvestmentAccount.find(account.id).investment_plans.create!(name: "Fund") }
+    result = refused_fields(holds: add, &add)
+    expect([ result, account.investment_plans.count ]).to eq([ [ :base ], 10 ])
+  end
+
   it "allows only one writer to add the 200th holding" do
     account = create(:investment_account)
     create_list(:holding, 199, investment_account: account)

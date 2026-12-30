@@ -60,7 +60,8 @@ RSpec.describe User do
   end
 
   def seed_investments(user)
-    create(:holding, investment_account: create(:investment_account, user:))
+    account = create(:investment_account, user:)
+    create(:holding, investment_account: account, investment_plan: account.investment_plans.create!(name: "Future"), share: 100)
   end
 
   # Every row of users and of every table hanging off them, in a stable order.

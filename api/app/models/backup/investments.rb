@@ -19,11 +19,36 @@ module Backup::Investments
       end
     end
 
+    def investment_plan(row)
+      account = row["investment_account_id"]
+      reference("investment_accounts", account, "investment_account_id")
+      row["name"] = name(row["name"])
+      @plan_accounts ||= {}
+      @plan_counts ||= Hash.new(0)
+      @plan_accounts[row["id"]] = account
+      @plan_counts[account] += 1
+      invalid("investment_account_id", "Too many plans") if @plan_counts[account] > InvestmentPlan::MAX_PER_ACCOUNT
+    end
+
+    # Deleting a holding can leave a shortfall, never an excess.
+    def holding_share(row)
+      id = row["investment_plan_id"]
+      return choice(row, "share", [ nil ]) if id.nil?
+
+      reference("investment_plans", id, "investment_plan_id")
+      invalid("investment_plan_id") unless @plan_accounts[id] == row["investment_account_id"]
+      integer_in(row, "share", 0..100)
+      @shares ||= Hash.new(0)
+      @shares[id] += row["share"]
+      invalid("share", "Shares exceed 100%") if @shares[id] > 100
+    end
+
     def holding(row)
       holding_account(row["investment_account_id"])
       row["name"] = name(row["name"], 120)
       choice(row, "asset_class", Holding::ASSET_CLASSES)
       integer_in(row, "value", 0..Transaction::MAX_AMOUNT)
+      holding_share(row)
       integer_in(row, "annual_rate_bps", 0..10_000) unless row["annual_rate_bps"].nil?
       date(row, "valued_on", @today, earliest: Date.new(1))
       holding_codes(row)

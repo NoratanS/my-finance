@@ -401,6 +401,80 @@ paths:
             application/problem+json:
               schema:
                 "$ref": "#/components/schemas/Problem"
+  "/api/investment_accounts/{investment_account_id}/deposits":
+    parameters:
+    - name: investment_account_id
+      in: path
+      schema:
+        type: integer
+      required: true
+    post:
+      summary: Adds money to holdings together. Error keys use zero-based parts.index.field.
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
+      tags:
+      - Investments
+      operationId: createDeposit
+      responses:
+        '201':
+          description: money added without a new valuation or transaction
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/InvestmentAccountDetail"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/InvestmentAccountDetail"
+        '409':
+          description: the holding or currency changed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '422':
+          description: an invalid amount rolls back the deposit
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '400':
+          description: missing or wrongly typed field
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '404':
+          description: holding outside the account
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: no session
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/Deposit"
   "/api/health":
     get:
       summary: Checks that the API reaches the database
@@ -952,6 +1026,167 @@ paths:
           description: deleted
         '404':
           description: another user's account
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: no session
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+  "/api/investment_accounts/{investment_account_id}/investment_plans":
+    parameters:
+    - name: investment_account_id
+      in: path
+      schema:
+        type: integer
+      required: true
+    post:
+      summary: Creates a plan with its holdings, valued today
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
+      tags:
+      - Investments
+      operationId: createInvestmentPlan
+      responses:
+        '201':
+          description: created beside other plans and individual holdings
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/InvestmentAccountDetail"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/InvestmentAccountDetail"
+        '422':
+          description: an invalid holding rolls back the plan
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '409':
+          description: the currency changed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '404':
+          description: another user's account
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '400':
+          description: missing name
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: no session
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/InvestmentPlanInput"
+  "/api/investment_plans/{id}":
+    parameters:
+    - name: id
+      in: path
+      schema:
+        type: integer
+      required: true
+    patch:
+      summary: Renames a plan and sets every share, including any new holdings
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
+      tags:
+      - Investments
+      operationId: updateInvestmentPlan
+      responses:
+        '200':
+          description: a zero share keeps its balance
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/InvestmentAccountDetail"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/InvestmentAccountDetail"
+        '422':
+          description: invalid shares
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '404':
+          description: another user's plan
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '409':
+          description: the currency changed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: no session
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/InvestmentPlanInput"
+    delete:
+      summary: Deletes a plan and its holdings
+      parameters:
+      - "$ref": "#/components/parameters/AccountId"
+      tags:
+      - Investments
+      operationId: deleteInvestmentPlan
+      responses:
+        '204':
+          description: deleted
+        '404':
+          description: another user's plan
           content:
             application/problem+json:
               schema:
@@ -3272,6 +3507,14 @@ components:
           type: integer
         investment_account_id:
           type: integer
+        investment_plan_id:
+          type: integer
+          nullable: true
+        share:
+          type: integer
+          minimum: 0
+          maximum: 100
+          nullable: true
       required:
       - name
       - asset_class
@@ -3285,6 +3528,104 @@ components:
       - annual_rate_bps
       - id
       - investment_account_id
+      - investment_plan_id
+      - share
+      additionalProperties: false
+    BackupInvestmentPlan:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        investment_account_id:
+          type: integer
+      required:
+      - id
+      - name
+      - investment_account_id
+      additionalProperties: false
+    InvestmentPlan:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+      required:
+      - id
+      - name
+      additionalProperties: false
+    InvestmentPlanInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        seen_currency:
+          "$ref": "#/components/schemas/Currency"
+        holdings:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            oneOf:
+            - type: object
+              properties:
+                id:
+                  type: integer
+                share:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+              required:
+              - id
+              - share
+              additionalProperties: false
+            - type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                asset_class:
+                  type: string
+                  enum:
+                  - stocks
+                  - bonds
+                  - commodities
+                  - real_estate
+                  - crypto
+                  - cash
+                  - mixed
+                  - other
+                value:
+                  type: integer
+                  minimum: 0
+                  maximum: 99999999999
+                paid_in:
+                  type: integer
+                  nullable: true
+                  minimum: 1
+                  maximum: 99999999999
+                share:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+              required:
+              - name
+              - asset_class
+              - share
+              additionalProperties: false
+      required:
+      - name
+      - seen_currency
+      - holdings
       additionalProperties: false
     NestedHoldingInput:
       type: object
@@ -3396,6 +3737,36 @@ components:
       - value
       - valued_on
       - seen_currency
+      additionalProperties: false
+    Deposit:
+      type: object
+      properties:
+        seen_currency:
+          "$ref": "#/components/schemas/Currency"
+        parts:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              seen_version:
+                type: string
+                description: Opaque version of the entire holding at review.
+              amount:
+                type: integer
+                minimum: 1
+                maximum: 99999999999
+            required:
+            - id
+            - seen_version
+            - amount
+            additionalProperties: false
+      required:
+      - seen_currency
+      - parts
       additionalProperties: false
     HoldingChanges:
       type: object
@@ -3574,6 +3945,14 @@ components:
           type: integer
         investment_account_id:
           type: integer
+        investment_plan_id:
+          type: integer
+          nullable: true
+        share:
+          type: integer
+          minimum: 0
+          maximum: 100
+          nullable: true
         version:
           type: string
           description: Opaque version of the entire holding at review.
@@ -3605,6 +3984,8 @@ components:
       - annual_rate_bps
       - id
       - investment_account_id
+      - investment_plan_id
+      - share
       - version
       - yearly_return
       additionalProperties: false
@@ -3721,6 +4102,10 @@ components:
         remaining:
           type: integer
           nullable: true
+        plans:
+          type: array
+          items:
+            "$ref": "#/components/schemas/InvestmentPlan"
         holdings:
           type: array
           items:
@@ -3736,6 +4121,7 @@ components:
       - shared_contributions
       - limit
       - remaining
+      - plans
       - holdings
       additionalProperties: false
     Session:
@@ -3810,6 +4196,10 @@ components:
           type: array
           items:
             "$ref": "#/components/schemas/BackupInvestmentAccount"
+        investment_plans:
+          type: array
+          items:
+            "$ref": "#/components/schemas/BackupInvestmentPlan"
         holdings:
           type: array
           items:
@@ -3827,6 +4217,7 @@ components:
       - budgets
       - saved_insights
       - investment_accounts
+      - investment_plans
       - holdings
       additionalProperties: false
     Restore:
@@ -3849,6 +4240,8 @@ components:
               type: integer
             investment_accounts:
               type: integer
+            investment_plans:
+              type: integer
             holdings:
               type: integer
           required:
@@ -3859,6 +4252,7 @@ components:
           - budgets
           - saved_insights
           - investment_accounts
+          - investment_plans
           - holdings
           additionalProperties: false
         warnings:

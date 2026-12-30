@@ -13,6 +13,8 @@ Rails.application.routes.draw do
     resources :investment_accounts, only: %i[ create show update destroy ], shallow: true do
       resources :holdings, only: %i[ create update destroy ]
       resources :holding_changes, only: :create
+      resources :deposits, only: :create
+      resources :investment_plans, only: %i[ create update destroy ]
     end
     resource :restore, only: :create
     resources :transactions, only: %i[ index create update destroy ]

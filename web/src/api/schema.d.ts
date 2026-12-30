@@ -94,6 +94,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/investment_accounts/{investment_account_id}/deposits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                investment_account_id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Adds money to holdings together. Error keys use zero-based parts.index.field. */
+        post: operations["createDeposit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -222,6 +241,45 @@ export interface paths {
         head?: never;
         /** Changes only the supplied fields */
         patch: operations["updateInvestmentAccount"];
+        trace?: never;
+    };
+    "/api/investment_accounts/{investment_account_id}/investment_plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                investment_account_id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Creates a plan with its holdings, valued today */
+        post: operations["createInvestmentPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investment_plans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Deletes a plan and its holdings */
+        delete: operations["deleteInvestmentPlan"];
+        options?: never;
+        head?: never;
+        /** Renames a plan and sets every share, including any new holdings */
+        patch: operations["updateInvestmentPlan"];
         trace?: never;
     };
     "/api/investments": {
@@ -783,6 +841,32 @@ export interface components {
             annual_rate_bps: number | null;
             id: number;
             investment_account_id: number;
+            investment_plan_id: number | null;
+            share: number | null;
+        };
+        BackupInvestmentPlan: {
+            id: number;
+            name: string;
+            investment_account_id: number;
+        };
+        InvestmentPlan: {
+            id: number;
+            name: string;
+        };
+        InvestmentPlanInput: {
+            name: string;
+            seen_currency: components["schemas"]["Currency"];
+            holdings: ({
+                id: number;
+                share: number;
+            } | {
+                name: string;
+                /** @enum {string} */
+                asset_class: "stocks" | "bonds" | "commodities" | "real_estate" | "crypto" | "cash" | "mixed" | "other";
+                value?: number;
+                paid_in?: number | null;
+                share: number;
+            })[];
         };
         NestedHoldingInput: {
             name: string;
@@ -814,6 +898,15 @@ export interface components {
             paid_in_regularly?: boolean;
             annual_rate_bps?: number | null;
             seen_currency: components["schemas"]["Currency"];
+        };
+        Deposit: {
+            seen_currency: components["schemas"]["Currency"];
+            parts: {
+                id: number;
+                /** @description Opaque version of the entire holding at review. */
+                seen_version: string;
+                amount: number;
+            }[];
         };
         HoldingChanges: {
             seen_currency: components["schemas"]["Currency"];
@@ -869,6 +962,8 @@ export interface components {
             annual_rate_bps: number | null;
             id: number;
             investment_account_id: number;
+            investment_plan_id: number | null;
+            share: number | null;
             /** @description Opaque version of the entire holding at review. */
             version: string;
             yearly_return: {
@@ -916,6 +1011,7 @@ export interface components {
             /** @description Annual limit in PLN minor units, when published. */
             limit: number | null;
             remaining: number | null;
+            plans: components["schemas"]["InvestmentPlan"][];
             holdings: components["schemas"]["Holding"][];
         };
         Session: {
@@ -943,6 +1039,7 @@ export interface components {
             subscriptions: components["schemas"]["BackupSubscription"][];
             saved_insights: components["schemas"]["BackupSavedInsight"][];
             investment_accounts: components["schemas"]["BackupInvestmentAccount"][];
+            investment_plans: components["schemas"]["BackupInvestmentPlan"][];
             holdings: components["schemas"]["BackupHolding"][];
         };
         Restore: {
@@ -954,6 +1051,7 @@ export interface components {
                 budgets: number;
                 saved_insights: number;
                 investment_accounts: number;
+                investment_plans: number;
                 holdings: number;
             };
             warnings: string[];
@@ -1907,6 +2005,86 @@ export interface operations {
             };
         };
     };
+    createDeposit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                investment_account_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Deposit"];
+            };
+        };
+        responses: {
+            /** @description money added without a new valuation or transaction */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestmentAccountDetail"];
+                    "application/problem+json": components["schemas"]["InvestmentAccountDetail"];
+                };
+            };
+            /** @description missing or wrongly typed field */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description holding outside the account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the holding or currency changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description an invalid amount rolls back the deposit */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     getHealth: {
         parameters: {
             query?: never;
@@ -2488,6 +2666,197 @@ export interface operations {
                 };
             };
             /** @description cannot change currency with holdings */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createInvestmentPlan: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                investment_account_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InvestmentPlanInput"];
+            };
+        };
+        responses: {
+            /** @description created beside other plans and individual holdings */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestmentAccountDetail"];
+                    "application/problem+json": components["schemas"]["InvestmentAccountDetail"];
+                };
+            };
+            /** @description missing name */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description another user's account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the currency changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description an invalid holding rolls back the plan */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteInvestmentPlan: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description another user's plan */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateInvestmentPlan: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InvestmentPlanInput"];
+            };
+        };
+        responses: {
+            /** @description a zero share keeps its balance */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestmentAccountDetail"];
+                    "application/problem+json": components["schemas"]["InvestmentAccountDetail"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description another user's plan */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the currency changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description invalid shares */
             422: {
                 headers: {
                     [name: string]: unknown;

@@ -25,6 +25,7 @@ import {
   type Summary,
 } from '@/features/investments/investments'
 import { Portfolio, portfolioLayout } from '@/features/investments/Portfolio'
+import { DepositDialog } from '@/features/investments/DepositDialog'
 import { ValuesDialog } from '@/features/investments/ValuesDialog'
 import { formatAmount } from '@/lib/money'
 
@@ -35,6 +36,7 @@ export function InvestmentsPage() {
   const ref = useRef<HTMLDialogElement>(null)
   const modal = useModal(ref, 'investment')
   const heading = useRef<HTMLHeadingElement>(null)
+  const [deposit, setDeposit] = useState<number>()
   const [updating, setUpdating] = useState<{
     accounts: Summary[]
     opener?: HTMLButtonElement
@@ -42,6 +44,7 @@ export function InvestmentsPage() {
   }>()
   const open = (accounts?: Summary[], opener?: HTMLButtonElement, at = 0) => {
     modal.open(() => {
+      setDeposit(undefined)
       setUpdating(accounts && { accounts, opener, at })
     })
     if (opener) {
@@ -54,6 +57,11 @@ export function InvestmentsPage() {
         { once: true },
       )
     }
+  }
+  const addMoney = (id: number) => {
+    modal.open(() => {
+      setDeposit(id)
+    })
   }
   const current = updating?.accounts[updating.at]
   return (
@@ -101,7 +109,12 @@ export function InvestmentsPage() {
             Couldn’t refresh investments. Account figures may be out of date.
           </RetryAlert>
           {overview.data.accounts.length > 0 && (
-            <Accounts data={overview.data} onUpdate={open} heading={heading} />
+            <Accounts
+              data={overview.data}
+              onAdd={addMoney}
+              onUpdate={open}
+              heading={heading}
+            />
           )}
         </>
       ) : !overview.data.accounts.length ? (
@@ -124,10 +137,17 @@ export function InvestmentsPage() {
       ) : (
         <>
           <Portfolio data={overview.data} />
-          <Accounts data={overview.data} onUpdate={open} heading={heading} />
+          <Accounts
+            data={overview.data}
+            onAdd={addMoney}
+            onUpdate={open}
+            heading={heading}
+          />
         </>
       )}
-      {!updating || !current ? (
+      {deposit !== undefined ? (
+        <DepositDialog key={modal.key} ref={ref} id={deposit} />
+      ) : !updating || !current ? (
         <AccountDialog
           key={modal.key}
           ref={ref}
@@ -182,10 +202,12 @@ function focusAccount(link: HTMLAnchorElement | null) {
 
 function Accounts({
   data,
+  onAdd,
   onUpdate,
   heading,
 }: {
   data: Overview
+  onAdd: (id: number) => void
   onUpdate: (accounts: Summary[], opener: HTMLButtonElement) => void
   heading: RefObject<HTMLHeadingElement | null>
 }) {
@@ -239,15 +261,26 @@ function Accounts({
               <Contributions account={account} />
             </div>
             {account.holding_count > 0 && (
-              <button
-                type="button"
-                className={tintedButtonClass + ' max-md:col-span-2'}
-                onClick={(event) => {
-                  onUpdate([account], event.currentTarget)
-                }}
-              >
-                Update values
-              </button>
+              <div className="grid gap-2 max-md:col-span-2 max-md:grid-cols-2">
+                <button
+                  type="button"
+                  className={tintedButtonClass}
+                  onClick={() => {
+                    onAdd(account.id)
+                  }}
+                >
+                  Add money
+                </button>
+                <button
+                  type="button"
+                  className={tintedButtonClass}
+                  onClick={(event) => {
+                    onUpdate([account], event.currentTarget)
+                  }}
+                >
+                  Update values
+                </button>
+              </div>
             )}
           </li>
         ))}

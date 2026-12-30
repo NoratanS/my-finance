@@ -11,13 +11,13 @@ RSpec.describe "Competing ledger writes", type: :request do
     signed_in_user
     settings = []
     observe = lambda do |*, payload|
-      settings << snapshot if payload[:sql].match?(/FROM "(tag_groups|tags|saved_insights|budgets|transactions|subscriptions|users|investment_accounts|holdings)"/)
+      settings << snapshot if payload[:sql].match?(/FROM "(tag_groups|tags|saved_insights|budgets|transactions|subscriptions|users|investment_accounts|investment_plans|holdings)"/)
     end
 
     ActiveSupport::Notifications.subscribed(observe, "sql.active_record") { get "/api/backup" }
 
-    # The first users query authenticates the session, and the first of subscriptions records due charges. The snapshot includes the account, eight collections and two joins.
-    expect(settings.drop(2)).to eq(Array.new(11, [ "repeatable read", "on" ]))
+    # The first users query authenticates the session, and the first of subscriptions records due charges. The snapshot includes the account, nine collections and two joins.
+    expect(settings.drop(2)).to eq(Array.new(12, [ "repeatable read", "on" ]))
   end
 
   it "rejects a second restore even if the first restored settings only" do

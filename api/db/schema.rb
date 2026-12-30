@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_30_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -65,7 +65,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_100000) do
     t.boolean "paid_in_regularly", default: false, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "investment_plan_id"
+    t.integer "share"
     t.index ["investment_account_id"], name: "index_holdings_on_investment_account_id"
+    t.index ["investment_plan_id"], name: "index_holdings_on_investment_plan_id"
+    t.check_constraint "(investment_plan_id IS NULL) = (share IS NULL) AND share >= 0 AND share <= 100", name: "holdings_share"
     t.check_constraint "(paid_in_since IS NULL OR paid_in IS NOT NULL) AND paid_in >= 1 AND paid_in <= '99999999999'::bigint", name: "holdings_paid_in"
     t.check_constraint "annual_rate_bps >= 0 AND annual_rate_bps <= 10000", name: "holdings_rate"
     t.check_constraint "asset_class::text = ANY (ARRAY['stocks'::character varying::text, 'bonds'::character varying::text, 'commodities'::character varying::text, 'real_estate'::character varying::text, 'crypto'::character varying::text, 'cash'::character varying::text, 'mixed'::character varying::text, 'other'::character varying::text])", name: "holdings_asset_class"
@@ -90,6 +94,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_100000) do
     t.check_constraint "char_length(name::text) >= 1 AND char_length(name::text) <= 60 AND name::text !~ '^[[:space:]]|[[:space:]]$'::text", name: "investment_accounts_name"
     t.check_constraint "currency::text = ANY (ARRAY['PLN'::character varying::text, 'EUR'::character varying::text, 'USD'::character varying::text, 'GBP'::character varying::text, 'CHF'::character varying::text])", name: "investment_accounts_currency"
     t.check_constraint "kind::text = ANY (ARRAY['savings'::character varying::text, 'oki'::character varying::text, 'ike'::character varying::text, 'ikze'::character varying::text, 'broker'::character varying::text])", name: "investment_accounts_kind"
+  end
+
+  create_table "investment_plans", force: :cascade do |t|
+    t.bigint "investment_account_id", null: false
+    t.string "name", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["id", "investment_account_id"], name: "index_investment_plans_on_id_and_investment_account_id", unique: true
+    t.index ["investment_account_id"], name: "index_investment_plans_on_investment_account_id"
+    t.check_constraint "char_length(name::text) >= 1 AND char_length(name::text) <= 60 AND name::text !~ '^[[:space:]]|[[:space:]]$'::text", name: "investment_plans_name"
   end
 
   create_table "invites", force: :cascade do |t|
@@ -226,7 +240,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_100000) do
   add_foreign_key "budgets", "tags", on_delete: :cascade
   add_foreign_key "budgets", "users"
   add_foreign_key "holdings", "investment_accounts", on_delete: :cascade
+  add_foreign_key "holdings", "investment_plans", column: ["investment_plan_id", "investment_account_id"], primary_key: ["id", "investment_account_id"], on_delete: :cascade
   add_foreign_key "investment_accounts", "users", on_delete: :cascade
+  add_foreign_key "investment_plans", "investment_accounts", on_delete: :cascade
   add_foreign_key "invites", "users", column: "created_by_id"
   add_foreign_key "saved_insights", "users"
   add_foreign_key "sessions", "users"

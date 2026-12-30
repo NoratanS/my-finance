@@ -8,6 +8,8 @@ export const cash: Holding = {
   id: 11,
   version: 'v1',
   investment_account_id: 1,
+  investment_plan_id: null,
+  share: null,
   name: 'Balance',
   value: 10000,
   valued_on: '2026-12-05',
@@ -31,6 +33,7 @@ export const bank: Detail = {
   self_employed: null,
   limit: null,
   remaining: null,
+  plans: [],
   holdings: [cash],
 }
 export const noReturn = {

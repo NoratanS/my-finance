@@ -32,6 +32,7 @@ class User < ApplicationRecord
   has_many :tag_groups, dependent: :delete_all
   has_many :saved_insights, dependent: :delete_all
   has_many :investment_accounts, dependent: :delete_all
+  has_many :investment_plans, through: :investment_accounts
   has_many :holdings, through: :investment_accounts
 
   normalizes :email, with: ->(email) { email.strip.downcase }

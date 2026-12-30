@@ -50,12 +50,16 @@ RSpec.describe ApplicationController, type: :controller do
       "InvestmentAccount::CurrencyChanged" => lambda {
         [ InvestmentAccount::CurrencyChanged.new("EUR"), 409, "currency-changed", "The investment account currency changed", nil, { "currency" => "EUR" } ]
       },
+      "InvestmentPlan::Invalid" => lambda {
+        [ InvestmentPlan::Invalid.new("Shares must add up to 100%."), 422, "about:blank", "Check the plan",
+          { "shares" => [ "Shares must add up to 100%." ] } ]
+      },
       "HoldingChanges::Malformed" => lambda {
         [ HoldingChanges::Malformed.new("changes.0.id"), 400, "about:blank", "Check the holding fields",
           { "changes.0.id" => [ "is missing or has the wrong type" ] } ]
       },
       "HoldingChanges::Invalid" => lambda {
-        [ HoldingChanges::Invalid.new(1, name: [ "is invalid" ]), 422, "about:blank", "Check the highlighted fields",
+        [ HoldingChanges::Invalid.new("changes.1", name: [ "is invalid" ]), 422, "about:blank", "Check the highlighted fields",
           { "changes.1.name" => [ "is invalid" ] } ]
       },
       "HoldingChanges::Stale" => lambda {

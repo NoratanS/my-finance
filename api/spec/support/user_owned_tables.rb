@@ -11,6 +11,7 @@ module UserOwnedTables
     "exchange_rates" => %w[ id currency pln_per_unit effective_on fetched_at created_at updated_at ], # Shared public NBP data.
     "exchange_rate_refreshes" => %w[ id retry_at created_at updated_at ], # Shared refresh schedule.
     "investment_accounts" => %w[ user_id created_at updated_at ], # The destination owns the account. IDs keep entry order.
+    "investment_plans" => %w[ created_at updated_at ], # IDs keep entry order.
     "holdings" => %w[ created_at updated_at ], # valued_on records the valuation date.
     "tag_groups" => %w[ user_id normalized_name created_at updated_at ], # Name determines uniqueness and list order.
     "tags" => %w[ user_id normalized_name created_at updated_at ], # Fold the name again. Links determine recent use.
@@ -46,7 +47,7 @@ module UserOwnedTables
   end
 
   def self.ownership(table, user)
-    return { "investment_account_id" => user.investment_accounts.ids } if table == "holdings"
+    return { "investment_account_id" => user.investment_accounts.ids } if %w[ holdings investment_plans ].include?(table)
 
     { "user_id" => user.id }
   end

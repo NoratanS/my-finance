@@ -11,7 +11,8 @@ class Backup
     "budgets" => %w[ tag_id starts_on ends_on amount ],
     "saved_insights" => %w[ name query broken pinned_at created_at ],
     "investment_accounts" => %w[ name kind currency contributions_year contributions self_employed ],
-    "holdings" => %w[ investment_account_id name asset_class value valued_on symbol isin annual_rate_bps paid_in paid_in_since paid_in_regularly ]
+    "investment_plans" => %w[ investment_account_id name ],
+    "holdings" => %w[ investment_account_id name asset_class value valued_on symbol isin annual_rate_bps paid_in paid_in_since paid_in_regularly investment_plan_id share ]
   }.freeze
   COLLECTIONS = COLUMNS.keys.freeze
   LINKS = { "subscriptions" => [ SubscriptionTag, "subscription_id" ], "transactions" => [ TransactionTag, "transaction_id" ] }.freeze

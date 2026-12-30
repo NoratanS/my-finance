@@ -87,7 +87,7 @@ RSpec.describe "Backup round trip", type: :request do
     pension = create(:investment_account, user:, name: "Emerytura", kind: "ikze", currency: "EUR",
                      contributions: 88_555, contributions_year: 2025, self_employed: true)
     bank = create(:investment_account, user:)
-    create(:holding, investment_account: bank, value: 0)
+    create(:holding, investment_account: bank, value: 0, investment_plan: bank.investment_plans.create!(name: "Future"), share: 80)
     create(:holding, investment_account: pension, name: "Fund", asset_class: "stocks", symbol: "IWDA", isin: "IE00B4L5Y983",
            value: 41_225, annual_rate_bps: 345, paid_in: 30_000, paid_in_since: Date.new(1999, 1, 1), paid_in_regularly: true)
   end
@@ -117,7 +117,7 @@ RSpec.describe "Backup round trip", type: :request do
 
   # Compare raw database attributes after numbering the ids of each table in source order.
   def database_rows(user)
-    collections = %w[ transactions subscriptions tags tag_groups budgets saved_insights investment_accounts holdings ]
+    collections = %w[ transactions subscriptions tags tag_groups budgets saved_insights investment_accounts investment_plans holdings ]
     tables = collections.index_with { user.public_send(it).order(:id).to_a }
     ids = number_ids(tables)
     add_links(tables, ids)

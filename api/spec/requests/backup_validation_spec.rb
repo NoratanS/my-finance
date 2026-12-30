@@ -74,6 +74,7 @@ RSpec.describe "Backup validation", type: :request do
       { "kind" => "ikze", "contributions" => 20, "contributions_year" => 2026, "self_employed" => "true" }
     ],
     "holdings" => [
+      { "share" => 0 }, { "share" => 101 }, { "share" => 50.5 },
       { "name" => " " }, { "name" => "Fund\u2003" }, { "investment_account_id" => nil }, { "asset_class" => "equity" },
       { "isin" => "IE00B4L5Y980" }, { "symbol" => "x" * 33 }, { "value" => -1 }, { "value" => 1.0 },
       { "value" => 100_000_000_000 }, { "annual_rate_bps" => 10_001 }, { "annual_rate_bps" => "300" },
@@ -140,6 +141,39 @@ RSpec.describe "Backup validation", type: :request do
 
       expect_refusal(user, 422)
     end
+  end
+
+  it "restores version 2 holdings from before plans" do
+    user = signed_in_user
+    file = sample.except("investment_plans")
+    file["holdings"].first.except!("investment_plan_id", "share")
+
+    upload(Zlib.gzip(file.to_json))
+
+    expect([ response.status, user.holdings.sole.share ]).to eq([ 201, nil ])
+  end
+
+  [ [ 11, 0 ], [ 1, 101 ], [ 1, nil ], [ 1, 0.5 ], [ 1, 60 ] ].each do |count, share|
+    it "rejects #{count} plans with two shares of #{share.inspect}" do
+      user = signed_in_user
+      file = sample
+      account = file["investment_accounts"].first
+      file["investment_plans"] = Array.new(count) { |i| { "id" => i + 1, "name" => "Fund", "investment_account_id" => account["id"] } }
+      file["holdings"] = [ 1, 2 ].map { |id| file["holdings"].first.merge("id" => id, "investment_plan_id" => 1, "share" => share) }
+      upload(Zlib.gzip(file.to_json))
+      expect_refusal(user, 422)
+    end
+  end
+
+  it "rejects a holding linked to a different account's plan" do
+    user = signed_in_user
+    file = sample
+    other = file["investment_accounts"].first["id"] + 1
+    file["investment_accounts"] << file["investment_accounts"].first.merge("id" => other)
+    file["investment_plans"] = [ { "id" => 1, "name" => "Fund", "investment_account_id" => other } ]
+    file["holdings"].first.merge!("investment_plan_id" => 1, "share" => 100)
+    upload(Zlib.gzip(file.to_json))
+    expect_refusal(user, 422)
   end
 
   it "restores a holding the first version 2 files called funds as a mixed fund" do
@@ -290,7 +324,7 @@ RSpec.describe "Backup validation", type: :request do
   end
 
   def ledger_empty?(user)
-    %i[ transactions subscriptions tags tag_groups saved_insights budgets investment_accounts holdings ].none? { user.public_send(it).exists? }
+    %i[ transactions subscriptions tags tag_groups saved_insights budgets investment_accounts investment_plans holdings ].none? { user.public_send(it).exists? }
   end
 
   def expect_refusal(user, status)

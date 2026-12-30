@@ -38,9 +38,12 @@ const backup: Backup = {
       self_employed: null,
     },
   ],
+  investment_plans: [{ id: 4, name: 'Fund', investment_account_id: 1 }],
   holdings: [1, 2].map((id) => ({
     id,
     investment_account_id: 1,
+    investment_plan_id: 4,
+    share: 50,
     name: 'Cash',
     asset_class: 'cash' as const,
     value: 500,
@@ -81,6 +84,7 @@ const restored = () =>
         subscriptions: 0,
         saved_insights: 0,
         investment_accounts: 1,
+        investment_plans: 1,
         holdings: 2,
       },
       warnings: [],
@@ -132,6 +136,7 @@ test('first run previews locally, sends one raw gzip on confirmation and refresh
   expect(dialog.getByText(/Europe\/Paris/)).toHaveTextContent('EUR')
   expect(dialog.getByText('1 transaction')).toBeVisible()
   expect(dialog.getByText('1 investment account')).toBeVisible()
+  expect(dialog.getByText('1 investment plan')).toBeVisible()
   expect(dialog.getByText('2 holdings')).toBeVisible()
   expect(uploads).toHaveLength(0)
   await user.dblClick(restore)

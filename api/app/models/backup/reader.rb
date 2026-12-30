@@ -69,7 +69,7 @@ class Backup::Reader
       add_empty_investments(file) if file["version"] == 1
       check_collections(file)
       drop_payment_history(file)
-      reclassify_funds(file)
+      upgrade_holdings(file)
     end
 
     # The first version 2 files carried what Undo on Mark as paid read; nothing reads it now (ADR 0024).
@@ -80,12 +80,15 @@ class Backup::Reader
     end
 
     # The first version 2 files had a funds class. As in the migration, a fund that says no more is a mixed one.
-    def reclassify_funds(file)
-      file["holdings"].grep(Hash).each { it["asset_class"] = "mixed" if it["asset_class"] == "funds" }
+    def upgrade_holdings(file)
+      file["holdings"].grep(Hash).each do |row|
+        row["asset_class"] = "mixed" if row["asset_class"] == "funds"
+        row["investment_plan_id"] = row["share"] = nil unless row.key?("investment_plan_id") || row.key?("share")
+      end
     end
 
     def add_empty_investments(file)
-      %w[ investment_accounts holdings ].each do |name|
+      %w[ investment_accounts investment_plans holdings ].each do |name|
         raise Backup::Invalid.new(name, "Unexpected field in version 1") if file.key?(name)
 
         file[name] = []
@@ -93,6 +96,7 @@ class Backup::Reader
     end
 
     def check_collections(file)
+      file["investment_plans"] = [] unless file.key?("investment_plans")
       Backup::COLLECTIONS.each do |name|
         raise Backup::Invalid.new(name, "Expected a list") unless file[name].is_a?(Array)
       end

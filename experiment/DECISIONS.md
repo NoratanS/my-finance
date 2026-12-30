@@ -256,3 +256,11 @@ Calls the run made on the owner's behalf. One line each: `<date> · <where> · <
 - 2026-12-30 · O-01 · The AI import of holdings is gone (owner). ADR 0023 is rejected. Batch holding changes only update now, since only the import created holdings through them.
 - 2026-12-30 · O-02 · Adding a holding asks for name, value and asset class; symbol and return details are folded. Save and add another keeps the form open and the class. A new holding starts with the last one's class.
 - 2026-12-30 · O-02 · Update all values walks the accounts one at a time, each saved on its own, rather than one long form: a conflict in one account can't block the others.
+- 2026-12-30 · O-04 · An investment account can have several named plans alongside individual holdings (owner) — each plan splits new money by its own shares.
+- 2026-12-30 · O-04 · Amounts use the investment account’s currency and adding money creates no Transactions entry (owner) — the account records the balances directly.
+- 2026-12-30 · O-04 · An account holds up to ten plans. A holding belongs to one plan at most, in the same account — a composite foreign key protects that link even on restore.
+- 2026-12-30 · O-04 · Shares are whole percentages totalling 100 on save. After a deletion we flag any shortfall and use the remaining proportions — if every share is zero the user enters the parts by hand.
+- 2026-12-30 · O-04 · The browser splits starting amounts and deposits by shares, and estimates new values by current worth or by shares at zero — largest remainders keep every grosz, with ties in holding order.
+- 2026-12-30 · O-04 · Rails adds deposits to value and known paid-in capital together, keeping the valuation date. An empty holding starts tracking capital on its first deposit — a payment alone creates no gain.
+- 2026-12-30 · O-04 · Only PLN deposits into IKE and IKZE update annual payments automatically — a foreign payment needs its actual PLN amount under Edit account.
+- 2026-12-30 · O-04 · Version 2 backups include investment plans and each holding’s share — older files restore as individual holdings and a short plan stays short.

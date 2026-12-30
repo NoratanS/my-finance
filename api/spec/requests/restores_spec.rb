@@ -20,7 +20,7 @@ RSpec.describe "Restore", type: :request do
           counts = %w[ tag_groups tags subscriptions transactions budgets saved_insights ].index_with(1)
           expect([ response.parsed_body, user.currency, user.subscriptions.sole.charge_day,
                    user.saved_insights.sole.query, user.saved_insights.sole.pinned? ]).to match(
-            [ { "counts" => counts.merge("investment_accounts" => 0, "holdings" => 0),
+            [ { "counts" => counts.merge("investment_accounts" => 0, "investment_plans" => 0, "holdings" => 0),
                 "warnings" => include(/anchor/, /order/) }, "EUR", 28, include("v" => 1, "tag_ids" => user.tags.ids), true ]
           )
         end

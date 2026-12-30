@@ -75,7 +75,7 @@ RSpec.describe "Backup", type: :request do
 
       expect(response.parsed_body).to include(
         "tag_groups" => [], "tags" => [], "transactions" => [], "budgets" => [], "subscriptions" => [], "saved_insights" => [],
-        "investment_accounts" => [], "holdings" => []
+        "investment_accounts" => [], "investment_plans" => [], "holdings" => []
       )
     end
 
@@ -169,7 +169,8 @@ RSpec.describe "Backup", type: :request do
     account = create(:investment_account, user:)
     { "tag_groups" => [ group ], "tags" => [ tag ], "transactions" => [ charge ], "budgets" => [ create(:budget, user:, tag:) ],
       "subscriptions" => [ subscription ], "saved_insights" => [ create(:saved_insight, user:) ],
-      "investment_accounts" => [ account ], "holdings" => [ create(:holding, investment_account: account) ] }
+      "investment_accounts" => [ account ], "investment_plans" => [ account.investment_plans.create!(name: "Fund") ],
+      "holdings" => [ create(:holding, investment_account: account) ] }
   end
 
   # Straight to the tables: 20 000 records through the models would take minutes. Every row is a charge of the
