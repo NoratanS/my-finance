@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { RequestBody } from '@/api/client'
@@ -346,7 +346,7 @@ test('a conflict identifies the row and offers a reload without overwriting the 
   )
   const { user } = renderApp('/investments/1')
   await user.click(await screen.findByRole('button', { name: 'Update values' }))
-  const field = dialog().getByLabelText('Balance')
+  const field = await dialog().findByLabelText('Balance')
   await user.clear(field)
   await user.type(field, '75')
   await user.keyboard('{Enter}')
@@ -607,7 +607,7 @@ test('quick update distinguishes a regular deposit from growth and skips untouch
   )
   const { user } = renderApp('/investments/1')
   await user.click(await screen.findByRole('button', { name: 'Update values' }))
-  const value = dialog().getByLabelText('Balance')
+  const value = await dialog().findByLabelText('Balance')
   const capital = within(
     dialog().getByRole('group', { name: 'Balance values' }),
   ).getByLabelText('Paid in so far')
@@ -677,7 +677,7 @@ test('a holding update with a failed reload offers retry in place of the old acc
   )
   const { user } = renderApp('/investments/1')
   await user.click(await screen.findByRole('button', { name: 'Update values' }))
-  await user.click(button('Save values'))
+  await user.click(await dialog().findByRole('button', { name: 'Save values' }))
   await screen.findByText('Couldn’t load the summary.')
   expect(
     screen.queryByText('Yearly return · 5,3 %', { selector: 'div' }),
@@ -823,7 +823,7 @@ test('quick update explains invalid value and paid-in amounts', async () => {
   server.use(detail({ ...bank, holdings: [{ ...cash, paid_in: 10000 }] }))
   const { user } = renderApp('/investments/1')
   await user.click(await screen.findByRole('button', { name: 'Update values' }))
-  const value = dialog().getByLabelText('Balance')
+  const value = await dialog().findByLabelText('Balance')
   const paid = dialog().getByLabelText(/Paid in so far/)
   await user.clear(value)
   await user.type(value, 'bad')
@@ -870,14 +870,22 @@ test('a background reload cannot relabel a draft and the currency refusal keeps 
   server.use(detail({ ...bank, holdings: [], currency: 'EUR' }))
   await act(() => queryClient.refetchQueries())
   expect(dialog().getAllByText('PLN')[0]).toBeVisible()
-  await user.click(dialog().getByRole('button', { name: 'Add holding' }))
+  const another = button('Save and add another')
+  await user.click(another)
   expect(await dialog().findByRole('alert')).toHaveTextContent(
     /EUR.*Nothing was saved.*save again/i,
   )
   expect(dialog().getByLabelText('Value')).toHaveValue('150,00')
   expect(dialog().getByLabelText('Holding name')).toHaveValue('Fund')
   expect(dialog().getAllByText('EUR')[0]).toBeVisible()
-  await user.click(dialog().getByRole('button', { name: 'Add holding' }))
+  fireEvent.click(another, { detail: 2 })
+  expect(another).toBeDisabled()
+  expect(dialog().getByRole('button', { name: 'Add holding' })).toBeDisabled()
+  expect(writes).toHaveLength(1)
+  await user.click(dialog().getByRole('checkbox', { name: /EUR/ }))
+  await user.click(another)
+  await dialog().findByText(/Fund added/)
+  expect(dialog().getByLabelText('Holding name')).toHaveFocus()
   await waitFor(() => {
     expect(writes.map((row) => row.seen_currency)).toEqual(['PLN', 'EUR'])
   })
@@ -921,7 +929,7 @@ test('reloading after a rename replaces edits even when the previous amount is u
   )
   const { user } = renderApp('/investments/1')
   await user.click(await screen.findByRole('button', { name: 'Update values' }))
-  const field = dialog().getByLabelText('Balance')
+  const field = await dialog().findByLabelText('Balance')
   await user.clear(field)
   await user.type(field, '75{Enter}')
   await user.click(await screen.findByRole('button', { name: 'Reload values' }))
@@ -949,9 +957,8 @@ test('several holdings go in from one form, keeping the asset class', async () =
   await user.click(
     dialog().getByRole('button', { name: 'Save and add another' }),
   )
-  expect(await dialog().findByRole('status')).toHaveTextContent(
-    'World ETF added.',
-  )
+  await dialog().findByText(/World ETF added/)
+  expect(dialog().getByRole('status')).toHaveTextContent('World ETF added.')
   expect(dialog().getByLabelText('Holding name')).toHaveFocus()
   expect(dialog().getByLabelText('Holding name')).toHaveValue('')
   expect(dialog().getByLabelText('Value')).toHaveValue('')
@@ -966,15 +973,31 @@ test('several holdings go in from one form, keeping the asset class', async () =
 })
 
 test('a new holding starts with the asset class of the last one', async () => {
+  server.use(
+    detail({
+      ...bank,
+      holdings: [
+        { ...cash, asset_class: 'stocks' },
+        { ...cash, id: 12, name: 'Bonds', asset_class: 'bonds' },
+      ],
+    }),
+  )
   const { user } = renderApp('/investments/1')
   await user.click(await screen.findByRole('button', { name: 'Add holding' }))
-  expect(dialog().getByLabelText('Asset class')).toHaveValue('cash')
+  expect(dialog().getByLabelText('Asset class')).toHaveValue('bonds')
 })
 
-test('update all values walks the accounts, typing over each figure, and can skip one', async () => {
+function delayedResponse() {
+  let finish!: () => void
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  return { pending, finish }
+}
+
+function walk() {
   const third = { ...bank, id: 3, name: 'Broker' }
   const accounts = [bank, { ...pension, holdings: [cash] }, third]
-  const saved: string[] = []
   server.use(
     listed({
       ...mixed,
@@ -986,6 +1009,13 @@ test('update all values walks the accounts, typing over each figure, and can ski
     http.get('/api/investment_accounts/:id', ({ params }) =>
       HttpResponse.json(accounts.find(({ id }) => id === Number(params.id))),
     ),
+  )
+}
+
+test('update all values walks the accounts, typing over each figure, and can skip one', async () => {
+  walk()
+  const saved: string[] = []
+  server.use(
     http.post(
       '/api/investment_accounts/:id/holding_changes',
       async ({ params, request }) => {
@@ -1001,18 +1031,305 @@ test('update all values walks the accounts, typing over each figure, and can ski
     await screen.findByRole('button', { name: 'Update all values' }),
   )
   expect(await dialog().findByText(/1 of 3 · Rainy day/)).toBeVisible()
-  expect(dialog().getByLabelText('Balance')).toHaveFocus()
+  expect(await dialog().findByLabelText('Balance')).toHaveFocus()
   await user.keyboard('250')
-  expect(dialog().getByRole('button', { name: 'Skip' })).toBeDisabled()
+  expect(dialog().getByRole('button', { name: 'Skip' })).toBeEnabled()
   await user.keyboard('{Enter}')
   expect(await dialog().findByText(/2 of 3 · Future/)).toBeVisible()
   await user.click(dialog().getByRole('button', { name: 'Skip' }))
   expect(await dialog().findByText(/3 of 3 · Broker/)).toBeVisible()
   expect(dialog().queryByRole('button', { name: 'Skip' })).toBeNull()
+  expect(await dialog().findByLabelText('Balance')).toHaveFocus()
   await user.keyboard('300')
   await user.click(dialog().getByRole('button', { name: 'Save values' }))
   await waitFor(() => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
   expect(saved).toEqual(['1: 25000', '3: 30000'])
+})
+
+test('the second click of a double-click cannot submit the next account, but Enter can', async () => {
+  walk()
+  const saved: number[] = []
+  server.use(
+    http.post(
+      '/api/investment_accounts/:id/holding_changes',
+      async ({ request }) => {
+        const body =
+          (await request.json()) as RequestBody<'createHoldingChanges'>
+        saved.push(body.changes[0]?.value ?? 0)
+        return HttpResponse.json(bank, { status: 201 })
+      },
+    ),
+  )
+  const { user } = renderApp('/investments')
+  await user.click(
+    await screen.findByRole('button', { name: 'Update all values' }),
+  )
+  await user.click(
+    await dialog().findByRole('button', { name: 'Save and continue' }),
+  )
+  await screen.findByText(/2 of 3 · Future/)
+  const next = await dialog().findByLabelText('Balance')
+  expect(next).toHaveFocus()
+  // The next dialog has a new button under the pointer.
+  const save = button('Save and continue')
+  expect(fireEvent.mouseDown(save, { detail: 2 })).toBe(false)
+  fireEvent.click(save, { detail: 2 })
+  await user.keyboard('175{Enter}')
+  await screen.findByText(/3 of 3 · Broker/)
+  expect(saved).toEqual([10000, 17500])
+})
+
+test('opening values takes the refreshed figures and later refreshes keep the draft', async () => {
+  const { user, queryClient } = renderApp('/investments/1')
+  const open = await screen.findByRole('button', { name: 'Update values' })
+  const { pending, finish } = delayedResponse()
+  server.use(
+    http.get('/api/investment_accounts/1', async () => {
+      await pending
+      return HttpResponse.json<Detail>({
+        ...bank,
+        holdings: [{ ...cash, value: 30000 }],
+      })
+    }),
+  )
+  await user.click(open)
+  expect(dialog().queryByLabelText('Balance')).toBeNull()
+  expect(dialog().getByText('Loading holdings…')).toBeVisible()
+  finish()
+  const field = await dialog().findByLabelText('Balance')
+  expect(field).toHaveValue('300,00')
+  await user.keyboard('75')
+  server.use(detail(bank))
+  await act(() => queryClient.refetchQueries())
+  expect(field).toHaveValue('75')
+  expect(dialog().getByText(/Previous.*300,00 PLN/)).toBeVisible()
+  server.use(http.get('/api/investment_accounts/1', () => HttpResponse.error()))
+  await act(() => queryClient.refetchQueries())
+  await dialog().findByText(/figures may be out of date/)
+  expect(field).toHaveValue('75')
+})
+
+test('a failed opening fetch offers retry and Skip instead of cached amounts', async () => {
+  walk()
+  const { user } = renderApp('/investments')
+  const open = await screen.findByRole('button', { name: 'Update all values' })
+  await user.click(open)
+  await dialog().findByLabelText('Balance')
+  await user.click(button('Close'))
+  server.use(http.get('/api/investment_accounts/1', () => HttpResponse.error()))
+  await user.click(open)
+  await dialog().findByText(/Couldn’t load holdings/)
+  expect(dialog().queryByLabelText('Balance')).toBeNull()
+  expect(button('Skip')).toBeEnabled()
+  server.use(detail(bank))
+  await user.click(button('Try again'))
+  expect(await dialog().findByLabelText('Balance')).toHaveFocus()
+})
+
+test.each(['missing', 'empty'])(
+  'the %s middle account keeps its name and position before skipping',
+  async (state) => {
+    walk()
+    server.use(
+      http.get('/api/investment_accounts/2', () =>
+        state === 'missing' ? refused(404, {}) : HttpResponse.json(pension),
+      ),
+    )
+    const { user } = renderApp('/investments')
+    await user.click(
+      await screen.findByRole('button', { name: 'Update all values' }),
+    )
+    await user.click(button('Skip'))
+    await dialog().findByText(
+      state === 'empty'
+        ? 'No holdings yet.'
+        : /account is no longer available/i,
+    )
+    expect(dialog().getByText(/2 of 3 · Future/)).toBeVisible()
+    await user.click(button('Skip'))
+    await dialog().findByText(/3 of 3 · Broker/)
+  },
+)
+
+test.each([404, 409])(
+  'a middle save refused with %i lets the user keep edits or discard and skip',
+  async (status) => {
+    walk()
+    server.use(
+      http.post('/api/investment_accounts/2/holding_changes', () => {
+        server.use(
+          http.get('/api/investment_accounts/2', () => HttpResponse.error()),
+        )
+        return status === 404
+          ? refused(404, {})
+          : refused(
+              409,
+              { 'changes.0.value': ['has changed'] },
+              'holding-changed',
+            )
+      }),
+    )
+    const { user } = renderApp('/investments')
+    await user.click(
+      await screen.findByRole('button', { name: 'Update all values' }),
+    )
+    await user.click(button('Skip'))
+    const field = await dialog().findByLabelText('Balance')
+    await user.keyboard('77{Enter}')
+    if (status === 404) {
+      await dialog().findByText(/holding.*no longer available/i)
+    } else {
+      await user.click(
+        await dialog().findByRole('button', { name: 'Reload values' }),
+      )
+      await dialog().findByText(/Couldn’t reload/)
+    }
+    await user.click(button('Skip'))
+    await user.click(button('Keep editing'))
+    expect(field).toHaveValue('77,00')
+    await user.click(button('Skip'))
+    await user.click(button('Discard'))
+    await dialog().findByText(/3 of 3 · Broker/)
+    expect(await dialog().findByLabelText('Balance')).toHaveFocus()
+  },
+)
+
+test('when the walk opener disappears, closing returns focus to Accounts', async () => {
+  walk()
+  const { user, queryClient } = renderApp('/investments')
+  await user.click(
+    await screen.findByRole('button', { name: 'Update all values' }),
+  )
+  await dialog().findByLabelText('Balance')
+  server.use(listed(savings))
+  await act(() => queryClient.refetchQueries())
+  await waitFor(() => {
+    expect(
+      screen.queryByRole('button', { name: 'Update all values' }),
+    ).toBeNull()
+  })
+  await user.click(button('Skip'))
+  await dialog().findByText(/2 of 3 · Future/)
+  await user.click(button('Close'))
+  await waitFor(() =>
+    expect(screen.getByRole('heading', { name: 'Accounts' })).toHaveFocus(),
+  )
+})
+
+test('a refusal clears the previous addition from the live region', async () => {
+  server.use(
+    http.post('/api/investment_accounts/1/holdings', () => {
+      server.use(
+        http.post('/api/investment_accounts/1/holdings', () =>
+          refused(422, { base: ['limit'] }),
+        ),
+      )
+      return HttpResponse.json(cash, { status: 201 })
+    }),
+  )
+  const { user } = renderApp('/investments/1')
+  await user.click(await screen.findByRole('button', { name: 'Add holding' }))
+  const status = dialog().getByRole('status')
+  await user.type(dialog().getByLabelText('Holding name'), 'Fund{Tab}20')
+  await user.click(button('Save and add another'))
+  await dialog().findByText(/Fund added/)
+  await user.keyboard('Gold{Tab}30{Enter}')
+  await dialog().findByText(/up to 200 holdings/)
+  expect(status).toBeInTheDocument()
+  expect(status).toBeEmptyDOMElement()
+})
+
+test('adding a holding protects the submitted fields through refresh and then focuses the name', async () => {
+  const { pending, finish } = delayedResponse()
+  const reload = delayedResponse()
+  server.use(
+    http.post('/api/investment_accounts/1/holdings', async () => {
+      await pending
+      server.use(
+        http.get('/api/investment_accounts/1', async () => {
+          await reload.pending
+          return HttpResponse.json(bank)
+        }),
+      )
+      return HttpResponse.json(cash, { status: 201 })
+    }),
+  )
+  const { user, queryClient } = renderApp('/investments/1')
+  await user.click(await screen.findByRole('button', { name: 'Add holding' }))
+  const name = dialog().getByLabelText('Holding name')
+  await user.type(name, 'Fund{Tab}20')
+  await user.click(button('Save and add another'))
+  await dialog().findByText('Saving…')
+  await user.type(name, 'Another')
+  expect(name).toHaveValue('Fund')
+  finish()
+  await waitFor(() => {
+    expect(queryClient.isFetching()).toBeGreaterThan(0)
+  })
+  await user.type(name, 'More')
+  expect(name).toHaveValue('Fund')
+  expect(dialog().getByLabelText('Asset class')).toBeDisabled()
+  reload.finish()
+  await dialog().findByText(/Fund added/)
+  expect(name).toBeEnabled()
+  expect(name).toHaveFocus()
+})
+
+test('values cannot be edited mid-save and Enter advances with the next figure selected', async () => {
+  walk()
+  const { pending, finish } = delayedResponse()
+  server.use(
+    http.post('/api/investment_accounts/1/holding_changes', async () => {
+      await pending
+      return HttpResponse.json(bank, { status: 201 })
+    }),
+  )
+  const { user } = renderApp('/investments')
+  await user.click(
+    await screen.findByRole('button', { name: 'Update all values' }),
+  )
+  const field = await dialog().findByLabelText('Balance')
+  await user.keyboard('80{Enter}')
+  await dialog().findByText('Saving…')
+  await user.type(field, '12')
+  expect(field).toHaveValue('80,00')
+  finish()
+  await screen.findByText(/2 of 3 · Future/)
+  const next = await dialog().findByLabelText('Balance')
+  expect(next).toHaveFocus()
+  await user.keyboard('50')
+  expect(next).toHaveValue('50')
+})
+
+test('a failed save returns to the figure, so Enter tries again', async () => {
+  const { pending, finish } = delayedResponse()
+  let tries = 0
+  server.use(
+    http.post('/api/investment_accounts/1/holding_changes', async () => {
+      tries++
+      if (tries > 1) return HttpResponse.json(bank, { status: 201 })
+      await pending
+      return new HttpResponse(null, { status: 500 })
+    }),
+  )
+  const { user } = renderApp('/investments/1')
+  await user.click(await screen.findByRole('button', { name: 'Update values' }))
+  const field = await dialog().findByLabelText('Balance')
+  await user.keyboard('80{Enter}')
+  await dialog().findByText('Saving…')
+  // A browser blurs a field as it's disabled. jsdom leaves it focused.
+  act(() => {
+    field.blur()
+  })
+  finish()
+  await waitFor(() => {
+    expect(field).toHaveFocus()
+  })
+  await user.keyboard('{Enter}')
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+  expect(tries).toBe(2)
 })

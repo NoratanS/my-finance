@@ -89,13 +89,18 @@ RSpec.describe "Investment accounts", type: :request do
         schema "$ref" => "#/components/schemas/InvestmentAccountDetail"
         before do
           account = create(:investment_account, id: 31, user: sign_in, kind: "ike")
-          create(:holding, investment_account: account)
+          older = create(:holding, investment_account: account, asset_class: "stocks")
+          create(:holding, investment_account: account, asset_class: "bonds")
+          older.update!(name: "Renamed")
           create(:holding)
         end
 
         run_test! do |response|
           expect(response.parsed_body).to include("id" => 31, "limit" => 2_826_000,
-            "holdings" => [ include("yearly_return" => { "rate" => nil, "reason" => "needs what you paid in" }) ])
+            "holdings" => [
+              include("asset_class" => "stocks", "yearly_return" => { "rate" => nil, "reason" => "needs what you paid in" }),
+              include("asset_class" => "bonds")
+            ])
         end
       end
 

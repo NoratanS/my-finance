@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useOutletContext } from 'react-router'
 import { z } from 'zod'
+import { isNotFound } from '@/api/client'
+import { Alert } from '@/components/ui/Alert'
 import { registerAmount } from '@/components/ui/amountField'
 import { tintedButtonClass } from '@/components/ui/buttonStyles'
 import { RetryAlert } from '@/components/ui/RetryAlert'
@@ -38,15 +40,21 @@ export function ValuesDialog({
   ref: DialogRef
   id: number
   // One account of several updated in a row.
-  run?: { position: number; count: number; onNext?: () => void }
+  run?: { name: string; position: number; count: number; onNext?: () => void }
 }) {
   const today = useOutletContext<string>()
-  const query = useQuery(investmentQueries.account(id))
+  const query = useQuery({
+    ...investmentQueries.account(id),
+    refetchOnMount: 'always',
+  })
   // A background reload must never advance the reviewed version while the user is typing.
   const [seen, setSeen] = useState<Account>()
-  if (!seen && query.data) setSeen(query.data)
+  if (!seen && query.isFetchedAfterMount && query.isSuccess) setSeen(query.data)
   const holdings = seen?.holdings ?? []
   const { save, stale, newCurrency } = useHoldingChanges(id)
+  const missing = isNotFound(save.error)
+  const accountGone = isNotFound(query.error)
+  const needsReload = stale || missing || accountGone
   const currency = seen?.currency ?? 'PLN'
   const schema = z.object({
     changes: z.array(
@@ -79,7 +87,7 @@ export function ValuesDialog({
   } = form
   const paths = holdings.flatMap((_, i) => [valuePath(i), paidInPath(i)])
   const { onError, banner } = useFormRefusal(form, paths, {
-    error: newCurrency ? null : save.error,
+    error: newCurrency || missing ? null : save.error,
   })
   const leave = () => {
     ref.current?.close()
@@ -113,6 +121,15 @@ export function ValuesDialog({
       save.reset()
     }
   }
+  const reloadMessage = () => {
+    if (accountGone) return 'This account is no longer available.'
+    if (query.isRefetchError) return 'Couldn’t reload. Try again.'
+    if (missing)
+      return 'A holding or this account is no longer available. Nothing was saved. Reload to review the latest holdings.'
+    if (newCurrency)
+      return `The account currency changed to ${newCurrency}. Nothing was saved. Reload to review the latest holdings.`
+    return 'A holding changed elsewhere. Reload to replace your edits with the latest values.'
+  }
   return (
     <InvestmentDialog
       ref={ref}
@@ -120,21 +137,30 @@ export function ValuesDialog({
       saving={save.isPending}
       dirty={isDirty}
       submitLabel={
-        holdings.length && !stale
+        holdings.length && !needsReload
           ? run?.onNext
             ? 'Save and continue'
             : 'Save values'
           : undefined
       }
-      // Off once something is typed, so a stray click can't lose it.
       secondary={
-        run?.onNext && { label: 'Skip', disabled: isDirty, onClick: leave }
+        run?.onNext && { label: 'Skip', discardChanges: true, onClick: leave }
       }
-      onSubmit={stale ? undefined : submit}
+      onSubmit={needsReload || !holdings.length ? undefined : submit}
     >
-      {query.isLoadingError ? (
+      {(run || seen) && (
+        <p className="text-sm wrap-anywhere text-text-muted">
+          {run && `${String(run.position)} of ${String(run.count)} · `}
+          {seen?.name ?? run?.name}
+          {holdings.length > 0 &&
+            ` · All values will be dated ${formatCalendarDate(today)}.`}
+        </p>
+      )}
+      {!seen && query.isError ? (
         <RetryAlert onRetry={() => void query.refetch()}>
-          Couldn’t load holdings.
+          {accountGone
+            ? 'This account is no longer available.'
+            : 'Couldn’t load holdings.'}
         </RetryAlert>
       ) : !seen ? (
         <div aria-busy="true" className="h-28">
@@ -144,11 +170,12 @@ export function ValuesDialog({
         <p>No holdings yet.</p>
       ) : (
         <>
-          <p className="text-sm wrap-anywhere text-text-muted">
-            {run && `${String(run.position)} of ${String(run.count)} · `}
-            {seen.name} · All values will be dated {formatCalendarDate(today)}.
-          </p>
           {banner}
+          {query.isRefetchError && !needsReload && (
+            <Alert>
+              Couldn’t refresh this account. Its figures may be out of date.
+            </Alert>
+          )}
           {holdings.map((h, i) => (
             <div
               key={h.id}
@@ -187,13 +214,9 @@ export function ValuesDialog({
               )}
             </div>
           ))}
-          {stale && (
+          {needsReload && (
             <div role="alert" className="grid gap-2 text-over">
-              {query.isRefetchError
-                ? 'Couldn’t reload. Try again.'
-                : newCurrency
-                  ? `The account currency changed to ${newCurrency}. Nothing was saved. Reload to review the latest holdings.`
-                  : 'A holding changed elsewhere. Reload to replace your edits with the latest values.'}
+              {reloadMessage()}
               <button
                 type="button"
                 className={tintedButtonClass}

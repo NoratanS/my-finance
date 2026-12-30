@@ -1,4 +1,11 @@
-import { type ReactNode, type RefObject, useId, useRef } from 'react'
+import {
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+  useId,
+  useLayoutEffect,
+  useRef,
+} from 'react'
 import type { UseFormRegisterReturn } from 'react-hook-form'
 import { AmountInput } from '@/components/ui/AmountInput'
 import { dialogClass, dialogTitleClass } from '@/components/ui/dialogStyles'
@@ -16,6 +23,14 @@ import type { Currency } from '@/features/signup/currencies'
 
 export type DialogRef = RefObject<HTMLDialogElement | null>
 
+// A second press can land on the next account. Keep its focus and ignore the click.
+function ignoreRepeatedClick(event: MouseEvent) {
+  if (event.detail > 1) {
+    event.preventDefault()
+    event.stopPropagation()
+  }
+}
+
 export function InvestmentDialog({
   ref,
   title,
@@ -23,6 +38,7 @@ export function InvestmentDialog({
   saving,
   children,
   submitLabel,
+  submitDisabled,
   onSubmit,
   secondary,
   onDelete,
@@ -33,25 +49,55 @@ export function InvestmentDialog({
   saving?: boolean
   children: ReactNode
   submitLabel?: string
+  submitDisabled?: boolean
   onSubmit?: () => void
-  secondary?: { label: string; disabled?: boolean; onClick: () => void }
+  secondary?: { label: string; onClick: () => void; discardChanges?: boolean }
   onDelete?: () => void
 }) {
+  const submittedFrom = useRef<Element>(null)
+  // Disabling the fields during a save drops their focus. After a failed one, Enter must still try again.
+  useLayoutEffect(() => {
+    if (
+      !saving &&
+      ref.current?.open &&
+      document.activeElement === document.body
+    )
+      (submittedFrom.current as HTMLElement | null)?.focus()
+  }, [saving, ref])
+  const discard = useRef<HTMLDialogElement>(null)
+  const afterDiscard = useRef<() => void>(undefined)
+  const confirmDiscard = (action: () => void) => {
+    if (!dirty) {
+      action()
+      return
+    }
+    afterDiscard.current = action
+    discard.current?.showModal()
+  }
+  const dismiss = () => {
+    if (!saving) confirmDiscard(() => ref.current?.close())
+  }
   return (
-    <InvestmentSheet ref={ref} title={title} dirty={dirty} saving={saving}>
+    <InvestmentSheet ref={ref} title={title} dismiss={dismiss} saving={saving}>
       <form
         noValidate
         onSubmit={(event) => {
           event.preventDefault()
-          if (!saving) onSubmit?.()
+          submittedFrom.current = document.activeElement
+          if (!saving && !submitDisabled) onSubmit?.()
         }}
         className="flex min-h-0 flex-col"
       >
-        <div className="flex flex-col gap-4 overflow-y-auto overscroll-contain px-5 py-4 md:px-7">
+        <fieldset
+          disabled={saving}
+          className="flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto overscroll-contain px-5 py-4 md:px-7"
+        >
           {children}
-        </div>
+        </fieldset>
         {(submitLabel ?? secondary) && (
           <div
+            onMouseDownCapture={ignoreRepeatedClick}
+            onClickCapture={ignoreRepeatedClick}
             className={
               'flex justify-end gap-3 px-5 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))] md:px-7 md:pb-6' +
               (secondary ? ' max-md:flex-wrap' : '')
@@ -70,8 +116,13 @@ export function InvestmentDialog({
             {secondary && (
               <button
                 type="button"
-                disabled={Boolean(saving) || secondary.disabled}
-                onClick={secondary.onClick}
+                disabled={saving || submitDisabled}
+                onClick={() => {
+                  submittedFrom.current = document.activeElement
+                  if (secondary.discardChanges)
+                    confirmDiscard(secondary.onClick)
+                  else secondary.onClick()
+                }}
                 className={
                   ghostButtonClass +
                   ' min-h-12 disabled:cursor-not-allowed disabled:text-text-muted max-md:order-last max-md:w-full'
@@ -82,6 +133,7 @@ export function InvestmentDialog({
             )}
             {submitLabel && (
               <SubmitButton
+                disabled={submitDisabled}
                 pending={Boolean(saving)}
                 pendingLabel="Saving…"
                 className="px-6 max-md:w-full"
@@ -92,6 +144,15 @@ export function InvestmentDialog({
           </div>
         )}
       </form>
+      <DiscardConfirm
+        ref={discard}
+        noun="change"
+        editing
+        onDiscard={() => {
+          discard.current?.close()
+          afterDiscard.current?.()
+        }}
+      />
     </InvestmentSheet>
   )
 }
@@ -99,24 +160,17 @@ export function InvestmentDialog({
 function InvestmentSheet({
   ref,
   title,
-  dirty,
+  dismiss,
   saving,
   children,
 }: {
   ref: DialogRef
   title: string
-  dirty?: boolean
+  dismiss: () => void
   saving?: boolean
   children: ReactNode
 }) {
   const titleId = useId()
-  const discard = useRef<HTMLDialogElement>(null)
-  const close = () => ref.current?.close()
-  const dismiss = () => {
-    if (saving) return
-    if (dirty) discard.current?.showModal()
-    else close()
-  }
   const { grabberRef, dragHandleProps, backdropProps } = useSheetDrag(
     ref,
     dismiss,
@@ -161,15 +215,6 @@ function InvestmentSheet({
         </div>
         {children}
       </div>
-      <DiscardConfirm
-        ref={discard}
-        noun="change"
-        editing
-        onDiscard={() => {
-          discard.current?.close()
-          close()
-        }}
-      />
     </dialog>
   )
 }

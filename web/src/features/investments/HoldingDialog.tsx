@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useOutletContext } from 'react-router'
 import { api, call, type RequestBody } from '@/api/client'
@@ -50,6 +50,7 @@ export function HoldingDialog({
     ),
   )
   const [added, setAdded] = useState<string>()
+  const [confirmed, setConfirmed] = useState(false)
   const [currency, setCurrency] = useState(account.currency)
   const form = useForm({
     resolver: zodResolver(holdingSchema(currency, today)),
@@ -113,6 +114,7 @@ export function HoldingDialog({
     onError: (error) => {
       const current = changedCurrency(error)
       if (current) {
+        setConfirmed(false)
         setCurrency(current)
         void refresh()
       }
@@ -136,8 +138,14 @@ export function HoldingDialog({
       },
     },
   )
-  const submit = useOneAtATime((another: boolean) =>
-    form.handleSubmit((fields) =>
+  useLayoutEffect(() => {
+    if (added && !save.isPending)
+      ref.current?.querySelector<HTMLElement>('[autofocus]')?.focus()
+  }, [added, save.isPending, ref])
+
+  const submit = useOneAtATime((another: boolean) => {
+    setAdded(undefined)
+    return form.handleSubmit((fields) =>
       save.mutateAsync(
         {
           ...fields,
@@ -151,8 +159,6 @@ export function HoldingDialog({
               ref.current?.close()
               return
             }
-            // Before the reset, which forgets the fields until the next render.
-            form.setFocus('name')
             form.reset({
               ...blank,
               asset_class: fields.asset_class,
@@ -161,8 +167,9 @@ export function HoldingDialog({
           },
         },
       ),
-    )(),
-  )
+    )()
+  })
+  const checkCurrency = changedCurrency(save.error)
   return (
     <InvestmentDialog
       ref={ref}
@@ -171,6 +178,7 @@ export function HoldingDialog({
       dirty={isDirty}
       onDelete={onDelete}
       submitLabel={holding ? 'Save' : 'Add holding'}
+      submitDisabled={Boolean(checkCurrency) && !confirmed}
       onSubmit={() => {
         submit(false)
       }}
@@ -186,11 +194,23 @@ export function HoldingDialog({
       }
     >
       {banner}
+      {checkCurrency && (
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={confirmed}
+            onChange={(event) => {
+              setConfirmed(event.target.checked)
+            }}
+          />
+          I’ve checked the amount in {checkCurrency}.
+        </label>
+      )}
       <p
         role="status"
-        className="text-sm wrap-anywhere text-income empty:hidden"
+        className="text-sm wrap-anywhere text-income empty:sr-only"
       >
-        {added && !save.isPending && `${added} added. Enter the next one.`}
+        {added && `${added} added. Enter the next one.`}
       </p>
       <Field
         label="Holding name"

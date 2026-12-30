@@ -1,3 +1,4 @@
+# Changes data: import_quotas
 class DropImportQuotas < ActiveRecord::Migration[8.1]
   # Counted imports per day; no deployed release ever used it.
   def change

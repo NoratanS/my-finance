@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { type RefObject, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import {
   primaryButtonClass,
@@ -19,7 +19,11 @@ import {
   Updated,
 } from '@/features/investments/AccountFigures'
 import { useInvestmentOverview } from '@/features/investments/investmentQueries'
-import { kinds, type Overview } from '@/features/investments/investments'
+import {
+  kinds,
+  type Overview,
+  type Summary,
+} from '@/features/investments/investments'
 import { Portfolio, portfolioLayout } from '@/features/investments/Portfolio'
 import { ValuesDialog } from '@/features/investments/ValuesDialog'
 import { formatAmount } from '@/lib/money'
@@ -30,13 +34,28 @@ export function InvestmentsPage() {
   const navigate = useNavigate()
   const ref = useRef<HTMLDialogElement>(null)
   const modal = useModal(ref, 'investment')
-  const [updating, setUpdating] = useState<{ ids: number[]; at: number }>()
-  const open = (ids?: number[], at = 0) => {
+  const heading = useRef<HTMLHeadingElement>(null)
+  const [updating, setUpdating] = useState<{
+    accounts: Summary[]
+    opener?: HTMLButtonElement
+    at: number
+  }>()
+  const open = (accounts?: Summary[], opener?: HTMLButtonElement, at = 0) => {
     modal.open(() => {
-      setUpdating(ids && { ids, at })
+      setUpdating(accounts && { accounts, opener, at })
     })
+    if (opener) {
+      ref.current?.addEventListener(
+        'close',
+        () => {
+          if (!opener.isConnected && !ref.current?.open)
+            heading.current?.focus()
+        },
+        { once: true },
+      )
+    }
   }
-  const updatingId = updating?.ids[updating.at]
+  const current = updating?.accounts[updating.at]
   return (
     <>
       <PageHeader
@@ -82,7 +101,7 @@ export function InvestmentsPage() {
             Couldn’t refresh investments. Account figures may be out of date.
           </RetryAlert>
           {overview.data.accounts.length > 0 && (
-            <Accounts data={overview.data} onUpdate={open} />
+            <Accounts data={overview.data} onUpdate={open} heading={heading} />
           )}
         </>
       ) : !overview.data.accounts.length ? (
@@ -105,10 +124,10 @@ export function InvestmentsPage() {
       ) : (
         <>
           <Portfolio data={overview.data} />
-          <Accounts data={overview.data} onUpdate={open} />
+          <Accounts data={overview.data} onUpdate={open} heading={heading} />
         </>
       )}
-      {!updating || updatingId === undefined ? (
+      {!updating || !current ? (
         <AccountDialog
           key={modal.key}
           ref={ref}
@@ -130,16 +149,21 @@ export function InvestmentsPage() {
         <ValuesDialog
           key={modal.key}
           ref={ref}
-          id={updatingId}
+          id={current.id}
           run={
-            updating.ids.length > 1
+            updating.accounts.length > 1
               ? {
+                  name: current.name,
                   position: updating.at + 1,
-                  count: updating.ids.length,
+                  count: updating.accounts.length,
                   onNext:
-                    updating.at + 1 < updating.ids.length
+                    updating.at + 1 < updating.accounts.length
                       ? () => {
-                          open(updating.ids, updating.at + 1)
+                          open(
+                            updating.accounts,
+                            updating.opener,
+                            updating.at + 1,
+                          )
                         }
                       : undefined,
                 }
@@ -159,22 +183,26 @@ function focusAccount(link: HTMLAnchorElement | null) {
 function Accounts({
   data,
   onUpdate,
+  heading,
 }: {
   data: Overview
-  onUpdate: (ids: number[]) => void
+  onUpdate: (accounts: Summary[], opener: HTMLButtonElement) => void
+  heading: RefObject<HTMLHeadingElement | null>
 }) {
   const returningTo: unknown = useLocation().state
   const held = data.accounts.filter((account) => account.holding_count > 0)
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className={sectionTitleClass}>Accounts</h2>
+        <h2 ref={heading} tabIndex={-1} className={sectionTitleClass}>
+          Accounts
+        </h2>
         {held.length > 1 && (
           <button
             type="button"
             className={tintedButtonClass}
-            onClick={() => {
-              onUpdate(held.map((account) => account.id))
+            onClick={(event) => {
+              onUpdate(held, event.currentTarget)
             }}
           >
             Update all values
@@ -214,8 +242,8 @@ function Accounts({
               <button
                 type="button"
                 className={tintedButtonClass + ' max-md:col-span-2'}
-                onClick={() => {
-                  onUpdate([account.id])
+                onClick={(event) => {
+                  onUpdate([account], event.currentTarget)
                 }}
               >
                 Update values
