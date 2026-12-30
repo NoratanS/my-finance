@@ -18,10 +18,7 @@ class HoldingChangesController < ApplicationController
     end
 
     def change(row, index)
-      fields = holding_fields(row, partial: row.key?(:id))
-      return fields unless row.key?(:id) || row.key?(:seen_version)
-
-      fields.merge(id: typed_field(row, :id, Integer), seen_version: typed_field(row, :seen_version, String))
+      holding_fields(row, partial: true).merge(id: typed_field(row, :id, Integer), seen_version: typed_field(row, :seen_version, String))
     rescue ActionController::ParameterMissing => error
       raise HoldingChanges::Malformed, "changes.#{index}.#{error.param}"
     end

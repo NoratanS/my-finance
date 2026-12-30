@@ -169,25 +169,6 @@ export interface paths {
         patch: operations["updateHolding"];
         trace?: never;
     };
-    "/api/investment_accounts/{investment_account_id}/import_draft": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                investment_account_id: number;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Reads a statement into an unsaved draft for review */
-        post: operations["createImportDraft"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/insight": {
         parameters: {
             query?: never;
@@ -710,51 +691,7 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        ImportFile: {
-            /** @description PNG, JPEG, WebP, PDF, XLSX or CSV. Must match the file contents. */
-            filename: string;
-            /**
-             * Format: byte
-             * @description Base64 without a data URL prefix, up to 3 MB decoded.
-             */
-            file: string;
-        };
-        ImportDraftRow: {
-            name: string | null;
-            symbol: string | null;
-            isin: string | null;
-            asset_class: string | null;
-            currency: string;
-            value: number | null;
-            /** Format: date */
-            valued_on: string;
-            paid_in: number | null;
-            /** Format: date */
-            paid_in_since: string | null;
-            paid_in_regularly: boolean;
-            annual_rate_bps: number | null;
-            /** @enum {string} */
-            status: "new" | "update" | "needs_review";
-            /** @description A holding field or no_value, profit, ambiguous_amount, currency_differs, ambiguous_match or duplicate_row. */
-            reason: string | null;
-            id?: number;
-            previous_value?: number;
-            /** @description Opaque version of the entire holding at review. */
-            seen_version?: string;
-            file_name?: string;
-        };
-        ImportDraft: {
-            currency: components["schemas"]["Currency"];
-            rows: components["schemas"]["ImportDraftRow"][];
-            untouched: {
-                id: number;
-                name: string;
-                value: number;
-            }[];
-            warnings: string[];
-        };
         Investments: {
-            import_available: boolean;
             /** @description Sum of converted holdings in display currency minor units. */
             total: number;
             currency: components["schemas"]["Currency"];
@@ -880,7 +817,7 @@ export interface components {
         };
         HoldingChanges: {
             seen_currency: components["schemas"]["Currency"];
-            changes: (components["schemas"]["NestedHoldingInput"] | {
+            changes: {
                 name?: string;
                 /** @enum {string} */
                 asset_class?: "stocks" | "bonds" | "commodities" | "real_estate" | "crypto" | "cash" | "mixed" | "other";
@@ -897,7 +834,7 @@ export interface components {
                 id: number;
                 /** @description Opaque version of the entire holding at review. */
                 seen_version: string;
-            })[];
+            }[];
         };
         /** @description Only supplied fields change. Include seen_currency with value or paid_in. */
         HoldingUpdate: {
@@ -2011,7 +1948,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description created and updated, with untouched holdings retained */
+            /** @description updated, with untouched holdings retained */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -2264,116 +2201,6 @@ export interface operations {
             };
             /** @description start date requires a payment */
             422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    createImportDraft: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
-                "X-Account-Id": components["parameters"]["AccountId"];
-            };
-            path: {
-                investment_account_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ImportFile"];
-            };
-        };
-        responses: {
-            /** @description review before sending selected rows to holding changes */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImportDraft"];
-                    "application/problem+json": components["schemas"]["ImportDraft"];
-                };
-            };
-            /** @description missing or wrongly typed file */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description no session */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description another user's account */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description mislabelled or unsupported file */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description another import in progress or 20 attempts today */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description the provider failed or returned an invalid answer */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description import is not configured */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description the provider timed out */
-            504: {
                 headers: {
                     [name: string]: unknown;
                 };

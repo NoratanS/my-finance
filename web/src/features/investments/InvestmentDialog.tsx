@@ -73,22 +73,18 @@ export function InvestmentDialog({
   )
 }
 
-export function InvestmentSheet({
+function InvestmentSheet({
   ref,
   title,
   dirty,
   saving,
   children,
-  closeLabel = 'Close',
-  onClose,
 }: {
   ref: DialogRef
   title: string
   dirty?: boolean
   saving?: boolean
   children: ReactNode
-  closeLabel?: string
-  onClose?: () => void
 }) {
   const titleId = useId()
   const discard = useRef<HTMLDialogElement>(null)
@@ -106,9 +102,6 @@ export function InvestmentSheet({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      onClose={(event) => {
-        if (event.currentTarget === event.target) onClose?.()
-      }}
       {...backdropProps}
       onCancel={(event) => {
         event.preventDefault()
@@ -139,7 +132,7 @@ export function InvestmentSheet({
               onClick={dismiss}
               className="min-h-11 cursor-pointer text-accent"
             >
-              {closeLabel}
+              Close
             </button>
           </div>
         </div>

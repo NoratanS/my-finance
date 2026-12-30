@@ -29,27 +29,21 @@ class HoldingChanges
   def apply!(changes, seen_currency:)
     @account.transaction do
       @account.hold_currency!(seen_currency)
-      ids = changes.filter_map { it[:id] }
+      ids = changes.pluck(:id)
       holdings = @account.holdings.where(id: ids).order(:id).lock.index_by(&:id)
       raise ActiveRecord::RecordNotFound unless holdings.size == ids.uniq.size
 
-      changes.each_with_index { |row, index| write(row, index, holdings) }
+      changes.each_with_index { |row, index| update(holdings.delete(row[:id]), row, index) }
     end
   end
 
   private
-    def write(row, index, holdings)
-      return @account.holdings.create!(row) unless row[:id]
-
-      update(holdings.delete(row[:id]), row, index)
-    rescue ActiveRecord::RecordInvalid => error
-      raise Invalid.new(index, error.record.errors.to_hash)
-    end
-
     def update(holding, row, index)
       raise Invalid.new(index, id: [ "appears twice" ]) unless holding
       raise Stale, "changes.#{index}.value" unless holding.version == row[:seen_version]
 
       holding.update!(row.except(:id, :seen_version))
+    rescue ActiveRecord::RecordInvalid => error
+      raise Invalid.new(index, error.record.errors.to_hash)
     end
 end

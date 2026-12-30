@@ -1,6 +1,6 @@
 # 0023 — Review investment statements before changing holdings
 
-Date: 2026-12-25 · Status: Experiment, awaiting owner
+Date: 2026-12-25 · Status: Rejected by the owner on 2026-12-30, code removed. Holdings are entered by hand.
 
 **Context.** A statement can contain private information, ambiguous amounts or instructions addressed to a model. Import is optional and a request can incur a charge.
 

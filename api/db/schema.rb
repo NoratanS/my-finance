@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_25_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -72,17 +72,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_120000) do
     t.check_constraint "char_length(name::text) >= 1 AND char_length(name::text) <= 120 AND name::text !~ '^[[:space:]]|[[:space:]]$'::text", name: "holdings_name"
     t.check_constraint "isin::text ~ '^[A-Z]{2}[A-Z0-9]{9}[0-9]$'::text", name: "holdings_isin"
     t.check_constraint "value >= 0 AND value <= '99999999999'::bigint", name: "holdings_value"
-  end
-
-  create_table "import_quotas", force: :cascade do |t|
-    t.bigint "user_id", null: false
-    t.date "day", null: false
-    t.integer "attempts", null: false
-    t.datetime "busy_until"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["user_id"], name: "index_import_quotas_on_user_id", unique: true
-    t.check_constraint "attempts >= 1 AND attempts <= 20", name: "import_quotas_attempts"
   end
 
   create_table "investment_accounts", force: :cascade do |t|
@@ -237,7 +226,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_120000) do
   add_foreign_key "budgets", "tags", on_delete: :cascade
   add_foreign_key "budgets", "users"
   add_foreign_key "holdings", "investment_accounts", on_delete: :cascade
-  add_foreign_key "import_quotas", "users", on_delete: :cascade
   add_foreign_key "investment_accounts", "users", on_delete: :cascade
   add_foreign_key "invites", "users", column: "created_by_id"
   add_foreign_key "saved_insights", "users"

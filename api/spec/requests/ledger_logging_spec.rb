@@ -102,43 +102,4 @@ RSpec.describe "Ledger logging", type: :request do
     expect(response).to have_http_status(:unprocessable_content)
     expect(log).to include("rescue_from handled ActiveRecord::CheckViolation").and not_include("privateFund").and not_include("7654321")
   end
-
-  it "keeps import credentials, statements and positions out of the logs", :aggregate_failures do
-    path, upload = import_upload
-    log = capture_log(level: Logger::INFO) { post path, params: upload, as: :json }
-    expect(response).to have_http_status(:created)
-    expect(log).to include('"file" => "[FILTERED]"')
-    expect(log).not_to match(/private-key|private-file|#{upload[:file]}|iShares|IWDA|IE00B4L5Y983|123456|120000/)
-    expect(response.body).not_to include("private-key")
-  end
-
-  it "keeps even truncated import bodies out of the Rails JSON parser log", :aggregate_failures do
-    path, upload = import_upload
-    raw = upload.to_json.chop
-    log = capture_log(level: Logger::INFO) { post path, params: raw, headers: { "CONTENT_TYPE" => "application/json" } }
-    expect(response).to have_http_status(:bad_request)
-    expect(log).to include("Started POST").and not_include("private-file").and not_include(upload[:file])
-  end
-
-  def import_upload
-    account = create(:investment_account)
-    sign_in_as account.user, password: "correct horse battery"
-    stub_provider
-    upload = { filename: "private-file.png", file: Base64.strict_encode64("\x89PNG\r\n\x1a\nprivate-file") }
-    [ "/api/investment_accounts/#{account.id}/import_draft", upload ]
-  end
-
-  def stub_provider
-    allow(ENV).to receive(:[]).and_call_original
-    allow(ENV).to receive(:[]).with("OPENAI_API_KEY").and_return("private-key")
-    allow(ENV).to receive(:[]).with("OPENAI_FAKE").and_return(nil)
-    stub_response
-  end
-
-  def stub_response
-    client = instance_double(Net::HTTP)
-    body = Rails.root.join("config/import_example.json").read
-    allow(client).to receive(:request).and_return(instance_double(Net::HTTPResponse, code: "200", body:))
-    allow(Net::HTTP).to receive(:start).and_yield(client)
-  end
 end

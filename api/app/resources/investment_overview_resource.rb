@@ -2,7 +2,6 @@ class InvestmentOverviewResource
   include Alba::Resource
 
   attributes :currency, :total, :incomplete, :by_asset_class, :by_kind, :yearly_return
-  attribute(:import_available) { HoldingExtraction.available? }
 
   attribute :accounts do |overview|
     overview.accounts.map { InvestmentAccountResource.new(it).to_h.merge(overview.summary(it)) }

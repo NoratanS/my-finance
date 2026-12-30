@@ -1,7 +1,5 @@
 import type { components } from '@/api/schema'
 
-export type Draft = components['schemas']['ImportDraft']
-export type DraftRow = components['schemas']['ImportDraftRow']
 export type Overview = components['schemas']['Investments']
 export type Account = components['schemas']['InvestmentAccountDetail']
 export type Summary = components['schemas']['InvestmentAccountSummary']

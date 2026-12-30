@@ -42,7 +42,6 @@ export const empty: Overview = {
   total: 0,
   currency: 'PLN',
   incomplete: false,
-  import_available: false,
   accounts: [],
   rates: [],
   by_kind: [],

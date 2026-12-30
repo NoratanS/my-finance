@@ -16,6 +16,13 @@ RSpec.describe "Holding changes", type: :request do
       isin: "IE00B4L5Y983", annual_rate_bps: 250, paid_in: 300, paid_in_since: "2025-01-01", paid_in_regularly: true }
   end
 
+  def two_holdings
+    account = my_account
+    [ 40, 41 ].each { create(:holding, investment_account: account, id: it) }
+  end
+
+  def update_of(id, fields) = { id:, seen_version: Holding.find(id).version, **fields }
+
   path "/api/investment_accounts/{investment_account_id}/holding_changes" do
     parameter name: :investment_account_id, in: :path, schema: { type: :integer }
     let(:investment_account_id) { 31 }
@@ -27,9 +34,9 @@ RSpec.describe "Holding changes", type: :request do
       produces "application/json", "application/problem+json"
       parameter name: :batch, in: :body, schema: { "$ref" => "#/components/schemas/HoldingChanges" }
 
-      response "201", "created and updated, with untouched holdings retained" do
+      response "201", "updated, with untouched holdings retained" do
         schema "$ref" => "#/components/schemas/InvestmentAccountDetail"
-        let(:batch) { { seen_currency: "PLN", changes: [ fund, fund.merge(id: 41, seen_version: Holding.find(41).version, value: 0, symbol: nil) ] } }
+        let(:batch) { { seen_currency: "PLN", changes: [ fund.merge(id: 41, seen_version: Holding.find(41).version, value: 0, symbol: nil) ] } }
 
         before do
           account = my_account
@@ -39,32 +46,32 @@ RSpec.describe "Holding changes", type: :request do
 
         run_test! do |response|
           expect(response.parsed_body.fetch("holdings")).to contain_exactly(
-            include(fund.stringify_keys), include(fund.merge(id: 41, value: 0, symbol: nil).stringify_keys),
+            include(fund.merge(id: 41, value: 0, symbol: nil).stringify_keys),
             include("id" => 42, "value" => 100))
         end
       end
 
       response "409", "the holding or the account currency changed since review" do
         schema "$ref" => "#/components/schemas/Problem"
-        let(:batch) { { seen_currency: "PLN", changes: [ fund, { id: 41, seen_version: "earlier", value: 200 } ] } }
+        let(:batch) { { seen_currency: "PLN", changes: [ update_of(40, value: 200), { id: 41, seen_version: "earlier", value: 200 } ] } }
 
-        before { create(:holding, investment_account: my_account, id: 41) }
+        before { two_holdings }
 
         run_test! do |response|
           expect([ response.parsed_body, Holding.pluck(:value) ]).to match(
-            [ include("type" => "holding-changed", "errors" => include("changes.1.value")), [ 100 ] ])
+            [ include("type" => "holding-changed", "errors" => include("changes.1.value")), [ 100, 100 ] ])
         end
       end
 
       response "422", "an invalid row rolls back earlier rows" do
         schema "$ref" => "#/components/schemas/Problem"
-        let(:batch) { { seen_currency: "PLN", changes: [ { id: 41, seen_version: Holding.find(41).version, value: 0 }, fund.merge(value: -1, isin: "bad") ] } }
+        let(:batch) { { seen_currency: "PLN", changes: [ update_of(40, value: 0), update_of(41, value: -1, isin: "bad") ] } }
 
-        before { create(:holding, investment_account: my_account, id: 41) }
+        before { two_holdings }
 
         run_test! do |response|
           expect([ response.parsed_body.fetch("errors"), Holding.pluck(:value) ]).to match(
-            [ include("changes.1.value", "changes.1.isin"), [ 100 ] ])
+            [ include("changes.1.value", "changes.1.isin"), [ 100, 100 ] ])
         end
       end
 
@@ -81,12 +88,12 @@ RSpec.describe "Holding changes", type: :request do
 
       response "404", "holding outside the account" do
         schema "$ref" => "#/components/schemas/Problem"
-        let(:batch) { { seen_currency: "PLN", changes: [ fund, { id: 41, seen_version: "other", value: 0 } ] } }
+        let(:batch) { { seen_currency: "PLN", changes: [ update_of(40, value: 0), { id: 41, seen_version: "other", value: 0 } ] } }
 
-        before { my_account; create(:holding, id: 41) }
+        before { create(:holding, investment_account: my_account, id: 40); create(:holding, id: 41) }
 
         run_test! do
-          expect(Holding.pluck(:value)).to eq([ 100 ])
+          expect(Holding.pluck(:value)).to eq([ 100, 100 ])
         end
       end
 
@@ -101,15 +108,10 @@ RSpec.describe "Holding changes", type: :request do
 
   it "refuses another user's account" do
     my_account
-    account = create(:investment_account)
-    post "/api/investment_accounts/#{account.id}/holding_changes", params: { seen_currency: "PLN", changes: [ fund ] }, as: :json
+    holding = create(:holding)
+    changes = [ update_of(holding.id, value: 0) ]
+    post "/api/investment_accounts/#{holding.investment_account_id}/holding_changes", params: { seen_currency: "PLN", changes: }, as: :json
     expect(response).to have_http_status(:not_found)
-  end
-
-  it "rolls back both creates when only one place is left" do
-    create_list(:holding, 199, investment_account: my_account)
-    post "/api/investment_accounts/31/holding_changes", params: { seen_currency: "PLN", changes: [ fund, fund ] }, as: :json
-    expect([ response.status, response.parsed_body["errors"], Holding.count ]).to match([ 422, include("changes.1.base"), 199 ])
   end
 
   it "rejects repeated updates even with the same version" do
@@ -119,7 +121,7 @@ RSpec.describe "Holding changes", type: :request do
     expect([ response.status, Holding.first.name ]).to eq([ 422, "Balance" ])
   end
 
-  [ [], [ nil ], [ "bad" ], [ { id: 1, seen_version: 1, value: 1 } ], Array.new(201, {}) ].each_with_index do |changes, i|
+  [ [], [ nil ], [ "bad" ], [ { id: 1, seen_version: 1, value: 1 } ], [ { name: "New", value: 1 } ], Array.new(201, {}) ].each_with_index do |changes, i|
     it "refuses a malformed batch (case #{i})" do
       my_account
       post "/api/investment_accounts/31/holding_changes", params: { seen_currency: "PLN", changes: }, as: :json
@@ -127,9 +129,9 @@ RSpec.describe "Holding changes", type: :request do
     end
   end
 
-  it "requires the currency even for a batch of new holdings" do
-    my_account
-    post "/api/investment_accounts/31/holding_changes", params: { changes: [ fund ] }, as: :json
-    expect([ response.status, Holding.count ]).to eq([ 400, 0 ])
+  it "requires the currency" do
+    two_holdings
+    post "/api/investment_accounts/31/holding_changes", params: { changes: [ update_of(40, value: 0) ] }, as: :json
+    expect([ response.status, Holding.pluck(:value) ]).to eq([ 400, [ 100, 100 ] ])
   end
 end

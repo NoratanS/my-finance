@@ -439,7 +439,7 @@ paths:
       operationId: createHoldingChanges
       responses:
         '201':
-          description: created and updated, with untouched holdings retained
+          description: updated, with untouched holdings retained
           content:
             application/json:
               schema:
@@ -667,107 +667,6 @@ paths:
             application/problem+json:
               schema:
                 "$ref": "#/components/schemas/Problem"
-  "/api/investment_accounts/{investment_account_id}/import_draft":
-    parameters:
-    - name: investment_account_id
-      in: path
-      schema:
-        type: integer
-      required: true
-    post:
-      summary: Reads a statement into an unsaved draft for review
-      parameters:
-      - "$ref": "#/components/parameters/AccountId"
-      tags:
-      - Investments
-      operationId: createImportDraft
-      responses:
-        '201':
-          description: review before sending selected rows to holding changes
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/ImportDraft"
-            application/problem+json:
-              schema:
-                "$ref": "#/components/schemas/ImportDraft"
-        '422':
-          description: mislabelled or unsupported file
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/Problem"
-            application/problem+json:
-              schema:
-                "$ref": "#/components/schemas/Problem"
-        '400':
-          description: missing or wrongly typed file
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/Problem"
-            application/problem+json:
-              schema:
-                "$ref": "#/components/schemas/Problem"
-        '401':
-          description: no session
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/Problem"
-            application/problem+json:
-              schema:
-                "$ref": "#/components/schemas/Problem"
-        '404':
-          description: another user's account
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/Problem"
-            application/problem+json:
-              schema:
-                "$ref": "#/components/schemas/Problem"
-        '502':
-          description: the provider failed or returned an invalid answer
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/Problem"
-            application/problem+json:
-              schema:
-                "$ref": "#/components/schemas/Problem"
-        '504':
-          description: the provider timed out
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/Problem"
-            application/problem+json:
-              schema:
-                "$ref": "#/components/schemas/Problem"
-        '503':
-          description: import is not configured
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/Problem"
-            application/problem+json:
-              schema:
-                "$ref": "#/components/schemas/Problem"
-        '429':
-          description: another import in progress or 20 attempts today
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/Problem"
-            application/problem+json:
-              schema:
-                "$ref": "#/components/schemas/Problem"
-      requestBody:
-        content:
-          application/json:
-            schema:
-              "$ref": "#/components/schemas/ImportFile"
   "/api/insight":
     get:
       summary: 'Answers one question over the signed-in user''s transactions: a metric,
@@ -3068,131 +2967,9 @@ components:
       description: User ID from the session shown in the tab. Missing or different
         from the cookie owner returns 409 account-changed.
   schemas:
-    ImportFile:
-      type: object
-      properties:
-        filename:
-          type: string
-          description: PNG, JPEG, WebP, PDF, XLSX or CSV. Must match the file contents.
-        file:
-          type: string
-          format: byte
-          maxLength: 4194304
-          description: Base64 without a data URL prefix, up to 3 MB decoded.
-      required:
-      - filename
-      - file
-      additionalProperties: false
-    ImportDraftRow:
-      type: object
-      properties:
-        name:
-          type: string
-          nullable: true
-        symbol:
-          type: string
-          nullable: true
-        isin:
-          type: string
-          nullable: true
-        asset_class:
-          type: string
-          nullable: true
-        currency:
-          type: string
-        value:
-          type: integer
-          nullable: true
-        valued_on:
-          type: string
-          format: date
-        paid_in:
-          type: integer
-          nullable: true
-        paid_in_since:
-          type: string
-          format: date
-          nullable: true
-        paid_in_regularly:
-          type: boolean
-        annual_rate_bps:
-          type: integer
-          nullable: true
-        status:
-          type: string
-          enum:
-          - new
-          - update
-          - needs_review
-        reason:
-          type: string
-          nullable: true
-          description: A holding field or no_value, profit, ambiguous_amount, currency_differs,
-            ambiguous_match or duplicate_row.
-        id:
-          type: integer
-        previous_value:
-          type: integer
-        seen_version:
-          type: string
-          description: Opaque version of the entire holding at review.
-        file_name:
-          type: string
-      required:
-      - name
-      - symbol
-      - isin
-      - asset_class
-      - currency
-      - value
-      - valued_on
-      - paid_in
-      - paid_in_since
-      - paid_in_regularly
-      - annual_rate_bps
-      - status
-      - reason
-      additionalProperties: false
-    ImportDraft:
-      type: object
-      properties:
-        currency:
-          "$ref": "#/components/schemas/Currency"
-        rows:
-          type: array
-          items:
-            "$ref": "#/components/schemas/ImportDraftRow"
-        untouched:
-          type: array
-          items:
-            type: object
-            properties:
-              id:
-                type: integer
-              name:
-                type: string
-              value:
-                type: integer
-            required:
-            - id
-            - name
-            - value
-            additionalProperties: false
-        warnings:
-          type: array
-          items:
-            type: string
-      required:
-      - currency
-      - rows
-      - untouched
-      - warnings
-      additionalProperties: false
     Investments:
       type: object
       properties:
-        import_available:
-          type: boolean
         total:
           type: integer
           description: Sum of converted holdings in display currency minor units.
@@ -3282,7 +3059,6 @@ components:
             - asset_class
             additionalProperties: false
       required:
-      - import_available
       - total
       - currency
       - incomplete
@@ -3631,65 +3407,63 @@ components:
           minItems: 1
           maxItems: 200
           items:
-            oneOf:
-            - "$ref": "#/components/schemas/NestedHoldingInput"
-            - type: object
-              properties:
-                name:
-                  type: string
-                  minLength: 1
-                  maxLength: 120
-                asset_class:
-                  type: string
-                  enum:
-                  - stocks
-                  - bonds
-                  - commodities
-                  - real_estate
-                  - crypto
-                  - cash
-                  - mixed
-                  - other
-                value:
-                  type: integer
-                  minimum: 0
-                  maximum: 99999999999
-                valued_on:
-                  type: string
-                  format: date
-                symbol:
-                  type: string
-                  nullable: true
-                  maxLength: 32
-                isin:
-                  type: string
-                  nullable: true
-                paid_in:
-                  type: integer
-                  nullable: true
-                  minimum: 1
-                  maximum: 99999999999
-                paid_in_since:
-                  type: string
-                  format: date
-                  nullable: true
-                paid_in_regularly:
-                  type: boolean
-                annual_rate_bps:
-                  type: integer
-                  nullable: true
-                  minimum: 0
-                  maximum: 10000
-                id:
-                  type: integer
-                seen_version:
-                  type: string
-                  description: Opaque version of the entire holding at review.
-              required:
-              - id
-              - seen_version
-              additionalProperties: false
-              minProperties: 3
+            type: object
+            properties:
+              name:
+                type: string
+                minLength: 1
+                maxLength: 120
+              asset_class:
+                type: string
+                enum:
+                - stocks
+                - bonds
+                - commodities
+                - real_estate
+                - crypto
+                - cash
+                - mixed
+                - other
+              value:
+                type: integer
+                minimum: 0
+                maximum: 99999999999
+              valued_on:
+                type: string
+                format: date
+              symbol:
+                type: string
+                nullable: true
+                maxLength: 32
+              isin:
+                type: string
+                nullable: true
+              paid_in:
+                type: integer
+                nullable: true
+                minimum: 1
+                maximum: 99999999999
+              paid_in_since:
+                type: string
+                format: date
+                nullable: true
+              paid_in_regularly:
+                type: boolean
+              annual_rate_bps:
+                type: integer
+                nullable: true
+                minimum: 0
+                maximum: 10000
+              id:
+                type: integer
+              seen_version:
+                type: string
+                description: Opaque version of the entire holding at review.
+            required:
+            - id
+            - seen_version
+            additionalProperties: false
+            minProperties: 3
       required:
       - seen_currency
       - changes
