@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useId, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { z } from 'zod'
 import {
   api,
@@ -14,9 +14,13 @@ import { fieldClass, labelClass } from '@/components/ui/fieldStyles'
 import { PageTitle } from '@/components/ui/PageTitle'
 import { SubmitButton } from '@/components/ui/SubmitButton'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
+import { useOneAtATime } from '@/components/ui/useOneAtATime'
 import { useSessionMutation } from '@/features/auth/useSessionMutation'
 
 export type Credentials = RequestBody<'createSession'>
+
+// What a deleted account leaves behind in the router, so sign in can confirm it (grilling 40).
+export const accountDeletedState = { accountDeleted: true }
 
 const credentialsSchema = z.object({
   email: z.email('Enter an email like name@example.com.'),
@@ -25,6 +29,10 @@ const credentialsSchema = z.object({
 
 export function SignInPage() {
   const navigate = useNavigate()
+  const state = useLocation().state as {
+    accountDeleted?: boolean
+    sessionEnded?: boolean
+  } | null
   const signIn = useSessionMutation(
     (credentials: Credentials) =>
       call(api.POST('/api/session', { body: credentials })),
@@ -53,9 +61,9 @@ export function SignInPage() {
   const passwordId = useId()
 
   const signingIn = signIn.isPending
+  const signInOnce = useOneAtATime(signIn.mutateAsync)
   const onSubmit = (credentials: Credentials) => {
-    if (signingIn) return
-    signIn.mutate(credentials, {
+    signInOnce(credentials, {
       onSuccess: () => void navigate('/', { replace: true }),
       onError: (error) => {
         refusal.onError(error)
@@ -74,6 +82,20 @@ export function SignInPage() {
         </div>
         <PageTitle id={titleId}>Sign in</PageTitle>
       </header>
+
+      {state?.sessionEnded && (
+        <p role="status" className="m-0 text-center text-sm text-text-muted">
+          Your session ended. Sign in again to continue.
+        </p>
+      )}
+      {state?.accountDeleted && (
+        <p
+          role="status"
+          className="m-0 rounded-xl bg-income/12 px-3.5 py-3 text-sm font-medium text-income"
+        >
+          Your account and its data were deleted.
+        </p>
+      )}
 
       <form
         aria-labelledby={titleId}

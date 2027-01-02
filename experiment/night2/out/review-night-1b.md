@@ -1,0 +1,29 @@
+**12 findings, seven high severity.** I reviewed `bfb937ef..7d161968` with the requested exclusions. Proofs below come from temporary PostgreSQL request specs and Chromium checks with controlled API responses.
+
+1. **High · `api/app/models/transaction.rb:56`** · A stale tab can record money in the wrong currency. The guard compares two server-side reads and forgets what the form displayed. **Proof** — A currency change produced 409, then an identical retry recorded 1,500 in EUR. Chromium still displayed PLN and encouraged retry. **Fix** — Send the displayed currency with creates, compare under lock, and require reconfirmation after a mismatch.
+
+2. **High · `api/app/models/budget.rb:32` and `web/src/features/subscriptions/useSaveSubscription.ts:30`** · Full-form PATCH requests overwrite unrelated concurrent edits despite row locking. **Proof** — A budget end-date edit reverted another editor’s limit from 2,500 to 1,000 and start date from October 20 to October 1. A subscription notes edit likewise reverted its price from 2,500 to 1,000. Both returned 200. **Fix** — PATCH dirty fields only, retaining the existing schedule checks.
+
+3. **High · `api/app/models/subscription.rb:82`** · A first subscription can silently join a concurrent restore in another currency. **Proof** — Held a restore into an empty USD account while posting a USD subscription. Both committed, leaving the new 1,000 subscription alongside the restored EUR subscription. **Fix** — Apply the transaction creation revision check to subscription creation and other independent ledger creates.
+
+4. **High · `api/db/migrate/20261224150000_add_charge_due_on_to_transactions.rb:6`** · The migration invents payment history from editable transaction dates. This can rewind a subscription incorrectly and make its backup unrestorable. **Proof** — A January payment edited to February 5 with an advance to February 1 produced a 422 on round-trip. Old application instances writing during deployment also leave the new column null, producing another 422. **Fix** — Treat unknown historical advances as non-reversible and normalize both history fields together, including deployment-window writes.
+
+5. **High · `web/src/features/insights/InsightsPage.tsx:99`** · A stale tag cache silently broadens a saved insight, while the PDF runs its original filter. **Proof** — After loading a newly saved Food insight while tag refresh failed, Chromium displayed **250 PLN** for all spending. The downloaded PDF contained **10 PLN** for Food. **Fix** — Run intact saved queries directly. Reserve removal of unknown filters for ordinary address links.
+
+6. **High · `api/app/models/restore.rb:14`** · Restore can report failure after committing every record. **Proof** — Holding a conflicting table lock during `ANALYZE` produced 409 `try-again`, but the destination already contained the restored EUR transaction. Retrying encounters a nonempty ledger. **Fix** — Make post-commit statistics maintenance best-effort, with a bounded timeout and logging.
+
+7. **High · `web/src/features/settings/DataSection.tsx:43`** · The downloader produces backups that its own importer rejects. **Proof** — 50,000 ordinary transactions carrying five tags occupied 24.25 MB compact, 39.20 MB pretty-printed and only 284 KB compressed. The download exceeds the 32 MiB restore limit solely through indentation. **Fix** — Export compact JSON and check restore limits before presenting the file as a usable backup.
+
+8. **Medium · `web/src/features/insights/report/reportResults.ts:28`** · Retrying a partially failed report mixes figures from different ledger states. **Proof** — Spend succeeded at 10 PLN, Income failed, then a refresh updated visible Spend to 20 PLN. Retry produced a PDF still showing 10 PLN. **Fix** — Discard retained answers when their queries change or the ledger date advances.
+
+9. **Medium · `web/src/features/settings/RestoreDialog.tsx:105`** · Failed session refresh leaves restored users looking at an empty ledger in the previous currency. **Proof** — Following successful EUR restore and a failed session reload, Chromium displayed “Backup restored”, “Start with your first transaction” and PLN. **Fix** — Seed the session’s restored settings and transaction lock from the confirmed import before invalidating queries.
+
+10. **Medium · `web/src/features/tags/useMoveTag.ts:25`** · Dragging and the details selector use separate mutation queues for the same tag. **Proof** — Delayed a drag to Shops, then selected Travel. The selector showed Travel before reverting to Shops when the earlier request finished. **Fix** — Share one per-tag mutation queue and pending group across both controls.
+
+11. **Medium · `api/app/models/saved_insight.rb:67`** · Repairing a broken insight can erase a concurrent custom rename. **Proof** — A rename to “Custom” committed while repair waited. Repair then returned 200 and replaced it with the suggested “Spend”. **Fix** — Apply automatic renaming only if the locked name still matches the previously displayed suggested name.
+
+12. **Medium · `web/src/features/insights/ColumnChart.tsx:117`** · All-tags charts overflow phones and hide keyboard-inspected amounts. **Proof** — A valid 40-character tag expanded a 390px viewport to 566px. The focused value line needed 745px inside 318px and truncated the amount. **Fix** — Wrap legend names and reserve visible space for the amount independently of the name.
+
+**Clean areas** — I found no additional defensible defects in navigation or CSV mapping, or new lock-order inversion in the payment path.
+
+Temporary specs were removed. The worktree is clean. No Git writes were run.

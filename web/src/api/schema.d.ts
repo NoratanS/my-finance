@@ -14,11 +14,103 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /** Deletes the signed-in user's account and everything in their ledger, then signs them out (not the admin) */
+        delete: operations["deleteAccount"];
+        options?: never;
+        head?: never;
+        /** Changes the signed-in user's own settings: their ledger's currency, time zone and leading colour, or any of them */
+        patch: operations["updateAccount"];
+        trace?: never;
+    };
+    "/api/backup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Returns the signed-in user's whole ledger in one read, for the Settings downloads */
+        get: operations["showBackup"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /** Changes the signed-in user's own settings: their ledger's currency */
-        patch: operations["updateAccount"];
+        patch?: never;
+        trace?: never;
+    };
+    "/api/budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the signed-in user's budgets for one timing, each with what its tag's expenses spent within its dates */
+        get: operations["listBudgets"];
+        put?: never;
+        /** Sets a spending limit for one of the signed-in user's tags over a start and an end date, both included */
+        post: operations["createBudget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/budgets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Deletes one of the signed-in user's budgets; its transactions stay */
+        delete: operations["deleteBudget"];
+        options?: never;
+        head?: never;
+        /** Changes one of the signed-in user's budgets; only the fields sent change, under the same rules as creating one */
+        patch: operations["updateBudget"];
+        trace?: never;
+    };
+    "/api/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shows the signed-in user's dashboard for a month */
+        get: operations["showDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investment_accounts/{investment_account_id}/deposits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                investment_account_id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Adds money to holdings together. Error keys use zero-based parts.index.field. */
+        post: operations["createDeposit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/health": {
@@ -30,6 +122,175 @@ export interface paths {
         };
         /** Checks that the API reaches the database */
         get: operations["getHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investment_accounts/{investment_account_id}/holding_changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                investment_account_id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Applies all changes together. Updates require id and seen_version. Error keys use zero-based changes.index.field. */
+        post: operations["createHoldingChanges"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investment_accounts/{investment_account_id}/holdings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                investment_account_id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Adds a holding in the account currency */
+        post: operations["createHolding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/holdings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Removes one holding */
+        delete: operations["deleteHolding"];
+        options?: never;
+        head?: never;
+        /** Updates a holding, clearing optional fields with null */
+        patch: operations["updateHolding"];
+        trace?: never;
+    };
+    "/api/insight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Answers one question over the signed-in user's transactions: a metric, the tags they carry, over a month-aligned range */
+        get: operations["showInsight"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investment_accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Opens an investment account, optionally with its first holding */
+        post: operations["createInvestmentAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investment_accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** Shows the signed-in user's account and all its holdings */
+        get: operations["getInvestmentAccount"];
+        put?: never;
+        post?: never;
+        /** Deletes an investment account and all its holdings */
+        delete: operations["deleteInvestmentAccount"];
+        options?: never;
+        head?: never;
+        /** Changes only the supplied fields */
+        patch: operations["updateInvestmentAccount"];
+        trace?: never;
+    };
+    "/api/investment_accounts/{investment_account_id}/investment_plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                investment_account_id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Creates a plan with its holdings, valued today */
+        post: operations["createInvestmentPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investment_plans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Deletes a plan and its holdings */
+        delete: operations["deleteInvestmentPlan"];
+        options?: never;
+        head?: never;
+        /** Renames a plan and sets every share, including any new holdings */
+        patch: operations["updateInvestmentPlan"];
+        trace?: never;
+    };
+    "/api/investments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Summarizes the signed-in user's investments in their display currency */
+        get: operations["listInvestments"];
         put?: never;
         post?: never;
         delete?: never;
@@ -129,6 +390,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restores a gzipped v1 or v2 backup into the signed-in user's empty ledger */
+        post: operations["restoreBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/saved_insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the signed-in user's saved insights: pinned first in pin order, then the rest newest first */
+        get: operations["listSavedInsights"];
+        put?: never;
+        /** Saves the plan on screen under a name */
+        post: operations["createSavedInsight"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/saved_insights/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Deletes one of the signed-in user's saved insights; its transactions don't change */
+        delete: operations["deleteSavedInsight"];
+        options?: never;
+        head?: never;
+        /** Renames, pins, unpins or fixes one of the signed-in user's saved insights */
+        patch: operations["updateSavedInsight"];
+        trace?: never;
+    };
     "/api/session": {
         parameters: {
             query?: never;
@@ -166,6 +482,252 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the signed-in user's subscriptions, active by next charge, then paused, then cancelled, with the two totals */
+        get: operations["listSubscriptions"];
+        put?: never;
+        /** Adds a subscription to the signed-in user's list */
+        post: operations["createSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/subscriptions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Deletes one of the signed-in user's subscriptions; its recorded charges stay as transactions */
+        delete: operations["deleteSubscription"];
+        options?: never;
+        head?: never;
+        /** Changes one of the signed-in user's subscriptions; only the fields sent change, under the same rules as adding one */
+        patch: operations["updateSubscription"];
+        trace?: never;
+    };
+    "/api/tag_groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Creates an empty tag group in the signed-in user's set */
+        post: operations["createTagGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tag_groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Deletes one of the signed-in user's tag groups; its tags move to No group */
+        delete: operations["deleteTagGroup"];
+        options?: never;
+        head?: never;
+        /** Renames one of the signed-in user's tag groups */
+        patch: operations["renameTagGroup"];
+        trace?: never;
+    };
+    "/api/tags/{tag_id}/merge_preview": {
+        parameters: {
+            query?: {
+                /** @description The tag kept */
+                into?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The tag merged away */
+                tag_id: number;
+            };
+            cookie?: never;
+        };
+        /** What merging one of the signed-in user's tags into another would do, without doing it: what moves (rows already carrying the target gain nothing) and the source budgets the target's own replace */
+        get: operations["previewTagMerge"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tags/{tag_id}/merges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The tag merged away */
+                tag_id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Merges one of the signed-in user's tags into another: its transactions, budgets and subscriptions get the target (which keeps its own budget for the same dates), then it is deleted */
+        post: operations["mergeTag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the signed-in user's tags with their totals, most spent first, income-only tags last */
+        get: operations["listTags"];
+        put?: never;
+        /** Creates a tag in the signed-in user's set */
+        post: operations["createTag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tags/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** Shows one of the signed-in user's tags in detail: its last 6 months, the tags it is often with, its newest transactions, its budgets, how many subscriptions carry it */
+        get: operations["showTag"];
+        put?: never;
+        post?: never;
+        /** Deletes one of the signed-in user's tags; its transactions and subscriptions stay, without it */
+        delete: operations["deleteTag"];
+        options?: never;
+        head?: never;
+        /** Renames, recolours or regroups one of the signed-in user's tags; only the fields sent change */
+        patch: operations["updateTag"];
+        trace?: never;
+    };
+    "/api/transaction_months": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the months the signed-in user's transactions fall in, and this month, newest first */
+        get: operations["listTransactionMonths"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transaction_tag_additions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Adds tags to some of the signed-in user's transactions, keeping the tags they carry */
+        post: operations["addTransactionTags"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transaction_tag_removals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Removes tags from some of the signed-in user's transactions, keeping their other tags; Undo of an addition */
+        post: operations["removeTransactionTags"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the signed-in user's transactions for a period, newest first, 25 a page */
+        get: operations["listTransactions"];
+        put?: never;
+        /** Records an expense or income in the signed-in user's ledger */
+        post: operations["createTransaction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transactions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Deletes one of the signed-in user's transactions */
+        delete: operations["deleteTransaction"];
+        options?: never;
+        head?: never;
+        /** Changes only the supplied fields of a transaction */
+        patch: operations["updateTransaction"];
+        trace?: never;
+    };
     "/api/users": {
         parameters: {
             query?: never;
@@ -187,13 +749,751 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Investments: {
+            /** @description Sum of converted holdings in display currency minor units. */
+            total: number;
+            currency: components["schemas"]["Currency"];
+            /** @description A missing exchange rate excludes at least one account. */
+            incomplete: boolean;
+            yearly_return: {
+                /** @description Annual fraction, e.g. 0.1 for 10%. */
+                rate: number | null;
+                /** @description Why the rate is unavailable, or null when known. */
+                reason: string | null;
+                /** @description Fraction of known value with a return. */
+                coverage: number;
+            };
+            accounts: components["schemas"]["InvestmentAccountSummary"][];
+            rates: components["schemas"]["ExchangeRate"][];
+            by_kind: {
+                value: number;
+                share: number;
+                /** @enum {string} */
+                kind: "savings" | "oki" | "ike" | "ikze" | "broker";
+            }[];
+            by_asset_class: {
+                value: number;
+                share: number;
+                /** @enum {string} */
+                asset_class: "stocks" | "bonds" | "commodities" | "real_estate" | "crypto" | "cash" | "mixed" | "other";
+            }[];
+        };
+        ExchangeRate: {
+            currency: components["schemas"]["Currency"];
+            pln_per_unit: number;
+            /** Format: date */
+            effective_on: string;
+            stale: boolean;
+        };
+        InvestmentAccountSummary: {
+            name: string;
+            /** @enum {string} */
+            kind: "savings" | "oki" | "ike" | "ikze" | "broker";
+            currency: components["schemas"]["Currency"];
+            /** @description PLN minor units paid into IKE or IKZE for the current year. Send contributions_year to reject stale forms. */
+            contributions: number | null;
+            contributions_year: number | null;
+            self_employed: boolean | null;
+            id: number;
+            /** @description This year's PLN minor units across all accounts of this kind when more than one. */
+            shared_contributions: number | null;
+            /** @description Annual limit in PLN minor units, when published. */
+            limit: number | null;
+            remaining: number | null;
+            native_value: number;
+            converted_value: number | null;
+            holding_count: number;
+            /** Format: date */
+            oldest_valued_on: string | null;
+            yearly_return: {
+                /** @description Annual fraction, e.g. 0.1 for 10%. */
+                rate: number | null;
+                /** @description Why the rate is unavailable, or null when known. */
+                reason: string | null;
+                /** @description Fraction of known value with a return. */
+                coverage: number;
+            };
+        };
+        BackupInvestmentAccount: {
+            name: string;
+            /** @enum {string} */
+            kind: "savings" | "oki" | "ike" | "ikze" | "broker";
+            currency: components["schemas"]["Currency"];
+            /** @description PLN minor units paid into IKE or IKZE for the current year. Send contributions_year to reject stale forms. */
+            contributions: number | null;
+            contributions_year: number | null;
+            self_employed: boolean | null;
+            id: number;
+        };
+        BackupHolding: {
+            name: string;
+            /** @enum {string} */
+            asset_class: "stocks" | "bonds" | "commodities" | "real_estate" | "crypto" | "cash" | "mixed" | "other";
+            value: number;
+            /** Format: date */
+            valued_on: string;
+            symbol: string | null;
+            isin: string | null;
+            paid_in: number | null;
+            /** Format: date */
+            paid_in_since: string | null;
+            paid_in_regularly: boolean;
+            annual_rate_bps: number | null;
+            id: number;
+            investment_account_id: number;
+            investment_plan_id: number | null;
+            share: number | null;
+        };
+        BackupInvestmentPlan: {
+            id: number;
+            name: string;
+            investment_account_id: number;
+        };
+        InvestmentPlan: {
+            id: number;
+            name: string;
+        };
+        InvestmentPlanInput: {
+            name: string;
+            seen_currency: components["schemas"]["Currency"];
+            holdings: ({
+                id: number;
+                share: number;
+            } | {
+                name: string;
+                /** @enum {string} */
+                asset_class: "stocks" | "bonds" | "commodities" | "real_estate" | "crypto" | "cash" | "mixed" | "other";
+                value?: number;
+                paid_in?: number | null;
+                share: number;
+            })[];
+        };
+        NestedHoldingInput: {
+            name: string;
+            /** @enum {string} */
+            asset_class: "stocks" | "bonds" | "commodities" | "real_estate" | "crypto" | "cash" | "mixed" | "other";
+            value: number;
+            /** Format: date */
+            valued_on: string;
+            symbol?: string | null;
+            isin?: string | null;
+            paid_in?: number | null;
+            /** Format: date */
+            paid_in_since?: string | null;
+            paid_in_regularly?: boolean;
+            annual_rate_bps?: number | null;
+        };
+        HoldingInput: {
+            name: string;
+            /** @enum {string} */
+            asset_class: "stocks" | "bonds" | "commodities" | "real_estate" | "crypto" | "cash" | "mixed" | "other";
+            value: number;
+            /** Format: date */
+            valued_on: string;
+            symbol?: string | null;
+            isin?: string | null;
+            paid_in?: number | null;
+            /** Format: date */
+            paid_in_since?: string | null;
+            paid_in_regularly?: boolean;
+            annual_rate_bps?: number | null;
+            seen_currency: components["schemas"]["Currency"];
+        };
+        Deposit: {
+            seen_currency: components["schemas"]["Currency"];
+            parts: {
+                id: number;
+                /** @description Opaque version of the entire holding at review. */
+                seen_version: string;
+                amount: number;
+            }[];
+        };
+        HoldingChanges: {
+            seen_currency: components["schemas"]["Currency"];
+            changes: {
+                name?: string;
+                /** @enum {string} */
+                asset_class?: "stocks" | "bonds" | "commodities" | "real_estate" | "crypto" | "cash" | "mixed" | "other";
+                value?: number;
+                /** Format: date */
+                valued_on?: string;
+                symbol?: string | null;
+                isin?: string | null;
+                paid_in?: number | null;
+                /** Format: date */
+                paid_in_since?: string | null;
+                paid_in_regularly?: boolean;
+                annual_rate_bps?: number | null;
+                id: number;
+                /** @description Opaque version of the entire holding at review. */
+                seen_version: string;
+            }[];
+        };
+        /** @description Only supplied fields change. Include seen_currency with value or paid_in. */
+        HoldingUpdate: {
+            name?: string;
+            /** @enum {string} */
+            asset_class?: "stocks" | "bonds" | "commodities" | "real_estate" | "crypto" | "cash" | "mixed" | "other";
+            value?: number;
+            /** Format: date */
+            valued_on?: string;
+            symbol?: string | null;
+            isin?: string | null;
+            paid_in?: number | null;
+            /** Format: date */
+            paid_in_since?: string | null;
+            paid_in_regularly?: boolean;
+            annual_rate_bps?: number | null;
+            seen_currency?: components["schemas"]["Currency"];
+        };
+        Holding: {
+            name: string;
+            /** @enum {string} */
+            asset_class: "stocks" | "bonds" | "commodities" | "real_estate" | "crypto" | "cash" | "mixed" | "other";
+            value: number;
+            /** Format: date */
+            valued_on: string;
+            symbol: string | null;
+            isin: string | null;
+            paid_in: number | null;
+            /** Format: date */
+            paid_in_since: string | null;
+            paid_in_regularly: boolean;
+            annual_rate_bps: number | null;
+            id: number;
+            investment_account_id: number;
+            investment_plan_id: number | null;
+            share: number | null;
+            /** @description Opaque version of the entire holding at review. */
+            version: string;
+            yearly_return: {
+                /** @description Annual fraction, e.g. 0.1 for 10%. */
+                rate: number | null;
+                /** @description Why the rate is unavailable, or null when known. */
+                reason: string | null;
+            };
+        };
+        InvestmentAccountInput: {
+            name: string;
+            /** @enum {string} */
+            kind: "savings" | "oki" | "ike" | "ikze" | "broker";
+            currency: components["schemas"]["Currency"];
+            /** @description PLN minor units paid into IKE or IKZE for the current year. Send contributions_year to reject stale forms. */
+            contributions?: number;
+            contributions_year?: number;
+            /** @description IKZE only. */
+            self_employed?: boolean;
+            holding?: components["schemas"]["NestedHoldingInput"];
+        };
+        InvestmentAccountUpdate: {
+            name?: string;
+            /** @enum {string} */
+            kind?: "savings" | "oki" | "ike" | "ikze" | "broker";
+            currency?: components["schemas"]["Currency"];
+            /** @description PLN minor units paid into IKE or IKZE for the current year. Send contributions_year to reject stale forms. */
+            contributions?: number;
+            contributions_year?: number;
+            /** @description IKZE only. */
+            self_employed?: boolean;
+        };
+        InvestmentAccountDetail: {
+            name: string;
+            /** @enum {string} */
+            kind: "savings" | "oki" | "ike" | "ikze" | "broker";
+            currency: components["schemas"]["Currency"];
+            /** @description PLN minor units paid into IKE or IKZE for the current year. Send contributions_year to reject stale forms. */
+            contributions: number | null;
+            contributions_year: number | null;
+            self_employed: boolean | null;
+            id: number;
+            /** @description This year's PLN minor units across all accounts of this kind when more than one. */
+            shared_contributions: number | null;
+            /** @description Annual limit in PLN minor units, when published. */
+            limit: number | null;
+            remaining: number | null;
+            plans: components["schemas"]["InvestmentPlan"][];
+            holdings: components["schemas"]["Holding"][];
+        };
         Session: {
+            id: number;
             email: string;
             admin: boolean;
             currency: components["schemas"]["Currency"];
+            currency_locked: boolean;
+            time_zone: components["schemas"]["TimeZone"];
+            accent: components["schemas"]["Accent"];
+        };
+        Backup: {
+            /** @enum {string} */
+            format: "my-finance-backup";
+            /** @enum {integer} */
+            version: 2;
+            /** Format: date-time */
+            exported_at: string;
+            amounts: string;
+            account: components["schemas"]["BackupAccount"];
+            tag_groups: components["schemas"]["BackupTagGroup"][];
+            tags: components["schemas"]["BackupTag"][];
+            transactions: components["schemas"]["BackupTransaction"][];
+            budgets: components["schemas"]["BackupBudget"][];
+            subscriptions: components["schemas"]["BackupSubscription"][];
+            saved_insights: components["schemas"]["BackupSavedInsight"][];
+            investment_accounts: components["schemas"]["BackupInvestmentAccount"][];
+            investment_plans: components["schemas"]["BackupInvestmentPlan"][];
+            holdings: components["schemas"]["BackupHolding"][];
+        };
+        Restore: {
+            counts: {
+                tag_groups: number;
+                tags: number;
+                subscriptions: number;
+                transactions: number;
+                budgets: number;
+                saved_insights: number;
+                investment_accounts: number;
+                investment_plans: number;
+                holdings: number;
+            };
+            warnings: string[];
+        };
+        BackupAccount: {
+            email: string;
+            currency: components["schemas"]["Currency"];
+            time_zone: components["schemas"]["TimeZone"];
+            accent: components["schemas"]["Accent"];
+        };
+        BackupTagGroup: {
+            id: number;
+            name: string;
+        };
+        BackupTag: {
+            id: number;
+            name: string;
+            colour: components["schemas"]["TagColour"] | null;
+            tag_group_id: number | null;
+        };
+        BackupTransaction: {
+            id: number;
+            /** Format: date */
+            date: string;
+            kind: components["schemas"]["Kind"];
+            amount: number;
+            description: string;
+            tag_links: components["schemas"]["BackupTagLink"][];
+            subscription_id: number | null;
+        };
+        BackupBudget: {
+            id: number;
+            tag_id: number;
+            /** Format: date */
+            starts_on: string;
+            /** Format: date */
+            ends_on: string;
+            amount: number;
+        };
+        BackupSubscription: {
+            id: number;
+            name: string;
+            price: number;
+            cadence: components["schemas"]["Cadence"];
+            charge_day: number;
+            /** Format: date */
+            next_charge_on: string;
+            status: components["schemas"]["SubscriptionStatus"];
+            /** @enum {string|null} */
+            cancelled_from: "active" | "paused" | null;
+            notes: string;
+            tag_links: components["schemas"]["BackupTagLink"][];
+        };
+        BackupSavedInsight: {
+            id: number;
+            name: string;
+            query: components["schemas"]["BackupPlan"];
+            broken: components["schemas"]["BrokenPlan"] | null;
+            /** Format: date-time */
+            pinned_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        BackupTagLink: {
+            tag_id: number;
+            /** Format: date-time */
+            created_at: string;
+        };
+        BackupPlan: {
+            /** @enum {integer} */
+            v: 1;
+            metric: components["schemas"]["InsightMetric"];
+            tag_ids: number[];
+            untagged: boolean;
+            split: components["schemas"]["InsightSplit"];
+            group_id: number | null;
+            split_tag_ids: number[];
+            range: components["schemas"]["InsightRange"];
+            interval: components["schemas"]["InsightInterval"];
+            forecast: boolean;
         };
         /** @enum {string} */
         Currency: "PLN" | "EUR" | "USD" | "GBP" | "CHF";
+        TimeZone: string;
+        Accent: string;
+        /** @enum {string} */
+        Kind: "expense" | "income";
+        Period: string;
+        Transaction: {
+            id: number;
+            amount: number;
+            kind: components["schemas"]["Kind"];
+            /** Format: date */
+            date: string;
+            description: string;
+            tags: components["schemas"]["TagChip"][];
+            subscription: {
+                id: number;
+                name: string;
+            } | null;
+        };
+        TransactionInput: {
+            /** @description Minor units (grosze, cents), always positive */
+            amount: number;
+            seen_currency: components["schemas"]["Currency"];
+            kind: components["schemas"]["Kind"];
+            /** Format: date */
+            date: string;
+            description?: string;
+            tag_ids?: number[] | null;
+        };
+        /** @description Only supplied fields change. Include seen_currency with amount. Null tag_ids clears all tags. */
+        TransactionUpdate: {
+            /** @description Minor units (grosze, cents), always positive */
+            amount?: number;
+            seen_currency?: components["schemas"]["Currency"];
+            kind?: components["schemas"]["Kind"];
+            /** Format: date */
+            date?: string;
+            description?: string;
+            tag_ids?: number[] | null;
+        };
+        Totals: {
+            expense: number;
+            income: number;
+            net: number;
+        };
+        TransactionPage: {
+            data: components["schemas"]["Transaction"][];
+            meta: {
+                page: number;
+                total_pages: number;
+                total_count: number;
+                period: components["schemas"]["Period"];
+                totals: components["schemas"]["Totals"];
+                untagged_count: number;
+            };
+        };
+        Dashboard: {
+            totals: components["schemas"]["Totals"];
+            transaction_count: number;
+            untagged: {
+                count: number;
+                amount: number;
+            };
+            recent: components["schemas"]["Transaction"][];
+        };
+        /** @enum {string} */
+        TagColour: "lavender" | "mint" | "sky" | "peach" | "rose" | "butter" | "lilac" | "seafoam";
+        Tag: {
+            id: number;
+            name: string;
+            colour: components["schemas"]["TagColour"] | null;
+            group_id: number | null;
+            /** Format: date-time */
+            last_used_at: string | null;
+            expense: number;
+            income: number;
+            transaction_count: number;
+        };
+        TagChip: {
+            id: number;
+            name: string;
+            colour: components["schemas"]["TagColour"] | null;
+        };
+        TagInput: {
+            name: string;
+            colour?: components["schemas"]["TagColour"] | null;
+            group_id?: number | null;
+        };
+        TagUpdate: {
+            name?: string;
+            colour?: components["schemas"]["TagColour"] | null;
+            group_id?: number | null;
+        };
+        TagMergeInput: {
+            target_id: number;
+        };
+        BulkTaggingInput: {
+            transaction_ids: number[];
+            tag_ids: number[];
+        };
+        BulkTagging: {
+            changed: {
+                id: number;
+                tag_ids: number[];
+            }[];
+            skipped_ids: number[];
+        };
+        TagGroup: {
+            id: number;
+            name: string;
+        };
+        TagGroupSummary: {
+            id: number;
+            name: string;
+            expense: number;
+            income: number;
+            transaction_count: number;
+            saved_insight_count: number;
+        };
+        TagGroupInput: {
+            name: string;
+        };
+        /** @enum {string} */
+        TagPeriod: "1" | "3" | "12";
+        TagList: {
+            data: components["schemas"]["Tag"][];
+            groups: components["schemas"]["TagGroupSummary"][];
+            meta: {
+                period: components["schemas"]["TagPeriod"];
+                untagged_count: number;
+            };
+        };
+        TagDetail: {
+            months: components["schemas"]["TagMonth"][];
+            often_with: components["schemas"]["TagCompanion"][];
+            recent: components["schemas"]["Transaction"][];
+            transaction_count: number;
+            budgets: components["schemas"]["TagBudget"][];
+            subscription_count: number;
+            saved_insight_count: number;
+        };
+        TagMonth: {
+            month: string;
+            expense: number;
+            income: number;
+        };
+        TagMergePreview: {
+            transaction_count: number;
+            subscription_count: number;
+            budgets: components["schemas"]["TagBudget"][];
+            saved_insight_count: number;
+            budget_clashes: components["schemas"]["TagBudgetClash"][];
+        };
+        TagBudgetClash: {
+            kept: components["schemas"]["TagBudget"];
+            removed: components["schemas"]["TagBudget"];
+        };
+        TagBudget: {
+            id: number;
+            /** Format: date */
+            starts_on: string;
+            /** Format: date */
+            ends_on: string;
+            amount: number;
+        };
+        TagCompanion: {
+            id: number;
+            name: string;
+            colour: components["schemas"]["TagColour"] | null;
+            transaction_count: number;
+        };
+        /** @enum {string} */
+        BudgetTiming: "active" | "past" | "upcoming";
+        Budget: {
+            id: number;
+            tag: components["schemas"]["TagChip"];
+            /** Format: date */
+            starts_on: string;
+            /** Format: date */
+            ends_on: string;
+            amount: number;
+            spent: number;
+        };
+        BudgetInput: {
+            seen_currency: components["schemas"]["Currency"];
+            tag_id: number;
+            /** Format: date */
+            starts_on: string;
+            /** Format: date */
+            ends_on: string;
+            amount: number;
+        };
+        /** @description Include seen_currency with amount. */
+        BudgetUpdate: {
+            seen_currency?: components["schemas"]["Currency"];
+            tag_id?: number;
+            /** Format: date */
+            starts_on?: string;
+            /** Format: date */
+            ends_on?: string;
+            amount?: number;
+        };
+        BudgetList: {
+            data: components["schemas"]["Budget"][];
+            meta: {
+                timing: components["schemas"]["BudgetTiming"];
+                counts: {
+                    active: number;
+                    past: number;
+                    upcoming: number;
+                };
+            };
+        };
+        /** @enum {string} */
+        InsightMetric: "spend" | "income" | "net";
+        /** @enum {string} */
+        InsightRange: "this_month" | "last_3_months" | "last_6_months" | "last_12_months" | "year_to_date" | "all_time";
+        /** @enum {string} */
+        InsightInterval: "total" | "day" | "week" | "month" | "quarter" | "year";
+        /** @enum {string} */
+        InsightSplit: "none" | "group" | "tags" | "all_tags";
+        InsightPlan: {
+            metric: components["schemas"]["InsightMetric"];
+            tag_ids: number[];
+            untagged: boolean;
+            split: components["schemas"]["InsightSplit"];
+            group_id: number | null;
+            split_tag_ids: number[];
+            range: components["schemas"]["InsightRange"];
+            interval: components["schemas"]["InsightInterval"];
+            forecast: boolean;
+        };
+        InsightPeriod: {
+            key: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            forecast: boolean;
+        };
+        InsightSeries: {
+            /** @enum {string} */
+            kind: "all" | "tag" | "rest";
+            tag: components["schemas"]["TagChip"] | null;
+            total: number;
+            amounts: number[];
+        };
+        Insight: {
+            plan: components["schemas"]["InsightPlan"];
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            transaction_count: number;
+            total: number;
+            overlap_count: number;
+            periods: components["schemas"]["InsightPeriod"][];
+            series: components["schemas"]["InsightSeries"][];
+            forecast_months: number | null;
+        };
+        SavedInsight: {
+            id: number;
+            name: string;
+            query: components["schemas"]["InsightPlan"];
+            broken: components["schemas"]["BrokenPlan"] | null;
+            pinned: boolean;
+        };
+        BrokenPlan: {
+            tags?: string[];
+            split_tags?: string[];
+            group?: {
+                name: string;
+                tag_ids: number[];
+            };
+        };
+        SavedInsightInput: {
+            name: string;
+            query: components["schemas"]["InsightPlan"];
+        };
+        /** @description Send pinned alone, name alone to rename, or query to fix a plan. A suggested name must be valid and free, and expected_name must still match the saved name. */
+        SavedInsightUpdate: {
+            pinned: boolean;
+        } | {
+            name: string;
+        } | {
+            query: components["schemas"]["InsightPlan"];
+        } | {
+            query: components["schemas"]["InsightPlan"];
+            name: string;
+            expected_name: string;
+        };
+        SavedInsightList: {
+            data: components["schemas"]["SavedInsight"][];
+        };
+        /** @enum {string} */
+        Cadence: "weekly" | "monthly" | "quarterly" | "yearly";
+        /** @enum {string} */
+        SubscriptionStatus: "active" | "paused" | "cancelled";
+        Subscription: {
+            id: number;
+            name: string;
+            price: number;
+            cadence: components["schemas"]["Cadence"];
+            /** Format: date */
+            next_charge_on: string;
+            status: components["schemas"]["SubscriptionStatus"];
+            notes: string;
+            tags: components["schemas"]["TagChip"][];
+            monthly_equivalent: number;
+            /** @enum {string|null} */
+            restores_to: "active" | "paused" | null;
+        };
+        SubscriptionInput: {
+            seen_currency: components["schemas"]["Currency"];
+            name: string;
+            /** @description Minor units (grosze, cents), above 0 */
+            price: number;
+            cadence: components["schemas"]["Cadence"];
+            /** Format: date */
+            next_charge_on: string;
+            notes?: string;
+            tag_ids?: number[] | null;
+        };
+        /** @description Include seen_currency with price. */
+        SubscriptionUpdate: {
+            seen_currency?: components["schemas"]["Currency"];
+            name?: string;
+            /** @description Minor units (grosze, cents), above 0 */
+            price?: number;
+            cadence?: components["schemas"]["Cadence"];
+            /** Format: date */
+            next_charge_on?: string;
+            notes?: string;
+            tag_ids?: number[] | null;
+            seen_status?: components["schemas"]["SubscriptionStatus"];
+            /**
+             * Format: date
+             * @description Required when sending next_charge_on or setting status to active
+             */
+            seen_next_charge_on: string;
+            status?: components["schemas"]["SubscriptionStatus"];
+        } | {
+            seen_currency?: components["schemas"]["Currency"];
+            name?: string;
+            /** @description Minor units (grosze, cents), above 0 */
+            price?: number;
+            cadence?: components["schemas"]["Cadence"];
+            notes?: string;
+            tag_ids?: number[] | null;
+            seen_status?: components["schemas"]["SubscriptionStatus"];
+            /** @enum {string} */
+            status?: "paused" | "cancelled";
+        };
+        SubscriptionList: {
+            data: components["schemas"]["Subscription"][];
+            meta: {
+                monthly_equivalent: number;
+                charged_this_month: number;
+            };
+        };
         Invite: {
             id: number;
             email: string;
@@ -236,32 +1536,107 @@ export interface components {
             errors?: {
                 [key: string]: string[];
             };
+            currency?: components["schemas"]["Currency"];
+            existing_id?: number;
         };
     };
     responses: never;
-    parameters: never;
+    parameters: {
+        /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+        AccountId: number;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    updateAccount: {
+    deleteAccount: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
         requestBody?: {
             content: {
                 "application/json": {
-                    currency: components["schemas"]["Currency"];
+                    current_password: string;
                 };
             };
         };
         responses: {
-            /** @description currency changed */
+            /** @description the account, its ledger and its sessions are gone, and the cookie is cleared */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description the current password is missing, blank or not a string */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the current password is wrong, or the account is the admin's; nothing is deleted */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description too many attempts from this address */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    currency?: components["schemas"]["Currency"];
+                    time_zone?: components["schemas"]["TimeZone"];
+                    accent?: components["schemas"]["Accent"];
+                };
+            };
+        };
+        responses: {
+            /** @description the settings sent changed; the rest stay as they were */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -271,7 +1646,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Session"];
                 };
             };
-            /** @description the currency is missing, blank or not a string */
+            /** @description no setting sent, or one blank or not a string */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -291,7 +1666,414 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description a currency the ledger can't use */
+            /** @description a currency the ledger can't use, any currency change once the ledger has a transaction, an unknown time zone, or not a colour */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    showBackup: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the caller's ledger, amounts in minor units */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Backup"];
+                    "application/problem+json": components["schemas"]["Backup"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the displayed account differs from the cookie owner */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listBudgets: {
+        parameters: {
+            query?: {
+                /** @description Against today in the user's time zone; active when absent */
+                timing?: components["schemas"]["BudgetTiming"];
+            };
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description only my active budgets, most spent first, with the counts per timing */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetList"];
+                    "application/problem+json": components["schemas"]["BudgetList"];
+                };
+            };
+            /** @description the timing isn't active, past or upcoming */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createBudget: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BudgetInput"];
+            };
+        };
+        responses: {
+            /** @description created, with what its tag's expenses already spent within its dates */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Budget"];
+                    "application/problem+json": components["schemas"]["Budget"];
+                };
+            };
+            /** @description a field is missing or the wrong type: the limit a whole number of minor units, the dates YYYY-MM-DD */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description a tag that is gone or another user's: type tag-not-found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description currency-changed or ledger-changed; nothing is saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description a rule is broken: the limit, a date, or the tag already has a budget for these dates */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteBudget: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description deleted, gone from the list, its transactions kept */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description another user's budget */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateBudget: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BudgetUpdate"];
+            };
+        };
+        responses: {
+            /** @description changed, with what its tag's expenses spent within its dates */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Budget"];
+                    "application/problem+json": components["schemas"]["Budget"];
+                };
+            };
+            /** @description nothing sent, or a field of the wrong type */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the budget is another user's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description currency-changed or ledger-changed; nothing is saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the tag already has a budget for exactly these dates */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    showDashboard: {
+        parameters: {
+            query: {
+                /** @description The month the figures cover, as YYYY-MM: the client sends this month in the user's time zone */
+                month: string;
+            };
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the month's totals and transaction count, the 1st and the last day included, and the newest transactions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dashboard"];
+                    "application/problem+json": components["schemas"]["Dashboard"];
+                };
+            };
+            /** @description the month is missing, all, or not a month as YYYY-MM */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createDeposit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                investment_account_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Deposit"];
+            };
+        };
+        responses: {
+            /** @description money added without a new valuation or transaction */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestmentAccountDetail"];
+                    "application/problem+json": components["schemas"]["InvestmentAccountDetail"];
+                };
+            };
+            /** @description missing or wrongly typed field */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description holding outside the account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the holding or currency changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description an invalid amount rolls back the deposit */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -326,10 +2108,807 @@ export interface operations {
             };
         };
     };
+    createHoldingChanges: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                investment_account_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["HoldingChanges"];
+            };
+        };
+        responses: {
+            /** @description updated, with untouched holdings retained */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestmentAccountDetail"];
+                    "application/problem+json": components["schemas"]["InvestmentAccountDetail"];
+                };
+            };
+            /** @description missing or wrongly typed field */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description holding outside the account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the holding or the account currency changed since review */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description an invalid row rolls back earlier rows */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createHolding: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                investment_account_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["HoldingInput"];
+            };
+        };
+        responses: {
+            /** @description created, using today in the user's time zone */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Holding"];
+                    "application/problem+json": components["schemas"]["Holding"];
+                };
+            };
+            /** @description missing field or wrong type */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description another user's account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the account currency changed before the first holding was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description invalid fields */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteHolding: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description another user's holding */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateHolding: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["HoldingUpdate"];
+            };
+        };
+        responses: {
+            /** @description updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Holding"];
+                    "application/problem+json": components["schemas"]["Holding"];
+                };
+            };
+            /** @description empty change or wrong type */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description another user's holding */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the amount was entered in a different currency */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description start date requires a payment */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    showInsight: {
+        parameters: {
+            query?: {
+                /** @description spend when absent */
+                metric?: components["schemas"]["InsightMetric"];
+                /** @description Only transactions carrying all of these tags, at most 5; another user's or a gone tag is a 404 tag-not-found */
+                "tag_ids[]"?: number[];
+                /** @description Only transactions with no tags; sending it with tag_ids is a 400 */
+                untagged?: "true";
+                /** @description Whole calendar months ending with this one in the user's time zone; last_3_months when absent */
+                range?: components["schemas"]["InsightRange"];
+                /** @description total when absent; otherwise one period per day, ISO week, month, calendar quarter or year, zero-filled and clipped to the range; day and week with all_time are a 400 */
+                interval?: components["schemas"]["InsightInterval"];
+                /** @description none when absent; group gives a series per tag of group_id with anything in range, all_tags one per tag of the user's, then the rest; with untagged it is a 400 */
+                split?: components["schemas"]["InsightSplit"];
+                /** @description The tag group to split by, only with split=group; another user's or a gone group is a 404 tag-group-not-found */
+                group_id?: number;
+                /** @description The 1–8 tags to split by, only with split=tags, each a series even at 0; another user's or a gone tag is a 404 tag-not-found */
+                "split_tag_ids[]"?: number[];
+                /** @description Only with interval=month, else a 400: adds the three months after this one, each series at the rounded average of the full months before this one (up to three, none before the first transaction); totals stay the range's */
+                forecast?: "true";
+            };
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description spend tagged Food over the last 3 months, as one total */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Insight"];
+                    "application/problem+json": components["schemas"]["Insight"];
+                };
+            };
+            /** @description a plan the page doesn't offer */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description a tag group that is another user's or gone */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createInvestmentAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InvestmentAccountInput"];
+            };
+        };
+        responses: {
+            /** @description created empty with pension progress in PLN minor units */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestmentAccountDetail"];
+                    "application/problem+json": components["schemas"]["InvestmentAccountDetail"];
+                };
+            };
+            /** @description missing or wrongly typed field */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description invalid account or holding saves neither */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getInvestmentAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description account with holdings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestmentAccountDetail"];
+                    "application/problem+json": components["schemas"]["InvestmentAccountDetail"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description another user's account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteInvestmentAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description another user's account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateInvestmentAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InvestmentAccountUpdate"];
+            };
+        };
+        responses: {
+            /** @description updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestmentAccountDetail"];
+                    "application/problem+json": components["schemas"]["InvestmentAccountDetail"];
+                };
+            };
+            /** @description no fields or wrong type */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description another user's account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description cannot change currency with holdings */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createInvestmentPlan: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                investment_account_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InvestmentPlanInput"];
+            };
+        };
+        responses: {
+            /** @description created beside other plans and individual holdings */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestmentAccountDetail"];
+                    "application/problem+json": components["schemas"]["InvestmentAccountDetail"];
+                };
+            };
+            /** @description missing name */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description another user's account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the currency changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description an invalid holding rolls back the plan */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteInvestmentPlan: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description another user's plan */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateInvestmentPlan: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InvestmentPlanInput"];
+            };
+        };
+        responses: {
+            /** @description a zero share keeps its balance */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestmentAccountDetail"];
+                    "application/problem+json": components["schemas"]["InvestmentAccountDetail"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description another user's plan */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the currency changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description invalid shares */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listInvestments: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description valuation, allocation, rates, return and per-account progress */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Investments"];
+                    "application/problem+json": components["schemas"]["Investments"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     listInvites: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -370,7 +2949,10 @@ export interface operations {
     createInvite: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -427,7 +3009,10 @@ export interface operations {
     deleteInvite: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path: {
                 id: number;
             };
@@ -568,7 +3153,10 @@ export interface operations {
     updatePassword: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -638,7 +3226,10 @@ export interface operations {
     createResetLink: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path: {
                 user_id: number;
             };
@@ -668,6 +3259,319 @@ export interface operations {
             };
             /** @description no such user, or not the admin */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    restoreBackup: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/gzip": string;
+            };
+        };
+        responses: {
+            /** @description the ledger, currency and time zone were restored */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Restore"];
+                    "application/problem+json": components["schemas"]["Restore"];
+                };
+            };
+            /** @description invalid gzip or JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description ledger-not-empty or concurrent change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description over 4 MB compressed, 32 MiB inflated or 50,000 transactions */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description only application/gzip accepted */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description invalid backup */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description too many attempts */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before trying again */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listSavedInsights: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description only mine, each with its plan, and what a delete took from it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedInsightList"];
+                    "application/problem+json": components["schemas"]["SavedInsightList"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createSavedInsight: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SavedInsightInput"];
+            };
+        };
+        responses: {
+            /** @description saved, the name trimmed and the plan's defaults written out */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedInsight"];
+                    "application/problem+json": components["schemas"]["SavedInsight"];
+                };
+            };
+            /** @description a plan the page doesn't offer, as GET /api/insight refuses it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description a tag in the plan that is gone or another user's: type tag-not-found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the name is taken, ignoring letter case and spaces around it */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteSavedInsight: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description deleted, gone from the list */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description another user's saved insight */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateSavedInsight: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SavedInsightUpdate"];
+            };
+        };
+        responses: {
+            /** @description pinned */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedInsight"];
+                    "application/problem+json": components["schemas"]["SavedInsight"];
+                };
+            };
+            /** @description missing change or a pin combined with another change */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description another user's saved insight */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description a fifth pin or an invalid or taken name */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -725,7 +3629,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description signed in; the session cookie is set */
+            /** @description signed in with a session and cookie valid for 90 days */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -772,7 +3676,10 @@ export interface operations {
     deleteSession: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -842,6 +3749,7 @@ export interface operations {
                     token: string;
                     password: string;
                     currency: components["schemas"]["Currency"];
+                    time_zone?: components["schemas"]["TimeZone"];
                 };
             };
         };
@@ -900,10 +3808,1226 @@ export interface operations {
             };
         };
     };
+    listSubscriptions: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description only my subscriptions, each with its tags and monthly equivalent */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionList"];
+                    "application/problem+json": components["schemas"]["SubscriptionList"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createSubscription: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SubscriptionInput"];
+            };
+        };
+        responses: {
+            /** @description added, with its tags A–Z and monthly equivalent */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subscription"];
+                    "application/problem+json": components["schemas"]["Subscription"];
+                };
+            };
+            /** @description a field is missing or the wrong type */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description a tag that is gone or another user's: type tag-not-found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description currency-changed or ledger-changed; nothing is saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description a rule is broken: name, price, cadence, next charge, notes or more than 5 tags */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteSubscription: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description missing or another user's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description subscription-changed: a charge due couldn't be recorded first; nothing is deleted */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateSubscription: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SubscriptionUpdate"];
+            };
+        };
+        responses: {
+            /** @description saved, with its tags A–Z and monthly equivalent */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subscription"];
+                    "application/problem+json": components["schemas"]["Subscription"];
+                };
+            };
+            /** @description no field sent, wrong type, or missing observed date or status */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description missing or another user's subscription, or a tag that is gone or another user's (type tag-not-found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description subscription-changed or currency-changed; nothing is saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description a rule is broken: name, price, cadence, next charge, notes or more than 5 tags */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createTagGroup: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TagGroupInput"];
+            };
+        };
+        responses: {
+            /** @description created, the name trimmed and kept as typed */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagGroup"];
+                    "application/problem+json": components["schemas"]["TagGroup"];
+                };
+            };
+            /** @description the name is missing or not a string */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the name is taken: case and surrounding spaces don't make a new group */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteTagGroup: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description deleted, its tags kept in no group */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description another user's group */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    renameTagGroup: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TagGroupInput"];
+            };
+        };
+        responses: {
+            /** @description renamed, the name trimmed and kept as typed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagGroup"];
+                    "application/problem+json": components["schemas"]["TagGroup"];
+                };
+            };
+            /** @description the name is missing or not a string */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description another user's group */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the name is another group's, ignoring case and surrounding spaces: the same error as on create */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    previewTagMerge: {
+        parameters: {
+            query?: {
+                /** @description The tag kept */
+                into?: number;
+            };
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                /** @description The tag merged away */
+                tag_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description what the merge would move and drop */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagMergePreview"];
+                    "application/problem+json": components["schemas"]["TagMergePreview"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the tag kept is another user's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description a tag can't merge into itself */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    mergeTag: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                /** @description The tag merged away */
+                tag_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TagMergeInput"];
+            };
+        };
+        responses: {
+            /** @description merged: the target, with its totals this month */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tag"];
+                    "application/problem+json": components["schemas"]["Tag"];
+                };
+            };
+            /** @description target_id is missing or not an integer */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the tag merged away is another user's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description a tag can't merge into itself */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listTags: {
+        parameters: {
+            query?: {
+                /** @description Calendar months the amounts cover, this one included; this month when absent */
+                period?: components["schemas"]["TagPeriod"];
+            };
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description only my tags; with nothing spent or earned, A–Z ignoring case */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagList"];
+                    "application/problem+json": components["schemas"]["TagList"];
+                };
+            };
+            /** @description the period isn't 1, 3 or 12 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createTag: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TagInput"];
+            };
+        };
+        responses: {
+            /** @description created, the name trimmed and kept as typed */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tag"];
+                    "application/problem+json": components["schemas"]["Tag"];
+                };
+            };
+            /** @description the name is missing or not a string, or the colour is neither a string nor null */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the group is another user's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the name is taken: case and surrounding spaces don't make a new tag */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    showTag: {
+        parameters: {
+            query?: {
+                /** @description Calendar months Often with covers, this one included; this month when absent */
+                period?: components["schemas"]["TagPeriod"];
+            };
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the last 6 months oldest first, a month with nothing at zero */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagDetail"];
+                    "application/problem+json": components["schemas"]["TagDetail"];
+                };
+            };
+            /** @description the period isn't 1, 3 or 12 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the tag is another user's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteTag: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description deleted, its transactions and subscriptions kept without it, and its budgets gone */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description another user's tag */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateTag: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TagUpdate"];
+            };
+        };
+        responses: {
+            /** @description changed, with its totals this month */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tag"];
+                    "application/problem+json": components["schemas"]["Tag"];
+                };
+            };
+            /** @description nothing sent, or a field of the wrong type */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the tag or the group is another user's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description the name is another of my tags', which it carries so I can merge into it */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listTransactionMonths: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description months as YYYY-MM, newest first; this month (in the user's time zone) even when it has none */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                    "application/problem+json": string[];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    addTransactionTags: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BulkTaggingInput"];
+            };
+        };
+        responses: {
+            /** @description added: each changed row with the tags it got; a row that would pass 5 tags is skipped whole */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkTagging"];
+                    "application/problem+json": components["schemas"]["BulkTagging"];
+                };
+            };
+            /** @description a list is missing, empty, too long or not whole numbers */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    removeTransactionTags: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BulkTaggingInput"];
+            };
+        };
+        responses: {
+            /** @description removed: each changed row with the tags it lost; nothing is skipped */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkTagging"];
+                    "application/problem+json": components["schemas"]["BulkTagging"];
+                };
+            };
+            /** @description a list is missing, empty, too long or not whole numbers */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listTransactions: {
+        parameters: {
+            query?: {
+                /** @description A month as YYYY-MM, or all; this month in the user's time zone when absent */
+                period?: components["schemas"]["Period"];
+                /** @description Matches descriptions, ignoring case and accents */
+                q?: string;
+                /** @description Both kinds when absent */
+                kind?: components["schemas"]["Kind"];
+                /** @description Only transactions carrying all of these tags, at most 5; another user's or a gone tag matches nothing */
+                "tag_ids[]"?: number[];
+                /** @description Only transactions with no tags; sending it with tag_ids is a 400 */
+                untagged?: "true";
+                /** @description From 1; out of range shows the nearest page */
+                page?: number;
+            };
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description this month's page, by date then entry, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionPage"];
+                    "application/problem+json": components["schemas"]["TransactionPage"];
+                };
+            };
+            /** @description the period isn't a month as YYYY-MM or all */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createTransaction: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TransactionInput"];
+            };
+        };
+        responses: {
+            /** @description recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transaction"];
+                    "application/problem+json": components["schemas"]["Transaction"];
+                };
+            };
+            /** @description missing or invalid field, including the displayed currency */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description a tag that is gone or another user's: type tag-not-found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description currency-changed or ledger-changed; nothing is saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description a rule is broken: amount, kind, date or description */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteTransaction: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no such transaction, or another user's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateTransaction: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TransactionUpdate"];
+            };
+        };
+        responses: {
+            /** @description saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transaction"];
+                    "application/problem+json": components["schemas"]["Transaction"];
+                };
+            };
+            /** @description missing or invalid field, including the displayed currency */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description no such transaction, or another user's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description currency-changed or ledger-changed; nothing is saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description a rule is broken: amount, kind, date or description */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     listUsers: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description User ID from the session shown in the tab. Missing or different from the cookie owner returns 409 account-changed. */
+                "X-Account-Id": components["parameters"]["AccountId"];
+            };
             path?: never;
             cookie?: never;
         };

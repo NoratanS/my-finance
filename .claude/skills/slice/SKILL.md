@@ -1,6 +1,6 @@
 ---
 name: slice
-description: Run one slice issue through the loop, from design note to PR. Usage: /slice <issue>
+description: "Run one slice issue through the loop, from design note to PR. Usage: /slice <issue>"
 disable-model-invocation: true
 ---
 

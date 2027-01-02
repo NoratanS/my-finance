@@ -13,12 +13,14 @@ RSpec.describe "Session", type: :request do
         schema "$ref" => "#/components/schemas/Session"
 
         before do
-          create(:user, email: "marta@example.com", password: "correct horse battery", currency: "EUR")
+          create(:user, email: "marta@example.com", password: "correct horse battery", currency: "EUR", time_zone: "Pacific/Auckland")
           post "/api/session", params: { email: "marta@example.com", password: "correct horse battery" }, as: :json
         end
 
         run_test! do |response|
-          expect(response.parsed_body).to eq("email" => "marta@example.com", "admin" => false, "currency" => "EUR")
+          expect(response.parsed_body).to eq(
+            "id" => User.sole.id, "email" => "marta@example.com", "admin" => false, "currency" => "EUR", "currency_locked" => false, "time_zone" => "Pacific/Auckland", "accent" => "#7fb0ff"
+          )
         end
       end
 
@@ -46,14 +48,14 @@ RSpec.describe "Session", type: :request do
         required: %w[ email password ]
       }
 
-      response "201", "signed in; the session cookie is set" do
+      response "201", "signed in with a session and cookie valid for 90 days" do
         schema "$ref" => "#/components/schemas/Session"
         let(:credentials) { { email: "Marta@Example.com ", password: "correct horse battery" } }
 
         before { create(:user, :admin, email: "marta@example.com", password: "correct horse battery") }
 
         run_test! do |response|
-          expect(response.parsed_body).to eq("email" => "marta@example.com", "admin" => true, "currency" => "PLN")
+          expect(response.parsed_body).to eq("id" => User.sole.id, "email" => "marta@example.com", "admin" => true, "currency" => "PLN", "currency_locked" => false, "time_zone" => "Europe/Warsaw", "accent" => "#7fb0ff")
         end
       end
 
@@ -98,8 +100,7 @@ RSpec.describe "Session", type: :request do
 
       response "204", "signed out; the session no longer works" do
         before do
-          create(:user, email: "marta@example.com", password: "correct horse battery")
-          post "/api/session", params: { email: "marta@example.com", password: "correct horse battery" }, as: :json
+          sign_in_as create(:user), password: "correct horse battery"
         end
 
         run_test! do
@@ -118,7 +119,35 @@ RSpec.describe "Session", type: :request do
   end
 
   # Behaviour beyond the documented responses; each example sets up only its own data.
+  describe "signing in during a password reset" do
+    self.use_transactional_tests = false
+
+    after { [ Session, User ].each(&:delete_all) }
+
+    it "refuses the old password verified while the reset was still in flight" do
+      marta = create(:user, password: "correct horse battery")
+      token = marta.password_reset_token
+
+      _, status = while_app_write(holds: -> { User.reset_password!(token:, password: "a different password") }) do
+        sign_in_as marta, password: "correct horse battery"
+        response.status
+      end
+
+      expect([ status, marta.sessions.count, cookies[:session_id] ]).to eq([ 401, 0, nil ])
+    end
+  end
+
   describe "details" do
+    it "says the currency is locked once the user has a transaction" do
+      marta = create(:user, password: "correct horse battery")
+      create(:transaction, user: marta)
+      sign_in_as marta, password: "correct horse battery"
+
+      get "/api/session"
+
+      expect(response.parsed_body).to include("currency_locked" => true)
+    end
+
     it "refuses a cross-site form post, so another site can't sign you in (login CSRF)" do
       create(:user, email: "jan@example.com", password: "correct horse battery")
 
@@ -128,6 +157,36 @@ RSpec.describe "Session", type: :request do
       expect(response).to have_attributes(
         status: 415, media_type: "application/problem+json", headers: not_include("set-cookie")
       )
+    end
+
+    it "expires the cookie 90 days from sign-in" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+
+      sign_in_as marta, password: "correct horse battery"
+
+      expect(response.headers["set-cookie"]).to include("expires=#{90.days.from_now.httpdate}")
+    end
+
+    it "accepts a session just short of 90 days without extending it" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      sign_in_as create(:user, password: "correct horse battery"), password: "correct horse battery"
+      travel 90.days - 1.second
+
+      get "/api/session"
+
+      expect(response).to have_attributes(status: 200, headers: not_include("set-cookie"))
+    end
+
+    it "rejects and deletes a 90-day-old session even with a still valid signed cookie" do
+      travel_to Time.utc(2026, 12, 5, 12)
+      marta = create(:user, password: "correct horse battery")
+      sign_in_as marta, password: "correct horse battery"
+      marta.sessions.sole.update!(created_at: 90.days.ago)
+
+      get "/api/session"
+
+      expect([ response.status, marta.sessions.count ]).to eq([ 401, 0 ])
     end
 
     it "sets an httponly SameSite=Lax cookie on sign in" do
@@ -190,8 +249,7 @@ RSpec.describe "Session", type: :request do
     end
 
     it "refuses the old cookie after sign out" do
-      create(:user, email: "jan@example.com", password: "correct horse battery")
-      post "/api/session", params: { email: "jan@example.com", password: "correct horse battery" }, as: :json
+      sign_in_as create(:user), password: "correct horse battery"
       old_cookie = cookies[:session_id]
 
       delete "/api/session"

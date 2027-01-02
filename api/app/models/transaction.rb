@@ -1,0 +1,59 @@
+# GLOSSARY: Transaction. Amount in minor units, always positive; kind carries the sign (ADR 0006).
+class Transaction < ApplicationRecord
+  MAX_AMOUNT = 99_999_999_999
+  # An older date would sit outside every list yet still lock the currency.
+  FIRST_DATE = Date.new(2000, 1, 1)
+
+  include Taggable
+  include LedgerAmount
+
+  belongs_to :user
+  # Set when it is a subscription's recorded charge (DueCharges); deleting the subscription keeps the transaction.
+  belongs_to :subscription, optional: true, inverse_of: :charges
+  # The database cascades a deleted transaction or tag to its links.
+  has_many :transaction_tags, inverse_of: :ledger_transaction # rubocop:disable Rails/HasManyOrHasOneDependent
+  has_many :tags, through: :transaction_tags
+
+  enum :kind, { expense: "expense", income: "income" }, validate: true
+
+  # Raw SQL: ActiveRecord has no ILIKE. With three letters in a row, both sides fold as the trigram index does
+  # (DescriptionFold); shorter, no trigram can narrow the rows and unaccent is the cheaper fold per row. Either way the
+  # search's own % _ \ are escaped after folding, so they match only themselves.
+  SEARCH_SQL = ->(fold) {
+    "#{fold.call("description")} ILIKE " \
+      "'%' || replace(replace(replace(#{fold.call("?")}, '\\', '\\\\'), '%', '\\%'), '_', '\\_') || '%'"
+  }
+  INDEXED_SEARCH = SEARCH_SQL.call(DescriptionFold.method(:sql)).freeze
+  SHORT_SEARCH = SEARCH_SQL.call(->(operand) { "unaccent(#{operand})" }).freeze
+  private_constant :SEARCH_SQL
+  scope :matching, ->(text) { where(text.match?(/[[:alnum:]]{3}/) ? INDEXED_SEARCH : SHORT_SEARCH, text) }
+  # An id subquery, not a join, so a transaction carrying several of the tags is still one row in counts and totals.
+  scope :tagged_with_all, lambda { |tag_ids|
+    where(id: TransactionTag.where(tag_id: tag_ids).group(:transaction_id).having("COUNT(*) = ?", tag_ids.size).select(:transaction_id))
+  }
+  scope :untagged, -> { where.missing(:transaction_tags) }
+  scope :newest_first, -> { order(date: :desc, id: :desc) }
+
+  # "2026-10", newest first, with this month in the user's time zone even before it has a transaction.
+  def self.months
+    with_dates = distinct.pluck(Arel.sql("to_char(date, 'YYYY-MM')")).map { Month.parse(it) }
+    (with_dates | [ Month.current ]).sort.reverse
+  end
+
+  normalizes :description, with: ->(description) { description.strip }
+
+  validates :amount, numericality: { only_integer: true, greater_than: 0, less_than_or_equal_to: MAX_AMOUNT }
+  validates :date, presence: true
+  # Today in the user's time zone; no check constraint, since now() isn't immutable.
+  validate { errors.add(:date, "can’t be after today") if date&.after?(Date.current) }
+  validate { errors.add(:date, "can’t be before 2000") if date&.before?(FIRST_DATE) }
+  validates :description, length: { maximum: 200 }
+  # Postgres text can't hold NUL; refuse it as a field error instead of a 500, as User does for passwords.
+  validate { errors.add(:description, "can’t contain a NUL character") if description&.include?("\u0000") }
+
+  # Create and update alike.
+  def save_with_tags!(attributes, tag_ids:)
+    write_with_tags!(tag_ids) { update!(attributes) }
+    self
+  end
+end

@@ -8,17 +8,22 @@ The reviewers' checklist (`/code-review` Standards axis, `bug-hunter`). Lint enf
 - Domain logic lives in models, concerns, and plain Ruby objects under `app/models`. There is no `app/services`.
 - Queries go through ActiveRecord, in this order: a scope (one table, simple) → a query object in `app/models` (several scopes, parameters, or several models) → raw SQL only when ActiveRecord can't express it, with bound parameters and a why-comment.
 - Totals and aggregates are computed by the database (`sum`, `group`), never by iterating in Ruby.
+- Every validation that guards integrity has a matching database constraint: `null: false`, a foreign key, a unique index or a check constraint.
 - Money is an integer in minor units plus `kind` (ADR 0006). Formatting happens in `web/`.
 
+**Migrations**
+- Expand, then contract (ADR 0013): the code stops using a column in one release, and the next one drops it. No renames.
+- A migration that changes or removes existing data states it, or the deploy stops (ADR 0025): `# Changes data: table.column`.
+
 **Controllers and routes**
-- Controllers use only `index`, `show`, `create`, `update`, `destroy`. Any other action is its own resource: "mark as paid" → `Subscriptions::PaymentsController#create`.
+- Controllers use only `index`, `show`, `create`, `update`, `destroy`. Any other action is its own resource: "merge a tag" → `TagMergesController#create`.
 - Routes are `shallow`. Updates use `PATCH`.
 - A controller action parses params, calls one model method, and renders. Logic lives below it.
-- Every record is loaded through `current_user` (`current_user.transactions.find(id)`), so another user's record is a 404.
+- Every record is loaded through `current_user` (`current_user.transactions.find(id)`), so another user's record is a 404. A bulk write ignores ids that are gone, so it ignores another user's the same way.
 
 **Responses**
 - Each resource has one Alba resource class, matching its rswag schema.
-- Errors are `application/problem+json` with `type`, `title`, `status`, and `errors: {field: [messages]}` for validation. One handler in `ApplicationController`.
+- Errors are `application/problem+json` with `type`, `title`, `status`, and `errors: {field: [messages]}` for validation. One handler in `ApplicationController`. A domain error subclasses `ApplicationError` and declares its own status, type and title (ADR 0011, amended).
 - Status codes: 201 create, 204 destroy, 400 a required field is missing or the wrong type, 401 no session, 404 missing or not yours, 422 invalid.
 
 **Specs**
@@ -54,6 +59,7 @@ The reviewers' checklist (`/code-review` Standards axis, `bug-hunter`). Lint enf
 
 - **DRY, rule of three.** Duplicate twice; extract on the third occurrence. When an abstraction grows flags or per-caller conditionals, inline it back.
 - **KISS.** Build only what the slice asks for: no options, hooks or layers for imagined needs.
+- **Reuse before writing.** Before new code, look in this order: a helper or component already in the repo → the standard library or the platform (Rails, ActiveSupport, a native HTML element) → an installed gem or package. Never add a dependency for what a few lines do.
 - **Names** say what a thing is in domain terms. A name that needs a comment gets renamed.
 - **Comments** explain why, in one line. Code that is dead or commented out gets deleted. A `TODO` carries an issue number.
 - **One reason to change.** A file or class serves one concept. A diff that edits many files for one change hints that a concept is scattered.

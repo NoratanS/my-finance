@@ -54,7 +54,7 @@ RSpec.describe User do
         invalid.record.errors.to_hash
       end
 
-      expect(messages).to all(eq(current_password: [ "That isn’t your current password." ]))
+      expect(messages).to all(eq(current_password: [ "That’s not your current password." ]))
     end
   end
 
@@ -97,5 +97,12 @@ RSpec.describe User do
         .to raise_error(ActiveRecord::RecordInvalid, /Password can't be blank/)
         .and not_change { marta.sessions.count }
     end
+  end
+
+  it "has one admin in the database too, so two created at once can't both stay" do
+    create(:user, :admin)
+    second = build(:user, :admin)
+
+    expect { second.save!(validate: false) }.to raise_error(ActiveRecord::RecordNotUnique)
   end
 end

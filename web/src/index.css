@@ -2,21 +2,31 @@
 
 /* Graphite tokens from the canvas Foundations board; dark only. */
 @theme {
+  --breakpoint-wide: 68.75rem;
   --color-bg: #0c0c0e;
   --color-surface: #1a1a1d;
   --color-surface-2: #26262b;
+  /* A card under the pointer, as the boards' .card:hover. */
+  --color-surface-hover: #222226;
   --color-text: #f4f4f6;
   --color-text-muted: #a4a4ad;
   --color-divider: rgb(255 255 255 / 0.09);
+  /* The leading colour: lib/accent.ts sets these three from the user's pick. Blue is its own fill. */
   --color-accent: #7fb0ff;
+  --color-accent-fill: #7fb0ff;
   --color-accent-ink: #08172e;
-  --color-accent-tint: rgb(127 176 255 / 0.16);
+  --color-accent-tint: color-mix(in srgb, var(--color-accent) 16%, transparent);
   --color-income: #6fd6ad;
   --color-over: #ffb86b;
   --color-danger: #ff9d8f;
   --color-menu: rgb(44 44 50 / 0.78);
+  /* Opaque: the boards draw rgb(44 44 50 / 0.92) over the page background, so this is what they show; over figures, alpha let them read through. */
+  --color-popover: #29292f;
   --color-nav: rgb(12 12 14 / 0.72);
   --color-sheet: rgb(30 30 34 / 0.86);
+  --color-dialog: #1e1e22;
+  /* The pressed segment of a segmented control. */
+  --color-segment: #4a4a52;
 
   --font-sans:
     -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text',
@@ -29,14 +39,32 @@
     background: var(--color-bg);
     color: var(--color-text);
     font-family: var(--font-sans);
-    font-size: 15px;
     line-height: 1.47;
     font-optical-sizing: auto;
     -webkit-font-smoothing: antialiased;
+    /* Bars are fixed, so focus would land under them. Phone: PageHeader min-h. md+: TopBar py-2/py-3 + UserMenu min-h-11 + border; change these with them. */
+    scroll-padding-top: calc(57px + env(safe-area-inset-top));
+    @variant md {
+      scroll-padding-top: calc(3.75rem + 1px);
+    }
+    @variant wide {
+      scroll-padding-top: calc(4.25rem + 1px);
+    }
+  }
+
+  /* The root keeps the browser's size, so rem follows the user's setting; body text is the boards' 15px at the default 16. */
+  body {
+    font-size: 0.9375rem;
+    /* Again here, so it follows an accent set on the body (a preview). */
+    --color-accent-tint: color-mix(
+      in srgb,
+      var(--color-accent) 16%,
+      transparent
+    );
   }
 
   a:hover {
-    color: #a9c9ff;
+    color: color-mix(in srgb, var(--color-accent) 65%, white);
   }
 
   a:focus-visible,
@@ -85,5 +113,37 @@
   @media (prefers-reduced-transparency: reduce) {
     background: #2c2c32 !important;
     backdrop-filter: none !important;
+  }
+}
+
+/* Phone sheets slide up on open and down on every way of closing, with no slide under reduced motion. */
+@utility sheet-motion {
+  @media (width < 48rem) and (prefers-reduced-motion: no-preference) {
+    transform: translateY(calc(100% + 2rem));
+    transition:
+      transform 350ms cubic-bezier(0.32, 0.72, 0, 1),
+      overlay 350ms allow-discrete,
+      display 350ms allow-discrete;
+    &[open] {
+      transform: none;
+    }
+    &::backdrop {
+      opacity: 0;
+      transition:
+        opacity 350ms,
+        overlay 350ms allow-discrete,
+        display 350ms allow-discrete;
+    }
+    &[open]::backdrop {
+      opacity: 1;
+    }
+    @starting-style {
+      &[open] {
+        transform: translateY(calc(100% + 2rem));
+      }
+      &[open]::backdrop {
+        opacity: 0;
+      }
+    }
   }
 }

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Transactions, tablet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:#a9c9ff}
+.press{transition:transform 100ms ease-out}
+.press:active{transform:scale(0.97)}
+a:focus-visible,button:focus-visible{outline:2px solid #7fb0ff;outline-offset:2px}
+.field:focus{outline:2px solid #7fb0ff;outline-offset:-1px}
+.row:hover{background:rgba(255,255,255,0.04)}
+.card:hover{background:#222226}
+.tab svg{transition:transform 100ms ease-out}
+.tab:active svg{transform:scale(0.92)}
+.tab:focus-visible{outline-offset:-2px;border-radius:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:0 10px;border-radius:999px;background:#26262b;font-size:13px;font-weight:600;white-space:nowrap}
+.dot{width:7px;height:7px;border-radius:50%;flex:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.sk{display:block;border-radius:7px;background:rgba(255,255,255,0.07)}
+@media (prefers-reduced-transparency: reduce){.glass{background:#0c0c0e !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}}
+@media (prefers-reduced-motion: reduce){.press,.tab svg{transition:none}.press:active,.tab:active svg{transform:none}}
+</style>
+</helmet>
+<div style="--bg: #0c0c0e; --surface: #1a1a1d; --surface2: #26262b; --text: #f4f4f6; --text2: #a4a4ad; --sep: rgba(255,255,255,0.09); --accent: #7fb0ff; --accent-ink: #08172e; --pos: #6fd6ad; --over: #ffb86b; --danger: #ff9d8f; width: 834px; height: 1260px; box-sizing: border-box; position: relative; overflow: hidden; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 15px; line-height: 1.47; font-optical-sizing: auto; -webkit-font-smoothing: antialiased; color-scheme: dark">
+<nav class="glass" aria-label="Main" style="position: sticky; top: 0; z-index: 10; background: rgba(12,12,14,0.72); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); border-bottom: 1px solid var(--sep)">
+<div style="padding: 8px 24px; display: flex; align-items: center; flex-wrap: nowrap; gap: 10px">
+<span style="flex: none; margin-right: 4px; font-size: 15px; font-weight: 650; letter-spacing: -0.01em; white-space: nowrap">my-finance</span>
+<div style="flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: nowrap; gap: 2px"><a href="Main.dc.html" style="flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 999px; font-size: 14px; font-weight: 500; white-space: nowrap; text-decoration: none; color: var(--text2)">Dashboard</a><a href="Transactions.dc.html" aria-current="page" style="flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 999px; font-size: 14px; font-weight: 600; white-space: nowrap; text-decoration: none; color: var(--text); background: rgba(255,255,255,0.1)">Transactions</a><a href="Tags.dc.html" style="flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 999px; font-size: 14px; font-weight: 500; white-space: nowrap; text-decoration: none; color: var(--text2)">Tags</a><a href="Budgets.dc.html" style="flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 999px; font-size: 14px; font-weight: 500; white-space: nowrap; text-decoration: none; color: var(--text2)">Budgets</a><a href="Subscriptions.dc.html" style="flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 999px; font-size: 14px; font-weight: 500; white-space: nowrap; text-decoration: none; color: var(--text2)">Subscriptions</a><a href="Insights.dc.html" style="flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 999px; font-size: 14px; font-weight: 500; white-space: nowrap; text-decoration: none; color: var(--text2)">Insights</a></div>
+<button type="button" class="press" aria-label="Add transaction" style="flex: none; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; border: none; background: var(--accent); color: var(--accent-ink); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 2v10M2 7h10"></path></svg></button>
+<a href="UserMenuTablet.dc.html" class="press" aria-haspopup="menu" aria-expanded="false" aria-label="chris@example.com, account menu" style="flex: none; width: 44px; height: 44px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.12); color: var(--text); font-size: 15px; font-weight: 650; text-decoration: none">C</a>
+</div>
+</nav>
+<main style="padding: 32px 24px 56px; display: flex; flex-direction: column; gap: 20px">
+<header style="display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 13px; font-weight: 600; color: var(--text2); letter-spacing: 0.01em">October 2026</div>
+<h1 style="margin: 0; font-size: 40px; line-height: 1.08; font-weight: 700; letter-spacing: -0.024em">Transactions</h1>
+</header>
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="position: relative"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#a4a4ad" stroke-width="1.6" stroke-linecap="round" style="position: absolute; left: 14px; top: 14px"><circle cx="7" cy="7" r="4.5"></circle><path d="m10.5 10.5 3 3"></path></svg><input class="field" aria-label="Search descriptions" placeholder="Search descriptions" style="width: 100%; min-height: 44px; box-sizing: border-box; padding: 0 14px 0 40px; border: 1px solid transparent; border-radius: 12px; background: var(--surface); color: var(--text); font: inherit"></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<div role="group" aria-label="Type" style="display: inline-flex; padding: 3px; border-radius: 12px; background: var(--surface)"><button type="button" aria-pressed="true" style="min-height: 38px; padding: 0 14px; border: none; border-radius: 9px; background: #4a4a52; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.4); cursor: pointer">All</button><button type="button" aria-pressed="false" style="min-height: 38px; padding: 0 14px; border: none; border-radius: 9px; background: transparent; color: var(--text2); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Expense</button><button type="button" aria-pressed="false" style="min-height: 38px; padding: 0 14px; border: none; border-radius: 9px; background: transparent; color: var(--text2); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Income</button></div>
+<select class="field" aria-label="Time period" style="min-height: 44px; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: var(--surface); color: var(--text); font: inherit"><option>October 2026</option><option>September 2026</option><option>August 2026</option><option>All time</option></select>
+<button type="button" class="press" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px dashed rgba(255,255,255,0.22); border-radius: 999px; background: transparent; color: var(--text2); font: inherit; font-size: 14px; cursor: pointer"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 2v10M2 7h10"></path></svg>Filter by tag</button>
+<button type="button" class="press" aria-pressed="false" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: none; border-radius: 999px; background: var(--surface); color: var(--text2); font: inherit; font-size: 14px; cursor: pointer">Untagged · 3</button>
+</div>
+</div>
+
+<section aria-label="Totals for these filters" style="background: var(--surface); border-radius: 24px; padding: 20px 24px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 2px"><div style="font-size: 13px; font-weight: 600; color: var(--text2)">Expenses</div><div style="font-size: 26px; line-height: 1.14; font-weight: 650; letter-spacing: -0.018em; font-variant-numeric: tabular-nums">4 286,40 PLN</div></div>
+<div style="display: flex; flex-direction: column; gap: 2px; padding-left: 20px; border-left: 1px solid var(--sep)"><div style="font-size: 13px; font-weight: 600; color: var(--text2)">Income</div><div style="font-size: 26px; line-height: 1.14; font-weight: 650; letter-spacing: -0.018em; font-variant-numeric: tabular-nums">8 200,00 PLN</div></div>
+<div style="display: flex; flex-direction: column; gap: 2px; padding-left: 20px; border-left: 1px solid var(--sep)"><div style="font-size: 13px; font-weight: 600; color: var(--text2)">Net</div><div style="font-size: 26px; line-height: 1.14; font-weight: 650; letter-spacing: -0.018em; font-variant-numeric: tabular-nums">+3 913,60 PLN</div></div>
+</div>
+<div style="font-size: 13px; color: var(--text2)">October 2026 · all types · all tags</div>
+</section>
+
+<section style="background: var(--surface); border-radius: 24px; padding: 8px 12px 16px">
+<table style="width: 100%; border-collapse: collapse; font-size: 15px">
+<thead><tr style="text-align: left; font-size: 13px; color: var(--text2)">
+<th scope="col" style="padding: 12px 8px 12px 12px; font-weight: 600; width: 64px">Date</th>
+<th scope="col" style="padding: 12px 8px; font-weight: 600">Description and tags</th>
+<th scope="col" style="padding: 12px 8px; font-weight: 600; text-align: right">Amount</th>
+<th scope="col" style="padding: 12px 8px; width: 96px"><span class="sr">Actions</span></th>
+</tr></thead>
+<tbody>
+<tr class="row" style="border-top: 1px solid var(--sep)">
+<td style="padding: 12px 8px 12px 12px; color: var(--text2); white-space: nowrap; vertical-align: top">10 Oct</td>
+<td style="padding: 12px 8px; vertical-align: top"><div style="display: flex; flex-direction: column; gap: 6px"><span style="font-weight: 500">Weekly groceries</span><span style="display: flex; flex-wrap: wrap; gap: 6px"><span class="chip"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: #ecdca0; flex: none"></span>Biedronka</span><span class="chip"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: #a4d9c6; flex: none"></span>Groceries</span></span></div></td>
+<td style="padding: 12px 8px; text-align: right; vertical-align: top"><span style="font-variant-numeric: tabular-nums; white-space: nowrap">−86,40 PLN</span></td>
+<td style="padding: 2px 4px; text-align: right; white-space: nowrap; vertical-align: top"><button type="button" class="press" aria-label="Edit transaction Weekly groceries" style="width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2.5 13.5 5 5.5 13H3v-2.5l8-8Z"></path></svg></button><button type="button" class="press" aria-label="Delete transaction Weekly groceries" style="width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.6 8.5h6.8l.6-8.5"></path></svg></button></td>
+</tr>
+<tr class="row" style="border-top: 1px solid var(--sep)">
+<td style="padding: 12px 8px 12px 12px; color: var(--text2); white-space: nowrap; vertical-align: top">9 Oct</td>
+<td style="padding: 12px 8px; vertical-align: top"><div style="display: flex; flex-direction: column; gap: 6px"><span style="font-weight: 500">Drinks for Saturday</span><span style="display: flex; flex-wrap: wrap; gap: 6px"><span class="chip"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: #eeaabc; flex: none"></span>Alcohol</span><span class="chip"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: #a8cdec; flex: none"></span>Lidl</span><span class="chip"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: #d6b0e4; flex: none"></span>Party</span></span></div></td>
+<td style="padding: 12px 8px; text-align: right; vertical-align: top"><span style="font-variant-numeric: tabular-nums; white-space: nowrap">−84,20 PLN</span></td>
+<td style="padding: 2px 4px; text-align: right; white-space: nowrap; vertical-align: top"><button type="button" class="press" aria-label="Edit transaction Drinks for Saturday" style="width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2.5 13.5 5 5.5 13H3v-2.5l8-8Z"></path></svg></button><button type="button" class="press" aria-label="Delete transaction Drinks for Saturday" style="width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.6 8.5h6.8l.6-8.5"></path></svg></button></td>
+</tr>
+<tr class="row" style="border-top: 1px solid var(--sep)">
+<td style="padding: 12px 8px 12px 12px; color: var(--text2); white-space: nowrap; vertical-align: top">9 Oct</td>
+<td style="padding: 12px 8px; vertical-align: top"><div style="display: flex; flex-direction: column; gap: 6px"><span style="font-weight: 500">Fuel</span><span style="display: flex; flex-wrap: wrap; gap: 6px"><span class="chip"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: #f2c4a0; flex: none"></span>Car</span><span class="chip"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: #f2c4a0; flex: none"></span>Orlen</span></span></div></td>
+<td style="padding: 12px 8px; text-align: right; vertical-align: top"><span style="font-variant-numeric: tabular-nums; white-space: nowrap">−240,00 PLN</span></td>
+<td style="padding: 2px 4px; text-align: right; white-space: nowrap; vertical-align: top"><button type="button" class="press" aria-label="Edit transaction Fuel" style="width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2.5 13.5 5 5.5 13H3v-2.5l8-8Z"></path></svg></button><button type="button" class="press" aria-label="Delete transaction Fuel" style="width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.6 8.5h6.8l.6-8.5"></path></svg></button></td>
+</tr>
+<tr class="row" style="border-top: 1px solid var(--sep)">
+<td style="padding: 12px 8px 12px 12px; color: var(--text2); white-space: nowrap; vertical-align: top">8 Oct</td>
+<td style="padding: 12px 8px; vertical-align: top"><div style="display: flex; flex-direction: column; gap: 6px"><span style="font-weight: 500">Spotify Premium</span><span style="display: flex; flex-wrap: wrap; gap: 6px"><span class="chip"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: #a8cdec; flex: none"></span>Bills</span></span></div></td>
+<td style="padding: 12px 8px; text-align: right; vertical-align: top"><span style="font-variant-numeric: tabular-nums; white-space: nowrap">−23,99 PLN</span></td>
+<td style="padding: 2px 4px; text-align: right; white-space: nowrap; vertical-align: top"><button type="button" class="press" aria-label="Edit transaction Spotify Premium" style="width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2.5 13.5 5 5.5 13H3v-2.5l8-8Z"></path></svg></button><button type="button" class="press" aria-label="Delete transaction Spotify Premium" style="width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.6 8.5h6.8l.6-8.5"></path></svg></button></td>
+</tr>
+<tr class="row" style="border-top: 1px solid var(--sep)">
+<td style="padding: 12px 8px 12px 12px; color: var(--text2); white-space: nowrap; vertical-align: top">7 Oct</td>
+<td style="padding: 12px 8px; vertical-align: top"><div style="display: flex; flex-direction: column; gap: 6px"><span style="font-weight: 500">Dinner</span><span style="display: flex; flex-wrap: wrap; gap: 6px"><span class="chip"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: #b7dccb; flex: none"></span>Eating out</span><span class="chip"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: #d6b0e4; flex: none"></span>Party</span></span></div></td>
+<td style="padding: 12px 8px; text-align: right; vertical-align: top"><span style="font-variant-numeric: tabular-nums; white-space: nowrap">−64,00 PLN</span></td>
+<td style="padding: 2px 4px; text-align: right; white-space: nowrap; vertical-align: top"><button type="button" class="press" aria-label="Edit transaction Dinner" style="width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2.5 13.5 5 5.5 13H3v-2.5l8-8Z"></path></svg></button><button type="button" class="press" aria-label="Delete transaction Dinner" style="width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.6 8.5h6.8l.6-8.5"></path></svg></button></td>
+</tr>
+<tr class="row" style="border-top: 1px solid var(--sep)">
+<td style="padding: 12px 8px 12px 12px; color: var(--text2); white-space: nowrap; vertical-align: top">5 Oct</td>
+<td style="padding: 12px 8px; vertical-align: top"><div style="display: flex; flex-direction: column; gap: 6px"><span style="font-weight: 500">October salary</span><span style="display: flex; flex-wrap: wrap; gap: 6px"><span class="chip"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: #b7dccb; flex: none"></span>Salary</span></span></div></td>
+<td style="padding: 12px 8px; text-align: right; vertical-align: top"><span style="font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--pos); font-weight: 600">+8 200,00 PLN</span></td>
+<td style="padding: 2px 4px; text-align: right; white-space: nowrap; vertical-align: top"><button type="button" class="press" aria-label="Edit transaction October salary" style="width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2.5 13.5 5 5.5 13H3v-2.5l8-8Z"></path></svg></button><button type="button" class="press" aria-label="Delete transaction October salary" style="width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.6 8.5h6.8l.6-8.5"></path></svg></button></td>
+</tr>
+<tr class="row" style="border-top: 1px solid var(--sep)">
+<td style="padding: 12px 8px 12px 12px; color: var(--text2); white-space: nowrap; vertical-align: top">3 Oct</td>
+<td style="padding: 12px 8px; vertical-align: top"><div style="display: flex; flex-direction: column; gap: 6px"><span style="font-weight: 500">Rent</span><span style="display: flex; flex-wrap: wrap; gap: 6px"><span class="chip"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: #a8cdec; flex: none"></span>Bills</span><span class="chip"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: #c3b3ee; flex: none"></span>Home</span></span></div></td>
+<td style="padding: 12px 8px; text-align: right; vertical-align: top"><span style="font-variant-numeric: tabular-nums; white-space: nowrap">−2 100,00 PLN</span></td>
+<td style="padding: 2px 4px; text-align: right; white-space: nowrap; vertical-align: top"><button type="button" class="press" aria-label="Edit transaction Rent" style="width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2.5 13.5 5 5.5 13H3v-2.5l8-8Z"></path></svg></button><button type="button" class="press" aria-label="Delete transaction Rent" style="width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.6 8.5h6.8l.6-8.5"></path></svg></button></td>
+</tr>
+<tr class="row" style="border-top: 1px solid var(--sep)">
+<td style="padding: 12px 8px 12px 12px; color: var(--text2); white-space: nowrap; vertical-align: top">2 Oct</td>
+<td style="padding: 12px 8px; vertical-align: top"><div style="display: flex; flex-direction: column; gap: 6px"><span style="font-weight: 500">Prescription</span><button type="button" class="press" style="display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; margin-left: -12px; border: none; border-radius: 999px; background: transparent; color: var(--accent); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 2v10M2 7h10"></path></svg>Add tags</button></div></td>
+<td style="padding: 12px 8px; text-align: right; vertical-align: top"><span style="font-variant-numeric: tabular-nums; white-space: nowrap">−58,20 PLN</span></td>
+<td style="padding: 2px 4px; text-align: right; white-space: nowrap; vertical-align: top"><button type="button" class="press" aria-label="Edit transaction Prescription" style="width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2.5 13.5 5 5.5 13H3v-2.5l8-8Z"></path></svg></button><button type="button" class="press" aria-label="Delete transaction Prescription" style="width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.6 8.5h6.8l.6-8.5"></path></svg></button></td>
+</tr>
+</tbody>
+</table>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 12px 0; border-top: 1px solid var(--sep); font-size: 13px; color: var(--text2)">
+<span>31 transactions · newest first</span>
+<span style="display: inline-flex; align-items: center; gap: 12px"><span>Page 1 of 2</span>
+<button type="button" disabled aria-label="Previous page" style="min-width: 44px; min-height: 44px; border-radius: 999px; border: 1px solid var(--sep); background: transparent; color: var(--text2); opacity: 0.45; font: inherit"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 3 4.5 6l3 3"></path></svg></button>
+<button type="button" class="press" aria-label="Next page" style="min-width: 44px; min-height: 44px; border-radius: 999px; border: 1px solid var(--sep); background: rgba(255,255,255,0.06); color: var(--text); font: inherit; cursor: pointer"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 3l3 3-3 3"></path></svg></button></span>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":834,"height":1260}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

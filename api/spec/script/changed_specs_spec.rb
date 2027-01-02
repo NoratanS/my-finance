@@ -72,10 +72,30 @@ RSpec.describe ChangedSpecs do
     expect(selection).to eq(:all)
   end
 
-  it "runs nothing for a file whose spec doesn't exist, such as a deleted one" do
+  it "finds the session request spec on disk" do
+    selection = described_class.for([ "api/app/controllers/sessions_controller.rb" ])
+
+    expect(selection).to eq([ "spec/requests/sessions_spec.rb" ])
+  end
+
+  it "runs the full suite when the matching spec is missing, even if deleted in the same change" do
     exists = existing_specs
 
     selection = described_class.for([ "api/app/models/budget.rb", "api/spec/models/budget_spec.rb" ], exists:)
+
+    expect(selection).to eq(:all)
+  end
+
+  it "runs the full suite for an unmapped app file even alongside a mapped one" do
+    exists = existing_specs("spec/models/budget_spec.rb")
+
+    selection = described_class.for([ "api/app/models/budget.rb", "api/app/views/layout.html.erb" ], exists:)
+
+    expect(selection).to eq(:all)
+  end
+
+  it "skips a deleted spec on its own" do
+    selection = described_class.for([ "api/spec/models/budget_spec.rb" ], exists: existing_specs)
 
     expect(selection).to eq([])
   end

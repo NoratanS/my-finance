@@ -9,8 +9,11 @@ class SignupsController < ApplicationController
 
   def create
     password = expect_string(:password)
-    user = Invite.from_token!(params[:token]).accept!(password:, currency: params[:currency].to_s)
-    start_new_session_for user
+    # Together, so a link isn't used up by a signup that couldn't sign in.
+    user = User.transaction do
+      Invite.from_token!(params[:token]).accept!(password:, currency: params[:currency].to_s, time_zone: params[:time_zone])
+        .tap { start_new_session_for it }
+    end
     render json: SessionResource.new(user).serialize, status: :created
   end
 end

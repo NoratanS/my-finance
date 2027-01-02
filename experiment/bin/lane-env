@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Usage: source experiment/bin/lane-env <a|b|c|d|e|f|main>
+# Gives a lane its own databases, Rails port, Vite port and playwright-cli session.
+case "${1:?lane: a, b, c, d, e, f or main}" in
+  main) n=0 ;; a) n=1 ;; b) n=2 ;; c) n=3 ;; d) n=4 ;; e) n=5 ;; f) n=6 ;; *) echo "unknown lane $1" >&2; return 1 ;;
+esac
+# Puts the pinned Ruby and Node first on PATH (the shell may carry older ones).
+eval "$(mise env -s bash)"
+export LANE="$1"
+export DB_SUFFIX="_exp_$1"
+export API_PORT=$((3010 + n))
+export VITE_PORT=$((5180 + n))
+export PW_SESSION="exp-$1"
+export WEB_SUITE_LOCK=/tmp/my-finance-exp-web-suite.lock
+echo "lane $LANE: db *$DB_SUFFIX, rails :$API_PORT, vite :$VITE_PORT, playwright-cli -s=$PW_SESSION"

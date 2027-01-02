@@ -1,10 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useQuery } from '@tanstack/react-query'
 import { useId } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
+import { tintedButtonClass } from '@/components/ui/buttonStyles'
 import { CopyLink } from '@/components/ui/CopyLink'
 import { errorClass, fieldClass, labelClass } from '@/components/ui/fieldStyles'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
+import { useOneAtATime } from '@/components/ui/useOneAtATime'
+import { inviteQueries } from '@/features/settings/inviteQueries'
 import { useCreateInvite } from '@/features/settings/useCreateInvite'
 import { formatDayMonthYear } from '@/lib/dates'
 
@@ -12,9 +16,6 @@ const inviteSchema = z.object({
   email: z.email('Enter an email like name@example.com.'),
 })
 type InviteFields = z.infer<typeof inviteSchema>
-
-const tintedButtonClass =
-  'min-h-11 press cursor-pointer rounded-full border-0 bg-accent-tint px-5 text-sm font-[650] text-accent'
 
 export function InviteForm() {
   const createInvite = useCreateInvite()
@@ -34,10 +35,15 @@ export function InviteForm() {
   const titleId = useId()
   const emailId = useId()
 
+  // Gone from the list means revoked or used. A list that never loaded says nothing.
+  const pending = useQuery(inviteQueries.pending())
+  const created = createInvite.data
+  const dead = pending.data?.every(({ id }) => id !== created?.id)
+
   const creating = createInvite.isPending
+  const createOnce = useOneAtATime(createInvite.mutateAsync)
   const onSubmit = ({ email }: InviteFields) => {
-    if (creating) return
-    createInvite.mutate(email, {
+    createOnce(email, {
       onSuccess: () => {
         reset()
       },
@@ -46,7 +52,7 @@ export function InviteForm() {
   }
 
   return (
-    <div className="flex flex-col gap-4 rounded-3xl bg-surface px-8 py-6">
+    <div className="flex flex-col gap-4 rounded-3xl bg-surface p-5 md:px-8 md:py-6">
       <div className="flex flex-col gap-0.5">
         <h3
           id={titleId}
@@ -95,14 +101,14 @@ export function InviteForm() {
           </div>
         )}
       </form>
-      {createInvite.data && (
+      {created && !dead && (
         <CopyLink
-          key={createInvite.data.id}
-          label={`Invite link for ${createInvite.data.email}`}
-          link={`${window.location.origin}/signup/${createInvite.data.token}`}
+          key={created.id}
+          label={`Invite link for ${created.email}`}
+          link={`${window.location.origin}/signup/${created.token}`}
         >
-          Works once, until {formatDayMonthYear(createInvite.data.expires_at)}.
-          Send it to them yourself.
+          Works once, until {formatDayMonthYear(created.expires_at)}. Send it to
+          them yourself.
         </CopyLink>
       )}
     </div>

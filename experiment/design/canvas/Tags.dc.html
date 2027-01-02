@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tags</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:#a9c9ff}
+.press{transition:transform 100ms ease-out}
+.press:active{transform:scale(0.97)}
+a:focus-visible,button:focus-visible{outline:2px solid #7fb0ff;outline-offset:2px}
+.card:hover{background:#222226}
+.field:focus{outline:2px solid #7fb0ff;outline-offset:-1px}
+@media (prefers-reduced-transparency: reduce){.glass{background:#0c0c0e !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}}
+@media (prefers-reduced-motion: reduce){.press{transition:none}.press:active{transform:none}}
+</style>
+</helmet>
+<div style="--bg: #0c0c0e; --surface: #1a1a1d; --surface2: #26262b; --text: #f4f4f6; --text2: #a4a4ad; --sep: rgba(255,255,255,0.09); --accent: #7fb0ff; --accent-ink: #08172e; min-height: 1400px; background: var(--bg); color: var(--text); color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 15px; line-height: 1.47; font-optical-sizing: auto; -webkit-font-smoothing: antialiased">
+
+<nav class="glass" aria-label="Main" style="position: sticky; top: 0; z-index: 10; background: rgba(12,12,14,0.72); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); border-bottom: 1px solid var(--sep)">
+<div style="max-width: 1200px; margin: 0 auto; padding: 12px 32px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+<span style="font-size: 15px; font-weight: 650; letter-spacing: -0.01em; margin-right: 8px">my-finance</span>
+<div style="display: flex; gap: 2px; flex-wrap: wrap; flex: 1 1 auto">
+<a href="Main.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; color: var(--text2)">Dashboard</a>
+<a href="Transactions.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; color: var(--text2)">Transactions</a>
+<a href="Tags.dc.html" aria-current="page" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 600; text-decoration: none; color: var(--text); background: rgba(255,255,255,0.1)">Tags</a>
+<a href="Budgets.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; color: var(--text2)">Budgets</a>
+<a href="Subscriptions.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; color: var(--text2)">Subscriptions</a>
+<a href="Insights.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; color: var(--text2)">Insights</a>
+</div>
+<a href="UserMenu.dc.html" class="press" aria-haspopup="menu" aria-expanded="false" aria-label="chris@example.com, account menu" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; max-width: 240px; box-sizing: border-box; padding: 0 14px 0 8px; border-radius: 999px; border: 1px solid var(--sep); background: rgba(255,255,255,0.06); color: var(--text); font-size: 14px; text-decoration: none">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex: none; border-radius: 50%; background: var(--surface2); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 650">C</span>
+<span style="font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">chris@example.com</span>
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M3 4.5 6 7.5 9 4.5"></path></svg>
+</a>
+<button type="button" class="press" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: none; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 2v10M2 7h10"></path></svg>
+Add transaction
+</button>
+</div>
+</nav>
+
+<main style="max-width: 1200px; margin: 0 auto; padding: 40px 32px 64px; display: flex; flex-direction: column; gap: 24px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 13px; font-weight: 600; color: var(--text2); letter-spacing: 0.01em">17 tags · 3 groups</div>
+<h1 style="margin: 0; font-size: 40px; line-height: 1.08; font-weight: 700; letter-spacing: -0.024em">Tags</h1>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<div role="group" aria-label="Period for amounts" style="display: inline-flex; padding: 3px; border-radius: 12px; background: var(--surface)">
+<button type="button" aria-pressed="true" style="min-height: 38px; padding: 0 14px; border: none; border-radius: 9px; background: #4a4a52; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.4); cursor: pointer">This month</button>
+<button type="button" aria-pressed="false" style="min-height: 38px; padding: 0 14px; border: none; border-radius: 9px; background: transparent; color: var(--text2); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">3 months</button>
+<button type="button" aria-pressed="false" style="min-height: 38px; padding: 0 14px; border: none; border-radius: 9px; background: transparent; color: var(--text2); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">12 months</button>
+</div>
+<div style="position: relative">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#a4a4ad" stroke-width="1.6" stroke-linecap="round" style="position: absolute; left: 14px; top: 14px"><circle cx="7" cy="7" r="4.5"></circle><path d="m10.5 10.5 3 3"></path></svg>
+<input class="field" aria-label="Search tags" placeholder="Search tags" style="width: 200px; min-height: 44px; box-sizing: border-box; padding: 0 14px 0 40px; border: 1px solid transparent; border-radius: 12px; background: var(--surface); color: var(--text); font: inherit">
+</div>
+<button type="button" class="press" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--sep); background: rgba(255,255,255,0.06); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">New group</button>
+<button type="button" class="press" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: none; background: rgba(127,176,255,0.16); color: var(--accent); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 2v10M2 7h10"></path></svg>New tag</button>
+</div>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 28px">
+
+<section aria-label="Tags without a group" style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: baseline; gap: 10px; padding: 0 8px"><h2 style="margin: 0; font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em">No group</h2><span style="font-size: 13px; color: var(--text2)">10 tags</span></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 168px), 1fr)); gap: 12px">
+<a href="#" class="card" style="background: var(--surface); border-radius: 20px; padding: 16px 20px; display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--text)"><span style="display: inline-flex; align-items: center; gap: 10px; font-weight: 600"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #c3b3ee"></span>Home</span><span style="font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em; font-variant-numeric: tabular-nums">2 310,00 PLN</span><span style="font-size: 13px; color: var(--text2)">5 transactions</span></a>
+<a href="#" class="card" style="background: var(--surface); border-radius: 20px; padding: 16px 20px; display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--text)"><span style="display: inline-flex; align-items: center; gap: 10px; font-weight: 600"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #a4d9c6"></span>Food</span><span style="font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em; font-variant-numeric: tabular-nums">1 502,30 PLN</span><span style="font-size: 13px; color: var(--text2)">25 transactions</span></a>
+<a href="#" class="card" style="background: var(--surface); border-radius: 20px; padding: 16px 20px; display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--text)"><span style="display: inline-flex; align-items: center; gap: 10px; font-weight: 600"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #a4d9c6"></span>Groceries</span><span style="font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em; font-variant-numeric: tabular-nums">1 184,30 PLN</span><span style="font-size: 13px; color: var(--text2)">18 transactions</span></a>
+<a href="#" class="card" style="background: var(--surface); border-radius: 20px; padding: 16px 20px; display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--text)"><span style="display: inline-flex; align-items: center; gap: 10px; font-weight: 600"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #f2c4a0"></span>Car</span><span style="font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em; font-variant-numeric: tabular-nums">412,60 PLN</span><span style="font-size: 13px; color: var(--text2)">6 transactions</span></a>
+<a href="#" class="card" style="background: var(--surface); border-radius: 20px; padding: 16px 20px; display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--text)"><span style="display: inline-flex; align-items: center; gap: 10px; font-weight: 600"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #b7dccb"></span>Eating out</span><span style="font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em; font-variant-numeric: tabular-nums">318,00 PLN</span><span style="font-size: 13px; color: var(--text2)">7 transactions</span></a>
+<a href="#" class="card" style="background: var(--surface); border-radius: 20px; padding: 16px 20px; display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--text)"><span style="display: inline-flex; align-items: center; gap: 10px; font-weight: 600"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #f2c4a0"></span>Allegro</span><span style="font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em; font-variant-numeric: tabular-nums">312,00 PLN</span><span style="font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; color: #6fd6ad">+89,00 PLN</span><span style="font-size: 13px; color: var(--text2)">4 transactions</span></a>
+<a href="#" class="card" style="background: var(--surface); border-radius: 20px; padding: 16px 20px; display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--text)"><span style="display: inline-flex; align-items: center; gap: 10px; font-weight: 600"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #a8cdec"></span>Bills</span><span style="font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em; font-variant-numeric: tabular-nums">229,50 PLN</span><span style="font-size: 13px; color: var(--text2)">4 transactions</span></a>
+<a href="#" class="card" style="background: var(--surface); border-radius: 20px; padding: 16px 20px; display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--text)"><span style="display: inline-flex; align-items: center; gap: 10px; font-weight: 600"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #eeaabc"></span>Alcohol</span><span style="font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em; font-variant-numeric: tabular-nums">212,40 PLN</span><span style="font-size: 13px; color: var(--text2)">6 transactions</span></a>
+<a href="#" class="card" style="background: var(--surface); border-radius: 20px; padding: 16px 20px; display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--text)"><span style="display: inline-flex; align-items: center; gap: 10px; font-weight: 600"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #eeaabc"></span>Health</span><span style="font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em; font-variant-numeric: tabular-nums">210,00 PLN</span><span style="font-size: 13px; color: var(--text2)">2 transactions</span></a>
+<a href="#" class="card" style="background: var(--surface); border-radius: 20px; padding: 16px 20px; display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--text)"><span style="display: inline-flex; align-items: center; gap: 10px; font-weight: 600"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #b7dccb"></span>Salary</span><span style="font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em; font-variant-numeric: tabular-nums; color: #6fd6ad">+8 200,00 PLN</span><span style="font-size: 13px; color: var(--text2)">1 transaction</span></a>
+</div>
+</section>
+
+<section aria-label="Group: Occasions" style="display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 28px; background: rgba(255,255,255,0.03); border: 1px solid var(--sep)">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 0 0 8px"><h2 style="margin: 0; font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em">Occasions</h2><span style="flex: 1 1 auto; font-size: 13px; color: var(--text2)">3 tags · 1 262,00 PLN this month</span><button type="button" class="press" aria-label="More actions for group Occasions: rename, delete group" style="width: 44px; height: 44px; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.4"></circle><circle cx="8" cy="8" r="1.4"></circle><circle cx="13" cy="8" r="1.4"></circle></svg></button></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 168px), 1fr)); gap: 12px">
+<a href="#" class="card" style="background: var(--surface); border-radius: 20px; padding: 16px 20px; display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--text)"><span style="display: inline-flex; align-items: center; gap: 10px; font-weight: 600"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #ecdca0"></span>Travel</span><span style="font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em; font-variant-numeric: tabular-nums">780,00 PLN</span><span style="font-size: 13px; color: var(--text2)">1 transaction</span></a>
+<a href="#" class="card" style="background: var(--surface); border-radius: 20px; padding: 16px 20px; display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--text)"><span style="display: inline-flex; align-items: center; gap: 10px; font-weight: 600"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #d6b0e4"></span>Party</span><span style="font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em; font-variant-numeric: tabular-nums">386,00 PLN</span><span style="font-size: 13px; color: var(--text2)">4 transactions</span></a>
+<a href="#" class="card" style="background: var(--surface); border-radius: 20px; padding: 16px 20px; display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--text)"><span style="display: inline-flex; align-items: center; gap: 10px; font-weight: 600"><span aria-hidden="true" style="width: 10px; height: 10px; box-sizing: border-box; border-radius: 50%; border: 1.5px dashed var(--text2)"></span>Work</span><span style="font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em; font-variant-numeric: tabular-nums">96,00 PLN</span><span style="font-size: 13px; color: var(--text2)">3 transactions</span></a>
+</div>
+</section>
+
+<section aria-label="Group: People" style="display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 28px; background: rgba(255,255,255,0.03); border: 1px solid var(--sep)">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 0 0 8px"><h2 style="margin: 0; font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em">People</h2><span style="flex: 1 1 auto; font-size: 13px; color: var(--text2)">No tags</span><button type="button" class="press" aria-label="More actions for group People: rename, delete group" style="width: 44px; height: 44px; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.4"></circle><circle cx="8" cy="8" r="1.4"></circle><circle cx="13" cy="8" r="1.4"></circle></svg></button></div>
+<div style="min-height: 76px; display: flex; align-items: center; justify-content: center; padding: 12px 16px; border-radius: 20px; border: 1px dashed rgba(255,255,255,0.22); font-size: 13px; color: var(--text2); text-align: center">No tags yet. Set a tag's group in its details.</div>
+</section>
+
+<section aria-label="Group: Shops" style="display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 28px; background: rgba(255,255,255,0.03); border: 1px solid var(--sep)">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 0 0 8px"><h2 style="margin: 0; font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em">Shops</h2><span style="flex: 1 1 auto; font-size: 13px; color: var(--text2)">4 tags · 1 235,40 PLN this month</span><button type="button" class="press" aria-label="More actions for group Shops: rename, delete group" style="width: 44px; height: 44px; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.4"></circle><circle cx="8" cy="8" r="1.4"></circle><circle cx="13" cy="8" r="1.4"></circle></svg></button></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 168px), 1fr)); gap: 12px">
+<a href="#" aria-current="true" class="card" style="background: var(--surface); border-radius: 20px; padding: 16px 20px; display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--text); box-shadow: inset 0 0 0 2px var(--accent)"><span style="display: inline-flex; align-items: center; gap: 10px; font-weight: 600"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #a8cdec"></span>Lidl</span><span style="font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em; font-variant-numeric: tabular-nums">486,20 PLN</span><span style="font-size: 13px; color: var(--text2)">7 transactions</span></a>
+<a href="#" class="card" style="background: var(--surface); border-radius: 20px; padding: 16px 20px; display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--text)"><span style="display: inline-flex; align-items: center; gap: 10px; font-weight: 600"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #ecdca0"></span>Biedronka</span><span style="font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em; font-variant-numeric: tabular-nums">412,80 PLN</span><span style="font-size: 13px; color: var(--text2)">9 transactions</span></a>
+<a href="#" class="card" style="background: var(--surface); border-radius: 20px; padding: 16px 20px; display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--text)"><span style="display: inline-flex; align-items: center; gap: 10px; font-weight: 600"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #f2c4a0"></span>Orlen</span><span style="font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em; font-variant-numeric: tabular-nums">240,00 PLN</span><span style="font-size: 13px; color: var(--text2)">1 transaction</span></a>
+<a href="#" class="card" style="background: var(--surface); border-radius: 20px; padding: 16px 20px; display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--text)"><span style="display: inline-flex; align-items: center; gap: 10px; font-weight: 600"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #a4d9c6"></span>Żabka</span><span style="font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em; font-variant-numeric: tabular-nums">96,40 PLN</span><span style="font-size: 13px; color: var(--text2)">5 transactions</span></a>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 0 8px; font-size: 13px; color: var(--text2)">
+<span>A tag belongs to one group at most. Amounts overlap between tags; a group's total counts each transaction once.</span>
+<a href="Transactions.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--accent); text-decoration: none">Review 3 untagged transactions</a>
+</div>
+
+</div>
+
+<aside aria-label="Tag details: Lidl" style="flex: 1 1 360px; min-width: 0; background: var(--surface); border-radius: 24px; padding: 24px 32px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<h2 style="margin: 0; display: flex; align-items: center; gap: 10px; font-size: 28px; line-height: 1.14; font-weight: 650; letter-spacing: -0.018em"><span aria-hidden="true" style="width: 14px; height: 14px; border-radius: 50%; background: #a8cdec"></span>Lidl</h2>
+<button type="button" class="press" aria-label="More actions for Lidl: rename, change colour, merge, delete" style="width: 44px; height: 44px; border: none; border-radius: 50%; background: rgba(255,255,255,0.06); color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.4"></circle><circle cx="8" cy="8" r="1.4"></circle><circle cx="13" cy="8" r="1.4"></circle></svg></button>
+</div>
+
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<label for="tag-group" style="font-size: 13px; font-weight: 600; color: var(--text2)">Group</label>
+<select id="tag-group" class="field" style="min-height: 44px; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: var(--surface2); color: var(--text); font: inherit"><option>Shops</option><option>Occasions</option><option>No group</option><option>New group…</option></select>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="font-size: 13px; font-weight: 600; color: var(--text2)">Last 6 months</div>
+<div role="img" aria-label="Monthly spend tagged Lidl: May 310, June 420, July 380, August 455, September 479, October 486 PLN" style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: end; justify-items: center; height: 120px; margin-top: 12px; border-bottom: 1px solid rgba(255,255,255,0.22)">
+<div style="width: 44%; max-width: 32px; height: 64%; border-radius: 4px 4px 0 0; background: var(--accent)"></div>
+<div style="width: 44%; max-width: 32px; height: 86%; border-radius: 4px 4px 0 0; background: var(--accent)"></div>
+<div style="width: 44%; max-width: 32px; height: 78%; border-radius: 4px 4px 0 0; background: var(--accent)"></div>
+<div style="width: 44%; max-width: 32px; height: 94%; border-radius: 4px 4px 0 0; background: var(--accent)"></div>
+<div style="width: 44%; max-width: 32px; height: 99%; border-radius: 4px 4px 0 0; background: var(--accent)"></div>
+<div style="width: 44%; max-width: 32px; height: 100%; border-radius: 4px 4px 0 0; background: var(--accent); position: relative"><span style="position: absolute; left: 50%; top: -20px; transform: translateX(-50%); font-size: 12px; font-weight: 600">486</span></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); font-size: 12px; color: var(--text2); text-align: center; margin-top: -4px"><span>May</span><span>Jun</span><span>Jul</span><span>Aug</span><span>Sep</span><span>Oct</span></div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 13px; font-weight: 600; color: var(--text2)">Often with</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<a href="#" style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border-radius: 999px; background: var(--surface2); font-size: 14px; text-decoration: none"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #a4d9c6"></span>Groceries<span style="color: var(--text2)">5</span></a>
+<a href="#" style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border-radius: 999px; background: var(--surface2); font-size: 14px; text-decoration: none"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #eeaabc"></span>Alcohol<span style="color: var(--text2)">2</span></a>
+<a href="#" style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border-radius: 999px; background: var(--surface2); font-size: 14px; text-decoration: none"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #d6b0e4"></span>Party<span style="color: var(--text2)">1</span></a>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 4px"><span style="font-size: 13px; font-weight: 600; color: var(--text2)">Recent</span><a href="Transactions.dc.html" style="font-size: 14px; font-weight: 600; color: var(--accent); text-decoration: none">View all 7</a></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0"><span style="display: flex; flex-direction: column; min-width: 0"><span style="font-weight: 500">Drinks for Saturday</span><span style="font-size: 13px; color: var(--text2)">Alcohol · Party · 9 Oct</span></span><span style="font-variant-numeric: tabular-nums; white-space: nowrap">−84,20 PLN</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-top: 1px solid var(--sep)"><span style="display: flex; flex-direction: column; min-width: 0"><span style="font-weight: 500">Wine</span><span style="font-size: 13px; color: var(--text2)">Alcohol · Groceries · 2 Oct</span></span><span style="font-variant-numeric: tabular-nums; white-space: nowrap">−26,40 PLN</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-top: 1px solid var(--sep)"><span style="display: flex; flex-direction: column; min-width: 0"><span style="font-weight: 500">Weekend shopping</span><span style="font-size: 13px; color: var(--text2)">Groceries · Home · 1 Oct</span></span><span style="font-variant-numeric: tabular-nums; white-space: nowrap">−148,60 PLN</span></div>
+</div>
+</aside>
+
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1400}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,528 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-10-10T12:00:00Z"
+  },
+  "title": "my-finance redesign",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1420,
+      "title": "Dashboard",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Foundations.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 1200,
+      "title": "Foundations — Graphite"
+    },
+    "Transactions.dc.html": {
+      "x": 0,
+      "y": 1540,
+      "w": 1440,
+      "h": 1340,
+      "title": "Transactions — rows selected (Play: Add transaction)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "TxnDialog.dc.html": {
+      "x": 1520,
+      "y": 1540,
+      "w": 480,
+      "h": 600,
+      "title": "Add transaction dialog",
+      "radius": 28
+    },
+    "TagField.dc.html": {
+      "x": 2060,
+      "y": 1540,
+      "w": 480,
+      "h": 760,
+      "title": "Tags field (Play: type, arrows, Enter, Backspace)",
+      "is_interactive": true,
+      "radius": 28
+    },
+    "AddTransactionSheet.dc.html": {
+      "x": 2600,
+      "y": 1540,
+      "w": 390,
+      "h": 844,
+      "title": "Add transaction — phone sheet (Play)",
+      "is_interactive": true,
+      "radius": 36
+    },
+    "Tags.dc.html": {
+      "x": 0,
+      "y": 3000,
+      "w": 1440,
+      "h": 1400,
+      "title": "Tags",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Budgets.dc.html": {
+      "x": 1520,
+      "y": 3000,
+      "w": 1440,
+      "h": 1080,
+      "title": "Budgets",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "TagDialogs.dc.html": {
+      "x": 3040,
+      "y": 3000,
+      "w": 1000,
+      "h": 600,
+      "title": "Tags — New tag and Delete tag"
+    },
+    "Subscriptions.dc.html": {
+      "x": 0,
+      "y": 4520,
+      "w": 1440,
+      "h": 1340,
+      "title": "Subscriptions",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Insights.dc.html": {
+      "x": 1520,
+      "y": 4520,
+      "w": 1440,
+      "h": 1340,
+      "title": "Insights",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "TagInsights.dc.html": {
+      "x": 1520,
+      "y": 5980,
+      "w": 1440,
+      "h": 800,
+      "title": "Tag insights — more concepts (open)"
+    },
+    "StatesBulk.dc.html": {
+      "x": 0,
+      "y": 7340,
+      "w": 1000,
+      "h": 640,
+      "title": "Bulk tagging — picker and result"
+    },
+    "StatesMerge.dc.html": {
+      "x": 1080,
+      "y": 7340,
+      "w": 1000,
+      "h": 600,
+      "title": "Merging tags — confirmation and rename"
+    },
+    "StatesInsights.dc.html": {
+      "x": 2160,
+      "y": 7340,
+      "w": 1440,
+      "h": 700,
+      "title": "Insights — picked tags and broken plans"
+    },
+    "StatesEmpty.dc.html": {
+      "x": 3680,
+      "y": 7340,
+      "w": 1000,
+      "h": 520,
+      "title": "Empty states — Tags and pinned insights"
+    },
+    "SignIn.dc.html": {
+      "x": 0,
+      "y": 8560,
+      "w": 1200,
+      "h": 760,
+      "title": "Sign in — desktop",
+      "expand": "fill"
+    },
+    "SignInTablet.dc.html": {
+      "x": 1280,
+      "y": 8560,
+      "w": 834,
+      "h": 1000,
+      "title": "Sign in — tablet"
+    },
+    "SignInPhone.dc.html": {
+      "x": 2194,
+      "y": 8560,
+      "w": 390,
+      "h": 844,
+      "title": "Sign in — phone",
+      "radius": 36
+    },
+    "SignInStates.dc.html": {
+      "x": 2664,
+      "y": 8560,
+      "w": 1800,
+      "h": 600,
+      "title": "Sign in — states"
+    },
+    "AcceptInvite.dc.html": {
+      "x": 0,
+      "y": 9680,
+      "w": 1200,
+      "h": 900,
+      "title": "Accept invite — desktop",
+      "expand": "fill"
+    },
+    "AcceptInviteTablet.dc.html": {
+      "x": 1280,
+      "y": 9680,
+      "w": 834,
+      "h": 1080,
+      "title": "Accept invite — tablet"
+    },
+    "AcceptInvitePhone.dc.html": {
+      "x": 2194,
+      "y": 9680,
+      "w": 390,
+      "h": 920,
+      "title": "Accept invite — phone",
+      "radius": 36
+    },
+    "AcceptInviteStates.dc.html": {
+      "x": 2664,
+      "y": 9680,
+      "w": 2240,
+      "h": 700,
+      "title": "Accept invite — states",
+      "is_interactive": true
+    },
+    "SetPassword.dc.html": {
+      "x": 0,
+      "y": 10880,
+      "w": 1200,
+      "h": 760,
+      "title": "Set a new password — desktop",
+      "expand": "fill"
+    },
+    "SetPasswordTablet.dc.html": {
+      "x": 1280,
+      "y": 10880,
+      "w": 834,
+      "h": 1000,
+      "title": "Set a new password — tablet"
+    },
+    "SetPasswordPhone.dc.html": {
+      "x": 2194,
+      "y": 10880,
+      "w": 390,
+      "h": 844,
+      "title": "Set a new password — phone",
+      "radius": 36
+    },
+    "SetPasswordStates.dc.html": {
+      "x": 2664,
+      "y": 10880,
+      "w": 1360,
+      "h": 520,
+      "title": "Set a new password — states",
+      "is_interactive": true
+    },
+    "Settings.dc.html": {
+      "x": 0,
+      "y": 12000,
+      "w": 1200,
+      "h": 1640,
+      "title": "Settings, admin — desktop",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "SettingsTablet.dc.html": {
+      "x": 1280,
+      "y": 12000,
+      "w": 834,
+      "h": 1720,
+      "title": "Settings, admin — tablet",
+      "is_interactive": true
+    },
+    "SettingsPhone.dc.html": {
+      "x": 2194,
+      "y": 12000,
+      "w": 390,
+      "h": 2160,
+      "title": "Settings, admin — phone",
+      "is_interactive": true,
+      "radius": 36
+    },
+    "SettingsStates.dc.html": {
+      "x": 2664,
+      "y": 12000,
+      "w": 1800,
+      "h": 1600,
+      "title": "Settings — states"
+    },
+    "SettingsMember.dc.html": {
+      "x": 0,
+      "y": 14280,
+      "w": 1200,
+      "h": 860,
+      "title": "Settings, not admin — desktop",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "UserMenu.dc.html": {
+      "x": 0,
+      "y": 15260,
+      "w": 1200,
+      "h": 560,
+      "title": "User menu — desktop",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "UserMenuTablet.dc.html": {
+      "x": 1280,
+      "y": 15260,
+      "w": 834,
+      "h": 620,
+      "title": "User menu — tablet",
+      "is_interactive": true
+    },
+    "UserMenuPhone.dc.html": {
+      "x": 2194,
+      "y": 15260,
+      "w": 390,
+      "h": 844,
+      "title": "Shell — phone",
+      "is_interactive": true,
+      "radius": 36
+    },
+    "MoreSheetPhone.dc.html": {
+      "x": 2664,
+      "y": 15260,
+      "w": 390,
+      "h": 844,
+      "title": "More sheet — phone",
+      "is_interactive": true,
+      "radius": 36
+    },
+    "FirstRun.dc.html": {
+      "x": 0,
+      "y": 16224,
+      "w": 1200,
+      "h": 820,
+      "title": "First-run dashboard — desktop",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "FirstRunTablet.dc.html": {
+      "x": 1280,
+      "y": 16224,
+      "w": 834,
+      "h": 1000,
+      "title": "First-run dashboard — tablet",
+      "is_interactive": true
+    },
+    "FirstRunPhone.dc.html": {
+      "x": 2194,
+      "y": 16224,
+      "w": 390,
+      "h": 844,
+      "title": "First-run dashboard — phone",
+      "is_interactive": true,
+      "radius": 36
+    },
+    "TransactionsTablet.dc.html": {
+      "x": 0,
+      "y": 17744,
+      "w": 834,
+      "h": 1260,
+      "title": "M2 · Transactions — tablet"
+    },
+    "TagsTablet.dc.html": {
+      "x": 914,
+      "y": 17744,
+      "w": 834,
+      "h": 1080,
+      "title": "M2 · Tags — tablet"
+    },
+    "TagsTabletDetail.dc.html": {
+      "x": 1828,
+      "y": 17744,
+      "w": 834,
+      "h": 1080,
+      "title": "M2 · Tag details — tablet (side sheet)"
+    },
+    "TransactionsPhone.dc.html": {
+      "x": 2742,
+      "y": 17744,
+      "w": 390,
+      "h": 1180,
+      "title": "M2 · Transactions — phone (row menu open)",
+      "radius": 36
+    },
+    "TxnEditPhone.dc.html": {
+      "x": 3212,
+      "y": 17744,
+      "w": 390,
+      "h": 844,
+      "title": "M2 · Edit and delete — phone sheet",
+      "radius": 36
+    },
+    "TagsPhone.dc.html": {
+      "x": 3682,
+      "y": 17744,
+      "w": 390,
+      "h": 1240,
+      "title": "M2 · Tags — phone",
+      "radius": 36
+    },
+    "TagDetailPhone.dc.html": {
+      "x": 4152,
+      "y": 17744,
+      "w": 390,
+      "h": 1000,
+      "title": "M2 · Tag details — phone screen (menu open)",
+      "radius": 36
+    },
+    "TxnEditDelete.dc.html": {
+      "x": 0,
+      "y": 19124,
+      "w": 1000,
+      "h": 740,
+      "title": "M2 · Edit and delete transaction"
+    },
+    "TxnValidation.dc.html": {
+      "x": 1080,
+      "y": 19124,
+      "w": 1000,
+      "h": 900,
+      "title": "M2 · Transaction field errors"
+    },
+    "StatesRemoveTags.dc.html": {
+      "x": 2160,
+      "y": 19124,
+      "w": 1200,
+      "h": 820,
+      "title": "M2 · Remove tags, Undo, mixed Select all"
+    },
+    "GroupDialogs.dc.html": {
+      "x": 3440,
+      "y": 19124,
+      "w": 1500,
+      "h": 620,
+      "title": "M2 · Group create, rename, delete"
+    },
+    "TagEditDialogs.dc.html": {
+      "x": 0,
+      "y": 20144,
+      "w": 1500,
+      "h": 1180,
+      "title": "M2 · Tag rename, colour, merge; M2 confirmations"
+    },
+    "TxnStates.dc.html": {
+      "x": 1580,
+      "y": 20144,
+      "w": 1800,
+      "h": 1240,
+      "title": "M2 · Transactions — empty, no results, filters, loading, error"
+    },
+    "TagsStates.dc.html": {
+      "x": 3460,
+      "y": 20144,
+      "w": 1440,
+      "h": 760,
+      "title": "M2 · Tags — loading and error"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Foundations.dc.html",
+    "Transactions.dc.html",
+    "TxnDialog.dc.html",
+    "TagField.dc.html",
+    "AddTransactionSheet.dc.html",
+    "Tags.dc.html",
+    "Budgets.dc.html",
+    "TagDialogs.dc.html",
+    "Subscriptions.dc.html",
+    "Insights.dc.html",
+    "TagInsights.dc.html",
+    "StatesBulk.dc.html",
+    "StatesMerge.dc.html",
+    "StatesInsights.dc.html",
+    "StatesEmpty.dc.html",
+    "SignIn.dc.html",
+    "SignInTablet.dc.html",
+    "SignInPhone.dc.html",
+    "SignInStates.dc.html",
+    "AcceptInvite.dc.html",
+    "AcceptInviteTablet.dc.html",
+    "AcceptInvitePhone.dc.html",
+    "AcceptInviteStates.dc.html",
+    "SetPassword.dc.html",
+    "SetPasswordTablet.dc.html",
+    "SetPasswordPhone.dc.html",
+    "SetPasswordStates.dc.html",
+    "Settings.dc.html",
+    "SettingsTablet.dc.html",
+    "SettingsPhone.dc.html",
+    "SettingsStates.dc.html",
+    "SettingsMember.dc.html",
+    "UserMenu.dc.html",
+    "UserMenuTablet.dc.html",
+    "UserMenuPhone.dc.html",
+    "MoreSheetPhone.dc.html",
+    "FirstRun.dc.html",
+    "FirstRunTablet.dc.html",
+    "FirstRunPhone.dc.html",
+    "TransactionsTablet.dc.html",
+    "TagsTablet.dc.html",
+    "TagsTabletDetail.dc.html",
+    "TransactionsPhone.dc.html",
+    "TxnEditPhone.dc.html",
+    "TagsPhone.dc.html",
+    "TagDetailPhone.dc.html",
+    "TxnEditDelete.dc.html",
+    "TxnValidation.dc.html",
+    "StatesRemoveTags.dc.html",
+    "GroupDialogs.dc.html",
+    "TagEditDialogs.dc.html",
+    "TxnStates.dc.html",
+    "TagsStates.dc.html"
+  ],
+  "notes": {
+    "states-title": {
+      "x": 0,
+      "y": 7060,
+      "text": "States",
+      "kind": "title1",
+      "maxW": 4680
+    },
+    "m1-accounts-title": {
+      "x": 0,
+      "y": 8300,
+      "text": "Milestone 1 — accounts",
+      "kind": "title1",
+      "maxW": 4904
+    },
+    "m2-title": {
+      "x": 0,
+      "y": 17464,
+      "text": "Milestone 2 — transactions and tags (tablet, phone, dialogs, states)",
+      "kind": "title1",
+      "maxW": 4542
+    },
+    "m2-resolved": {
+      "x": 4622,
+      "y": 17744,
+      "w": 340,
+      "maxH": 360,
+      "fill": "green",
+      "text": "Open questions and board mismatches resolved by the owner on 2026-11-13 per #48: English dates and months, existing boards fixed to match #48, tablet and phone choices kept as drawn.\nAmounts: 2 200,00 PLN (owner, 2026-11-13)."
+    }
+  },
+  "designSystems": []
+}

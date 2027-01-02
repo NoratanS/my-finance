@@ -26,7 +26,11 @@ module Api
     # Skip views, helpers and assets when generating a new resource.
     config.api_only = true
 
+    # The fallback when signed out; a signed-in user's today and this month follow their own zone (#65).
+    config.time_zone = "Warsaw"
+
     # The session lives in a signed cookie (ADR 0003); API mode leaves cookies out.
     config.middleware.use ActionDispatch::Cookies
+    config.middleware.use Rack::Deflater, if: ->(env, *) { env["PATH_INFO"] == "/api/backup" }
   end
 end

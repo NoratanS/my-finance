@@ -16,3 +16,5 @@ Date: 2026-11-10 · Status: accepted
 - **DRY:** rule of three; inline an abstraction that grows flags (Sandi Metz, "The Wrong Abstraction").
 
 **Consequences.** Lint configs arrive with M1's scaffolding. Points that need real code to judge are revisited at the M1 retro.
+
+**Amended by the ai-experiment run (2026-12-06, awaiting owner).** API errors keep the `problem+json` shape above. Every domain error now subclasses `ApplicationError` (`api/app/models/application_error.rb`), which names its own status, type, title and members, and one `rescue_from ApplicationError` in `ApplicationController` renders them all. There are no per-error rescues and no ArgumentError catch-all. `docs/agents/standards.md` doesn't say this yet (experiment/DECISIONS.md, X-16).

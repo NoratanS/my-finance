@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { components } from '@/api/schema'
+import { announceSessionChange } from '@/features/auth/sessionChanges'
 import { sessionQueries } from '@/features/auth/sessionQueries'
 
 type Session = components['schemas']['Session']
@@ -26,7 +27,11 @@ export function useSessionMutation<Variables>(
   return useMutation({
     mutationFn: send,
     onSuccess: (session) => {
-      queryClient.setQueryData(sessionQueries.current().queryKey, session)
+      const { queryKey } = sessionQueries.current()
+      if (signsIn) queryClient.clear()
+      else if (queryClient.getQueryData(queryKey)?.id !== session.id) return
+      queryClient.setQueryData(queryKey, session)
+      if (signsIn) announceSessionChange('sign-in')
     },
     onError,
     meta: signsIn && { signsIn },

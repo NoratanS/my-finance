@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Insights</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:#a9c9ff}
+.press{transition:transform 100ms ease-out}
+.press:active{transform:scale(0.97)}
+a:focus-visible,button:focus-visible{outline:2px solid #7fb0ff;outline-offset:2px}
+.row:hover{background:rgba(255,255,255,0.04)}
+.field:focus{outline:2px solid #7fb0ff;outline-offset:-1px}
+@media (prefers-reduced-transparency: reduce){.glass{background:#0c0c0e !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}}
+@media (prefers-reduced-motion: reduce){.press{transition:none}.press:active{transform:none}}
+</style>
+</helmet>
+<div style="--bg: #0c0c0e; --surface: #1a1a1d; --surface2: #26262b; --text: #f4f4f6; --text2: #a4a4ad; --sep: rgba(255,255,255,0.09); --accent: #7fb0ff; --accent-ink: #08172e; --track: rgba(255,255,255,0.08); min-height: 1340px; background: var(--bg); color: var(--text); color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 15px; line-height: 1.47; font-optical-sizing: auto; -webkit-font-smoothing: antialiased">
+
+<nav class="glass" aria-label="Main" style="position: sticky; top: 0; z-index: 10; background: rgba(12,12,14,0.72); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); border-bottom: 1px solid var(--sep)">
+<div style="max-width: 1200px; margin: 0 auto; padding: 12px 32px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+<span style="font-size: 15px; font-weight: 650; letter-spacing: -0.01em; margin-right: 8px">my-finance</span>
+<div style="display: flex; gap: 2px; flex-wrap: wrap; flex: 1 1 auto">
+<a href="Main.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; color: var(--text2)">Dashboard</a>
+<a href="Transactions.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; color: var(--text2)">Transactions</a>
+<a href="Tags.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; color: var(--text2)">Tags</a>
+<a href="Budgets.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; color: var(--text2)">Budgets</a>
+<a href="Subscriptions.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; color: var(--text2)">Subscriptions</a>
+<a href="Insights.dc.html" aria-current="page" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 600; text-decoration: none; color: var(--text); background: rgba(255,255,255,0.1)">Insights</a>
+</div>
+<a href="UserMenu.dc.html" class="press" aria-haspopup="menu" aria-expanded="false" aria-label="chris@example.com, account menu" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; max-width: 240px; box-sizing: border-box; padding: 0 14px 0 8px; border-radius: 999px; border: 1px solid var(--sep); background: rgba(255,255,255,0.06); color: var(--text); font-size: 14px; text-decoration: none">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex: none; border-radius: 50%; background: var(--surface2); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 650">C</span>
+<span style="font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">chris@example.com</span>
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M3 4.5 6 7.5 9 4.5"></path></svg>
+</a>
+<button type="button" class="press" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: none; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 2v10M2 7h10"></path></svg>
+Add transaction
+</button>
+</div>
+</nav>
+
+<main style="max-width: 1200px; margin: 0 auto; padding: 40px 32px 64px; display: flex; flex-direction: column; gap: 24px">
+
+<header style="display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 13px; font-weight: 600; color: var(--text2); letter-spacing: 0.01em">One question at a time</div>
+<h1 style="margin: 0; font-size: 40px; line-height: 1.08; font-weight: 700; letter-spacing: -0.024em">Insights</h1>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+
+<div style="flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+
+<section aria-label="Plan" style="background: var(--surface); border-radius: 24px; padding: 24px 32px; display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0 0 8px; font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em">Plan</h2>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0">
+<span style="flex: 0 0 132px; font-size: 13px; font-weight: 600; color: var(--text2)">Show</span>
+<div role="group" aria-label="Metric" style="display: inline-flex; padding: 3px; border-radius: 12px; background: var(--surface2)">
+<button type="button" aria-pressed="true" style="min-height: 38px; padding: 0 16px; border: none; border-radius: 9px; background: #4a4a52; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.4); cursor: pointer">Spend</button>
+<button type="button" aria-pressed="false" style="min-height: 38px; padding: 0 16px; border: none; border-radius: 9px; background: transparent; color: var(--text2); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Income</button>
+<button type="button" aria-pressed="false" style="min-height: 38px; padding: 0 16px; border: none; border-radius: 9px; background: transparent; color: var(--text2); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Net</button>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0; border-top: 1px solid var(--sep)">
+<span style="flex: 0 0 132px; font-size: 13px; font-weight: 600; color: var(--text2)">Tagged</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px 0 14px; border-radius: 999px; background: var(--surface2); font-size: 14px; font-weight: 600"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #a4d9c6"></span>Food<button type="button" aria-label="Remove tag Food" style="width: 32px; height: 32px; padding: 0; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 2l6 6M8 2 2 8"></path></svg></button></span>
+<button type="button" class="press" aria-label="Add a tag to the filter" style="width: 44px; height: 44px; border: 1px dashed rgba(255,255,255,0.22); border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 2v10M2 7h10"></path></svg></button>
+<button type="button" class="press" aria-pressed="false" style="min-height: 44px; padding: 0 14px; border: none; border-radius: 999px; background: transparent; color: var(--text2); font: inherit; font-size: 14px; cursor: pointer">Untagged only</button>
+<span style="flex: 1 1 100%; padding-left: 144px; font-size: 13px; color: var(--text2)">With several tags, a transaction must carry all of them. No tags means every transaction.</span>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; padding: 10px 0; border-top: 1px solid var(--sep)">
+<span style="flex: 0 0 132px; font-size: 13px; font-weight: 600; color: var(--text2); padding-top: 12px">Split by</span>
+<div style="flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<div role="group" aria-label="Split by" style="align-self: flex-start; display: inline-flex; flex-wrap: wrap; padding: 3px; border-radius: 12px; background: var(--surface2)">
+<button type="button" aria-pressed="false" style="min-height: 38px; padding: 0 14px; border: none; border-radius: 9px; background: transparent; color: var(--text2); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Nothing</button>
+<button type="button" aria-pressed="true" style="min-height: 38px; padding: 0 14px; border: none; border-radius: 9px; background: #4a4a52; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.4); cursor: pointer">Tag group</button>
+<button type="button" aria-pressed="false" style="min-height: 38px; padding: 0 14px; border: none; border-radius: 9px; background: transparent; color: var(--text2); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Tags I pick</button>
+<button type="button" aria-pressed="false" style="min-height: 38px; padding: 0 14px; border: none; border-radius: 9px; background: transparent; color: var(--text2); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Every other tag</button>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<select class="field" aria-label="Tag group" style="min-height: 44px; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: var(--surface2); color: var(--text); font: inherit; font-weight: 600"><option>Shops</option><option>People</option><option>Occasions</option></select>
+<span style="display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border-radius: 999px; background: var(--surface2); font-size: 13px">Lidl</span>
+<span style="display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border-radius: 999px; background: var(--surface2); font-size: 13px">Biedronka</span>
+<span style="display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border-radius: 999px; background: var(--surface2); font-size: 13px">Żabka</span>
+<span style="display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border-radius: 999px; background: var(--surface2); font-size: 13px">Orlen</span>
+<a href="Tags.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; font-size: 14px; font-weight: 600; color: var(--accent); text-decoration: none">Edit group</a>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0; border-top: 1px solid var(--sep)">
+<span style="flex: 0 0 132px; font-size: 13px; font-weight: 600; color: var(--text2)">Over</span>
+<select class="field" aria-label="Range" style="min-height: 44px; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: var(--surface2); color: var(--text); font: inherit"><option>Last 3 months</option><option>This month</option><option>Last 6 months</option><option>Last 12 months</option><option>Year to date</option><option>All time</option></select>
+<select class="field" aria-label="Interval" style="min-height: 44px; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: var(--surface2); color: var(--text); font: inherit"><option>As one total</option><option>Per day</option><option>Per week</option><option>Per month</option><option>Per quarter</option><option>Per year</option></select>
+<select class="field" aria-label="Forecast" disabled style="min-height: 44px; padding: 0 12px; border: 1px dashed var(--sep); border-radius: 12px; background: transparent; color: var(--text2); font: inherit; opacity: 0.6"><option>No forecast</option><option>+3 months</option></select>
+<span style="font-size: 13px; color: var(--text2)">Forecast needs “Per month”.</span>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding-top: 14px; border-top: 1px solid var(--sep)">
+<button type="button" class="press" style="min-height: 44px; padding: 0 24px; border-radius: 999px; border: none; background: rgba(127,176,255,0.16); color: var(--accent); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer">Run</button>
+<span style="font-size: 13px; color: var(--text2)">Spend tagged Food · split by Shops · last 3 months</span>
+</div>
+</section>
+
+<section aria-label="Result" style="background: var(--surface); border-radius: 24px; padding: 24px 32px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h2 style="margin: 0; font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em">Food by shop</h2>
+<span style="font-size: 13px; color: var(--text2)">August to October 2026 · 41 transactions</span>
+</div>
+<div role="group" aria-label="View" style="display: inline-flex; padding: 3px; border-radius: 12px; background: var(--surface2)">
+<button type="button" aria-pressed="true" style="min-height: 38px; padding: 0 16px; border: none; border-radius: 9px; background: #4a4a52; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.4); cursor: pointer">Chart</button>
+<button type="button" aria-pressed="false" style="min-height: 38px; padding: 0 16px; border: none; border-radius: 9px; background: transparent; color: var(--text2); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Table</button>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 2px">
+<div style="font-size: 40px; line-height: 1.08; font-weight: 700; letter-spacing: -0.024em; font-variant-numeric: tabular-nums">2 950,00 PLN</div>
+<div style="font-size: 13px; color: var(--text2)">Everything tagged Food in this range</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: grid; grid-template-columns: 120px minmax(0, 1fr) 150px; gap: 12px; align-items: center"><span style="font-weight: 500">Lidl</span><span aria-hidden="true" style="height: 12px; border-radius: 4px; background: var(--track)"><span style="display: block; width: 100%; height: 100%; border-radius: 4px; background: var(--accent)"></span></span><span style="text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">1 420,00 PLN <span style="color: var(--text2)">· 48%</span></span></div>
+<div style="display: grid; grid-template-columns: 120px minmax(0, 1fr) 150px; gap: 12px; align-items: center"><span style="font-weight: 500">Biedronka</span><span aria-hidden="true" style="height: 12px; border-radius: 4px; background: var(--track)"><span style="display: block; width: 69%; height: 100%; border-radius: 4px; background: var(--accent)"></span></span><span style="text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">980,00 PLN <span style="color: var(--text2)">· 33%</span></span></div>
+<div style="display: grid; grid-template-columns: 120px minmax(0, 1fr) 150px; gap: 12px; align-items: center"><span style="font-weight: 500">Żabka</span><span aria-hidden="true" style="height: 12px; border-radius: 4px; background: var(--track)"><span style="display: block; width: 21.8%; height: 100%; border-radius: 4px; background: var(--accent)"></span></span><span style="text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">310,00 PLN <span style="color: var(--text2)">· 11%</span></span></div>
+<div style="display: grid; grid-template-columns: 120px minmax(0, 1fr) 150px; gap: 12px; align-items: center"><span style="font-weight: 500; color: var(--text2)">No shop tag</span><span aria-hidden="true" style="height: 12px; border-radius: 4px; background: var(--track)"><span style="display: block; width: 16.9%; height: 100%; border-radius: 4px; background: #6b6b75"></span></span><span style="text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text2)">240,00 PLN · 8%</span></div>
+</div>
+
+<div style="display: flex; align-items: flex-start; gap: 8px; padding-top: 16px; border-top: 1px solid var(--sep); font-size: 13px; color: var(--text2)">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" style="flex: none; margin-top: 2px"><circle cx="8" cy="8" r="6.25"></circle><path d="M8 7.25v3.5M8 5.1v.1"></path></svg>
+<span>The rows add up to the total: no Food transaction here carries two Shops tags. If one did, it would count in both rows and this note would say so.</span>
+</div>
+</section>
+
+</div>
+
+<div style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+
+<form aria-label="Save this insight" style="background: var(--surface); border-radius: 24px; padding: 24px 32px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em">Save this insight</h2>
+<div style="display: flex; gap: 12px">
+<input class="field" aria-label="Insight name" value="Food by shop" style="flex: 1 1 auto; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: var(--surface2); color: var(--text); font: inherit">
+<button type="button" class="press" style="min-height: 44px; padding: 0 20px; border-radius: 999px; border: none; background: rgba(127,176,255,0.16); color: var(--accent); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer">Save</button>
+</div>
+</form>
+
+<section style="background: var(--surface); border-radius: 24px; padding: 24px 20px 12px 32px">
+<h2 style="margin: 0 0 4px; font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em">Saved</h2>
+<div style="display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 4px; min-height: 52px">
+<a href="#" style="flex: 1 1 auto; min-width: 0; font-weight: 500; text-decoration: none">Groceries, monthly</a>
+<button type="button" class="press" aria-label="Unpin Groceries, monthly" aria-pressed="true" style="min-height: 44px; padding: 0 12px; border: none; border-radius: 999px; background: transparent; color: var(--accent); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M10 1.5 14.5 6l-2 .6-2.3 2.3.3 3.4-1.2 1.2-2.9-2.9L3 14l-1-1 3.4-3.4-2.9-2.9 1.2-1.2 3.4.3 2.3-2.3.6-2Z"></path></svg>Pinned</button>
+<button type="button" class="press" aria-label="Delete Groceries, monthly" style="width: 44px; height: 44px; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.6 8.5h6.8l.6-8.5"></path></svg></button>
+</div>
+<div style="display: flex; align-items: center; gap: 4px; min-height: 52px; border-top: 1px solid var(--sep)">
+<a href="#" style="flex: 1 1 auto; min-width: 0; font-weight: 500; text-decoration: none">Alcohol + Party, monthly</a>
+<button type="button" class="press" aria-label="Pin Alcohol + Party, monthly" aria-pressed="false" style="min-height: 44px; padding: 0 12px; border: none; border-radius: 999px; background: transparent; color: var(--text2); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Pin</button>
+<button type="button" class="press" aria-label="Delete Alcohol + Party, monthly" style="width: 44px; height: 44px; border: none; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.6 8.5h6.8l.6-8.5"></path></svg></button>
+</div>
+</div>
+</section>
+
+<section style="background: var(--surface); border-radius: 24px; padding: 24px 20px 12px">
+<div style="padding: 0 12px 8px; display: flex; flex-direction: column; gap: 2px">
+<h2 style="margin: 0; font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.012em">Start from a question</h2>
+<span style="font-size: 13px; color: var(--text2)">Each one fills the plan. Tweak, run, save.</span>
+</div>
+<div style="display: flex; flex-direction: column">
+<button type="button" class="row" style="display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: none; border-radius: 12px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer"><span style="font-weight: 500">How much do I spend on one tag?</span><span style="font-size: 13px; color: var(--text2)">One tag, monthly, last 12 months.</span></button>
+<button type="button" class="row" style="display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: none; border-radius: 12px; background: rgba(255,255,255,0.06); color: var(--text); font: inherit; text-align: left; cursor: pointer"><span style="font-weight: 500">Where does a tag's money go?</span><span style="font-size: 13px; color: var(--text2)">One tag split by a group, like Food by Shops.</span></button>
+<button type="button" class="row" style="display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: none; border-radius: 12px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer"><span style="font-weight: 500">Which of two tags costs more?</span><span style="font-size: 13px; color: var(--text2)">Two tags I pick, monthly: Lidl vs Biedronka.</span></button>
+<button type="button" class="row" style="display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: none; border-radius: 12px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer"><span style="font-weight: 500">What do two tags cost together?</span><span style="font-size: 13px; color: var(--text2)">Transactions carrying both, like Alcohol and Party.</span></button>
+<button type="button" class="row" style="display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: none; border-radius: 12px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer"><span style="font-weight: 500">What goes with a tag?</span><span style="font-size: 13px; color: var(--text2)">One tag split by every other tag. Rows overlap.</span></button>
+<button type="button" class="row" style="display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: none; border-radius: 12px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer"><span style="font-weight: 500">Top tags this month</span><span style="font-size: 13px; color: var(--text2)">All spend split by every tag. Rows overlap.</span></button>
+<button type="button" class="row" style="display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: none; border-radius: 12px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer"><span style="font-weight: 500">Income vs spending</span><span style="font-size: 13px; color: var(--text2)">No tags, monthly, last 12 months.</span></button>
+</div>
+</section>
+
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1340}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

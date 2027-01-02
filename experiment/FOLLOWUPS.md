@@ -1,0 +1,96 @@
+# Follow-ups
+
+Ideas and judgement calls left for later. One line each: `<slice id>: <what> → <suggested fix>`.
+- M2-03: three more identical plus SVGs (TransactionList "Add tags", FirstRun, BulkTagging) → use PlusIcon
+- M2-05: Transactions.test.tsx still hand-builds { data, meta: pageMeta() } at ~7 sites → use transactionPage()
+- M2-04: FiltersChange vs FiltersUpdate are two updater shapes → one full-updater changeFilters
+- M7-02: `GET /api/backup` size/time on prod is unchecked (Vercel 4.5 MB non-streamed limit; unknown whether measured before compression) → after deploy, time a throwaway 20k-transaction account (never the smoke user) and add Rack::Deflater or streaming if near the limit; also confirm `DELETE /api/account` keeps its JSON body through the rewrite (M7-03)
+- M7-01: Blob download inside an installed iOS PWA (standalone) can't be verified by Playwright → check by hand on an iPhone before launch (M8)
+- M2-04: the search box remounts when any other filter change commits (searchKey falls back to location.key), so keystrokes typed in that instant are lost → give the box a key only Clear and Back/Forward change
+- M3-01 review: TagsPage.tsx:144 swaps cached data for the error alert when a background refetch fails (TanStack v5 isError with data) → show the error only when there is no data; consider one shared pattern in the architecture pass
+- M3-01 review: the dashboard month is computed per render; a tab left open across midnight on a month change keeps the old month → refresh on focus or at midnight → done X-19
+- M7-01: Settings cards are max-w-[760px]; the tablet board shows ~786 at 834 → widen at md → done X-19
+- M7-02 (seam): pull Backup item schemas out as named components (BackupTransaction, BackupTag…); reword the 'kind gives the sign' note in backup.rb
+- M7-01: CSV guard misses a leading U+00A0 or full-width ＝ (unproven in a real spreadsheet) → strip Unicode spaces before the guard check → done X-19
+- M4-02: root font is 15px, so min-h-11 (44px) targets render 41.25px and 2rem margins 30px app-wide → fix at the rem scale (touch targets in px or root 16px), not per page
+- M3-02: the dashboard failed-refetch test uses recent: [] → add a row and assert the Recent region stays
+- arch: 'isError swaps cached data' recurred in TagsPage, DashboardPage (fixed) and InsightsPage (fixed) → one shared rule or helper for 'error only when no data', applied app-wide
+- M5-01: a list page left open past midnight shows no label on a row due yesterday (overdue computed server-side) → refetch on focus, or derive overdue client-side from today → done X-19
+- M5-01: a user whose subscriptions are all cancelled sees 'No subscriptions yet' → M5-05 must handle it
+- M5-02: on a phone the sheet's Tags box has no fill, unlike the other fields (TagField's max-md row style); the card shows TagField's keyboard hint above the board's tags hint → a TagField variant for forms → fill done X-19 (the duplicate hint stays open)
+- M4-03: editing a budget deleted elsewhere leaves focus undefined after Cancel (its opener is gone) and Save stays enabled → on budget-gone, close the dialog and focus the New budget button
+- M5-02 / app-wide: 'if (saving) return' guards miss two clicks in one tick (act(click;click) sends 2 POSTs); real double-clicks are caught → a ref-based in-flight guard in one shared hook
+- M2-08 review (pre-existing): a letter typed while a Back is landing undoes the Back (useFilterAddress.ts:33-38 replaces the entry Back landed on) → its own slice → done X-10 (re-checked X-23)
+- Transactions search has no debounce: each keystroke replaces the address and refetches → debounce ~250ms if load matters → done X-10 (re-checked X-23)
+- M3-04: Transactions' empty state loses focus to <body> after the first save (its opener is removed) → focus the header Add button
+- arch (high): the 15px root font shrinks every rem-based 44px target (min-h-11/size-11 = 41.25px) and 2rem margins app-wide; lanes are pinning px one-off → decide once (root 16px, or a touch-target utility in px) and sweep
+- M3-04: saving from Transactions' empty-state Add unmounts its opener, so focus falls to <body> → focus the header's Add after the first save, as the dashboard now does
+- M4-04: spec helper ConcurrentWrite never rolls back its holder transaction when the write doesn't wait, so a failing race spec hangs instead of failing → rollback in ensure, plus a timeout → done X-22 (already rolls back in ensure, 5 s deadline; broken spec fails in 5.1 s)
+- M4-04: the warning-triangle icon is copied in 3 files (BudgetCard, SubscriptionList, MergeTagDialogs) → components/ui/WarningIcon
+- M4-04: the Transaction#retag! race spec failed once in a full run (seed unknown) → watch for flakiness → done X-22 (40/40 green, 20 under load)
+- X-01: BudgetCard.tsx (`size-[44px]`, px card padding + "root is 15px" comment) and SubscriptionsPage.tsx (`size-[44px]`, `min-h-[44px]`) still carry 15px-root pins, left because M5-03 edits both → `size-11`/`min-h-11`/`p-5 md:py-6 md:pr-6 md:pl-8`, no visual change at 16px → done X-19
+- X-01 regression, for M6-03 to carry: Insights at 390, the Range and Interval selects no longer share a row now that `max-md:text-base` is a real 16px (PlanCard selectClass) → let them share the row (`flex-1 min-w-0`), keeping 16px so iOS doesn't zoom
+- X-01: with the browser font at 20px the desktop TopBar's nav runs under the user menu at 1440 → let the nav scroll or collapse when it doesn't fit
+- X-01: px spacing pins that equal the scale at 16px (`px-[18px]` in dialogs and popovers, `p-[3px]` segments) can go back to scale classes when their files are next touched → done X-19 outside Insights (its three `p-[3px]` segments stay, M6-08 in flight)
+- flaky: api transaction_spec.rb:12 (retag! lock race) fails ~1 in 5 full runs under parallel lanes; suspect the unordered owned_tag_ids lock (being fixed in M5-03) — recheck after it merges → done X-22 (40/40 green after M5-03, 20 under 16 busy loops)
+- flaky: web Insights.test 'the last result stays…' failed 1 in 4 full runs
+- M4-05: a BudgetsCard test takes ~7s because the test QueryClient retries 5xx → a flake risk against the 10s timeout; turn retries off in the test client, or per test → done X-22 (renderApp retry: false; retries opt-in)
+- X-02: a failed reload right after the user's own delete keeps the deleted card up on Tags, Budgets, Subscriptions and Dashboard (cached data now wins over the alert) → on delete success, drop the record from the cached lists before invalidating
+- X-02: Transactions' list still swaps cached data for the alert on any failed background refresh (kept: DeleteFocus pins the alert after a delete whose reload fails) → once deletes drop the row from the cache, swap it to `isLoadingError` and retarget that test
+- X-03: after a delete whose reload fails, the kept `meta` (Transactions totals, budget/subscription counts, tag group counts) still includes the deleted record; Transactions' copy says totals never disagree with the list → decide whether a failed post-delete reload should hide the totals
+- X-03: Dashboard's `recent` (under ['transactions', 'dashboard']) isn't a `data` list, so a transaction deleted then a failed dashboard reload shows it in Recent → drop it there too if it matters → done X-19
+- arch: API param readers are copied: a `FIELDS` table plus a partial `changes` in budgets_controller and (M5-04) subscriptions_controller, a hand-rolled one in tags_controller, and the "nil or a String" reader 3× (description, colour, optional_text) → move `fields(FIELDS)`, `changed(FIELDS)` and `optional_text` into ApplicationController when M6-06 adds the fourth PATCH
+- arch: one `rescue_from` per domain error, 11 in ApplicationController (M5-04 adds `Subscription::Changed`, M6-06 will add more) → errors that carry their own status, type and title, with one rescue, when the next one is added (X-04 already folds the two TagNotFound)
+- arch: Tag#merge_into!, tag/group delete, TagDetail counts, tagDependents.ts dialog lines and Backup must each learn about every new record that references a tag (M6-07 adds saved insights to all five by hand) → a spec that fails when a table with a tags FK has no merge step, as M7-02's users-coverage spec does for Backup
+- arch: the amount field is built 3× (zod transform over parseAmount and its messages, the onBlur reformat, the input with its currency suffix) in TransactionDialog, BudgetDialog and SubscriptionForm → one amount-field schema plus an `<AmountInput>` when one of them is next touched
+- arch: `dropDeletedTags` (reload tags, then filter tag_ids) is copied in TransactionDialog and SubscriptionForm, with a variant in BudgetDialog → one hook, with the amount field above
+- arch: "wrap only before the currency code" (`figure.lastIndexOf(' ')`) is copied in MonthSummaryCard and ResultCard; M6-09's 28px tile figure would be the third → M6-09 extracts a money-figure component — done in M6-09 (ResultCard now uses the existing AmountFigure)
+- arch: M6-09's tile needs ResultCard `Answer`'s view choice (split rows, figure, chart, or table over the 60-cell chartCap) → M6-09 lifts that choice out of `Answer` instead of copying it — done in M6-09 (`resultShape.ts`)
+- arch: 14 mutation hooks each hand-list the query families they make stale (useBulkTagging has its own local useInvalidate); no tag or transaction change refreshes subscriptions, and a subscription delete doesn't refresh transactions. That's invisible today (staleTime 0, and the pages are never on one screen) → when M6-07 adds saved insights to the tag hooks, extract one table: kind of change → families it refreshes
+- arch: dashboard and insight result keys sit under `transactionQueries.all()`, so transaction writes refresh them by key nesting, not by a stated rule → give them their own roots when that table is extracted
+- X-07: move wholeUnits from insights to lib/money (tags imports it from insights)
+- X-07: an autoFocused Undo toast leaves at 12 s unless the user interacts with it (decision logged); owner may prefer focus alone to hold it
+- X-10: useSearchWrite reads React Router's UNSAFE_DataRouterContext to see a Back before render → recheck on every react-router upgrade (a test pins the behaviour)
+- flaky: web 'budgets that fail to load offer to try again inside the card only' failed 1 in 4 full runs (126ms, fails fast → a sync read) → done X-22 (fixed in X-15; 13 more address reads awaited, 10 loaded runs green)
+- M5-05 tests read a list straight after the Current/Cancelled switch (each is its own query); orchestrator wrapped 3 in waitFor at the M6-06 merge
+- M7-02: no guard for a new user-entered column on a table already in the backup → extend backup_coverage_spec to columns (allow-list of derived ones like charge_day)
+- M7-02: saved insights keep pinned_at; 20k transactions = 3.30 MB, 0.11 s, no streaming (PRD production-size follow-up stands)
+- X-13: a 12-digit subscription price squeezes the table's Service column at 834–1440 (overdue hint very tall) and Monthly equivalent overlaps 'Charged this month' → fit figures as Transactions' totals do → done X-19
+- M7-03: DELETE with a JSON body through the Vercel rewrite is unchecked in prod; check the 390 delete sheet against a real phone keyboard (owner, with a device)
+- X-17: all-time search (~40 ms, leading-% unaccent ILIKE) would need a trigram index on an immutable unaccent wrapper → done X-23 (translate() fold, not an unaccent wrapper)
+- X-17: the web is one 742 kB JS chunk → split per route (React.lazy) when first load matters
+- X-12: Insights focus drops to <body> after choosing a starter question (as well as after Run)
+- X-18: axe runs only through the verify skill (.claude/skills/verify/axe.js); a CI axe job is optional
+- X-12: Insights loses focus to <body> twice on the keyboard: choosing a "Start from a question" starter (the starter list unmounts) and pressing Run (focus lands on body while the result renders) → move focus to the Plan's first control after a starter, and keep it on Run (or the result heading) after a run. axe: Insights plan/result/table/saved are otherwise clean at 1440 and 390.
+- X-18: axe runs only when a lane runs the verify skill's `axe.js` → consider a CI a11y job if regressions appear
+- X-19: Undo on Mark as paid doesn't drop the charge from the dashboard's Recent · the phone Tags box is 58px beside 44px fields · Insights keeps three p-[3px] pins
+- X-19: Undo on Mark as paid (useUndoPayment) deletes a charge but, unlike a transaction delete, doesn't drop it from the dashboard's Recent → `dropFromRecent` there too
+- X-19: on a phone the subscription sheet's filled Tags box is 58px tall beside 44px fields (its input keeps the 44px touch height inside the box's padding) → decide whether the box or the input gives
+- M6-09: .claude/skills/verify/axe.js fails with --filename because of its trailing ';' → done (orchestrator)
+- M6-09: `.claude/skills/verify/axe.js` fails with `--filename` ("Unexpected token ';'") in this playwright-cli → drop the trailing `;` after the arrow function
+- X-20: sign-in pulls two shared chunks (106 + 129 kB, forms/vendor); vercel.json sets no immutable Cache-Control for /assets (owner: Vercel config)
+- X-19: Undo on Mark as paid doesn't drop the charge from the dashboard's Recent · the phone Tags box is 58px beside 44px fields · Insights keeps three p-[3px] pins → done X-21
+- X-19: Undo on Mark as paid (useUndoPayment) deletes a charge but, unlike a transaction delete, doesn't drop it from the dashboard's Recent → `dropFromRecent` there too → done X-21
+- X-19: on a phone the subscription sheet's filled Tags box is 58px tall beside 44px fields (its input keeps the 44px touch height inside the box's padding) → decide whether the box or the input gives → done X-21
+- Before deploy: confirm pg_trgm can be enabled on Neon (X-23 migration runs enable_extension)
+- W3 (insights, after X-12): a fixed broken insight keeps the deleted tag's name ("Lidl, monthly" over Groceries) and there's no rename · Save/Pin/Unpin announce nothing · pinned tiles show no total or values (single at 1440, split at all widths) · tiles' links are all named "Open" · an old link with a deleted tag drops it silently → X-30
+- W3 (owner decision): a new user can't create a tag from the add form ("create it later on the Tags page") — allow "Create 'Coffee'" in the picker?
+- W3 (owner decision): Restore brings a paused-then-cancelled subscription back Active; restoring to the status before cancel needs a stored prior status (migration) → decided, X-29 → done X-29
+- X-25: TransactionTimeouts prepends to the Postgres adapter's begin_db_transaction (Rails internals) → recheck on every Rails upgrade; migrations also run under the 15 s statement limit (DB_STATEMENT_TIMEOUT=0 for a long backfill)
+- X-25: reads outside a transaction (dashboard, insights, backup) have no statement_timeout in production, since Neon's pooled URL drops session SETs → owner runs `ALTER ROLE <app role> SET statement_timeout = '15s'` on Neon (direct URL), then checks `SHOW statement_timeout` through the pooled URL
+- X-12: axe serious label-content-name-mismatch on Insights' Saved list: Pin/Unpin buttons' aria-label ("Unpin Food by Shops") doesn't start with their visible text ("Pinned") → make the visible text part of the name (e.g. aria-label "Pinned: unpin Food by Shops") or show "Unpin" on hover/focus
+- X-12: the Insights figure steps to text-3xl from 12 digits; a total a digit group longer (≥ 10 000 000 000,00 net of many) could still overflow at 390 → a further step, or measure-to-fit
+- X-12: the two shared-transaction starters show their "Needs…" hint while their probes load → hide the hint (or say "Checking…") until the probes answer
+- X-12: BrokenPlan "a starter picked while a broken insight is open" failed once under the full parallel suite and passed 10 runs alone → make its Plan assertions findBy if it recurs
+- X-28: at 834 the totals card wraps a five-digit Net onto two lines (tablet layout) · a 16-digit tag total fits a desktop card at ~12px → done X-32
+- X-28: Transactions totals @ 834 (md three-column grid) wrap a five-digit Net ("+15 674,77 / PLN") onto two lines → size the md columns to content as lg now does, or step the md figure down → done X-32
+- X-28: a 16-digit tag total shrinks to ~12px in a 6-across desktop card (fits, but small) → consider fewer cards per row when a group holds a long figure → done X-32
+- X-30: the column chart is a focusable non-interactive element with key handlers (two jsx-a11y eslint-disables, like DiscardConfirm and Toast) → consider role=application or a listbox of columns if screen-reader testing on a device disagrees
+- W4: the Dashboard's untagged nudge sits under the month but shows the all-time figure, without saying so (Transactions' chip now says "all time") → done X-33
+- night2 (owner): investments keep no history of values, and past values can't be recovered later → decide whether a value over time chart is wanted; if yes, start storing a value per holding and date soon
+- night2 (owner): the preview database is a copy of production with real data (bin/setup-hosting) → decide: keep it, or give previews an empty or made-up database
+- night2 (owner): on Neon, `ALTER ROLE … SET statement_timeout = '15s'` and check pg_trgm is available before the next production deploy
+- night2: the security headers in vercel.json, restore, and the PDF download are untested on real Vercel and on a real iPhone → check on the first preview deploy
+- night2: rates on a Polish holiday are asked for again hourly when someone looks, as there is no holiday calendar → fine unless NBP complains
+- N-27 (owner): run `bin/setup-backups` before the next production deploy, which refuses to start without it; then open one backup (docs/data-safety.md). The deploy steps and Neon itself are untested until the first preview deploy.
+- O-01: nothing in the app can enter an ISIN any more; it stays in the API and backups → add a field if wanted, or drop the column

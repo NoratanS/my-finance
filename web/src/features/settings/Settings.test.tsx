@@ -1,7 +1,8 @@
-import { act, screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import type { components } from '@/api/schema'
+import { emptyBackup } from '@/test/emptyBackup'
 import { server } from '@/test/server'
 import { renderApp } from '@/test/renderApp'
 import { type Problem, type Session, signedInAs } from '@/test/sessionHandlers'
@@ -11,6 +12,7 @@ type Invite = components['schemas']['Invite']
 type CreatedInvite = components['schemas']['CreatedInvite']
 type User = components['schemas']['User']
 type ResetLink = components['schemas']['ResetLink']
+type Backup = components['schemas']['Backup']
 
 const piotr: Invite = {
   id: 1,
@@ -67,28 +69,33 @@ test('saving another currency changes the ledger’s currency', async () => {
       saved = await request.json()
       server.use(signedInAs({ currency: 'EUR' }))
       return HttpResponse.json<Session>({
+        id: 1,
         email: 'marta@example.com',
         admin: false,
         currency: 'EUR',
+        currency_locked: false,
+        time_zone: 'Europe/Warsaw',
+        accent: '#7fb0ff',
       })
     }),
   )
   const { user } = renderApp('/settings')
 
   const ledger = await screen.findByRole('region', { name: 'Ledger' })
-  const currency = within(ledger).getByLabelText('Currency')
+  const form = within(ledger).getByRole('form', { name: 'Currency' })
+  const currency = within(form).getByLabelText('Currency')
   expect(currency).toHaveValue('PLN')
   expect(currency).toHaveAccessibleDescription(
     'You can change it until you add your first transaction.',
   )
   await user.selectOptions(currency, 'EUR · Euro')
-  await user.click(within(ledger).getByRole('button', { name: 'Save' }))
+  await user.click(within(form).getByRole('button', { name: 'Save' }))
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(saved).toEqual({ currency: 'EUR' })
   })
   expect(
-    within(ledger).getByRole('button', { name: 'Save' }),
+    within(form).getByRole('button', { name: 'Save' }),
   ).not.toHaveAttribute('aria-disabled', 'true')
   expect(currency).toHaveValue('EUR')
 })
@@ -111,19 +118,129 @@ test('a refused currency says why on the field and focuses it', async () => {
   const { user } = renderApp('/settings')
 
   const ledger = await screen.findByRole('region', { name: 'Ledger' })
-  const currency = within(ledger).getByLabelText('Currency')
+  const form = within(ledger).getByRole('form', { name: 'Currency' })
+  const currency = within(form).getByLabelText('Currency')
   await user.selectOptions(currency, 'EUR · Euro')
-  await user.click(within(ledger).getByRole('button', { name: 'Save' }))
+  await user.click(within(form).getByRole('button', { name: 'Save' }))
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(currency).toHaveAccessibleDescription(
       'can’t change after your first transaction',
     )
   })
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(currency).toHaveFocus()
   })
   expect(within(ledger).queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('once the ledger has a transaction, the currency is read-only and says why', async () => {
+  server.use(signedInAs({ currency: 'EUR', currency_locked: true }))
+
+  renderApp('/settings')
+
+  const ledger = await screen.findByRole('region', { name: 'Ledger' })
+  const currency = within(ledger).getByLabelText('Currency')
+  expect(currency).toHaveValue('EUR · Euro')
+  expect(currency).toHaveAttribute('readonly')
+  expect(currency).toHaveAccessibleDescription(
+    'Currency is fixed once you’ve added a transaction.',
+  )
+  expect(
+    within(ledger).queryByRole('form', { name: 'Currency' }),
+  ).not.toBeInTheDocument()
+  expect(
+    within(ledger).getByRole('form', { name: 'Time zone' }),
+  ).toBeInTheDocument()
+})
+
+// Mid-January, so neither zone is on summer time: Warsaw is UTC+1, Auckland UTC+13.
+const inJanuary = () => {
+  vi.useFakeTimers({
+    now: new Date('2026-01-15T12:00:00.000Z'),
+    toFake: ['Date'],
+  })
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+}
+
+test('saving another time zone changes it, labelled with each zone’s offset', async () => {
+  inJanuary()
+  let saved: unknown
+  server.use(
+    signedInAs({ time_zone: 'Europe/Warsaw' }),
+    http.patch('/api/account', async ({ request }) => {
+      saved = await request.json()
+      server.use(signedInAs({ time_zone: 'Pacific/Auckland' }))
+      return HttpResponse.json<Session>({
+        id: 1,
+        email: 'marta@example.com',
+        admin: false,
+        currency: 'PLN',
+        currency_locked: false,
+        time_zone: 'Pacific/Auckland',
+        accent: '#7fb0ff',
+      })
+    }),
+  )
+  const { user } = renderApp('/settings')
+
+  const ledger = await screen.findByRole('region', { name: 'Ledger' })
+  const form = within(ledger).getByRole('form', { name: 'Time zone' })
+  const timeZone = within(form).getByLabelText('Time zone')
+  expect(timeZone).toHaveDisplayValue('Europe/Warsaw (UTC+01:00)')
+  expect(timeZone).toHaveAccessibleDescription(
+    'Decides what today and this month mean for your ledger.',
+  )
+  await user.selectOptions(timeZone, 'Pacific/Auckland (UTC+13:00)')
+  await user.click(within(form).getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => {
+    expect(saved).toEqual({ time_zone: 'Pacific/Auckland' })
+  })
+  expect(timeZone).toHaveValue('Pacific/Auckland')
+})
+
+test('a stored time zone the browser doesn’t list is still offered and selected', async () => {
+  inJanuary()
+  server.use(signedInAs({ time_zone: 'UTC' }))
+
+  renderApp('/settings')
+
+  const ledger = await screen.findByRole('region', { name: 'Ledger' })
+  const form = within(ledger).getByRole('form', { name: 'Time zone' })
+  expect(within(form).getByLabelText('Time zone')).toHaveDisplayValue(
+    'UTC (UTC+00:00)',
+  )
+})
+
+test('a refused time zone says why on the field', async () => {
+  server.use(
+    signedInAs(),
+    http.patch('/api/account', () =>
+      HttpResponse.json<Problem>(
+        {
+          type: 'about:blank',
+          title: 'Check the highlighted fields',
+          status: 422,
+          errors: { time_zone: ['is not included in the list'] },
+        },
+        { status: 422 },
+      ),
+    ),
+  )
+  const { user } = renderApp('/settings')
+
+  const ledger = await screen.findByRole('region', { name: 'Ledger' })
+  const form = within(ledger).getByRole('form', { name: 'Time zone' })
+  await user.click(within(form).getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => {
+    expect(
+      within(form).getByLabelText('Time zone'),
+    ).toHaveAccessibleDescription('is not included in the list')
+  })
 })
 
 const changePassword = async (
@@ -149,9 +266,13 @@ test('changing the password says the other devices are signed out, and clears th
     http.patch('/api/password', async ({ request }) => {
       sent = await request.json()
       return HttpResponse.json<Session>({
+        id: 1,
         email: 'marta@example.com',
         admin: false,
         currency: 'PLN',
+        currency_locked: false,
+        time_zone: 'Europe/Warsaw',
+        accent: '#7fb0ff',
       })
     }),
   )
@@ -179,7 +300,7 @@ test('a wrong current password says so on its field', async () => {
           type: 'about:blank',
           title: 'Check the highlighted fields',
           status: 422,
-          errors: { current_password: ['That isn’t your current password.'] },
+          errors: { current_password: ['That’s not your current password.'] },
         },
         { status: 422 },
       ),
@@ -190,9 +311,9 @@ test('a wrong current password says so on its field', async () => {
   const password = await changePassword(user, 'wrong horse battery')
 
   const current = within(password).getByLabelText('Current password')
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(current).toHaveAccessibleDescription(
-      'That isn’t your current password.',
+      'That’s not your current password.',
     )
   })
   expect(current).toBeInvalid()
@@ -210,7 +331,7 @@ test('when both password fields are refused, focus goes to the current password'
           title: 'Check the highlighted fields',
           status: 422,
           errors: {
-            current_password: ['That isn’t your current password.'],
+            current_password: ['That’s not your current password.'],
             password: ['is too common'],
           },
         },
@@ -223,7 +344,7 @@ test('when both password fields are refused, focus goes to the current password'
   const password = await changePassword(user, 'wrong horse battery')
 
   const current = within(password).getByLabelText('Current password')
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(within(password).getByLabelText('New password')).toBeInvalid()
   })
   expect(current).toBeInvalid()
@@ -410,7 +531,7 @@ test('inviting an email that already has an account says so on the field', async
   )
   await user.click(screen.getByRole('button', { name: 'Create invite link' }))
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(screen.getByLabelText('Their email')).toHaveAccessibleDescription(
       'marta@example.com already has an account.',
     )
@@ -468,12 +589,88 @@ test('revoking an invite removes it and says its link no longer works', async ()
   expect(await screen.findByRole('status')).toHaveTextContent(
     'Invite for piotr@example.com revoked. Its link no longer works.',
   )
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(
       screen.queryByRole('button', {
         name: 'Revoke invite for piotr@example.com',
       }),
     ).not.toBeInTheDocument()
+  })
+})
+
+test('revoking a link just created takes it off the page', async () => {
+  server.use(
+    signedInAs({ admin: true }),
+    everyUser([]),
+    pendingInvites([]),
+    http.post('/api/invites', () => {
+      server.use(pendingInvites([piotr]))
+      return HttpResponse.json<CreatedInvite>(
+        { ...piotr, token: 'q7Kx2mPa9LrT' },
+        { status: 201 },
+      )
+    }),
+    http.delete('/api/invites/:id', () => {
+      server.use(pendingInvites([]))
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const { user } = renderApp('/settings')
+  await user.type(
+    await screen.findByLabelText('Their email'),
+    'piotr@example.com',
+  )
+  await user.click(screen.getByRole('button', { name: 'Create invite link' }))
+  expect(
+    await screen.findByLabelText('Invite link for piotr@example.com'),
+  ).toBeVisible()
+
+  await user.click(
+    screen.getByRole('button', { name: 'Revoke invite for piotr@example.com' }),
+  )
+
+  await waitFor(() => {
+    expect(
+      screen.queryByLabelText('Invite link for piotr@example.com'),
+    ).not.toBeInTheDocument()
+  })
+})
+
+test.each([
+  ['a working link stays', false],
+  ['a revoked link goes', true],
+])('%s when the list can’t be reloaded', async (_outcome, revoke) => {
+  const unreachable = http.get('/api/invites', () => HttpResponse.error())
+  server.use(
+    signedInAs({ admin: true }),
+    everyUser([]),
+    pendingInvites([]),
+    http.post('/api/invites', () => {
+      server.use(unreachable)
+      return HttpResponse.json<CreatedInvite>(
+        { ...piotr, token: 'q7Kx2mPa9LrT' },
+        { status: 201 },
+      )
+    }),
+    http.delete(
+      '/api/invites/:id',
+      () => new HttpResponse(null, { status: 204 }),
+    ),
+  )
+  const { user } = renderApp('/settings')
+  await screen.findByText(/^None right now/)
+  await user.type(screen.getByLabelText('Their email'), 'piotr@example.com')
+  await user.click(screen.getByRole('button', { name: 'Create invite link' }))
+  const label = 'Invite link for piotr@example.com'
+  expect(await screen.findByLabelText(label)).toBeVisible()
+  if (!revoke) return
+
+  await user.click(
+    screen.getByRole('button', { name: 'Revoke invite for piotr@example.com' }),
+  )
+
+  await waitFor(() => {
+    expect(screen.queryByLabelText(label)).not.toBeInTheDocument()
   })
 })
 
@@ -544,7 +741,7 @@ test('revoking an invite that was accepted meanwhile just refreshes the list', a
     }),
   )
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(
       screen.queryByRole('button', {
         name: 'Revoke invite for piotr@example.com',
@@ -558,7 +755,7 @@ test('when copying is blocked, the link is selected to copy by hand', async () =
   server.use(
     signedInAs({ admin: true }),
     everyUser([]),
-    pendingInvites([]),
+    pendingInvites([piotr]),
     http.post('/api/invites', () =>
       HttpResponse.json<CreatedInvite>(
         { ...piotr, token: 'q7Kx2mPa9LrT' },
@@ -581,7 +778,7 @@ test('when copying is blocked, the link is selected to copy by hand', async () =
 
   await user.click(screen.getByRole('button', { name: 'Copy link' }))
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(link).toHaveFocus()
   })
   expect([link.selectionStart, link.selectionEnd]).toEqual([
@@ -760,9 +957,125 @@ test('a second reset link for the same user replaces the first', async () => {
   ).toHaveValue(`${window.location.origin}/reset/token-1`)
   await createForMarta()
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(
       screen.getByLabelText('Reset link for marta@example.com'),
     ).toHaveValue(`${window.location.origin}/reset/token-2`)
   })
+})
+
+const backup = () =>
+  http.get('/api/backup', () => HttpResponse.json<Backup>(emptyBackup))
+
+test('downloading the CSV says it is being prepared, busy, until the backup arrives', async () => {
+  server.use(
+    signedInAs(),
+    http.get('/api/backup', async () => {
+      await delay('infinite')
+      return HttpResponse.json<Backup>(emptyBackup)
+    }),
+  )
+  const { user } = renderApp('/settings')
+
+  const data = await screen.findByRole('region', { name: 'Your data' })
+  expect(data).toHaveTextContent(
+    'Download a copy of your ledger or restore a backup into an empty account.',
+  )
+  await user.click(within(data).getByRole('button', { name: 'Download CSV' }))
+
+  expect(
+    within(data).getByRole('button', { name: 'Preparing…' }),
+  ).toHaveAttribute('aria-busy', 'true')
+})
+
+test('a CSV that can’t be prepared offers to try again', async () => {
+  server.use(
+    signedInAs(),
+    http.get('/api/backup', () =>
+      HttpResponse.json<Problem>(
+        { type: 'about:blank', title: 'Internal Server Error', status: 500 },
+        { status: 500 },
+      ),
+    ),
+  )
+  const { user } = renderApp('/settings')
+
+  const data = await screen.findByRole('region', { name: 'Your data' })
+  await user.click(within(data).getByRole('button', { name: 'Download CSV' }))
+
+  expect(await within(data).findByRole('alert')).toHaveTextContent(
+    'Couldn’t prepare your download.',
+  )
+
+  server.use(backup())
+  await user.click(within(data).getByRole('button', { name: 'Try again' }))
+
+  expect(await within(data).findByRole('status')).toHaveTextContent(
+    /^Download started: my-finance-transactions-\d{4}-\d{2}-\d{2}\.csv$/,
+  )
+  expect(within(data).queryByRole('alert')).not.toBeInTheDocument()
+})
+
+// At 23:30 UTC on 5 December it is already the 6th in Warsaw.
+test('the CSV is named for the user’s today, not UTC’s', async () => {
+  vi.useFakeTimers({
+    now: new Date('2026-12-05T23:30:00.000Z'),
+    toFake: ['Date'],
+  })
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  server.use(signedInAs({ time_zone: 'Europe/Warsaw' }), backup())
+  const { user } = renderApp('/settings')
+
+  const data = await screen.findByRole('region', { name: 'Your data' })
+  await user.click(within(data).getByRole('button', { name: 'Download CSV' }))
+
+  expect(await within(data).findByRole('status')).toHaveTextContent(
+    'Download started: my-finance-transactions-2026-12-06.csv',
+  )
+})
+
+test('preparing the backup busies only its own button', async () => {
+  server.use(
+    signedInAs(),
+    http.get('/api/backup', async () => {
+      await delay('infinite')
+      return HttpResponse.json<Backup>(emptyBackup)
+    }),
+  )
+  const { user } = renderApp('/settings')
+
+  const data = await screen.findByRole('region', { name: 'Your data' })
+  await user.click(
+    within(data).getByRole('button', { name: 'Download backup' }),
+  )
+
+  expect(
+    within(data).getByRole('button', { name: 'Preparing…' }),
+  ).toHaveAttribute('aria-busy', 'true')
+  expect(
+    within(data).getByRole('button', { name: 'Download CSV' }),
+  ).toHaveAttribute('aria-disabled', 'false')
+})
+
+test('the backup is named for the user’s today', async () => {
+  vi.useFakeTimers({
+    now: new Date('2026-12-05T23:30:00.000Z'),
+    toFake: ['Date'],
+  })
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  server.use(signedInAs({ time_zone: 'Europe/Warsaw' }), backup())
+  const { user } = renderApp('/settings')
+
+  const data = await screen.findByRole('region', { name: 'Your data' })
+  await user.click(
+    within(data).getByRole('button', { name: 'Download backup' }),
+  )
+
+  expect(await within(data).findByRole('status')).toHaveTextContent(
+    'Download started: my-finance-backup-2026-12-06.json',
+  )
 })

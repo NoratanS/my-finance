@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import type { components } from '@/api/schema'
@@ -64,7 +64,15 @@ test('creating the account signs you in and opens the dashboard', async () => {
     http.post('/api/signup', async ({ request }) => {
       sent = (await request.json()) as NewAccount
       return HttpResponse.json<Session>(
-        { email: 'piotr@example.com', admin: false, currency: 'EUR' },
+        {
+          id: 1,
+          email: 'piotr@example.com',
+          admin: false,
+          currency: 'EUR',
+          currency_locked: false,
+          time_zone: 'Europe/Warsaw',
+          accent: '#7fb0ff',
+        },
         { status: 201 },
       )
     }),
@@ -86,6 +94,46 @@ test('creating the account signs you in and opens the dashboard', async () => {
     token: 'piotrs-token',
     password: 'tea before the long walk',
     currency: 'EUR',
+    time_zone: 'UTC',
+  })
+})
+
+test('signing up sends the browser’s time zone, with no field for it', async () => {
+  vi.stubEnv('TZ', 'Pacific/Auckland')
+  onTestFinished(() => {
+    vi.unstubAllEnvs()
+  })
+  let sent: NewAccount | undefined
+  server.use(
+    signedOut(),
+    invite(),
+    http.post('/api/signup', async ({ request }) => {
+      sent = (await request.json()) as NewAccount
+      return HttpResponse.json<Session>(
+        {
+          id: 1,
+          email: 'piotr@example.com',
+          admin: false,
+          currency: 'PLN',
+          currency_locked: false,
+          time_zone: 'Pacific/Auckland',
+          accent: '#7fb0ff',
+        },
+        { status: 201 },
+      )
+    }),
+  )
+  const { user } = renderApp('/signup/piotrs-token')
+
+  await user.type(
+    await screen.findByLabelText('Password'),
+    'tea before the long walk',
+  )
+  expect(screen.queryByLabelText(/Time zone/)).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Create account' }))
+
+  await waitFor(() => {
+    expect(sent?.time_zone).toBe('Pacific/Auckland')
   })
 })
 
@@ -213,7 +261,7 @@ test('an invite the API no longer finds on submit reloads it, with no alert', as
   )
   await user.click(screen.getByRole('button', { name: 'Create account' }))
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(inviteLoads).toBe(2)
   })
   expect(
@@ -333,4 +381,38 @@ test('too many attempts with no wait to go by says so and leaves the button on',
     'Too many attempts. Try again in a few minutes.',
   )
   expect(screen.getByRole('button', { name: 'Create account' })).toBeEnabled()
+})
+
+test('a failed background check of the invite keeps the form and what was typed', async () => {
+  server.use(signedOut(), invite())
+  const { user, queryClient } = renderApp('/signup/piotrs-token')
+  await user.type(
+    await screen.findByLabelText('Password'),
+    'a long and quiet evening',
+  )
+
+  server.use(
+    http.get('/api/signup', () => new HttpResponse(null, { status: 503 })),
+  )
+  // The cache tells its screens a tick after the answer.
+  await act(async () => {
+    await queryClient.refetchQueries()
+    await delay(20)
+  })
+
+  expect(screen.getByLabelText('Password')).toHaveValue(
+    'a long and quiet evening',
+  )
+})
+
+test('the password hint counts each emoji as one character', async () => {
+  server.use(signedOut(), invite())
+  const { user } = renderApp('/signup/piotrs-token')
+
+  await user.type(await screen.findByLabelText('Password'), '😀'.repeat(6))
+  await user.click(screen.getByRole('button', { name: 'Create account' }))
+
+  expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(
+    'Use at least 12 characters. This one has 6.',
+  )
 })

@@ -4,6 +4,7 @@ my-finance v2: Rails 8.1 API in `api/`, React SPA in `web/`, on Vercel. Shape an
 
 ## Pointers
 
+- **On branch `ai-experiment`**: the run is autonomous. Follow `experiment/RUNBOOK.md` wherever it differs from `loop.md`.
 - **Building anything**: follow `docs/agents/loop.md` step by step.
 - **Writing or reviewing code**: `docs/agents/standards.md`.
 - **Decisions**: `docs/adr/`. Read the ADRs touching your area before changing structure. Flag a conflict with one; never work around it.
@@ -18,3 +19,5 @@ my-finance v2: Rails 8.1 API in `api/`, React SPA in `web/`, on Vercel. Shape an
 ## Guardrails
 
 Push only your own slice branch. The owner merges, closes issues and changes repo settings.
+
+Use Codex only when the owner asks for it.

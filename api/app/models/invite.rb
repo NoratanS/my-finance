@@ -2,8 +2,12 @@
 class Invite < ApplicationRecord
   VALID_FOR = 7.days
 
-  # Accepting an invite that is no longer pending; the message names its state.
-  class NotPending < StandardError; end
+  # Accepting an invite that is no longer pending; the message names its state, and is the title.
+  class NotPending < ApplicationError
+    problem :unprocessable_content, type: "about:blank"
+
+    def title = message
+  end
 
   belongs_to :created_by, class_name: "User", inverse_of: :invites
 
@@ -47,6 +51,11 @@ class Invite < ApplicationRecord
   end
   private_class_method :replace_unaccepted!
 
+  # One conditional delete, so an invite accepted meanwhile stays and isn't reported as revoked.
+  def self.revoke!(id)
+    raise ActiveRecord::RecordNotFound if unaccepted.where(id:).delete_all.zero?
+  end
+
   def status
     if accepted_at then "accepted"
     elsif expires_at.past? then "expired"
@@ -54,11 +63,11 @@ class Invite < ApplicationRecord
     end
   end
 
-  def accept!(password:, currency:)
+  def accept!(password:, currency:, time_zone: nil)
     with_lock do
       raise NotPending, NOT_PENDING_TITLES.fetch(status) unless status == "pending"
 
-      User.create!(email:, password:, currency:).tap { update!(accepted_at: Time.current) }
+      User.create!(email:, password:, currency:, time_zone:).tap { update!(accepted_at: Time.current) }
     end
   end
 
