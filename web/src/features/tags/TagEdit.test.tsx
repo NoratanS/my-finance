@@ -824,7 +824,10 @@ test('after a tag is deleted, focus moves to the card after it and a status says
   await waitFor(() => {
     expect(screen.getByRole('link', { name: /^Eating out/ })).toHaveFocus()
   })
-  expect(tagsStatus()).toHaveTextContent('Deleted the tag “Restaurant”.')
+  // Focus moves at once; the words come with the next render.
+  await waitFor(() => {
+    expect(tagsStatus()).toHaveTextContent('Deleted the tag “Restaurant”.')
+  })
 })
 
 test('after the last card’s tag is deleted, focus moves to the Tags heading', async () => {
@@ -854,7 +857,10 @@ test('after the last card’s tag is deleted, focus moves to the Tags heading', 
       screen.getByRole('heading', { level: 1, name: 'Tags' }),
     ).toHaveFocus()
   })
-  expect(tagsStatus()).toHaveTextContent('Deleted the tag “Restaurant”.')
+  // Focus moves at once; the words come with the next render.
+  await waitFor(() => {
+    expect(tagsStatus()).toHaveTextContent('Deleted the tag “Restaurant”.')
+  })
 })
 
 test('after a merge, focus moves to the kept tag’s card and a status says so', async () => {
@@ -891,9 +897,12 @@ test('after a merge, focus moves to the kept tag’s card and a status says so',
   await waitFor(() => {
     expect(screen.getByRole('link', { name: /^Eating out/ })).toHaveFocus()
   })
-  expect(tagsStatus()).toHaveTextContent(
-    'Merged “Restaurant” into “Eating out”.',
-  )
+  // Focus moves at once; the words come with the next render.
+  await waitFor(() => {
+    expect(tagsStatus()).toHaveTextContent(
+      'Merged “Restaurant” into “Eating out”.',
+    )
+  })
 })
 
 test('two clicks on Merge tags in one tick send one merge', async () => {
