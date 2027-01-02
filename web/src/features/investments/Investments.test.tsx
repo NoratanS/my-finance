@@ -1294,7 +1294,9 @@ test('values cannot be edited mid-save and Enter advances with the next figure s
   await user.keyboard('80{Enter}')
   await dialog().findByText('Saving…')
   await user.type(field, '12')
-  expect(field).toHaveValue('80,00')
+  await waitFor(() => {
+    expect(field).toHaveValue('80,00')
+  })
   finish()
   await screen.findByText(/2 of 3 · Future/)
   const next = await dialog().findByLabelText('Balance')
