@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useQuery } from '@tanstack/react-query'
 import { useId } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -7,6 +8,7 @@ import { CopyLink } from '@/components/ui/CopyLink'
 import { errorClass, fieldClass, labelClass } from '@/components/ui/fieldStyles'
 import { useFormRefusal } from '@/components/ui/useFormRefusal'
 import { useOneAtATime } from '@/components/ui/useOneAtATime'
+import { inviteQueries } from '@/features/settings/inviteQueries'
 import { useCreateInvite } from '@/features/settings/useCreateInvite'
 import { formatDayMonthYear } from '@/lib/dates'
 
@@ -32,6 +34,13 @@ export function InviteForm() {
   })
   const titleId = useId()
   const emailId = useId()
+
+  // A list read since without it means it was revoked or used.
+  const pending = useQuery(inviteQueries.pending())
+  const created = createInvite.data
+  const dead =
+    pending.dataUpdatedAt > createInvite.submittedAt &&
+    !pending.data?.some(({ id }) => id === created?.id)
 
   const creating = createInvite.isPending
   const createOnce = useOneAtATime(createInvite.mutateAsync)
@@ -94,14 +103,14 @@ export function InviteForm() {
           </div>
         )}
       </form>
-      {createInvite.data && (
+      {created && !dead && (
         <CopyLink
-          key={createInvite.data.id}
-          label={`Invite link for ${createInvite.data.email}`}
-          link={`${window.location.origin}/signup/${createInvite.data.token}`}
+          key={created.id}
+          label={`Invite link for ${created.email}`}
+          link={`${window.location.origin}/signup/${created.token}`}
         >
-          Works once, until {formatDayMonthYear(createInvite.data.expires_at)}.
-          Send it to them yourself.
+          Works once, until {formatDayMonthYear(created.expires_at)}. Send it to
+          them yourself.
         </CopyLink>
       )}
     </div>

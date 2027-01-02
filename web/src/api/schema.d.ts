@@ -4715,16 +4715,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description a transaction or tag is another user's; nothing is written */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
         };
     };
     removeTransactionTags: {
@@ -4765,16 +4755,6 @@ export interface operations {
             };
             /** @description no session */
             401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description a transaction or tag is another user's; nothing is removed */
-            404: {
                 headers: {
                     [name: string]: unknown;
                 };

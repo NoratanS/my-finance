@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { Fragment, useLayoutEffect } from 'react'
-import { Outlet } from 'react-router'
+import { Fragment, useLayoutEffect, useState } from 'react'
+import { Navigate, Outlet, useLocation } from 'react-router'
 import { identifyAccount } from '@/api/client'
 import { Toast } from '@/components/ui/Toast'
 import { useSessionChanges } from '@/features/auth/sessionChanges'
@@ -16,6 +16,13 @@ export function AppLayout() {
   usePaintAccent('documentElement', session.accent)
   const { changed, dismiss } = useSessionChanges()
   const today = useToday(session.time_zone)
+  const { pathname, search } = useLocation()
+  const [owner, setOwner] = useState(session.id)
+  if (owner !== session.id) {
+    // The address still holds the previous account's filters and search text.
+    if (search) return <Navigate to={pathname} replace />
+    setOwner(session.id)
+  }
   return (
     <Fragment key={session.id}>
       <TopBar />

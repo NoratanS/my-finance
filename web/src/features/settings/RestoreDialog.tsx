@@ -28,6 +28,7 @@ import {
   unreadable,
 } from '@/features/settings/readBackup'
 import { sessionQueries } from '@/features/auth/sessionQueries'
+import { useSameAccount } from '@/features/auth/useSameAccount'
 import { countOf } from '@/lib/countOf'
 import { formatDayMonthYear, formatTime } from '@/lib/dates'
 
@@ -100,11 +101,14 @@ function RestoreDialog({
   const navigate = useNavigate()
   const refresh = useRefresh('restore')
   const client = useQueryClient()
+  const startedBy = useSameAccount()
   const restore = useMutation({
     gcTime: 0,
+    onMutate: () => ({ sameAccount: startedBy() }),
     mutationFn: ({ gzip }: Preview) =>
       call(api.POST('/api/restore', gzipBody(gzip))),
-    onSuccess: async ({ counts }, { account }) => {
+    onSuccess: async ({ counts }, { account }, { sameAccount }) => {
+      if (!sameAccount()) return
       // The confirmed file supplies the settings even when reloading the session fails.
       client.setQueryData(
         sessionQueries.current().queryKey,

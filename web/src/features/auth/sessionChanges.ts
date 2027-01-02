@@ -34,9 +34,12 @@ export function useSessionChanges() {
       if (event.data === 'sign-out') void leaveEndedSession(navigate, client)
       if (event.data === 'sign-in') refresh()
     })
+    // The ledger on screen is no longer this user's: show the new one, or leave if who that is can't be read.
     const refused = () => {
       setChanged(true)
-      refresh()
+      client
+        .query({ ...sessionQueries.current(), staleTime: 0, retry: false })
+        .catch(() => leaveEndedSession(navigate, client))
     }
     window.addEventListener(accountChanged, refused)
     window.addEventListener('focus', refresh)
