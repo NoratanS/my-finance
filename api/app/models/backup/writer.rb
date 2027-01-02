@@ -4,6 +4,7 @@ class Backup::Writer
     @user = user
     @file = file
     @ids = {}
+    @forgotten = Set.new
   end
 
   def write!
@@ -19,6 +20,11 @@ class Backup::Writer
         insert(scope, batch.map { attributes(table, it) })
         write_links(table, batch) if Backup::LINKS.key?(table)
       end
+    end
+
+    # A connection that knew only a tiny ledger would keep checking each link's foreign key with a full scan.
+    def forget_plans(table)
+      User.connection.execute("DISCARD PLANS") if @forgotten.add?(table)
     end
 
     def insertion_scope(table)
@@ -64,6 +70,7 @@ class Backup::Writer
     end
 
     def write_links(table, batch)
+      forget_plans(table)
       model, key = Backup::LINKS.fetch(table)
       links = batch.flat_map do |row|
         id = @ids.fetch(table).fetch(row["id"])

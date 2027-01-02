@@ -118,6 +118,21 @@ RSpec.describe "Restore", type: :request do
     expect([ response.status, user.reload.time_zone, user.transactions.sole.date ]).to eq([ 201, "Europe/Warsaw", Date.new(2026, 3, 11) ])
   end
 
+  it "doesn't scan every transaction for each tag link, even on a connection that only knew a tiny ledger" do
+    user = create(:user)
+    use_tiny_ledger
+    file = JSON.parse(Backup.new(user).to_h.to_json)
+    file["tags"] = [ { "id" => 1, "name" => "Food", "colour" => nil, "tag_group_id" => nil } ]
+    links = [ { "tag_id" => 1, "created_at" => "2026-10-08T12:00:00Z" } ]
+    file["transactions"] = (1..2_000).map { { "id" => it, "date" => "2026-10-08", "kind" => "expense", "amount" => 100, "description" => "", "subscription_id" => nil, "tag_links" => links } }
+    before = transactions_scanned
+
+    Restore.new(user).call(StringIO.new(Zlib.gzip(file.to_json)))
+
+    # A scan per link reads millions.
+    expect(transactions_scanned - before).to be < 100_000
+  end
+
   # Without fresh statistics this download ran past the 15 s statement timeout.
   it "leaves a large restored ledger quick to read" do
     Transaction.connection.execute("ANALYZE transactions, transaction_tags")
@@ -140,5 +155,17 @@ RSpec.describe "Restore", type: :request do
     post "/api/transactions", params: "binary", headers: { "Content-Type" => "application/gzip" }
 
     expect(response.status).to eq(415)
+  end
+
+  # Truncated, as rolled-back examples leave pages behind; then enough links for Postgres to settle on a plan for one page.
+  def use_tiny_ledger
+    tags = create_list(:tag, 5, user: create(:user))
+    Transaction.connection.execute("TRUNCATE transaction_tags, transactions")
+    Transaction.connection.execute("ANALYZE transactions")
+    create_list(:transaction, 3, user: tags.first.user, tags:)
+  end
+
+  def transactions_scanned
+    Transaction.connection.select_value("SELECT seq_tup_read FROM pg_stat_xact_user_tables WHERE relname = 'transactions'")
   end
 end
