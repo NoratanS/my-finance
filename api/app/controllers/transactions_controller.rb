@@ -14,7 +14,7 @@ class TransactionsController < ApplicationController
   end
 
   def update
-    transaction = find_transaction.save_with_tags!(changes, tag_ids: (tag_ids if params.key?(:tag_ids)))
+    transaction = find_transaction.save_with_tags!(changes, tag_ids: (tag_ids if sent?(:tag_ids)))
     render json: TransactionResource.new(transaction).serialize
   end
 
@@ -36,7 +36,7 @@ class TransactionsController < ApplicationController
 
     def changes
       money_changes(FIELDS, :amount).tap do |attrs|
-        raise ActionController::ParameterMissing, :transaction if attrs.empty? && !params.key?(:tag_ids)
+        raise ActionController::ParameterMissing, :transaction if attrs.empty? && !sent?(:tag_ids)
       end
     end
 

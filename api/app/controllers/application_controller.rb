@@ -4,6 +4,7 @@ class ApplicationController < ActionController::API
   # Login CSRF guard: a cross-site HTML form can't send JSON without a CORS preflight, and we serve no CORS.
   before_action :require_json_body, if: -> { request.post? || request.put? || request.patch? }
   include Authentication
+  before_action :require_whole_ids
   include AttemptLimit
 
   rescue_from ActionDispatch::Http::Parameters::ParseError do
@@ -34,12 +35,14 @@ class ApplicationController < ActionController::API
     render_problem :service_unavailable, "The request was interrupted. Try again.", type: "try-again"
   end
 
-  # A write for a user whose account was deleted while it waited on the user row (User#delete_account! holds it FOR
-  # UPDATE): only a gone user fails an FK to users, so it's an ended session, like the next request would find.
+  # A write naming a row deleted while it waited. Only a gone user fails an FK to users (User#delete_account! holds the
+  # row FOR UPDATE), so it's an ended session, like the next request would find. A gone tag group is not found.
   rescue_from ActiveRecord::InvalidForeignKey do |invalid|
-    raise invalid unless invalid.message.include?('table "users"')
-
-    render_problem :unauthorized, "Sign in to continue"
+    case invalid.message
+    when /table "users"/ then render_problem :unauthorized, "Sign in to continue"
+    when /table "tag_groups"/ then render_problem :not_found, "Not found"
+    else raise invalid
+    end
   end
 
   # A value the models let through and the database refused, such as an unusual kind of space around a name. Handled
@@ -104,11 +107,23 @@ class ApplicationController < ActionController::API
       table.filter_map { |name, reader| [ name, send(reader, name) ] if params.key?(name) }.to_h
     end
 
+    # In the body: params would count the address's query too, and a missing list there reads as an empty one.
+    def sent?(name) = request.request_parameters.key?(name)
+
     # Rails parses the body first, so broken JSON is its ParseError, answered as a 400 above.
     def sent(name)
       request.request_parameters
       @sent_body ||= request.raw_post.presence && ActiveSupport::JSON.decode(request.raw_post)
       @sent_body[name.to_s] if @sent_body.is_a?(Hash)
+    end
+
+    # Every id in the path is digits only: Rails would read 42old as 42.
+    def require_whole_ids
+      request.path_parameters.each { |name, value| whole_id(value) if name.end_with?("id") }
+    end
+
+    def whole_id(id)
+      id.to_s.match?(/\A\d+\z/) ? id : raise(ActiveRecord::RecordNotFound)
     end
 
     def require_json_body

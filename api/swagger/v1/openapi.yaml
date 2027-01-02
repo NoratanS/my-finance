@@ -2821,15 +2821,6 @@ paths:
             application/problem+json:
               schema:
                 "$ref": "#/components/schemas/BulkTagging"
-        '404':
-          description: a transaction or tag is another user's; nothing is written
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/Problem"
-            application/problem+json:
-              schema:
-                "$ref": "#/components/schemas/Problem"
         '400':
           description: a list is missing, empty, too long or not whole numbers
           content:
@@ -2873,15 +2864,6 @@ paths:
             application/problem+json:
               schema:
                 "$ref": "#/components/schemas/BulkTagging"
-        '404':
-          description: a transaction or tag is another user's; nothing is removed
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/Problem"
-            application/problem+json:
-              schema:
-                "$ref": "#/components/schemas/Problem"
         '400':
           description: a list is missing, empty, too long or not whole numbers
           content:

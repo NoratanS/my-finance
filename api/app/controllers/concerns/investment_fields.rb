@@ -42,7 +42,8 @@ module InvestmentFields
 
     def typed_field(source, name, type)
       value = source[name]
-      return Date.iso8601(value) if type == Date && /\A\d{4}-\d{2}-\d{2}\z/ === value
+      # No year 0000: a restore refuses it.
+      return Date.iso8601(value) if type == Date && /\A(?!0000)\d{4}-\d{2}-\d{2}\z/ === value
       return value if Array(type).any? { it === value }
 
       raise ActionController::ParameterMissing, name

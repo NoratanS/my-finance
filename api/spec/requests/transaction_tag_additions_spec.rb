@@ -35,23 +35,6 @@ RSpec.describe "Transaction tag additions", type: :request do
         end
       end
 
-      response "404", "a transaction or tag is another user's; nothing is written" do
-        schema "$ref" => "#/components/schemas/Problem"
-        let(:addition) { { transaction_ids: [ 501, 502 ], tag_ids: [ 31 ] } }
-
-        before do
-          create(:transaction, id: 502)
-          marta = create(:user, password: "correct horse battery")
-          create(:tag, id: 31, user: marta)
-          create(:transaction, id: 501, user: marta)
-          sign_in_as marta, password: "correct horse battery"
-        end
-
-        run_test! do
-          expect(TransactionTag.count).to eq(0)
-        end
-      end
-
       response "400", "a list is missing, empty, too long or not whole numbers" do
         schema "$ref" => "#/components/schemas/Problem"
         let(:addition) { { transaction_ids: [], tag_ids: [ 31 ] } }
@@ -71,7 +54,7 @@ RSpec.describe "Transaction tag additions", type: :request do
   end
 
   describe "adding tags in bulk" do
-    it "refuses another user's tag among the user's own, writing nothing" do
+    it "treats another user's tag as one that is gone, so the answer never says it exists" do
       theirs = create(:tag)
       marta = create(:user, password: "correct horse battery")
       transaction = create(:transaction, user: marta)
@@ -79,7 +62,7 @@ RSpec.describe "Transaction tag additions", type: :request do
 
       post "/api/transaction_tag_additions", params: { transaction_ids: [ transaction.id ], tag_ids: [ create(:tag, user: marta).id, theirs.id ] }, as: :json
 
-      expect([ response.status, TransactionTag.count ]).to eq([ 404, 0 ])
+      expect([ response.status, TransactionTag.exists?(tag: theirs), transaction.tags.count ]).to eq([ 201, false, 1 ])
     end
 
     it "ignores transactions and tags that are gone, however large their ids" do

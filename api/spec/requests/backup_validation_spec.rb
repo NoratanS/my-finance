@@ -71,6 +71,7 @@ RSpec.describe "Backup validation", type: :request do
       { "contributions" => 0 }, { "self_employed" => false }, { "kind" => "ike" },
       { "kind" => "ike", "contributions" => -1, "contributions_year" => 2025 },
       { "kind" => "ike", "contributions" => 0, "contributions_year" => 10_000 },
+      { "kind" => "ike", "contributions" => 0, "contributions_year" => Date.current.year + 2 },
       { "kind" => "ikze", "contributions" => 20, "contributions_year" => 2026, "self_employed" => "true" }
     ],
     "holdings" => [
@@ -215,11 +216,11 @@ RSpec.describe "Backup validation", type: :request do
   end
 
   %w[ valued_on paid_in_since ].each do |field|
-    it "refuses #{field} when tomorrow in the file is today for the recipient" do
+    it "refuses #{field} when that day hasn't started anywhere yet" do
       travel_to Time.utc(2026, 3, 10, 23, 30)
       user = signed_in_user
       file = sample
-      file["holdings"].first.merge!("paid_in" => 1, "paid_in_since" => "2026-03-10", field => "2026-03-11")
+      file["holdings"].first.merge!("paid_in" => 1, "paid_in_since" => "2026-03-10", field => "2026-03-12")
 
       upload(Zlib.gzip(file.to_json))
 

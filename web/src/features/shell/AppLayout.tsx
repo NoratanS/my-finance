@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Fragment, useLayoutEffect } from 'react'
-import { Outlet } from 'react-router'
+import { Navigate, Outlet, useLocation } from 'react-router'
 import { identifyAccount } from '@/api/client'
 import { Toast } from '@/components/ui/Toast'
 import { useSessionChanges } from '@/features/auth/sessionChanges'
@@ -10,12 +10,25 @@ import { TopBar } from '@/features/shell/TopBar'
 import { usePaintAccent } from '@/lib/accent'
 import { useToday } from '@/lib/useToday'
 
-export function AppLayout() {
+// Which account each history entry was shown to. Entries outlive a sign-out, and hold search text in their address.
+export type EntryOwners = Map<string, number>
+
+export function AppLayout({ entryOwners }: { entryOwners: EntryOwners }) {
   const { data: session } = useSuspenseQuery(sessionQueries.current())
   useLayoutEffect(() => identifyAccount(session.id), [session.id])
   usePaintAccent('documentElement', session.accent)
   const { changed, dismiss } = useSessionChanges()
   const today = useToday(session.time_zone)
+  const location = useLocation()
+  const { key, pathname, search } = location
+  const state: unknown = location.state
+  const owner = entryOwners.get(key)
+  const inherited =
+    owner !== undefined && owner !== session.id && (search !== '' || !!state)
+  useLayoutEffect(() => {
+    if (!inherited) entryOwners.set(key, session.id)
+  }, [entryOwners, inherited, key, session.id])
+  if (inherited) return <Navigate to={pathname} replace />
   return (
     <Fragment key={session.id}>
       <TopBar />

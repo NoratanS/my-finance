@@ -881,4 +881,15 @@ RSpec.describe "Subscriptions", type: :request do
       expect(netflix.tags.reload).to eq([ health ])
     end
   end
+
+  it "keeps the tags when only the address names tag_ids" do
+    marta = create(:user, password: "correct horse battery")
+    bills = create(:tag, user: marta)
+    subscription = create(:subscription, user: marta, tags: [ bills ])
+    sign_in_as marta, password: "correct horse battery"
+
+    patch "/api/subscriptions/#{subscription.id}?tag_ids=1", params: { notes: "shared" }, as: :json
+
+    expect([ response.status, subscription.tags.reload ]).to eq([ 200, [ bills ] ])
+  end
 end

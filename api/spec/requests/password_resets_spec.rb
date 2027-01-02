@@ -192,5 +192,15 @@ RSpec.describe "Password resets", type: :request do
       expect(log.string).to include('Started GET "/api/password_reset?token=[FILTERED]"', '"token" => "[FILTERED]", "password"')
         .and not_include(token)
     end
+
+    it "keeps the link and the old password when the session can't be started" do
+      marta = create(:user, email: "marta@example.com", password: "correct horse battery")
+      token = marta.password_reset_token
+      allow(Session).to receive(:start!).and_raise(ActiveRecord::LockWaitTimeout)
+
+      patch "/api/password_reset", params: { token:, password: "a long and quiet evening" }, as: :json
+
+      expect([ response.status, User.find_by_token_for(:password_reset, token) ]).to eq([ 409, marta ])
+    end
   end
 end

@@ -8,6 +8,7 @@ import { requireSession } from '@/features/auth/requireSession'
 import { isolateSessions, sessionQueries } from '@/features/auth/sessionQueries'
 import { AppError } from '@/features/shell/AppError'
 import { AppLayout } from '@/features/shell/AppLayout'
+import type { EntryOwners } from '@/features/shell/AppLayout'
 import { AppLoading } from '@/features/shell/AppLoading'
 import { lazyPage } from '@/features/shell/lazyPage'
 import type { LazyPage } from '@/features/shell/lazyPage'
@@ -102,6 +103,7 @@ export function createAppRouter(
   })
 
   isolateSessions(queryClient)
+  const entryOwners: EntryOwners = new Map()
 
   // An initial visit without a cookie also gets a 401. Only explain a session we actually had.
   const navigate = (to: string, options: { replace: true; flushSync: true }) =>
@@ -128,7 +130,7 @@ export function createAppRouter(
     {
       path: '/',
       loader: () => requireSession(queryClient),
-      element: <AppLayout />,
+      element: <AppLayout entryOwners={entryOwners} />,
       errorElement: <AppError />,
       hydrateFallbackElement: <AppLoading />,
       children: [

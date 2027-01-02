@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
-import { screen, within } from '@testing-library/react'
+import { screen, within, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { expect, test, vi } from 'vitest'
 import type { components } from '@/api/schema'
@@ -390,6 +390,38 @@ test('an expired session during restore goes to sign in', async () => {
   await user.upload(await dialog.findByLabelText('Backup file'), exported())
   await user.click(await dialog.findByRole('button', { name: 'Restore' }))
   expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
+})
+
+test('a restore that finishes after the account changed leaves the next one’s settings alone', async () => {
+  let answer: () => void = () => undefined
+  const until = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  server.use(
+    signedInAs(),
+    ledger(),
+    http.post('/api/restore', async () => {
+      await until
+      return restored()
+    }),
+  )
+  const { user, dialog, queryClient, router } = await open()
+  await user.upload(await dialog.findByLabelText('Backup file'), exported())
+  await user.click(await dialog.findByRole('button', { name: 'Restore' }))
+  const restore = queryClient.getMutationCache().getAll().at(-1)
+  server.use(signedInAs({ id: 2, email: 'piotr@example.com' }))
+  await queryClient.refetchQueries(sessionQueries.current())
+  await screen.findByRole('button', { name: /piotr@example\.com/ })
+
+  answer()
+
+  await waitFor(() => {
+    expect(restore?.state.status).toBe('success')
+  })
+  expect(
+    queryClient.getQueryData(sessionQueries.current().queryKey),
+  ).toMatchObject({ id: 2, currency: 'PLN', time_zone: 'Europe/Warsaw' })
+  expect(router.state.location.pathname).toBe('/settings')
 })
 
 test('a failed session reload keeps restored settings and leaves first run', async () => {

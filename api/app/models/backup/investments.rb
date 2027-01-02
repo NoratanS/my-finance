@@ -12,7 +12,7 @@ module Backup::Investments
       choice(row, "self_employed", row["kind"] == "ikze" ? [ true, false ] : [ nil ])
       if %w[ ike ikze ].include?(row["kind"])
         integer_in(row, "contributions", 0..Transaction::MAX_AMOUNT)
-        integer_in(row, "contributions_year", 1..9999)
+        integer_in(row, "contributions_year", 1..@today.year)
       else
         choice(row, "contributions", [ nil ])
         choice(row, "contributions_year", [ nil ])

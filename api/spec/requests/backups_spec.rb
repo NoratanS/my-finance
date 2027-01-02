@@ -178,6 +178,8 @@ RSpec.describe "Backup", type: :request do
   def seed_ledger(subscription, count)
     rows = Array.new(count) { { user_id: subscription.user_id, amount: 123_456, kind: "expense", date: Date.new(2026, 10, 8), description: payment_description, subscription_id: subscription.id } }
     ids = Transaction.insert_all(rows, returning: :id).pluck("id") # rubocop:disable Rails/SkipsModelValidations
+    # The links' foreign key check keeps the plan it made for the few rows before, a full scan per link, until told.
+    Transaction.connection.execute("ANALYZE transactions")
     TransactionTag.insert_all(ids.product(seed_tags(subscription.user_id)).map { |transaction_id, tag_id| { transaction_id:, tag_id: } }) # rubocop:disable Rails/SkipsModelValidations
     # As Restore does after a bulk load; stale statistics make the read time out.
     Transaction.connection.execute("ANALYZE transactions, transaction_tags")

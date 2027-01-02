@@ -51,6 +51,11 @@ class Invite < ApplicationRecord
   end
   private_class_method :replace_unaccepted!
 
+  # One conditional delete, so an invite accepted meanwhile stays and isn't reported as revoked.
+  def self.revoke!(id)
+    raise ActiveRecord::RecordNotFound if unaccepted.where(id:).delete_all.zero?
+  end
+
   def status
     if accepted_at then "accepted"
     elsif expires_at.past? then "expired"

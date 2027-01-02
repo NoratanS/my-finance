@@ -121,4 +121,15 @@ RSpec.describe "Tag merge previews", type: :request do
       expect(response).to have_http_status(:not_found)
     end
   end
+
+  it "doesn't take ids with text after the number for those tags" do
+    marta = create(:user, password: "correct horse battery")
+    source, target = create_list(:tag, 2, user: marta)
+    sign_in_as marta, password: "correct horse battery"
+
+    statuses = [ "#{source.id}old/merge_preview?into=#{target.id}", "#{source.id}/merge_preview?into=#{target.id}old" ]
+      .map { get("/api/tags/#{it}") && response.status }
+
+    expect(statuses).to eq([ 404, 404 ])
+  end
 end

@@ -1,7 +1,10 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import { sessionQueries } from '@/features/auth/sessionQueries'
+import { backupRestoredState } from '@/features/settings/RestoreDialog'
+import { tagQueries } from '@/features/tags/tagQueries'
+import { emptyBackup } from '@/test/emptyBackup'
 import { renderApp } from '@/test/renderApp'
 import { server } from '@/test/server'
 import {
@@ -10,7 +13,7 @@ import {
   signedInAs,
   signedOut,
 } from '@/test/sessionHandlers'
-import { tagsListed } from '@/test/tagHandlers'
+import { tag, tagsListed } from '@/test/tagHandlers'
 import { row, transactionPage } from '@/test/transactionHandlers'
 
 function otherTab() {
@@ -278,4 +281,216 @@ test('a late settings save cannot bring back the previous account', async () => 
   expect(
     queryClient.getQueryData(sessionQueries.current().queryKey)?.email,
   ).toBe('piotr@example.com')
+})
+
+// A request the test answers when it chooses, after the session has moved on.
+function held() {
+  let answer: () => void = () => undefined
+  const until = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  return {
+    until,
+    answer: () => {
+      answer()
+    },
+  }
+}
+
+test('a refused save leaves the old ledger even when the session can’t be read', async () => {
+  const { user, queryClient } = await openDraft()
+  server.use(
+    http.get('/api/session', () => HttpResponse.error()),
+    http.post('/api/transactions', () =>
+      HttpResponse.json<Problem>(
+        { type: 'account-changed', title: 'Account changed', status: 409 },
+        { status: 409 },
+      ),
+    ),
+  )
+  const dialog = within(screen.getByRole('dialog', { name: 'Add transaction' }))
+  await user.type(dialog.getByLabelText('Amount'), '12')
+  await user.click(dialog.getByRole('button', { name: 'Save transaction' }))
+
+  expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
+  expect(screen.queryAllByText(/Marta’s rent/)).toHaveLength(0)
+  expect(queryClient.getQueryCache().getAll()).toHaveLength(0)
+})
+
+test('a refused save doesn’t wait for a session read already under way', async () => {
+  const { user, queryClient } = await openDraft()
+  server.use(
+    http.get(
+      '/api/session',
+      async () => {
+        await delay('infinite')
+      },
+      { once: true },
+    ),
+    http.get('/api/session', () => HttpResponse.error()),
+    http.post('/api/transactions', () =>
+      HttpResponse.json<Problem>(
+        { type: 'account-changed', title: 'Account changed', status: 409 },
+        { status: 409 },
+      ),
+    ),
+  )
+  void queryClient.refetchQueries(sessionQueries.current())
+  const dialog = within(screen.getByRole('dialog', { name: 'Add transaction' }))
+  await user.type(dialog.getByLabelText('Amount'), '12')
+  await user.click(dialog.getByRole('button', { name: 'Save transaction' }))
+
+  expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
+})
+
+test('another account doesn’t inherit the search text', async () => {
+  const asked: string[] = []
+  server.use(
+    signedInAs({ currency_locked: true }),
+    tagsListed([]),
+    http.get('/api/transaction_months', () => HttpResponse.json<string[]>([])),
+    http.get('/api/transactions', ({ request }) => {
+      asked.push(
+        `${String(request.headers.get('X-Account-Id'))}${new URL(request.url).search}`,
+      )
+      return HttpResponse.json(transactionPage([row(1, 'Rent')]))
+    }),
+  )
+  const { queryClient, router } = renderApp(
+    '/transactions?period=all&q=private',
+  )
+  await screen.findByRole('table')
+  server.use(otherUser())
+
+  await queryClient.refetchQueries(sessionQueries.current())
+
+  expect(
+    await screen.findByRole('button', { name: /piotr@example\.com/ }),
+  ).toBeVisible()
+  expect(await screen.findByRole('table')).toBeVisible()
+  expect(router.state.location.search).toBe('')
+  expect(screen.queryByDisplayValue('private')).not.toBeInTheDocument()
+  const theirs = asked.filter((request) => request.startsWith('2'))
+  expect(theirs).not.toHaveLength(0)
+  expect(theirs.join()).not.toContain('private')
+})
+
+test('Back doesn’t bring an earlier search to the next account', async () => {
+  const { queryClient, router } = await openDraft()
+  await act(() => router.navigate('/transactions?period=all&q=private'))
+  await act(() => router.navigate('/transactions?period=all'))
+  server.use(otherUser())
+  await queryClient.refetchQueries(sessionQueries.current())
+  await expectFreshScreen()
+
+  await act(() => router.navigate(-1))
+
+  expect(router.state.location.pathname).toBe('/transactions')
+  expect(router.state.location.search).toBe('')
+})
+
+test('a notice for the previous account isn’t shown to the next one', async () => {
+  server.use(signedInAs())
+  const { queryClient, router } = renderApp('/')
+  await screen.findByRole('heading', { name: 'Dashboard' })
+  await act(() => router.navigate('/', { state: backupRestoredState }))
+  expect(await screen.findByText('Backup restored.')).toBeVisible()
+  server.use(otherUser())
+
+  await queryClient.refetchQueries(sessionQueries.current())
+
+  await expectFreshScreen()
+  expect(screen.queryByText('Backup restored.')).not.toBeInTheDocument()
+})
+
+test('a refused save that finds the session ended says so', async () => {
+  const { router } = await openDraft()
+  server.use(signedOut())
+
+  act(() => {
+    window.dispatchEvent(new Event('account-changed'))
+  })
+
+  await screen.findByRole('heading', { name: 'Sign in' })
+  await waitFor(() => {
+    expect(router.state.navigation.state).toBe('idle')
+  })
+  expect(screen.getByRole('status')).toHaveTextContent('Your session ended.')
+})
+
+test.each(['signs out', 'switches account'])(
+  'a download still being prepared isn’t saved once the user %s',
+  async (change) => {
+    const saved = vi.spyOn(URL, 'createObjectURL')
+    onTestFinished(() => {
+      saved.mockRestore()
+    })
+    const backup = held()
+    server.use(
+      signedInAs(),
+      http.get('/api/backup', async () => {
+        await backup.until
+        return HttpResponse.json(emptyBackup)
+      }),
+      http.delete(
+        '/api/session',
+        () => new HttpResponse(null, { status: 204 }),
+      ),
+    )
+    const { user, queryClient } = renderApp('/settings')
+    await user.click(
+      await screen.findByRole('button', { name: 'Download CSV' }),
+    )
+    const [download] = queryClient.getMutationCache().getAll()
+    if (change === 'signs out') {
+      await user.click(screen.getByRole('button', { name: /account menu/ }))
+      await user.click(screen.getByRole('menuitem', { name: 'Sign out' }))
+      await screen.findByRole('heading', { name: 'Sign in' })
+    } else {
+      server.use(otherUser())
+      await queryClient.refetchQueries(sessionQueries.current())
+      await expectFreshScreen()
+    }
+
+    backup.answer()
+
+    await waitFor(() => {
+      expect(download?.state.status).not.toBe('pending')
+    })
+    expect(saved).not.toHaveBeenCalled()
+  },
+)
+
+test('a tag created by the previous account never joins the next one’s list', async () => {
+  const creation = held()
+  const { user, queryClient } = await openDraft()
+  server.use(
+    http.post('/api/tags', async () => {
+      await creation.until
+      return HttpResponse.json(tag(9, 'Marta’s secret'), { status: 201 })
+    }),
+  )
+  const dialog = within(screen.getByRole('dialog', { name: 'Add transaction' }))
+  await user.type(
+    dialog.getByRole('combobox', { name: /Tags/ }),
+    'Marta’s secret',
+  )
+  await user.click(await dialog.findByRole('option', { name: /^Create / }))
+  const create = queryClient.getMutationCache().getAll().at(-1)
+  server.use(otherUser(), tagsListed([tag(1, 'Piotr’s own')]))
+  await queryClient.refetchQueries(sessionQueries.current())
+  await expectFreshScreen()
+  await queryClient.query(tagQueries.list())
+  server.use(http.get('/api/tags', () => HttpResponse.error()))
+
+  creation.answer()
+
+  await waitFor(() => {
+    expect(create?.state.status).toBe('success')
+  })
+  expect(
+    queryClient
+      .getQueryData(tagQueries.list().queryKey)
+      ?.data.map(({ name }) => name),
+  ).toEqual(['Piotr’s own'])
 })
