@@ -32,22 +32,6 @@ RSpec.describe "Transaction tag removals", type: :request do
         end
       end
 
-      response "404", "a transaction or tag is another user's; nothing is removed" do
-        schema "$ref" => "#/components/schemas/Problem"
-        let(:removal) { { transaction_ids: [ 501 ], tag_ids: [ 31, 32 ] } }
-
-        before do
-          create(:tag, id: 32)
-          marta = create(:user, password: "correct horse battery")
-          create(:transaction, id: 501, user: marta, tags: [ create(:tag, id: 31, user: marta) ])
-          sign_in_as marta, password: "correct horse battery"
-        end
-
-        run_test! do
-          expect(TransactionTag.count).to eq(1)
-        end
-      end
-
       response "400", "a list is missing, empty, too long or not whole numbers" do
         schema "$ref" => "#/components/schemas/Problem"
         let(:removal) { { transaction_ids: [ 501 ], tag_ids: (1..6).to_a } }
@@ -67,7 +51,7 @@ RSpec.describe "Transaction tag removals", type: :request do
   end
 
   describe "removing tags in bulk" do
-    it "refuses another user's transaction among the user's own, removing nothing" do
+    it "treats another user's transaction as one that is gone, so the answer never says it exists" do
       theirs = create(:transaction)
       marta = create(:user, password: "correct horse battery")
       groceries = create(:tag, user: marta)
@@ -76,7 +60,7 @@ RSpec.describe "Transaction tag removals", type: :request do
 
       post "/api/transaction_tag_removals", params: { transaction_ids: [ transaction.id, theirs.id ], tag_ids: [ groceries.id ] }, as: :json
 
-      expect([ response.status, transaction.tags.reload ]).to eq([ 404, [ groceries ] ])
+      expect([ response.status, response.parsed_body["changed"].pluck("id"), transaction.tags.reload ]).to eq([ 201, [ transaction.id ], [] ])
     end
 
     it "ignores transactions and tags deleted since they were added, so Undo still works" do

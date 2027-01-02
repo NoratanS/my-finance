@@ -1,6 +1,7 @@
 Rails.application.routes.draw do
   # Rails owns /api so dev (Vite proxy) and prod (Vercel rewrite) share one path.
-  scope path: "/api" do
+  # A record's id is digits only: Rails would read 42old as 42.
+  scope path: "/api", constraints: { id: /\d+/ } do
     resource :health, only: :show, controller: "health"
     resource :session, only: %i[ show create destroy ]
     resources :invites, only: %i[ index create destroy ]

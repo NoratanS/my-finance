@@ -934,4 +934,27 @@ RSpec.describe "Transactions", type: :request do
       )
     end
   end
+
+  describe "odd requests" do
+    it "doesn't take an id with text after the number for that record" do
+      marta = create(:user, password: "correct horse battery")
+      transaction = create(:transaction, user: marta)
+      sign_in_as marta, password: "correct horse battery"
+
+      delete "/api/transactions/#{transaction.id}old"
+
+      expect([ response.status, Transaction.exists?(transaction.id) ]).to eq([ 404, true ])
+    end
+
+    it "keeps the tags when only the address names tag_ids" do
+      marta = create(:user, password: "correct horse battery")
+      groceries = create(:tag, user: marta)
+      transaction = create(:transaction, user: marta, tags: [ groceries ])
+      sign_in_as marta, password: "correct horse battery"
+
+      patch "/api/transactions/#{transaction.id}?tag_ids=1", params: { description: "Lidl" }, as: :json
+
+      expect([ response.status, transaction.tags.reload ]).to eq([ 200, [ groceries ] ])
+    end
+  end
 end

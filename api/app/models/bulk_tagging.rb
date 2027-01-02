@@ -30,20 +30,13 @@ class BulkTagging
     attr_reader :user
 
     # Locks as Taggable#retag! and Tag#merge_into! take them: tags, then rows, each in id order.
-    # Only what the locks return goes on, so an id deleted or merged away meanwhile is ignored.
+    # Only what the locks return goes on, so an id that is gone, or another user's, is ignored without saying which.
     def write
       ActiveRecord::Base.transaction do
-        refuse_others
         tag_ids = user.tags.hold(@tag_ids)
         transaction_ids = user.transactions.where(id: @transaction_ids).order(:id).lock.ids
         yield tag_ids, carried_tags(transaction_ids)
       end
-    end
-
-    # Unscoped, unlike every other lookup: a gone id is ignored, so only this tells another user's apart, as a 404 before any write.
-    def refuse_others
-      others = [ Transaction.where(id: @transaction_ids), Tag.where(id: @tag_ids) ].map { it.where.not(user:) }
-      raise ActiveRecord::RecordNotFound if others.any?(&:exists?)
     end
 
     # Each row's current tag ids, in row id order, read after the row locks.

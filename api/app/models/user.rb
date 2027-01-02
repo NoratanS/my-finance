@@ -52,7 +52,9 @@ class User < ApplicationRecord
   # The exclusive lock waits for in-flight first transactions before checking, and holds new ones until commit.
   validate(if: :will_save_change_to_currency?) do
     if persisted?
-      self.class.where(id:).lock.exists?
+      # A restore that won the lock set its own currency (ADR 0021).
+      raise LedgerChanged if self.class.where(id:).lock.pick(:updated_at) != updated_at_in_database
+
       errors.add(:currency, "can’t change after your first transaction") if currency_locked?
     end
   end

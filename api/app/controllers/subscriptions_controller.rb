@@ -17,7 +17,7 @@ class SubscriptionsController < ApplicationController
 
   # The same rules as create; another user's subscription is a 404.
   def update
-    subscription = find_subscription.edit!(changes, tag_ids: (tag_ids if params.key?(:tag_ids)), seen:)
+    subscription = find_subscription.edit!(changes, tag_ids: (tag_ids if sent?(:tag_ids)), seen:)
     render json: SubscriptionResource.new(subscription).serialize
   end
 
@@ -35,7 +35,7 @@ class SubscriptionsController < ApplicationController
     # Only the fields sent; none at all, tags included, is a 400.
     def changes
       money_changes(EDIT_FIELDS, :price).tap do
-        raise ActionController::ParameterMissing, :subscription if it.empty? && !params.key?(:tag_ids)
+        raise ActionController::ParameterMissing, :subscription if it.empty? && !sent?(:tag_ids)
       end
     end
 

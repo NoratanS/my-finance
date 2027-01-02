@@ -16,7 +16,8 @@ class Session < ApplicationRecord
   end
 
   def self.resume(id)
-    session = find_by(id:) or return
+    # One query for both: the account could be deleted between two.
+    session = eager_load(:user).find_by(id:) or return
     return session if session.expires_at.future?
 
     session.destroy!

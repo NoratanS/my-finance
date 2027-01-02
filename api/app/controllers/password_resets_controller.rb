@@ -8,8 +8,9 @@ class PasswordResetsController < ApplicationController
   end
 
   def update
-    user = User.reset_password!(token: params[:token], password: expect_string(:password))
-    start_new_session_for user
+    password = expect_string(:password)
+    # Together, so a link isn't used up by a reset that couldn't sign in.
+    user = User.transaction { User.reset_password!(token: params[:token], password:).tap { start_new_session_for it } }
     render json: SessionResource.new(user).serialize
   end
 end

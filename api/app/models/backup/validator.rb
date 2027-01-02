@@ -11,7 +11,8 @@ class Backup::Validator
 
   def validate!
     header
-    @today = Time.current.in_time_zone(@file["account"]["time_zone"]).to_date
+    # Today where it starts first: an account that moved west holds rows dated its old zone's today.
+    @today = Time.current.in_time_zone("Pacific/Kiritimati").to_date
     Backup::COLLECTIONS.each { |collection| check_rows(collection) }
     @path = "saved_insights"
     invalid(nil, "Too many pins") if @file["saved_insights"].count { it["pinned_at"] } > SavedInsight::MAX_PINNED

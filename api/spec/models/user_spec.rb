@@ -98,4 +98,11 @@ RSpec.describe User do
         .and not_change { marta.sessions.count }
     end
   end
+
+  it "has one admin in the database too, so two created at once can't both stay" do
+    create(:user, :admin)
+    second = build(:user, :admin)
+
+    expect { second.save!(validate: false) }.to raise_error(ActiveRecord::RecordNotUnique)
+  end
 end

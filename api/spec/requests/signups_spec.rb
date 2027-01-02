@@ -227,5 +227,14 @@ RSpec.describe "Signups", type: :request do
 
       expect(response).to have_attributes(status: 422, parsed_body: include("errors" => include("currency")))
     end
+
+    it "keeps the link working when the session can't be started" do
+      create(:invite, email: "piotr@example.com", token: "piotrs-token")
+      allow(Session).to receive(:start!).and_raise(ActiveRecord::LockWaitTimeout)
+
+      post "/api/signup", params: { token: "piotrs-token", password: "tea before the long walk", currency: "PLN" }, as: :json
+
+      expect([ response.status, User.exists?(email: "piotr@example.com"), Invite.sole.status ]).to eq([ 409, false, "pending" ])
+    end
   end
 end

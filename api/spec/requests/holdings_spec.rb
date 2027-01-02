@@ -203,4 +203,15 @@ RSpec.describe "Holdings", type: :request do
       expect([ response.status, holding.reload.value, holding.paid_in ]).to eq([ 400, 100, 100 ])
     end
   end
+
+  it "refuses a date in the year 0, which a restore would refuse too" do
+    marta = create(:user, password: "correct horse battery")
+    account = create(:investment_account, user: marta)
+    sign_in_as marta, password: "correct horse battery"
+
+    post "/api/investment_accounts/#{account.id}/holdings",
+         params: { name: "ETF", asset_class: "stocks", value: 100, valued_on: "0000-01-01", seen_currency: account.currency }, as: :json
+
+    expect([ response.status, account.holdings.count ]).to eq([ 400, 0 ])
+  end
 end

@@ -15,6 +15,19 @@ RSpec.describe "Backup round trip", type: :request do
       .to eq([ 201, [], login, before, before ])
   end
 
+  it "restores what was dated today in a zone further ahead than the account's zone now" do
+    travel_to Time.utc(2026, 3, 10, 23)
+    source = create(:user, time_zone: "Pacific/Kiritimati")
+    create(:transaction, user: source, date: "2026-03-11")
+    create(:holding, investment_account: create(:investment_account, user: source), valued_on: "2026-03-10")
+    source.update!(time_zone: "Pacific/Pago_Pago")
+    target = create(:user)
+
+    transfer(source, target)
+
+    expect([ response.status, target.transactions.pluck(:date) ]).to eq([ 201, [ Date.new(2026, 3, 11) ] ])
+  end
+
   it "refreshes planner statistics for every restored table" do
     source = full_ledger
     target = create(:user)
