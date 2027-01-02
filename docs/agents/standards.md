@@ -19,7 +19,7 @@ The reviewers' checklist (`/code-review` Standards axis, `bug-hunter`). Lint enf
 - Controllers use only `index`, `show`, `create`, `update`, `destroy`. Any other action is its own resource: "merge a tag" → `TagMergesController#create`.
 - Routes are `shallow`. Updates use `PATCH`.
 - A controller action parses params, calls one model method, and renders. Logic lives below it.
-- Every record is loaded through `current_user` (`current_user.transactions.find(id)`), so another user's record is a 404.
+- Every record is loaded through `current_user` (`current_user.transactions.find(id)`), so another user's record is a 404. A bulk write ignores ids that are gone, so it ignores another user's the same way.
 
 **Responses**
 - Each resource has one Alba resource class, matching its rswag schema.

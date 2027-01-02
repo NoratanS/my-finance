@@ -3,7 +3,7 @@
 class TagMergePreviewsController < ApplicationController
   def show
     source = Current.user.tags.find(params.expect(:tag_id))
-    preview = source.merge_preview(Current.user.tags.find(params.expect(:into)))
+    preview = source.merge_preview(Current.user.tags.find(whole_id(params.expect(:into))))
     render json: TagMergePreviewResource.new(preview).serialize
   end
 end

@@ -943,7 +943,7 @@ RSpec.describe "Transactions", type: :request do
 
       delete "/api/transactions/#{transaction.id}old"
 
-      expect([ response.status, Transaction.exists?(transaction.id) ]).to eq([ 404, true ])
+      expect([ response.status, response.media_type, Transaction.exists?(transaction.id) ]).to eq([ 404, "application/problem+json", true ])
     end
 
     it "keeps the tags when only the address names tag_ids" do

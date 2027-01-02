@@ -636,6 +636,44 @@ test('revoking a link just created takes it off the page', async () => {
   })
 })
 
+test.each([
+  ['a working link stays', false],
+  ['a revoked link goes', true],
+])('%s when the list can’t be reloaded', async (_outcome, revoke) => {
+  const unreachable = http.get('/api/invites', () => HttpResponse.error())
+  server.use(
+    signedInAs({ admin: true }),
+    everyUser([]),
+    pendingInvites([]),
+    http.post('/api/invites', () => {
+      server.use(unreachable)
+      return HttpResponse.json<CreatedInvite>(
+        { ...piotr, token: 'q7Kx2mPa9LrT' },
+        { status: 201 },
+      )
+    }),
+    http.delete(
+      '/api/invites/:id',
+      () => new HttpResponse(null, { status: 204 }),
+    ),
+  )
+  const { user } = renderApp('/settings')
+  await screen.findByText(/^None right now/)
+  await user.type(screen.getByLabelText('Their email'), 'piotr@example.com')
+  await user.click(screen.getByRole('button', { name: 'Create invite link' }))
+  const label = 'Invite link for piotr@example.com'
+  expect(await screen.findByLabelText(label)).toBeVisible()
+  if (!revoke) return
+
+  await user.click(
+    screen.getByRole('button', { name: 'Revoke invite for piotr@example.com' }),
+  )
+
+  await waitFor(() => {
+    expect(screen.queryByLabelText(label)).not.toBeInTheDocument()
+  })
+})
+
 test('pending invites that fail to load offer to try again', async () => {
   server.use(
     signedInAs({ admin: true }),

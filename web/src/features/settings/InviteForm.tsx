@@ -35,12 +35,10 @@ export function InviteForm() {
   const titleId = useId()
   const emailId = useId()
 
-  // A list read since without it means it was revoked or used.
+  // Gone from the list means revoked or used. A list that never loaded says nothing.
   const pending = useQuery(inviteQueries.pending())
   const created = createInvite.data
-  const dead =
-    pending.dataUpdatedAt > createInvite.submittedAt &&
-    !pending.data?.some(({ id }) => id === created?.id)
+  const dead = pending.data?.every(({ id }) => id !== created?.id)
 
   const creating = createInvite.isPending
   const createOnce = useOneAtATime(createInvite.mutateAsync)

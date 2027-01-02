@@ -122,6 +122,8 @@ function RestoreDialog({
           },
       )
       await refresh()
+      // The reload may have found another account.
+      if (!sameAccount()) return
       ref.current?.close()
       await navigate('/', { state: backupRestoredState })
     },

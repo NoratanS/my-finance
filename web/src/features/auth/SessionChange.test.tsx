@@ -1,7 +1,8 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import { sessionQueries } from '@/features/auth/sessionQueries'
+import { backupRestoredState } from '@/features/settings/RestoreDialog'
 import { tagQueries } from '@/features/tags/tagQueries'
 import { emptyBackup } from '@/test/emptyBackup'
 import { renderApp } from '@/test/renderApp'
@@ -316,6 +317,32 @@ test('a refused save leaves the old ledger even when the session can’t be read
   expect(queryClient.getQueryCache().getAll()).toHaveLength(0)
 })
 
+test('a refused save doesn’t wait for a session read already under way', async () => {
+  const { user, queryClient } = await openDraft()
+  server.use(
+    http.get(
+      '/api/session',
+      async () => {
+        await delay('infinite')
+      },
+      { once: true },
+    ),
+    http.get('/api/session', () => HttpResponse.error()),
+    http.post('/api/transactions', () =>
+      HttpResponse.json<Problem>(
+        { type: 'account-changed', title: 'Account changed', status: 409 },
+        { status: 409 },
+      ),
+    ),
+  )
+  void queryClient.refetchQueries(sessionQueries.current())
+  const dialog = within(screen.getByRole('dialog', { name: 'Add transaction' }))
+  await user.type(dialog.getByLabelText('Amount'), '12')
+  await user.click(dialog.getByRole('button', { name: 'Save transaction' }))
+
+  expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
+})
+
 test('another account doesn’t inherit the search text', async () => {
   const asked: string[] = []
   server.use(
@@ -346,6 +373,49 @@ test('another account doesn’t inherit the search text', async () => {
   const theirs = asked.filter((request) => request.startsWith('2'))
   expect(theirs).not.toHaveLength(0)
   expect(theirs.join()).not.toContain('private')
+})
+
+test('Back doesn’t bring an earlier search to the next account', async () => {
+  const { queryClient, router } = await openDraft()
+  await act(() => router.navigate('/transactions?period=all&q=private'))
+  await act(() => router.navigate('/transactions?period=all'))
+  server.use(otherUser())
+  await queryClient.refetchQueries(sessionQueries.current())
+  await expectFreshScreen()
+
+  await act(() => router.navigate(-1))
+
+  expect(router.state.location.pathname).toBe('/transactions')
+  expect(router.state.location.search).toBe('')
+})
+
+test('a notice for the previous account isn’t shown to the next one', async () => {
+  server.use(signedInAs())
+  const { queryClient, router } = renderApp('/')
+  await screen.findByRole('heading', { name: 'Dashboard' })
+  await act(() => router.navigate('/', { state: backupRestoredState }))
+  expect(await screen.findByText('Backup restored.')).toBeVisible()
+  server.use(otherUser())
+
+  await queryClient.refetchQueries(sessionQueries.current())
+
+  await expectFreshScreen()
+  expect(screen.queryByText('Backup restored.')).not.toBeInTheDocument()
+})
+
+test('a refused save that finds the session ended says so', async () => {
+  const { router } = await openDraft()
+  server.use(signedOut())
+
+  act(() => {
+    window.dispatchEvent(new Event('account-changed'))
+  })
+
+  await screen.findByRole('heading', { name: 'Sign in' })
+  await waitFor(() => {
+    expect(router.state.navigation.state).toBe('idle')
+  })
+  expect(screen.getByRole('status')).toHaveTextContent('Your session ended.')
 })
 
 test.each(['signs out', 'switches account'])(

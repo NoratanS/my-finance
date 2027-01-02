@@ -4,6 +4,7 @@ class ApplicationController < ActionController::API
   # Login CSRF guard: a cross-site HTML form can't send JSON without a CORS preflight, and we serve no CORS.
   before_action :require_json_body, if: -> { request.post? || request.put? || request.patch? }
   include Authentication
+  before_action :require_whole_ids
   include AttemptLimit
 
   rescue_from ActionDispatch::Http::Parameters::ParseError do
@@ -114,6 +115,15 @@ class ApplicationController < ActionController::API
       request.request_parameters
       @sent_body ||= request.raw_post.presence && ActiveSupport::JSON.decode(request.raw_post)
       @sent_body[name.to_s] if @sent_body.is_a?(Hash)
+    end
+
+    # Every id in the path is digits only: Rails would read 42old as 42.
+    def require_whole_ids
+      request.path_parameters.each { |name, value| whole_id(value) if name.end_with?("id") }
+    end
+
+    def whole_id(id)
+      id.to_s.match?(/\A\d+\z/) ? id : raise(ActiveRecord::RecordNotFound)
     end
 
     def require_json_body

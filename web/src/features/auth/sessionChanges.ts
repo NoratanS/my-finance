@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { accountChanged } from '@/api/client'
+import { accountChanged, isUnauthorized } from '@/api/client'
 import { leaveEndedSession } from '@/features/auth/leaveEndedSession'
 import { sessionQueries } from '@/features/auth/sessionQueries'
 
@@ -35,17 +35,30 @@ export function useSessionChanges() {
       if (event.data === 'sign-in') refresh()
     })
     // The ledger on screen is no longer this user's: show the new one, or leave if who that is can't be read.
-    const refused = () => {
+    const refused = async () => {
       setChanged(true)
-      client
-        .query({ ...sessionQueries.current(), staleTime: 0, retry: false })
-        .catch(() => leaveEndedSession(navigate, client))
+      const current = sessionQueries.current()
+      try {
+        // A read already under way would be joined, and with it the wait for its retries.
+        await client.cancelQueries(current)
+        await client.query({
+          ...current,
+          staleTime: 0,
+          retry: false,
+          // Offline, fail at once instead of pausing with the old ledger on screen.
+          networkMode: 'always',
+        })
+      } catch (error) {
+        // The query cache already leaves on a 401, saying the session ended.
+        if (!isUnauthorized(error)) await leaveEndedSession(navigate, client)
+      }
     }
-    window.addEventListener(accountChanged, refused)
+    const onRefused = () => void refused()
+    window.addEventListener(accountChanged, onRefused)
     window.addEventListener('focus', refresh)
     return () => {
       channel?.close()
-      window.removeEventListener(accountChanged, refused)
+      window.removeEventListener(accountChanged, onRefused)
       window.removeEventListener('focus', refresh)
     }
   }, [client, navigate])
